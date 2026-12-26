@@ -4,9 +4,9 @@
 
 static void bossMatrix(void){
     int deaths=0;
-    for(int s=7;s<STAGES;s+=8)for(int seed=1;seed<=ECHO;seed++){
+    for(int s=7;s<STAGES;s+=8)for(int seed=1;seed<=ECHO;seed++)for(int old=0;old<seed;old++){
         Game g={0};
-        resume(&g,(Progress){.stage=s,.wave=waveCount(s)-1,.seed=seed,.unlocked=s});
+        resume(&g,(Progress){.stage=s,.wave=waveCount(s)-1,.seed=seed,.old=old,.unlocked=s});
         assert(g.veg[0].type==GIANTVEG+s/8);
         int tries=0;
         while(!g.cleared){
@@ -17,7 +17,7 @@ static void bossMatrix(void){
         }
         deaths+=tries;
     }
-    printf("PASS 8 bosses x 8 single powers, %d retries\n",deaths);
+    printf("PASS 8 bosses x (8 single powers + 28 pairs), %d retries\n",deaths);
 }
 int main(void){
     bossMatrix();

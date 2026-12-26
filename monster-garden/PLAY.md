@@ -23,28 +23,36 @@ Choose between firing into a pair and switching to a monster about to shoot. Loo
 | Active minutes | Garden and idea to try |
 | --- | --- |
 | 0–1¼ | **Sunpatch**. Bank through two radishes on the next ledge. Dodge through the gaps in King Root's fan. |
-| 1¼–4 | **Dewdrop**. Practise matching your first arrow without incoming fire. You start each pod wave with at least four hearts. Pod beds can release hoppers, bobbing onions or roaming peas. Watch for Snap Pea's rebound. |
-| 4–8½ | **Honey Hill**. In wave two get level with twins sharing a wall. In wave three pick which twin to hit first as their shields point different ways. Find the clear columns in Queen Cob's rain. |
-| 8½–13 | **Firelight**. Jump through the upper beds and fire on descent. Move sideways before Hot Pepper's aimed spray. |
-| 13–17½ | **Moon Lake**. Try a side bank through a cluster. Let Luna Bulb's ring pass before changing levels. |
-| 17½–22½ | **Snow Pear**. Drop with Down + B (Mac Down + X). Run through gaps between Ice Turnip's rows. |
-| 22½–27 | **Wildrose**. Save a nearby bug for the next volley. Go for a triple on the forked beds. Thorn Beet's shots bounce back. |
-| 27–32½ | **Starfall**. Dodge Sun Squash's spokes, watch the shield change, then use the garden map to revisit unfinished gold flowers. |
+| 1¼–4¼ | **Dewdrop**. Practise matching your first arrow without incoming fire. You start each pod wave with at least four hearts. Pod beds can release hoppers, bobbing onions or roaming peas. Watch for Snap Pea's rebound. |
+| 4¼–8 | **Honey Hill**. In wave two get level with twins sharing a wall. In wave three pick which twin to hit first as their shields point different ways. Find the clear columns in Queen Cob's rain. |
+| 8–12½ | **Firelight**. Jump through the upper beds and fire on descent. Move sideways before Hot Pepper's aimed spray. |
+| 12½–17 | **Moon Lake**. Try a side bank through a cluster. Let Luna Bulb's ring pass before changing levels. |
+| 17–22¼ | **Snow Pear**. Drop with Down + B (Mac Down + X). Run through gaps between Ice Turnip's rows. |
+| 22¼–26¾ | **Wildrose**. Save a nearby bug for the next volley. Go for a triple on the forked beds. Thorn Beet's shots bounce back. |
+| 26¾–32¼ | **Starfall**. Dodge Sun Squash's spokes, watch the shield change, then use the garden map to revisit unfinished gold flowers. |
 
 ## Pick a seed
 
-Each pick lasts two plots. Move the gold frame to see what the seed does. Press A (Mac Z) to plant it alongside your last seed. Their pictures appear beside your hearts and during play. Look for the snowflake on frozen monsters, for example.
+The garden waits while you choose. Both little pictures play over and over. On your first visit, watch three arrows fan out on one card and a shield stop a thorn on the other.
 
-| Seed | What to try |
+1. Let go of the buttons and center the stick.
+2. Point left or right with the stick, D-pad or arrow keys. The card lifts up. Look for the thick frame and the big arrow above it.
+3. Let go again and tap **A** (Mac **Z**) to plant. You can try either side as often as you like before pressing A. Select (Mac Escape) saves and quits from here.
+
+Look above your hat at the start of the next plot. The same picture appears beside your hearts and when the power works. A seed lasts two plots. When you choose again, the pictures beside the check mark show your new seed and the one you keep.
+
+Sunpatch introduces the cards a few at a time. Ice arrives with the first tough beets. Heal appears after King Root. You can combine all eight powers in pairs across the gardens.
+
+| Card | What to watch for |
 | --- | --- |
-| Fork | Send two extra arrows into a crowded bed. Each path has its own first bounce. |
-| Spring | Bank for three damage and up to five bounces. |
-| Frost | Freeze ordinary enemies on contact. Bosses keep moving. |
-| Blast | Splash nearby plants. The same shield rule applies to the burst. |
-| Shell | Block the first hit in each wave. |
-| Honey | Recover a heart when one arrow hits a second target. |
-| Giant | Graze a moving pair with a wider shot. |
-| Echo | Shoot again automatically. Switch targets to direct the follow-up. |
+| Three · forked arrows | Fire three at once. Each arrow can bounce off a different wall. |
+| Block · shield | A bubble stops the first hit. It comes back each wave. |
+| Big · green seed | The wider shot can catch two plants even when it passes between them. |
+| Boom · burst | A hit splashes nearby plants. Their shield arrows still matter. |
+| Echo · two arrows | A second shot follows by itself. Switch targets to aim it somewhere else. |
+| Ice · snowflake | Hit a tough plant. If it survives, it freezes for a moment. Bosses keep moving. |
+| Bounce · spring | A bank hits for three damage. Each arrow can bounce up to five times. |
+| Heal · heart | Send one arrow through two plants to fill a missing heart. |
 
 ## Optional mastery
 

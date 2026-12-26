@@ -3,13 +3,27 @@
 // This driver can read the playfield but controls it only with SDL events.
 static int sent,source;
 static int padEvents,keyEvents;
+static void tiltPad(int axis,int value){
+    if(pad)assert(SDL_SetJoystickVirtualAxis(SDL_GetGamepadJoystick(pad),axis,value));
+    else{
+        SDL_Event e={.type=SDL_EVENT_GAMEPAD_AXIS_MOTION};
+        e.gaxis.axis=axis;e.gaxis.value=value;
+        assert(SDL_PushEvent(&e));
+    }
+}
 static void inject(int mask,int controller){
     const SDL_Keycode code[]={SDLK_LEFT,SDLK_RIGHT,SDLK_UP,SDLK_DOWN,SDLK_Z,SDLK_X,SDLK_RETURN,SDLK_R,SDLK_M,SDLK_ESCAPE};
     const int btn[]={SDL_GAMEPAD_BUTTON_DPAD_LEFT,SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
         SDL_GAMEPAD_BUTTON_DPAD_UP,SDL_GAMEPAD_BUTTON_DPAD_DOWN,SDL_GAMEPAD_BUTTON_EAST,
         SDL_GAMEPAD_BUTTON_SOUTH,SDL_GAMEPAD_BUTTON_START,-1,-1,SDL_GAMEPAD_BUTTON_BACK};
     if(source!=controller&&sent)inject(0,source);
-    for(int i=0;i<10;i++)if((mask^sent)&(1<<i)){
+    if(controller==2)for(int i=0;i<2;i++){
+        int dir=(mask>>(2*i))&3;
+        if(dir==((sent>>(2*i))&3))continue;
+        tiltPad(i?SDL_GAMEPAD_AXIS_LEFTY:SDL_GAMEPAD_AXIS_LEFTX,dir==1?-24000:dir==2?24000:0);
+        padEvents++;
+    }
+    for(int i=controller==2?4:0;i<10;i++)if((mask^sent)&(1<<i)){
         int down=(mask>>i)&1,button=controller&&btn[i]>=0;
         if(button)padEvents++;else keyEvents++;
         if(button&&pad){
@@ -44,21 +58,20 @@ static void frame(Game *g,int mask,int pad){
 }
 static void press(Game *g,int mask,int pad){frame(g,mask,pad);frame(g,0,pad);}
 static void axis(Game *g,int axis,int value){
-    if(pad)assert(SDL_SetJoystickVirtualAxis(SDL_GetGamepadJoystick(pad),axis,value));
-    else{
-        SDL_Event e={.type=SDL_EVENT_GAMEPAD_AXIS_MOTION};
-        e.gaxis.axis=axis;e.gaxis.value=value;
-        assert(SDL_PushEvent(&e));
-    }
+    tiltPad(axis,value);
     display(g);
 }
-static void reconnect(Game *g){
+static SDL_VirtualJoystickDesc virtualPad(void){
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI,"0");
     SDL_SetHint(SDL_HINT_JOYSTICK_IOKIT,"0");
     SDL_SetHint(SDL_HINT_JOYSTICK_MFI,"0");
     assert(SDL_InitSubSystem(SDL_INIT_GAMEPAD));
     SDL_VirtualJoystickDesc desc;SDL_INIT_INTERFACE(&desc);
     desc.type=SDL_JOYSTICK_TYPE_GAMEPAD;desc.naxes=SDL_GAMEPAD_AXIS_COUNT;desc.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;
+    return desc;
+}
+static void reconnect(Game *g){
+    SDL_VirtualJoystickDesc desc=virtualPad();
     SDL_JoystickID first=SDL_AttachVirtualJoystick(&desc);frame(g,0,1);
     assert(first&&pad&&g->pad&&SDL_GetGamepadID(pad)==first);
     // Removing a pad sends a release. It must not fire the held shot.
@@ -273,6 +286,10 @@ static void exercise(Game *g){
     SDL_Event e={.type=SDL_EVENT_WINDOW_FOCUS_LOST};
     assert(SDL_PushEvent(&e));frame(g,A|R,1);
     assert(!g->queued&&!g->held&&!keys&&!buttons&&!tapped&&g->mode==PAUSE);
+    e=(SDL_Event){.type=SDL_EVENT_KEY_DOWN};
+    e.key.key=SDLK_Z;e.key.down=e.key.repeat=true;
+    assert(SDL_PushEvent(&e));frame(g,0,1);
+    assert(!keys&&g->mode==PAUSE);
     press(g,START,1);
     for(int t=0;t<32;t++)frame(g,0,1);
     assert(g->shots==shots+1&&!SDL_GetAudioStreamQueued(audio)&&before==sounds);
@@ -291,6 +308,116 @@ static void exercise(Game *g){
     printf("PASS first bank, petals, pause freeze, relaxed, jump, mute, retry, resume, damaged latest > backup > repair, menu exit, %d sound buffers\n",sounds);
 }
 #include "play.h"
+static void discardReconnect(Game g,const SDL_VirtualJoystickDesc *desc){
+    // Simulate a locked checkpoint on the cards. Select opens the discard prompt.
+    g.error=SAVE_LOCKED;
+    inject(BACK,1);display(&g);inject(0,1);display(&g);
+    assert(g.mode==REST&&g.exitPrompt==EXIT_CONFIRM&&!g.quit);
+    assert(SDL_DetachVirtualJoystick(SDL_GetGamepadID(pad)));display(&g);
+    assert(!pad&&!g.prev);
+    SDL_JoystickID id=SDL_AttachVirtualJoystick(desc);
+    SDL_Joystick *held=SDL_OpenJoystick(id);
+    assert(held&&SDL_SetJoystickVirtualButton(held,SDL_GAMEPAD_BUTTON_EAST,true));
+    for(int i=0;i<5;i++)display(&g);
+    assert(pad&&(buttons&A)&&g.exitPrompt==EXIT_CONFIRM&&!g.quit);
+    assert(SDL_SetJoystickVirtualButton(held,SDL_GAMEPAD_BUTTON_EAST,false));
+    display(&g);SDL_CloseJoystick(held);
+    assert(!buttons&&g.exitPrompt==EXIT_CONFIRM&&!g.quit);
+    inject(A,1);display(&g);inject(0,1);display(&g);
+    assert(g.quit==2&&!g.exitPrompt);
+    puts("PASS held A on reconnect cannot discard, fresh A confirms");
+}
+static void cardTest(Game *g){
+    extern int noText;
+    SDL_VirtualJoystickDesc desc=virtualPad();
+    SDL_JoystickID first=SDL_AttachVirtualJoystick(&desc);
+    frame(g,0,1);assert(first&&pad&&g->pad);
+    press(g,START,1);press(g,D,1);press(g,D,1);press(g,A,1);press(g,START,1);
+    assert(g->muted&&g->mode==PLAY);
+    int hush=sounds,x=SDL_GAMEPAD_AXIS_LEFTX,y=SDL_GAMEPAD_AXIS_LEFTY;
+    for(int s=0;s<8;s++){
+        for(int i=0;g->mode!=REST;i++){
+            assert(i<6000);
+            int done=g->cleared&&g->wave+1==waveCount(s);
+            if(!s&&done&&g->cleared==1)axis(g,x,24000);
+            frame(g,!s&&done?A|R:bot(g,0,PLAYTHROUGH),1);
+        }
+        int tick=g->tick;
+        uint32_t saved=serial;
+        if(!s){
+            for(int i=0;i<120;i++)frame(g,A|R,1);
+            frame(g,0,1);press(g,A,1);
+            assert(g->mode==REST&&!g->menu&&!g->ready);
+            axis(g,x,0);
+            press(g,START,1);press(g,B,1);press(g,A|R,1);press(g,L|R,1);
+            frame(g,U,1);press(g,A,1);
+            assert(!g->menu&&g->mode==REST);
+            press(g,R|U,1);press(g,R,1);assert(g->menu==1);
+            // The previous pointer must disappear, even above the playfield.
+            static uint32_t before[H][W];
+            memcpy(before,pixels,sizeof before);memset(pixels,0,sizeof pixels);draw(g);
+            assert(!memcmp(before,pixels,sizeof pixels));
+            axis(g,y,23000);axis(g,x,-24000);assert(!g->menu);
+            axis(g,x,24000);axis(g,y,0);press(g,A,1);
+            assert(!g->menu&&g->mode==REST);
+            axis(g,x,0);axis(g,x,23000);axis(g,y,-22000);assert(g->menu==1);
+            assert(SDL_DetachVirtualJoystick(first));frame(g,0,1);
+            assert(!pad&&!axes&&!stick&&g->mode==REST&&g->menu==1);
+            SDL_JoystickID next=SDL_AttachVirtualJoystick(&desc);
+            SDL_Joystick *replugged=SDL_OpenJoystick(next);
+            assert(replugged&&SDL_SetJoystickVirtualButton(replugged,SDL_GAMEPAD_BUTTON_EAST,true));
+            assert(SDL_SetJoystickVirtualAxis(replugged,x,-28000));
+            for(int i=0;i<5;i++)frame(g,0,1);
+            assert(next&&next!=first&&pad&&g->pad&&g->menu==1);
+            assert((buttons&A)&&axes==L&&g->mode==REST);
+            assert(SDL_SetJoystickVirtualButton(replugged,SDL_GAMEPAD_BUTTON_EAST,false));
+            frame(g,0,1);SDL_CloseJoystick(replugged);
+            press(g,A,1);assert(g->mode==REST&&g->menu==1);
+            axis(g,x,0);assert(g->ready);
+            axis(g,x,-22000);axis(g,x,-12000);press(g,A,1);
+            assert(g->mode==REST&&!g->menu);
+            axis(g,x,0);
+            Uint64 start=SDL_GetTicksNS();
+            for(int i=0;i<3600;i++)frame(g,0,1);
+            printf("Idle choice, 3600 frames including software present, %.3f ms mean\n",(SDL_GetTicksNS()-start)/1e6/3600);
+        }
+        frame(g,0,1);
+        int side=s%2;
+        press(g,side?R:L,1);assert(g->menu==side);
+        while(g->clock!=46)frame(g,0,1);
+        if(!s)snap("evidence/choice.png");
+        noText=1;
+        for(int i=0;i<31;i++)frame(g,0,1);
+        char path[80];snprintf(path,sizeof path,"evidence/quiet-%d.png",s+1);snap(path);
+        noText=0;
+        assert(g->mode==REST&&g->stage==s&&g->tick==tick&&serial==saved);
+        if(s==2){
+            Progress checkpoint=g->save;
+            discardReconnect(*g,&desc);
+            press(g,BACK,1);assert(g->quit);
+            loadGame(g);assert(g->mode==REST&&!memcmp(&g->save,&checkpoint,sizeof checkpoint));
+            press(g,A,1);assert(g->mode==REST); // Held on cold restore
+        }
+        unsigned kept=g->save.seed,pick=g->offers[side];
+        press(g,A,1);
+        assert(g->mode==PLAY&&!g->shots&&!g->held&&g->save.seed==pick&&g->save.old==kept);
+        if(!s){
+            snap("evidence/pickup.png");
+            for(int i=0;i<21;i++)frame(g,B,1);
+            frame(g,A|B,1);
+            for(int i=0;i<15;i++)frame(g,B,1);
+            int flying=0;
+            for(int i=0;i<24;i++)flying+=g->arrow[i].life>0;
+            assert(!g->pickup&&g->bloom[FORK].life&&flying==3);
+            snap("evidence/gameplay.png");
+            noText=1;frame(g,B,1);snap("evidence/gameplay-quiet.png");noText=0;
+        }
+    }
+    assert(!keyEvents&&g->muted&&hush==sounds&&!SDL_GetAudioStreamQueued(audio));
+    Progress checkpoint=g->save;
+    loadGame(g);assert(g->stage==8&&!memcmp(&g->save,&checkpoint,sizeof checkpoint));
+    puts("PASS controller-only first garden, held inputs, chords, both diagonals, re-center, reconnect, idle, mute and text-free captures");
+}
 static unsigned hist[10001];
 static double percentile(unsigned n,double q){
     unsigned seen=0;
@@ -301,6 +428,7 @@ static void drive(Game *g){
     const char *run=getenv("RUN");
     int real=run&&!strcmp(run,"real");
     if(run&&!strcmp(run,"stick")){stickTest(g);return;}
+    if(run&&!strcmp(run,"cards")){cardTest(g);return;}
     if(run&&!strcmp(run,"fixture")){saveFixture(g);return;}
     if(run&&!strcmp(run,"cold")){readFailures(g);return;}
     if(run&&!strcmp(run,"restored")){
@@ -315,6 +443,11 @@ static void drive(Game *g){
     if(!run||!strcmp(run,"check")){exercise(g);return;}
     int fast=!strcmp(run,"fast");
     assert((fast||real||!strcmp(run,"full"))&&!serial&&audio);
+    if(fast){
+        SDL_VirtualJoystickDesc desc=virtualPad();
+        assert(SDL_AttachVirtualJoystick(&desc));
+        events(g);assert(pad&&g->pad);
+    }
     Uint64 start=SDL_GetTicksNS(),deadline=start;
     int active=0,frames=0,pauses=0,clears=0,retries=0,shots=0,jumps=0,kills=0,hits=0,banks=0;
     int last=-1,visits[STAGES][6]={{0}},boss=0,seedMask=0,damage=0,seen[8]={0},late=0;
@@ -339,7 +472,7 @@ static void drive(Game *g){
         uint32_t saved=serial;
         int sh=g->shots,j=g->jumps,p=g->kills,b=g->banks,h=g->damage;
         Uint64 now=SDL_GetTicksNS();
-        frame(g,k,s%2);
+        frame(g,k,fast?2:s%2);
         Uint64 dt=SDL_GetTicksNS()-now;
         if(dt>max){
             max=dt;peakFrame=frames+1;peakStage=g->stage+1;peakWave=g->wave+1;peakTick=g->tick;peakSave=saved!=serial;
@@ -377,7 +510,8 @@ static void drive(Game *g){
                 loadGame(&again);
                 assert(again.mode==REST&&again.stage==2&&!memcmp(g->offers,again.offers,sizeof g->offers));
             }
-            if(g->mode==PLAY&&s%8==7&&w==waveCount(s)-1&&g->tick==95&&!seen[s/8]){
+            if(g->mode==PLAY&&s%8==7&&w==waveCount(s)-1&&g->tick==45&&!seen[s/8]){
+                assert(g->veg[0].hp&&g->veg[0].type>=GIANTVEG);
                 char file[80];snprintf(file,sizeof file,"evidence/boss%d.png",s/8+1);snap(file);seen[s/8]++;
             }
             if(s==8&&w==0&&g->tick==1)snap("evidence/shield.png");
@@ -408,6 +542,7 @@ static void drive(Game *g){
     printf("update + software present ms mean %.3f p50 %.2f p95 %.2f p99 %.2f max %.3f over 16.67ms %d\n",total/1e6/frames,percentile(frames,.5),percentile(frames,.95),percentile(frames,.99),max/1e6,late);
     assert(active+idle+repeatedInput+repeats+pauses==frames);
     assert(distinct==366&&clears==distinct&&seedMask==511&&boss>=8&&picked>=301);
+    if(fast)assert(padEvents&&!keyEvents);
     if(real)assert(active>=108000&&wall>=1800);
     if(!real&&!fast)snap("evidence/finish.png");
     loadGame(g);assert(g->mode==FINISH);

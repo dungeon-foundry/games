@@ -65,7 +65,7 @@ static int bankRoute(Game *g){
 }
 static int bot(Game *g,int retries,int strategy){
     if(g->prev&&g->mode!=PLAY)return 0;
-    if(g->mode==REST)return g->menu==g->stage%3?A:R;
+    if(g->mode==REST)return !g->ready?0:g->menu==g->stage%2?A:R;
     if(g->mode==DOWN)return A;
     if(g->mode!=PLAY||g->cleared)return 0;
     int k=strategy==STILL||strategy==STAND_BANK||strategy==RESCUE_ONLY?0:navigate(g,retries);

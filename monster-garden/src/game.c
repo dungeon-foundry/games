@@ -4,8 +4,6 @@ const char *zones[]={"SUNPATCH","DEWDROP","HONEY HILL","FIRELIGHT","MOON LAKE","
 const char *bosses[]={"KING ROOT","SNAP PEA","QUEEN COB","HOT PEPPER","LUNA BULB","ICE TURNIP","THORN BEET","SUN SQUASH"};
 const char *plots[]={"STEPS","BRIDGE","LOFT","SPIRAL","HOLLOW","TOWERS","FORK","CROWN"};
 const char *routes[]={"WEST","EAST","SKY","LOW","LINE"};
-const char *seeds[]={"PLAIN","FORK","SPRING","FROST","BLAST","SHELL","HONEY","GIANT","ECHO"};
-const char *effects[]={"","TWO EXTRA ARROWS","MORE BANKS + POWER","FREEZE ON A HIT","HITS BURST OUTWARD","BLOCK FIRST HURT","HEAL ON DOUBLE","WIDER SEED TRAIL","REPEAT YOUR SHOT"};
 const char *goals[]={"DOUBLE POP","AIR BANKS","BANK HITS","TRIPLE POP","GOLD BLOOMS","SKY BANKS","LONG BANKS","AIR HITS"};
 static const int needs[]={1,3,8,1,3,4,4,6};
 static unsigned dice(Game *g){return (g->rng=g->rng*1664525u+1013904223u)>>8;}
@@ -135,6 +133,22 @@ static void nextPlot(Game *g,int s){
     Progress p=g->save;p.stage=s;p.wave=p.goal=p.complete=0;
     resume(g,p);
 }
+static void offerSeeds(Game *g){
+    // Two plots per seed. Leave both equipped seeds out of the next pair.
+    // Ice starts with the first beets. Across two gardens all 28 duos are possible.
+    static const int pairs[][2]={
+        {FORK,SHELL},{GIANT,BLAST},{ECHO,FROST},{SHELL,FORK},
+        {SPRING,GIANT},{BLAST,FROST},{SHELL,ECHO},{GIANT,HONEY},
+        {FROST,FORK},{SPRING,BLAST},{HONEY,ECHO},{FROST,GIANT},
+        {FORK,SPRING},{BLAST,SHELL},{GIANT,HONEY},{ECHO,SPRING}
+    };
+    const int *pair=pairs[g->stage%(sizeof pairs/sizeof pairs[0])];
+    // Map jumps and older saves can bring either card back early.
+    if(power(g,pair[0])||power(g,pair[1])){
+        const int basic[]={FORK,SHELL,GIANT,BLAST};
+        for(int i=0,n=0;n<2;i++)if(!power(g,basic[i]))g->offers[n++]=basic[i];
+    }else memcpy(g->offers,pair,sizeof g->offers);
+}
 static void clearWave(Game *g){
     if(g->wave+1<waveCount(g->stage)){
         g->wave++;
@@ -146,11 +160,8 @@ static void clearWave(Game *g){
     if(g->stage==STAGES-1){g->save.goal=g->goal;g->mode=FINISH;g->save.complete=1;return;}
     if(g->save.unlocked<=(unsigned)g->stage)g->save.unlocked=g->stage+1;
     g->mode=REST;g->save.complete=2;g->save.goal=g->goal;
-    int j=0;
-    for(int i=0;j<3;i++){
-        int seed=1+(3*g->stage+5*i)%8;
-        if(seed!=(int)g->save.seed)g->offers[j++]=seed;
-    }
+    g->clock=g->ready=0;
+    offerSeeds(g);
 }
 static void walk(Veg *v){
     if(v->stun){v->stun--;return;}
@@ -398,17 +409,27 @@ void pauseGame(Game *g){
     g->mode=PAUSE;
     g->held=g->queued=g->echo=g->buffer=g->menu=0;
 }
+static void seedMenu(Game *g,int key,int previous){
+    g->clock=(g->clock+1)%120;
+    if(!key){g->ready=1;return;}
+    // Let the horizontal half of a diagonal arrive second. One move per tilt.
+    int direction=key&~(U|D);
+    if(!g->ready||!direction)return;
+    g->ready=0;
+    if(!previous&&key==A){
+        g->save.old=g->save.seed;g->save.seed=g->offers[g->menu];
+        nextPlot(g,g->stage+1);g->pickup=54;g->fx|=PICK;
+    }else if(!previous&&key==BACK)g->quit=1;
+    else if(direction==L||direction==R){
+        int side=direction==R;
+        if(g->menu!=side)g->fx|=PICK;
+        g->menu=side;
+    }
+}
 static void menu(Game *g,int edge){
     int choice=!!(edge&(R|D))-!!(edge&(L|U));
     if(choice)g->fx|=PICK;
-    if(g->mode==REST){
-        g->menu=(g->menu+choice+3)%3;
-        if(edge&(A|START)){
-            g->save.old=g->save.seed;g->save.seed=g->offers[g->menu];
-            nextPlot(g,g->stage+1);g->fx|=PICK;
-        }
-        if(edge&BACK)g->quit=1;
-    }else if(g->mode==PAUSE){
+    if(g->mode==PAUSE){
         g->menu=(g->menu+choice+6)%6;
         if(edge&(START|BACK|B))g->mode=PLAY;
         else if(edge&A)switch(g->menu){
@@ -433,7 +454,7 @@ static void menu(Game *g,int edge){
     }
 }
 void step(Game *g,int key){
-    int edge=key&~g->prev;g->prev=key;g->fx=0;
+    int previous=g->prev,edge=key&~previous;g->prev=key;g->fx=0;
     if(g->exitPrompt){
         if(edge&B)g->exitPrompt=EXIT_NONE;
         else if(edge&BACK)g->exitPrompt=g->exitPrompt==EXIT_FAILED?EXIT_CONFIRM:EXIT_NONE;
@@ -444,10 +465,12 @@ void step(Game *g,int key){
         return;
     }
     if(edge&MUTE){g->muted^=1;g->save.muted=g->muted;g->dirty=1;}
+    if(g->mode==REST){seedMenu(g,key,previous);return;}
     if((edge&RESET)&&(g->mode==PLAY||g->mode==DOWN||g->mode==PAUSE)){retry(g);return;}
     if(g->mode!=PLAY){menu(g,edge);return;}
     if(edge&(START|BACK)){pauseGame(g);return;}
     g->clock++;g->tick++;
+    if(g->pickup)g->pickup=(edge&(L|R|U|D|A|B))?0:g->pickup-1;
     for(int k=FORK;k<=ECHO;k++)if(g->bloom[k].life)g->bloom[k].life--;
     if(g->cd)g->cd--;
     if(g->comboTime)g->comboTime--;

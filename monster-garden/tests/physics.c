@@ -82,6 +82,56 @@ static void inputs(void){
     step(&g,RESET);assert(!g.bloom[FORK].life&&!g.bloom[ECHO].life);
     puts("PASS one queued release, no stale shot after pause, retry or wave, bank retained");
 }
+// A frozen plant has to survive the first hit. A shield forces bank damage.
+static int canFreeze(int stage,int kept){
+    Game g={0};
+    for(int w=0;w<waveCount(stage);w++){
+        resume(&g,(Progress){.stage=stage,.wave=w,.seed=FROST,.old=kept});
+        for(int i=0;i<g.n;i++){
+            Veg v=g.veg[i];
+            if(v.type<GIANTVEG&&v.hp>(v.guard?2+(kept==SPRING):1))return 1;
+        }
+    }
+    return 0;
+}
+static void seeds(void){
+    Game g={0};
+    int duos[ECHO+1][ECHO+1]={{0}},previous[2]={0};
+    for(int s=0;s<STAGES-1;s++){
+        Progress p={.stage=s,.wave=waveCount(s)-1,.unlocked=s+1,.complete=2};
+        resume(&g,p);
+        int left=g.offers[0],right=g.offers[1];
+        if(!s)assert(left==FORK&&right==SHELL);
+        if(s<2)assert(left!=FROST&&right!=FROST&&left!=HONEY&&right!=HONEY);
+        for(int a=0;a<=ECHO;a++)for(int b=0;b<=ECHO;b++){
+            p.seed=a;p.old=b;resume(&g,p);
+            assert(g.mode==REST&&g.offers[0]!=g.offers[1]);
+            for(int i=0;i<2;i++){
+                int k=g.offers[i];
+                assert(k>=FORK&&k<=ECHO&&!power(&g,k));
+                if(k==FROST)assert(canFreeze(s+1,a));
+            }
+        }
+        for(int i=0;i<2;i++)for(int j=0;j<2;j++){
+            p.seed=previous[i];p.old=0;resume(&g,p);
+            assert(g.offers[0]==left&&g.offers[1]==right);
+            step(&g,0);step(&g,j?R:L);step(&g,0);
+            int seed=g.offers[j];
+            step(&g,A);
+            assert(g.mode==PLAY&&g.stage==s+1&&g.save.seed==(unsigned)seed&&g.save.old==p.seed);
+            assert(g.pickup&&!g.shots&&g.ward==power(&g,SHELL));
+            step(&g,A);step(&g,0);
+            assert(!g.held&&!g.shots);
+            if(s+1<STAGES-1){
+                g.wave=waveCount(g.stage)-1;clearWave(&g);
+                for(int k=0;k<2;k++)duos[seed][g.offers[k]]=1;
+            }
+        }
+        previous[0]=left;previous[1]=right;
+    }
+    for(int i=FORK;i<=ECHO;i++)for(int j=i+1;j<=ECHO;j++)assert(duos[i][j]||duos[j][i]);
+    puts("PASS all 63 seed stops with every saved pair, both cards, carryover and all 28 duos");
+}
 static void guards(void){
     for(int power=0;power<=ECHO;power++){
         Game g={0};
@@ -103,7 +153,7 @@ static void guards(void){
     puts("PASS wrong bank and splash blocked, matching bank pierces, Relaxed bypass, all powers");
 }
 int main(void){
-    collisions();inputs();guards();
+    collisions();inputs();guards();seeds();
     int count=0,stages=0,waves=0,targets=0;
     for(int s=0;s<STAGES;s++){
         Game g={0};

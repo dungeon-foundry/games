@@ -38,6 +38,24 @@ static int buttoncode(int k){
     }
     return 0;
 }
+#if SDL_MAJOR_VERSION==2
+#define SDL_GetGamepadButton SDL_GameControllerGetButton
+#define SDL_GetGamepadAxis SDL_GameControllerGetAxis
+#define SDL_GAMEPAD_BUTTON_COUNT SDL_CONTROLLER_BUTTON_MAX
+#endif
+static void openPad(Game *g,SDL_JoystickID id){
+    pad=SDL_OpenGamepad(id);
+    if(!pad)return;
+    g->pad=1;g->ready=0;
+    if(g->mode!=REST)return;
+    // SDL can omit events for inputs already held when a controller opens.
+    for(int i=0;i<SDL_GAMEPAD_BUTTON_COUNT;i++)
+        if(SDL_GetGamepadButton(pad,i))buttons|=buttoncode(i);
+    tilt(g,SDL_GAMEPAD_AXIS_LEFTX,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTX));
+    tilt(g,SDL_GAMEPAD_AXIS_LEFTY,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTY));
+    // Held inputs must not count as presses on a save or discard prompt.
+    g->prev|=buttons|axes;
+}
 static void events(Game *g){
     SDL_Event e;
     while(SDL_PollEvent(&e)){
@@ -45,31 +63,30 @@ static void events(Game *g){
         switch(e.type){
             case SDL_EVENT_WINDOW_FOCUS_LOST:
                 keys=buttons=tapped=stick=0;
+                g->ready=0;
                 if(g->mode==PLAY)pauseGame(g);
                 break;
             case SDL_EVENT_WINDOW_CLOSE_REQUESTED:case SDL_EVENT_QUIT:
                 if(!g->exitPrompt)g->quit=1;
                 break;
             case SDL_EVENT_KEY_DOWN:case SDL_EVENT_KEY_UP:
+                // A repeat after focus loss isn't a new press.
+                if(e.key.repeat)break;
                 k=keycode(e.key.key);
-                if(e.key.down&&!e.key.repeat){
+                if(e.key.down){
                     if(e.key.key==SDLK_Q&&(e.key.mod&SDL_KMOD_GUI)&&!g->exitPrompt)g->quit=1;
-                    g->pad=0;tapped|=k;
-                }
-                if(e.key.down)keys|=k;else keys&=~k;
+                    g->pad=0;tapped|=k;keys|=k;
+                }else keys&=~k;
                 break;
             case SDL_EVENT_GAMEPAD_ADDED:
-                if(!pad){
-                    pad=SDL_OpenGamepad(e.gdevice.which);
-                    if(pad)g->pad=1;
-                }
+                if(!pad)openPad(g,e.gdevice.which);
                 break;
             case SDL_EVENT_GAMEPAD_REMOVED:
                 if(pad?e.gdevice.which==SDL_GetGamepadID(pad):g->pad){
                     if(pad)SDL_CloseGamepad(pad);
                     pad=NULL;buttons=tapped=stick=axes=0;
                     if(g->mode==PLAY)pauseGame(g);
-                    g->pad=0;
+                    g->pad=g->ready=0;
                 }break;
             case SDL_EVENT_GAMEPAD_AXIS_MOTION:
                 if(!pad||SDL_GetGamepadID(pad)==e.gaxis.which)tilt(g,e.gaxis.axis,e.gaxis.value);
@@ -87,7 +104,8 @@ static Uint64 saveNS;
 static void display(Game *g){
     events(g);
     int mode=g->mode;
-    if(!g->quit)step(g,keys|buttons|stick|tapped);
+    // The cards need to see both axes until the stick is physically centered.
+    if(!g->quit)step(g,keys|buttons|tapped|(g->mode==REST?axes:stick));
     if(mode!=g->mode)stick=0;
     tapped=0;
 #ifdef TEST

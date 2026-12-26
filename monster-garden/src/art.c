@@ -49,7 +49,13 @@ static const unsigned char glyph[][7]={
 {0,0,0,0,0,6,6},{0,6,6,0,6,6,0},{1,1,2,4,8,16,16},
 {0,0,0,31,0,0,0},{0,4,4,31,4,4,0},{1,2,4,8,4,2,1},{16,8,4,2,4,8,16},
 {4,21,14,31,14,21,4},{4,4,8,0,0,0,0},{0,0,31,0,31,0,0}};
+#ifdef TEST
+int noText;
+#endif
 void label(int x,int y,const char *s,int scale,uint32_t c){
+#ifdef TEST
+    if(noText)return;
+#endif
     for(;*s;s++,x+=scale*6){
         const char *p=strchr(letters,*s);if(!p)continue;
         for(int j=0;j<7;j++)for(int i=0;i<5;i++)
@@ -93,15 +99,13 @@ static void bed(Bed b){
     rect(x+1,y,w-2,1,0xe5ff86);
     if(w>41){flower(x+7,y-3,2,CREAM);leaf(x+w-8,y-1,1,5,0x37804b,0x81d450);}
 }
-static void hero(Game *g,Shot a){
-    int x=g->x,y=g->y,d=a.vx>0?1:-1;
-    int stride=g->ground?(fabsf(g->vx)>.6?((g->clock/5)%2)*3:0):3;
+static void hero(int x,int y,int d,int stride,int clock,int held){
     oval(x,y-1,8,1,INK);
     for(int k=-1;k<=1;k+=2)rect(x+k*(3+stride)-2,y-5,5,5,INK);
     y-=(stride==3);
     oval(x,y-7,7,6,INK);oval(x,y-7,5,4,0x209c99);
     rect(x-3,y-9,6,3,0x58dfc5);
-    for(int i=0;i<14;i++)rect(x-i*d,y-11+roundf(1.7*sinf(i*.4+g->clock*.2)),2,3,0xf4513e);
+    for(int i=0;i<14;i++)rect(x-i*d,y-11+roundf(1.7*sinf(i*.4+clock*.2)),2,3,0xf4513e);
     oval(x,y-15,9,7,INK);
     for(int i=-1;i<=1;i+=2)rect(x+2*d+i*3-1,y-16,2,4,CREAM);
     oval(x,y-21,12,3,INK);oval(x,y-23,7,5,INK);
@@ -112,7 +116,7 @@ static void hero(Game *g,Shot a){
     for(int i=-1;i<=1;i+=2){
         line(ox-d*2,y-12+i*8,ox+d*4,y-12,INK);
         line(ox-d*2,y-12+i*7,ox+d*3,y-12,GOLD);
-        line(ox-d*2,y-12+i*8,ox-d*(g->held?6:2),y-12,CREAM);
+        line(ox-d*2,y-12+i*8,ox-d*(held?6:2),y-12,CREAM);
     }
     rect(ox-2,y-13,4,4,INK);rect(ox-1,y-12,2,2,CREAM);
 }
@@ -122,13 +126,14 @@ static int blend(int a,int b,int t){
     return c;
 }
 static void scene(Game *g){
-    int z=g->stage/8,t=g->clock;
+    int z=g->stage/8,t=g->mode==REST?0:g->clock;
     const int sky1[]={0x6ac9e0,0x378fb7,0xf28964,0x97497a,0x22245e,0x6096d2,0xdf6999,0x342077};
     const int sky2[]={0xffebad,0xbbf6d5,0xffed96,0xffad59,0x6094c6,0xe3f6eb,0xffdba8,0xefa8d6};
     const int hill[]={0x459889,0x1e7887,0xb4694c,0x96436b,0x245683,0x5292b8,0xa03568,0x4c408c};
     const int blooms[]={0xff9461,0x7affdc,0xffd632,0xfc6f43,0xe3d3ff,0xffffff,0xff5979,0xf78aff};
     int night=z==4||z==7;
     // Layered horizon in a small set of indexed colours.
+    if(g->mode==REST)rect(0,0,W,20,sky1[z]);
     for(int i=0;i<16;i++)rect(0,20+i*10,320,11,blend(sky1[z],sky2[z],i));
     int sx=61+(g->stage%8)*23;
     oval(sx,59,25,25,blend(sky1[z],sky2[z],10));
@@ -192,7 +197,7 @@ static void veggie(Veg v,int clock){
     int c=v.flash?CREAM:v.stun?0x78edff:colors[k];
     int h=r+(k==CARROT||k==CHILI?2:0)-(warn?2:0);
     int w=r+(warn?1:0)-(k==CARROT||k==CHILI?2:0);
-    int bob=roundf(sinf(clock*.13f+v.age*.015f));
+    int bob=v.stun?0:roundf(sinf(clock*.13f+v.age*.015f));
     if(!big&&r>8)oval(x,v.base+9,8,1,0x384044);
     y+=bob+(warn?2:0);
     if(big){
@@ -257,6 +262,11 @@ static void veggie(Veg v,int clock){
         rect(x-1,a-4,3,3,PINK);
     }else if(v.hp>1){rect(x-5,y+7,11,3,INK);rect(x-4,y+8,9,1,GOLD);}
     if(v.stun){
+        for(int i=-1;i<=1;i+=2){
+            rect(x+i*(w+1)-1,y-h+2,2,h*2-3,0x67ddff);
+            rect(x-w+2,y+i*h,2*w-3,2,0xecffff);
+            star(x+i*w,y+i*h,2,CREAM);
+        }
         oval(x+w,y-h+2,8,8,INK);seedIcon(x+w,y-h+2,FROST,1);
     }else if(warn){
         int px=x+w+2,py=y-h;
@@ -327,19 +337,35 @@ static void path(Game *g,Shot a){
     }
 }
 static const char lockedHelp[]="SAVING OFF   RESTORE FILE ACCESS AND REOPEN";
+static void burst(int x,int y,int r){
+    for(int i=0;i<16;i++)star(x+r*cosf(i*.393f),y+r*sinf(i*.393f),1+(i%2),i%2?GOLD:CREAM);
+}
+static void projectile(Shot s,int giant){
+    int vertical=fabsf(s.vy)>fabsf(s.vx);
+    for(int i=-1;i<=1;i++){
+        int x=s.x+i*vertical,y=s.y+i*!vertical;
+        line(x,y,x-3*s.vx,y-3*s.vy,i?INK:GOLD);
+    }
+    if(giant){oval(s.x,s.y,8,8,INK);seedIcon(s.x,s.y,GIANT,1);return;}
+    // Turn the outlined arrowhead with the shot, including after a bounce.
+    for(int y=-6;y<=6;y++)for(int x=-6;x<=6;x++){
+        float along=(x*s.vx+y*s.vy)/5;
+        float edge=along+1.5f*fabsf(y*s.vx-x*s.vy)/5;
+        if(along>=-3&&edge<=5)dot(s.x+x,s.y+y,along>=-2&&edge<=3?CREAM:INK);
+    }
+}
 static void seedEffects(Game *g){
     for(int k=FORK;k<=ECHO;k++){
         int t=g->bloom[k].life;
         if(!t)continue;
         int x=g->bloom[k].x,y=g->bloom[k].y;
-        if(k==BLAST){
-            int r=(24-t)*42/24;
-            for(int i=0;i<16;i++)star(x+r*cosf(i*.393f),y+r*sinf(i*.393f),1+(i%2),i%2?GOLD:CREAM);
-        }
+        if(k==BLAST)burst(x,y,(24-t)*42/24);
         if(k==GIANT)continue; // The giant seed is the projectile.
         if(k==FROST)x+=x>285?-14:14;
         if(k==HONEY||k==SHELL||k==ECHO||k==FORK){
-            y-=18;
+            // Follow a jumping player instead of leaving a badge in their path.
+            x=g->x;y=g->y-23;
+            if(g->y<70)x+=g->x<W/2?31:-31;
             if(g->save.old)x+=g->save.seed==(unsigned)k?-10:10;
         }
         if(k==SPRING)x+=x<160?8:-8;
@@ -451,7 +477,7 @@ static void hud(Game *g){
         int k=i?g->save.old:g->save.seed,x=185+i*23;
         if(!k)continue;
         int t=g->bloom[k].life;
-        oval(x,11,10,10,t?GOLD:0x485c81);oval(x,11,9,9,INK);
+        oval(x,11,10,10,t||(!i&&g->pickup)?GOLD:0x485c81);oval(x,11,9,9,INK);
         seedIcon(x,11,k,1);
         if(t)star(x+7,5,t/8+1,CREAM);
     }
@@ -472,44 +498,136 @@ static void hud(Game *g){
     if(g->cd)rect(0,219,W*g->cd/26,2,g->queued?AQUA:GOLD);
     if(g->mode==PLAY)controls(g);
 }
-static void seedPreview(int k){
-    int y=150;
-    panel(43,130,234,41,INK);
-    seedIcon(61,y,k,1);arrow(85,y,1,0,AQUA);
+// A two-second loop on each card. Only the pictures move while choosing.
+static void seedPreview(int x,int y,int k,int t){
+    panel(x-60,y-26,121,53,INK);
+    int p=t*72/120;
+    Veg v={.x=x+26,.y=y+4,.base=y+4,.r=10,.period=300,.hp=1};
+    if(k!=SPRING&&k!=SHELL)bow(x-47,y);
     if(k==FORK){
-        bow(121,y);
         for(int i=-1;i<=1;i++){
-            line(136,y,202,y+i*13,CREAM);star(183,y+i*9,3,GOLD);target(214+abs(i)*12,y+i*12);
+            line(x-35,y,x-21,y+10*i,0x546381);
+            line(x-21,y+10*i,x+44,y+16*i,0x546381);
+            target(x+44,y+16*i);
+            if(p<65)arrow(x-21+p,y+(10+p/10)*i,1,0,CREAM);
+            else star(x+44,y+16*i,6,GOLD);
         }
     }else if(k==SPRING){
+        rect(x-52,y-20,105,3,AQUA);rect(x-52,y+18,105,3,AQUA);
         for(int i=0;i<4;i++){
-            int x=113+i*31;
-            line(x,y+(i%2?12:-12),x+31,y+(i%2?-12:12),CREAM);
-            star(x+31,y+(i%2?-12:12),3,GOLD);
+            int a=x-48+i*24,h=i%2?16:-16;
+            line(a,y+h,a+24,y-h,CREAM);
+            star(a,y+h,3,GOLD);
         }
-        rect(108,y-15,138,2,AQUA);rect(108,y+14,138,2,AQUA);
-    }else if(k==FROST||k==BLAST){
-        bow(112,y);star(133,y,3,GOLD);
-        veggie((Veg){.x=157,.y=y+2,.base=y+2,.r=9,.period=300,.hp=1},0);
-        arrow(181,y,1,0,AQUA);
-        if(k==FROST)veggie((Veg){.x=220,.y=y+2,.base=y+2,.r=9,.period=300,.hp=1,.stun=1},0);
+        target(x+48,y-15);
+        if(t<96)star(x-48+t,y+16-abs(t%48-24)*32/24,5,GOLD);
+        else star(x+48,y-15,7,GOLD);
+    }else if(k==FROST){
+        v.type=BEET;v.hp=2;
+        if(t<50){v.x+=10-t/5;arrow(x-30+t,y,1,0,CREAM);}
+        else{v.stun=1;v.hp=1;}
+        veggie(v,t);
+        if(v.stun)seedIcon(x-9,y-1,FROST,2);
+    }else if(k==BLAST){
+        for(int i=-1;i<=1;i++){
+            v.x=x+12+24*i;
+            v.y=v.base=y+(i?9:-6);
+            v.r=8;v.flash=t>72;
+            if(t<50||(i&&t<84))veggie(v,t);
+            else if(i)star(v.x,v.y,5,GOLD);
+        }
+        if(t<50)arrow(x-31+t*4/5,y-t/8,1,0,CREAM);
         else{
-            seedIcon(223,y,k,2);
-            for(int i=-1;i<=1;i+=2){target(223+i*23,y);star(223+i*19,y-9,3,GOLD);}
+            if(t<88)burst(x+12,y,(t-50)*23/38);
+            seedIcon(x+11,y-3,BLAST,2);
         }
     }else if(k==SHELL){
-        thorn(125,y,8);arrow(147,y,1,0,PINK);
-        seedIcon(172,y,SHELL,2);heart(206,y,PINK);checkMark(229,y,AQUA);
+        hero(x-29,y+14,1,0,t,0);
+        seedIcon(x-3,y-1,SHELL,2);
+        heart(x-47,y-10,PINK);
+        if(t<56)thorn(x+48-t*4/7,y,7);
+        else{
+            if(t<82)burst(x+16,y,(t-56)*15/26);
+            checkMark(x+39,y,AQUA);
+        }
     }else if(k==HONEY){
-        line(111,y,180,y,CREAM);target(133,y);target(162,y);
-        arrow(190,y,1,0,AQUA);heart(219,y,PINK);checkMark(237,y,AQUA);
+        for(int i=0;i<2;i++){
+            v.x=x-16+i*25;v.r=8;
+            veggie(v,t);
+            if(p>=16+25*i)checkMark(v.x,y+16,AQUA);
+        }
+        if(p<50)arrow(x-32+p,y,1,0,CREAM);
+        heart(x+42,y,p>=41?PINK:0x536583);
+        if(p>=41){star(x+36,y-10,3,GOLD);star(x+48,y+8,2,GOLD);}
     }else if(k==GIANT){
-        star(125,y,4,CREAM);arrow(156,y,1,0,AQUA);
-        seedIcon(197,y,k,2);target(229,y-8);target(229,y+8);
+        for(int i=-1;i<=1;i+=2)target(x+41,y+i*11);
+        line(x-32,y,x+41,y,0x546381);
+        if(t<96)seedIcon(x-30+t*7/10,y-1,GIANT,2);
+        else for(int i=-1;i<=1;i+=2)star(x+41,y+i*11,6,GOLD);
     }else{
-        bow(114,y);
-        for(int i=0;i<2;i++){int x=160+53*i;line(x-16,y,x,y,CREAM);star(x,y,5,GOLD);}
-        target(243,y);
+        target(x+46,y);
+        line(x-34,y,x+39,y,0x546381);
+        for(int i=0;i<2;i++){
+            int u=t-i*30;
+            if(u>=0&&u<80)arrow(x-34+u,y,1,0,i?seedColor[ECHO]:CREAM);
+            if(u>=80&&u<94)star(x+46,y,6,GOLD);
+        }
+    }
+}
+static void seedCards(Game *g){
+    static const char *names[]={"","THREE","BOUNCE","ICE","BOOM","BLOCK","HEAL","BIG","ECHO"};
+    int t=g->clock;
+    for(int i=0;i<2;i++){
+        int x=83+154*i,k=g->offers[i],sel=g->menu==i;
+        int y=sel?26:31,c=seedColor[k];
+        panel(x-73,y+3,147,153,INK);
+        panel(x-73,y,147,153,sel?GOLD:0x8799b9);
+        if(sel){
+            rect(x-67,y+1,135,2,CREAM);
+            int top=y-24+abs(t%40-20)/6;
+            rect(x-7,top,15,12,INK);
+            for(int j=0;j<14;j++)rect(x-14+j,top+8+j,29-2*j,2,INK);
+            rect(x-5,top+2,11,9,GOLD);rect(x-5,top+2,11,2,CREAM);
+            for(int j=0;j<10;j++)rect(x-10+j,top+10+j,21-2*j,1,GOLD);
+        }
+        int inset=sel?6:3;
+        panel(x-73+inset,y+inset,147-inset*2,153-inset*2,blend(0x202c58,c,sel?4:2));
+        oval(x,y+38,28,28,blend(INK,c,7));oval(x,y+38,26,26,INK);
+        seedIcon(x-1,y+37,k,3);
+        for(int d=-1;d<=1;d+=2){
+            star(x+d*43,y+38+d*7,4,c);star(x+d*52,y+38-d*4,2,CREAM);
+        }
+        center(x,y+70,names[k],2,CREAM);
+        seedPreview(x,y+116,k,t);
+    }
+    if(g->goal>=goalNeed(g))flower(160,13,6,GOLD);
+    int pad=padHints(g);
+    if(g->muted)action(14,12,SOUND,0);
+    panel(254,1,64,22,INK);
+    control(266,12,pad,BACK);action(286,12,SAVE,0);doorway(306,12);
+    rect(0,191,W,49,INK);rect(0,191,W,2,0x596f91);
+    int y=216;
+    arrow(pad?23:49,y,-1,0,GOLD);arrow(pad?110:84,y,1,0,GOLD);
+    rect(132,y-14,1,29,0x526989);
+    if(pad){
+        rect(44,y-12,9,25,CREAM);rect(36,y-4,25,9,CREAM);
+        for(int i=-1;i<=1;i+=2)for(int j=0;j<3;j++)rect(48+i*(9-j),y-j,1,2*j+1,INK);
+        oval(84,y,13,13,0x526989);oval(84,y,11,11,INK);oval(84,y-2,8,8,CREAM);
+        oval(84,y-2,6,6,0x809bbc);
+        for(int i=0;i<3;i++){
+            int u=i==1?154:167,v=y+(i-1)*13;
+            oval(u,v,6,6,0x4d6081);center(u,v-3,i==0?"X":i==1?"Y":"B",1,CREAM);
+        }
+    }
+    oval(185,y,13,13,GOLD);center(185,y-7,pad?"A":"Z",2,INK);
+    checkMark(211,y,AQUA);
+    seedIcon(239,y-1,g->offers[g->menu],2);
+    if(g->save.seed){
+        rect(260,y-1,11,3,CREAM);rect(264,y-5,3,11,CREAM);
+        seedIcon(290,y-1,g->save.seed,2);
+    }
+    if(g->error){
+        rect(0,185,W,12,INK);center(160,187,g->error==SAVE_LOCKED?lockedHelp:"SAVE FAILED",1,PINK);
     }
 }
 static void choice(int x,int y,int pad,int key,int icon,const char *s,int c){
@@ -546,23 +664,6 @@ static void menu(Game *g){
         if(!discard)choice(53,125,pad,A,SAVE,"RETRY SAVE + QUIT",GOLD);
         choice(53,151,pad,B,RETURN,"CANCEL",CREAM);
         choice(53,181,pad,discard?A:BACK,DISCARD,discard?"QUIT WITHOUT SAVE":pad?"SELECT   EXIT OPTIONS":"EXIT OPTIONS",PINK);
-    }else if(g->mode==REST){
-        center(160,36,"PICK A SEED",2,GOLD);
-        if(g->goal>=goalNeed(g))flower(49,43,6,PINK);
-        for(int i=0;i<3;i++){
-            int k=g->offers[i],x=73+i*87,sel=g->menu==i;
-            panel(x-40,63,80,61,sel?GOLD:0x415575);
-            if(sel)arrow(x,58,0,1,GOLD);
-            oval(x,87,20,20,INK);seedIcon(x,87,k,2);
-            center(x,111,seeds[k],1,sel?INK:CREAM);
-        }
-        seedPreview(g->offers[g->menu]);
-        center(160,175,effects[g->offers[g->menu]],1,AQUA);
-        arrow(56,198,-1,0,GOLD);arrow(71,198,1,0,GOLD);
-        label(84,195,"CHOOSE",1,CREAM);
-        control(157,198,pad,A);seedIcon(180,198,g->offers[g->menu],1);
-        if(g->save.seed){rect(192,198,7,1,AQUA);rect(195,195,1,7,AQUA);seedIcon(212,198,g->save.seed,1);}
-        label(230,195,"PLANT",1,CREAM);
     }else if(g->mode==PAUSE){
         center(160,35,"PAUSED",2,GOLD);
         const char *opts[]={"RESUME",g->relax?"RELAXED ON":"RELAXED OFF",g->muted?"SOUND OFF":"SOUND ON","RETRY WAVE","GARDEN MAP","SAVE QUIT"};
@@ -602,12 +703,12 @@ static void menu(Game *g){
     }
     rect(0,220,320,20,INK);
     if(g->error){warning(19,230);center(169,227,g->error==SAVE_LOCKED?lockedHelp:"SAVE FAILED",1,PINK);}
-    else if(g->mode==REST)choice(65,230,pad,BACK,SAVE,pad?"SELECT   SAVE + QUIT":"SAVE + QUIT",AQUA);
     else if(g->mode==PAUSE)center(160,227,g->menu==1?"RELAXED   SAFE HEART   SKIP SHIELDS + BUGS":"MATCH THE SHIELD ARROW TO THE FIRST BOUNCE",1,AQUA);
     else center(160,227,"M O N S T E R   G A R D E N",1,AQUA);
 }
 void draw(Game *g){
     scene(g);
+    if(g->mode==REST&&!g->exitPrompt){seedCards(g);return;}
     for(int i=0;i<g->nbed;i++)bed(g->bed[i]);
     bed((Bed){-2,FLOOR,324});
     if(goalType(g)==4&&g->orb>=0){
@@ -631,20 +732,25 @@ void draw(Game *g){
     if(g->ward){
         oval(g->x,g->y-14,14,16,0x84e7ee);oval(g->x,g->y-14,12,14,0x488dc3);
     }
-    hero(g,a);
-    if(g->inv&&g->inv<100&&g->clock%10<6&&g->damage)star(g->x+9,g->y-20,4,CREAM);
-    for(int i=0;i<24;i++)if(g->arrow[i].life){
-        Shot s=g->arrow[i];
-        line(s.x,s.y,s.x-3*s.vx,s.y-3*s.vy,INK);
-        line(s.x,s.y-1,s.x-3*s.vx,s.y-1-3*s.vy,GOLD);
-        if(power(g,GIANT)){oval(s.x,s.y,8,8,INK);seedIcon(s.x,s.y,GIANT,1);}
-        else{star(s.x,s.y,5,INK);star(s.x,s.y,4,CREAM);}
+    int stride=g->ground?(fabsf(g->vx)>.6?((g->clock/5)%2)*3:0):3;
+    hero(g->x,g->y,a.vx>0?1:-1,stride,g->clock,g->held);
+    if(g->ward){
+        int x=g->x+(g->x>285?-12:12),y=g->y-5;
+        oval(x,y,8,8,INK);seedIcon(x,y,SHELL,1);
     }
+    if(g->inv&&g->inv<100&&g->clock%10<6&&g->damage)star(g->x+9,g->y-20,4,CREAM);
+    for(int i=0;i<24;i++)if(g->arrow[i].life)projectile(g->arrow[i],power(g,GIANT));
     for(int i=0;i<164;i++)if(g->dust[i].life){
         Speck p=g->dust[i];
         oval(p.x,p.y,p.life>9?2:1,1,p.kind==2?GOLD:i%3?(i%2?PINK:0xffa7a5):CREAM);
     }
     seedEffects(g);
+    if(g->pickup){
+        int x=g->x,y=g->y-67+g->pickup/3;
+        oval(x,y,17,17,GOLD);oval(x,y,15,15,INK);
+        seedIcon(x-1,y-1,g->save.seed,2);
+        star(x-21,y+6,3,CREAM);star(x+21,y-6,3,CREAM);
+    }
     if(living(g))hazards(g);
     hud(g);
     if(g->mode!=PLAY)menu(g);

@@ -1,4 +1,5 @@
-// Thirteen-pixel seed emblems. Use the same pixels at double size on the cards.
+// The same thirteen-pixel emblems on the cards, in the HUD and on the field.
+static const int seedColor[]={GOLD,0x9cff73,0xff9f72,0x75eaff,GOLD,0x6decff,PINK,0x9ddc42,0xe793ff};
 static void seedIcon(int x,int y,int k,int size){
     static const char art[ECHO+1][13][14]={
         [FORK]={
@@ -22,23 +23,22 @@ static void seedIcon(int x,int y,int k,int size){
             ".*+oooooo*+*.",".*+ooo**oo+*.",".*+*o**ooo+*.",".*+***oooo+*.",
             "..*+*oooo+*..","..*++ooo++*..","...*+++++*...","....**+**....","......*......"},
         [HONEY]={
-            "..*********..","..+++++++++..","...ooooooo...","..*+++++++o..",
-            ".*+++++++++o.",".*+**+++**+o.",".*+*******+o.",".*+*******+o.",
-            ".+++*****++o.",".++++***+++o.",".o++++*++++o.","..o+++++++o..","...ooooooo..."},
+            "..+++...+++..",".+++++.+++++.","++**+++++++++","+++++***+++++",
+            "+++++***++++o","+++*******++o","+++*******+oo",".++++***++oo.",
+            "..+++***+oo..","...+++++oo...","....+++oo....",".....+oo.....","......o......"},
         [GIANT]={
             "..........+++",".+....++..+o.",".+.+++.+.oo..","....++++++...",
             "...++***+++..","..++**+++++o.","..+**++++++o.","..+*+++++++o.",
             "..++++++++oo.","..o++++++ooo.","...oo++oooo..","....oooooo...","............."},
         [ECHO]={
-            "........+....","....+....+...",".+...+....+..","..+...+....*.",
-            "...*...*...*.","...*...*....*","...*...*....*","...*...*....*",
-            "...*...*...*.","..+...+....*.",".+...+....+..","....+....+...","........+...."}
+            ".............",".............",".++.....**...","..++.....**..",
+            "...++.....**.","....++.....**","++++++o******","....++.....**",
+            "...++.....**.","..++.....**..",".++.....**...",".............","............."}
     };
-    static const int color[]={GOLD,0x9cff73,0xff9f72,0x75eaff,GOLD,0x6decff,0xffbc2c,0x9ddc42,0xe793ff};
-    static const int shade[]={0,0x36bc98,0xe85157,0x288bc1,0xff5448,0x3964b1,0xbc571f,0x48ae65,0x904ecc};
+    static const int shade[]={0,0x36bc98,0xe85157,0x288bc1,0xff5448,0x3964b1,0xb63363,0x48ae65,0x904ecc};
     for(int j=0;j<13;j++)for(int i=0;i<13;i++){
         char c=art[k][j][i];
-        if(c!='.')rect(x+(i-6)*size,y+(j-6)*size,size,size,c=='*'?0xffffff:c=='+'?color[k]:shade[k]);
+        if(c!='.')rect(x+(i-6)*size,y+(j-6)*size,size,size,c=='*'?0xffffff:c=='+'?seedColor[k]:shade[k]);
     }
 }
 static void arrow(int x,int y,int dx,int dy,int c){

@@ -12,6 +12,7 @@
 | Cycle West, East, Sky, Low, Line | Tap left or right while focused | Tap D-pad or tilt left stick |
 | Guide, pause or resume | Return or P | Start |
 | Select / back | Z / X | A / B |
+| Pick a seed | Left or right, release, then Z | D-pad or left stick, center, then A |
 | Retry wave / sound | R / M | Pause menu |
 | Exit from seed choice | Escape | Select |
 
@@ -21,7 +22,9 @@ Use either control for menus, the map and seed choices. Center the stick between
 
 **When you see winged bugs** — Jump to the winged bugs above the beds. Each clears flying projectiles. Clear the monsters and collect every bug, in either order. The moving red thorns still hurt during combat. Watch for dotted lanes. After the last monster you can finish jumping safely.
 
-**Take it easy** — Pause and choose Relaxed to slow hazards, protect the last heart, ignore shields and make bugs optional. Retry restores five hearts at the current wave. Choose a seed between plots. Your previous pick stays for one more plot.
+**Pick a seed** — After a plot, two cards show their powers in a loop. The first pair gives you three arrows or a shield. Take your time. Point left or right, let go, then press A (Mac Z) on the raised card with the big arrow. Held buttons and Start won't plant a seed. Watch for its picture above your hat and beside your hearts. Your previous pick stays for one more plot.
+
+**Take it easy** — Pause and choose Relaxed to slow hazards, protect the last heart, ignore shields and make bugs optional. Retry restores five hearts at the current wave.
 
 **Save and quit** — Pause, go up once, then select Save + Quit. Your wave, seeds, settings, map and earned flowers save automatically. Relaunch restarts the wave with full hearts or restores your seed choice. The map restarts an unlocked plot and replaces the current checkpoint.
 
@@ -39,10 +42,11 @@ Copy `src/`, `tools/`, `tests/`, the three root shell scripts, `README.md`, `PLA
 
 ```sh
 sh build.sh                 # development binary in build/
-sh test.sh                  # controls, pause, mute, denied access, exit and cold restore
-sh tests/physics.sh         # UBSan geometry, boss/power matrix and stationary vs moving play
+sh test.sh                  # controls, seed cards, pause, mute, denied access, exit and cold restore
+sh test.sh cards            # muted controller run with 640×480 captures, including text-free frames
+sh tests/physics.sh         # geometry, seed offers, boss/power matrix and movement routes
 sh test.sh full             # complete accelerated campaign with screenshots
-sh test.sh fast             # faster bank route through the same campaign
+sh test.sh fast             # complete faster route using a virtual left stick and pad buttons
 sh package.sh               # app and versioned ZIP in dist/
 sh tests/unpack.sh          # offline relocated launch and resume
 sh tests/source-copy.sh     # repeat from a clean source copy
@@ -52,5 +56,7 @@ sh test.sh real             # full 60 Hz run, about 38 minutes wall
 Tested with Apple clang 21, the macOS SDK and SDL3 3.4.22 for arm64. Building requires SDL3 headers and `libSDL3.0.dylib`. Scripts use `pkg-config` or an exported `SDL_PREFIX` containing `include/SDL3/` and `lib/`. Packaging uses macOS command-line tools, codesign, zip and unzip. For a different SDL version supply its license via `SDL_LICENSE` and check the deployment target. Scripts fetch nothing. They rebuild the icon from game art, copy the installed library, adjust load paths and sign locally. Tests use disposable home folders under build and SDL dummy audio/video. The unpack test denies network access to the child process and checks both Mach-O minimum versions against the bundle.
 
 The automated campaign uses SDL keyboard and gamepad events at 640×480. Its active total counts input frames on first-attempt clears only. It excludes menus, transitions, no-input frames, failed attempts and replays. The faster route changes aim at reload speed. Tests report the slowest frame, save and wave with locations. These are offscreen simulations. Human playing time, physical controls, display latency, speaker output and downloaded-app Gatekeeper behavior remain untested.
+
+The cards test plays Sunpatch with a virtual controller and mutes sound from the pause menu. It reproduces both images in `screenshots/` under `evidence/1.1.1/`. It also hides all lettering for `quiet-1.png` through `quiet-8.png` and `gameplay-quiet.png`.
 
 Game code, pixel art, lettering, icon and synthesized effects are original to this project. No music or external art. No separate redistribution license is granted for the game. SDL3 is from [Simple DirectMedia Layer](https://www.libsdl.org/) under the zlib license. The complete upstream notice is in `Monster Garden.app/Contents/Resources/SDL3-LICENSE.txt`.

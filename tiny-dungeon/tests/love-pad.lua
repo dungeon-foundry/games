@@ -1,16 +1,12 @@
 -- Run inside the extracted LÖVE archive. Only the host services are stubbed.
 package.path='./?.lua'
-local ffi=require'ffi'
 local game=require'game'
 local root=assert(arg[1])
 local g,quit
 local new=game.new
 function game.new(sound) g=new(sound) return g end
-local image=ffi.new('uint8_t[?]',320*240*4)
 love={
  filesystem={createDirectory=function() end,getSaveDirectory=function() return root end},
- image={newImageData=function() return {getFFIPointer=function() return image end} end},
- graphics={newImage=function() return {setFilter=function() end} end},
  event={quit=function() quit=true end}
 }
 dofile('main.lua')
@@ -22,6 +18,11 @@ local function up(k) love.gamepadreleased(1,k) end
 local function tap(k) down(k) up(k) frame() end
 local function tilt(axis,value) love.gamepadaxis(1,axis,value) frame() end
 local x,y=g.p.x,g.p.y
+love.update(1/120)
+love.update(.2)
+love.update(1/120)
+assert(g.time==13,'a slow frame lost simulation ticks')
+assert(not g.key and not g.heldKey and not g.open,'the vines are not a pickup')
 tilt('rightx',1) tilt('lefty',-.39) tilt('leftx',.18)
 assert(g.p.x==x and g.p.y==y,'drift or right stick moved the hero')
 tilt('leftx',.8) tilt('lefty',-.7)
@@ -76,6 +77,59 @@ tap('b')
 assert(g.swap==0)
 tap('start') tap('back')
 assert(g.mute)
+
+-- Follow the normal drop path with both movement sources. Do not edit the
+-- player, foes, objectives or checkpoint to put a key within reach.
+local function direction(k,pressed) if pressed then down(k) else up(k) end end
+local function walk(target,stick,done)
+ for _=1,240 do
+  if done() then break end
+  local dx,dy=target.x-g.p.x,target.y-g.p.y
+  if stick then
+   love.gamepadaxis(1,'leftx',dx>1 and .8 or dx< -1 and -.8 or 0)
+   love.gamepadaxis(1,'lefty',dy>1 and .8 or dy< -1 and -.8 or 0)
+  else
+   direction('dpright',dx>1) direction('dpleft',dx< -1)
+   direction('dpdown',dy>1) direction('dpup',dy< -1)
+  end
+  frame()
+ end
+ love.gamepadaxis(1,'leftx',0) love.gamepadaxis(1,'lefty',0)
+ up('dpup') up('dpdown') up('dpleft') up('dpright')
+ frame()
+ assert(done(),'target not reached')
+end
+local function clearWaves()
+ down('a')
+ for _=1,2400 do
+  frame()
+  if #g.foes==0 then break end
+ end
+ up('a')
+ assert(g.key and not g.open,'expected a loose key')
+end
+walk(g.gate,false,function() return g.room==1 end)
+assert(g.chest and not g.heldKey)
+walk(g.chest,true,function() return g.mode=='weapon' end)
+tap('a')
+clearWaves()
+walk(g.key,true,function() return g.open end)
+assert(g.heldKey and not g.key)
+walk(g.gate,false,function() return g.room==2 end)
+assert(not g.heldKey and not g.open)
+clearWaves()
+walk(g.key,false,function() return g.heldKey end)
+assert(not g.key and not g.open and #g.pads==3,'seals block the gate, not pickup')
+walk(g.gate,true,function() return math.abs(g.p.x-g.gate.x)<2 and math.abs(g.p.y-g.gate.y)<2 end)
+assert(g.room==2 and not g.open and #g.pads==3,'wrong number or locked gate accepted')
+for n=1,3 do
+ local pad=g.pads[1]
+ walk(pad,n~=2,function() return g.pads[1]~=pad end)
+ assert(g.heldKey and g.open==(n==3))
+end
+walk(g.gate,true,function() return g.room==3 end)
+assert(not g.heldKey and not g.open and g.mode=='charm')
+print('PASS vines, chest, stick and D-pad pickup, ordered seals and automatic unlock')
 tap('start') tilt('lefty',-.9) tilt('lefty',0) tap('a')
 assert(quit and g.quit and not g.failed and require('save').read().muteFlag==1)
 print('PASS LÖVE left stick + D-pad, drift, taps, diagonals, release, disconnect, dash, restart, attack, swap and saved exit')

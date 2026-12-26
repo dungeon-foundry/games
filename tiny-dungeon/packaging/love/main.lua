@@ -2,7 +2,9 @@
 local ffi=require'ffi'
 local game=require'game'
 local ink=require'ink'
-local frame,pixels,texture,g,input,controller
+local g,input,controller
+local room,sprites,showFPS
+local redraw=true
 local sources={}
 local function sound(samples)
  if not love.audio then return end
@@ -18,10 +20,6 @@ end
 function love.load()
  love.filesystem.createDirectory('trails')
  require('save').directory=love.filesystem.getSaveDirectory()..'/trails'
- frame=love.image.newImageData(320,240,'rgba8')
- pixels=ffi.cast('uint8_t *',frame:getFFIPointer())
- texture=love.graphics.newImage(frame)
- texture:setFilter('nearest','nearest')
  g=game.new(sound)
  g.portable=true
  input=game.input(g)
@@ -32,7 +30,9 @@ function love.keypressed(_,code,again) if not again then input.button(keys[code]
 function love.keyreleased(_,code) input.button(keys[code],false) end
 function love.gamepadpressed(joy,code)
  controller=controller or joy
- if joy==controller then input.button(pad[code],true,true) end
+ if joy~=controller then return end
+ if code=='rightshoulder' and g.pause then showFPS=not showFPS redraw=true end
+ input.button(pad[code],true,true)
 end
 function love.gamepadreleased(joy,code)
  if joy==controller then input.button(pad[code],false,true) end
@@ -43,37 +43,45 @@ function love.gamepadaxis(joy,axis,value)
  if joy==controller then input.axis(axis=='lefty',value) end
 end
 function love.focus(has)
- if not has and g then input.reset() game.blur(g) end
+ if not has and g then input.reset() game.blur(g) redraw=true end
 end
 function love.joystickremoved(joy)
- if joy==controller then controller=nil input.reset(true) game.blur(g) end
+ if joy==controller then controller=nil input.reset(true) game.blur(g) redraw=true end
 end
 function love.quit()
  if not g or g.quit then return end
  input.reset()
  game.close(g)
+ redraw=true
  return not g.quit
 end
 local debt=0
 function love.update(dt)
- debt=math.min(.1,debt+dt)
+ -- Catch up in fixed ticks even after a slow frame. Bound long suspend gaps.
+ debt=debt+math.min(.25,dt)
  while debt>=1/60 do
+  local _,press=input.state()
+  if not g.pause or next(press) then redraw=true end
   input.tick()
   debt=debt-1/60
   if g.quit then love.event.quit() return end
  end
 end
 function love.draw()
- game.draw(g)
- for i=0,320*240-1 do
-  local c=ink.pixels[i]
-  pixels[i*4]=bit.rshift(c,16)
-  pixels[i*4+1]=bit.rshift(c,8)
-  pixels[i*4+2]=c
-  pixels[i*4+3]=255
+ if redraw or showFPS then
+  room,sprites=ink.beginBatch()
+  game.draw(g)
+  if showFPS then
+   ink.rect(274,23,46,11,0x141627)
+   ink.text(love.timer.getFPS()..' FPS',297,25,0xfff4d2)
+  end
+  redraw=false
  end
- texture:replacePixels(frame)
  local w,h=love.graphics.getDimensions()
  local scale=math.min(w/320,h/240)
- love.graphics.draw(texture,(w-320*scale)/2,(h-240*scale)/2,0,scale,scale)
+ local x,y=(w-320*scale)/2,(h-240*scale)/2
+ love.graphics.setScissor(x,y,320*scale,240*scale)
+ love.graphics.draw(room,x,y,0,scale,scale)
+ love.graphics.draw(sprites,x,y,0,scale,scale)
+ love.graphics.setScissor()
 end

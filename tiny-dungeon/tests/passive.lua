@@ -24,7 +24,7 @@ for first=1,13,12 do
    for _=1,3600 do
     game.tick(g,attack,still)
     if g.help>0 then losses=losses+1 break end
-    if g.key or g.open then
+    if g.key or g.heldKey then
      keys=keys+1
      if #g.pads==0 then complete=complete+1 end
      break
@@ -57,6 +57,48 @@ for i=1,3 do
  table.remove(arena.pads,1)
 end
 print('PASS next number stays visible under enemy overlap')
+
+-- Probe the floor ring and the raised gold head on a real, stationary drop.
+for _,offset in ipairs{{0,0},{15.9,0},{0,-20}} do
+ local g=roomStart(1,2)
+ for _=1,2400 do
+  game.tick(g,attack,still)
+  if g.key then break end
+ end
+ local key=assert(g.key)
+ while g.freeze>0 do game.tick(g,still,still) end
+ local function stand(dx,dy)
+  g.p.x,g.p.y=key.x+dx,key.y+dy
+  game.tick(g,still,still)
+ end
+ stand(16,0) stand(0,-24.1)
+ assert(g.key==key and not g.heldKey and not g.open)
+ local pixels=require'ink'.pixels
+ game.draw(g)
+ assert(pixels[225*320+15]==0xffcf5a,'missing gold key prompt')
+ stand(offset[1],offset[2])
+ assert(g.heldKey==key and not g.key and key.taken==g.time)
+ stand(0,0)
+ assert(key.taken<g.time and #g.pads==3 and not g.open)
+ for _=1,24 do game.tick(g,still,still) end
+ game.draw(g)
+ assert(pixels[11*320+223]==0xffcf5a and pixels[15*320+236]==0x68f7dc,'missing held key and check')
+ assert(pixels[225*320+121]==0xff655c,'missing lock while seals remain')
+end
+print('PASS floor and raised-key edges, standing pickup and single trigger')
+
+for _,cap in ipairs{7,9} do
+ for gain,event in ipairs{'full','healOne','heal'} do
+  local g=roomStart(5,4)
+  g.charm=cap==9 and 1 or 3
+  g.hp=cap-(gain-1)
+  g.p.x,g.p.y=g.shrines[1].x,g.shrines[1].y
+  game.tick(g,still,{b=true})
+  assert(g.hp==cap and g.note==event and #g.shrines==0)
+  game.draw(g)
+ end
+end
+print('PASS healing feedback at full health and one or two hearts short')
 
 arena.charm=1 arena.hp=9 arena.readOnly=true arena.failed=true
 game.draw(arena)

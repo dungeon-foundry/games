@@ -22,7 +22,7 @@ local function burst(g,p,c,n)
   table.insert(g.fx,{x=p.x,y=p.y-7,vx=cos(a)*speed,vy=sin(a)*speed-1,c=c,t=12+i%13})
  end
 end
-local function note(g,text,t) g.note=text g.show=t or 92 end
+local function note(g,event,t) g.note=event g.show=t or 92 end
 local S=require'save'
 local function save(g) g.failed=not S.write(g) end
 local function maxhp(g) return g.charm==1 and 9 or 7 end
@@ -82,7 +82,8 @@ local function enter(g,r)
  g.shrines={} g.haste=0 g.blast=0 g.slow=0 g.prize=0
  local door=(r<=1 or r==6) and 1 or ((r+g.route)%3-1)
  if door==-1 then g.p.x=225 end
- g.gate={x=160+door*60,y=door==0 and 58 or 64} g.open=false g.chest=nil g.key=nil g.inv=0
+ g.gate={x=160+door*60,y=door==0 and 58 or 64} g.open=false g.chest=nil g.inv=0
+ g.key=nil g.heldKey=nil
  g.secret=nil g.dodgebuf=0 g.wave=0 g.show=0 g.boss=nil g.age=0 g.shake=0 g.buffer=0 g.chain={}
  g.mode='play' g.map=routes[(g.route-1)%#routes+1] g.night=g.route>#routes
  g.packs={} g.task='-' g.lanes={}
@@ -127,7 +128,8 @@ function G.new(play)
  g.mute=g.muteFlag==1
  enter(g,g.room or 0)
  if g.readOnly then g.failed=true
- elseif recovered then note(g,g.seq and 'RESTORED BACKUP' or 'SAVES DAMAGED / FRESH TRAIL',160) elseif g.seq then note(g,'TRAIL RESUMED') end
+ elseif recovered then note(g,g.seq and 'backup' or 'badSave',160)
+ elseif g.seq then note(g,'resume') end
  return g
 end
 function G.blur(g) if not g.pause then g.pause=1 end end
@@ -209,14 +211,14 @@ end
 local function hurt(g,e)
  if g.dash>0 then
   if g.ready>0 then
-   g.ready=0 g.cool=0 burst(g,g.p,0x68f7dc,10) note(g,'DODGE!   DASH READY',38)
+   g.ready=0 g.cool=0 burst(g,g.p,0x68f7dc,10) note(g,'dodge',38)
   end
   return
  end
  if g.inv>0 then return end
  local p=g.p
  local x,y=toward(e,p)
- if g.gift==1 then g.gift=0 g.inv=90 burst(g,p,0x68f7dc,18) note(g,'STAR SHIELD!') return end
+ if g.gift==1 then g.gift=0 g.inv=90 burst(g,p,0x68f7dc,18) note(g,'block') return end
  g.clean=0 g.hp=g.hp-1 g.inv=80+g.help*32 g.shake=6 sound(g,'ouch')
  p.x=p.x+12*x p.y=p.y+12*y bound(p)
  burst(g,p,0xff796d,9)
@@ -379,10 +381,12 @@ local function enemy(g,e)
   bound(e)
  end
 end
+local shrineEvents={'blast','haste','freeze','heal'}
 local function fight(g)
  projectiles(g)
  for _,pad in ipairs(g.shrines) do
   if g.dash>0 and dist(g.p,pad)<20 and #g.foes>0 then
+   local event=shrineEvents[pad.kind]
    if pad.kind==1 then
     for _,e in ipairs(g.foes) do
      local x,y,d=toward(pad,e)
@@ -391,8 +395,12 @@ local function fight(g)
     g.blast=14 g.origin=pad
    elseif pad.kind==2 then g.haste=360
    elseif pad.kind==3 then g.slow=186
-   else g.hp=min(maxhp(g),g.hp+2) end
-   note(g,({'BURST!','FAST ATTACKS!','TIME FROZEN!','HEALED!'})[pad.kind],65)
+   else
+    local limit=maxhp(g)
+    if g.hp>=limit then event='full' elseif g.hp==limit-1 then event='healOne' end
+    g.hp=min(limit,g.hp+2)
+   end
+   note(g,event,65)
    g.shrines={} burst(g,pad,0x68f7dc,22) sound(g,'open')
    break
   end
@@ -429,15 +437,16 @@ local function fight(g)
     g.ready=0
     if #g.pads==0 then
      if g.boss then
-      g.boss.ward=false g.slow=max(g.slow,120) note(g,'WARD BROKEN!   ICE',75)
+      g.boss.ward=false g.slow=max(g.slow,120) note(g,'ward',75)
      else
-      g.haste=max(g.haste,240) note(g,'EARLY SEALS!   FAST ATTACKS',75)
+      g.haste=max(g.haste,240) note(g,'early',75)
      end
     end
    end
   end
  end
 end
+local timers={'shake','cool','ready','dash','inv','swing','show','haste','slow','blast','prize','buffer','dodgebuf'}
 function G.tick(g,k,b)
  if menu(g,b) then return end
  g.time=g.time+1
@@ -449,7 +458,7 @@ function G.tick(g,k,b)
   local f=g.fx[i] f.x=f.x+f.vx f.y=f.y+f.vy f.vy=f.vy+.12 f.t=f.t-1
   if f.t<1 then table.remove(g.fx,i) end
  end
- for _,v in ipairs{'shake','cool','ready','dash','inv','swing','show','haste','slow','blast','prize','buffer','dodgebuf'} do g[v]=max(0,(g[v] or 0)-1) end
+ for _,v in ipairs(timers) do g[v]=max(0,(g[v] or 0)-1) end
  local p=g.p
  local x,y,d=unit((k.r and 1 or 0)-(k.l and 1 or 0),(k.d and 1 or 0)-(k.u and 1 or 0))
  g.walk=d>0
@@ -469,16 +478,26 @@ function G.tick(g,k,b)
  end
  if g.secret and dist(p,g.secret)<17 and g.dash>0 then
   g.secrets=bit.bor(g.secrets,flag(g)) g.secret=nil g.gift=1
-  burst(g,p,0xffd26a,28) sound(g,'loot') note(g,'SECRET   /   STAR SHIELD') save(g)
+  burst(g,p,0xffd26a,28) sound(g,'loot') note(g,'shield') save(g)
  end
  if (k.a or g.buffer>0) and g.cool==0 and g.dash==0 then attack(g) g.buffer=0 end
  if g.swing==(g.weapon==3 and 6 or 12) then strike(g) end
  fight(g)
  if g.down then
   g.down=false g.hp=maxhp(g) g.clean=0 g.help=min(3,g.help+1)
-  enter(g,g.room) note(g,'TRY AGAIN   /   EXTRA POWER',125) save(g) return
+  enter(g,g.room) note(g,'retry',125) save(g) return
  end
- if g.key and dist(p,g.key)<16 and #g.pads==0 then burst(g,g.key,0xffdc5d,18) g.key=nil g.open=true sound(g,'open') return end
+ -- Touch either the floor ring or the raised key. Check after combat so a
+ -- drop at the player's feet is picked up even without a movement event.
+ local key=g.key
+ if key and (dist(p,key)<16 or (p.x-key.x)^2+(p.y-key.y+14)^2<10^2) then
+  g.heldKey=key key.taken=g.time g.key=nil
+  burst(g,key,0xffdc5d,18)
+  if #g.pads>0 then sound(g,'tick') end
+ end
+ if g.heldKey and not g.open and #g.pads==0 then
+  g.open=true sound(g,'open') return
+ end
  if g.open and dist(g.gate,p)<16 then
   nextRoom(g)
  end
@@ -529,7 +548,7 @@ function G.input(g)
   elseif (not pause)~=(not g.pause) or mode~=g.mode then
    for k in pairs(stick) do set(stick,k,false) end
   end
-  press={}
+  if next(press) then press={} end
  end
  function input.state() return held,press end
  return input

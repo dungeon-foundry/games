@@ -2,19 +2,23 @@
 
 **Play on Apple silicon with macOS 26 or later.** Open `dist/Tiny Dungeon 1.1.1.app` or unzip `dist/TinyDungeon-1.1.1-mac-arm64.zip` first. The app includes its runtimes and runs offline. It is locally ad hoc signed. A quarantined copy may need additional signing.
 
-**Hold Z to cut the vines.** Walk into the glowing arch, then the gold chest. Choose Moon Disc for return hits or Sun Blade for wide, quick cuts. Hold attack to auto-aim and repeat. Watch your feet when red stripes flash. Dashing through a hit avoids damage and immediately refills the mint dash meter.
+**Hold B on the RG40XX H or Z on the Mac keyboard to cut the vines.** Walk into the glowing arch, then the gold chest. Choose Moon Disc for return hits or Sun Blade for wide, quick cuts. Hold attack to auto-aim and repeat. Watch your feet when red stripes flash. Dashing through a hit avoids damage and immediately refills the mint dash meter.
 
-| Action | Keyboard | SDL gamepad |
-|---|---|---|
-| Move or select | Arrows or WASD | D-pad or left stick |
-| Attack or confirm | Z or Space | A |
-| Dash or cancel | X or left Shift | B |
-| Pause or resume | Enter or Esc | Start |
-| Toggle sound | M | Back |
+| Action | RG40XX H printed button | Mac keyboard | SDL gamepad |
+|---|---|---|---|
+| Move or select | D-pad or left stick | Arrows or WASD | D-pad or left stick |
+| Hit or confirm | **B** | Z or Space | A |
+| Dash or go back | **A** | X or left Shift | B |
+| Pause or resume | Start | Enter or Esc | Start |
+| Toggle sound | Select | M | Back |
 
-Both controls work for diagonal movement, dash direction, camp, equipment and pause menus. Center the stick between choices. On the RG40XX H, **B** (bottom) attacks or confirms and **A** (right) dashes or cancels by default.
+Center the stick between choices. The handheld diagrams show **X** above, **Y** to the left, **A** to the right and **B** below. X and Y have no actions in Tiny Dungeon. **Swap A/B** in pause exchanges both actions and their prompts. Keyboard A always moves left.
 
-Keyboard A always moves left. Swap the two gamepad actions in pause. Losing all hearts restarts the room with extra help. **Restart Room** restores full health and ends the current no-hit attempt. **Return to Camp** gives up the expedition checkpoint. Both ask first with Cancel selected. Press X to back out.
+**Walk onto the gold key** after the last enemy falls. A check beside the key means you have it. If the red lock remains, follow the mint arrows and finish the floor seals. The arch turns mint when you can enter. No pickup button is needed.
+
+![Gold key above its pickup ring in Fern Hollow](screenshots/key.png)
+
+Losing all hearts restarts the room with extra help. **Retry Room** restores full health and ends the current no-hit attempt. **Camp** gives up the expedition checkpoint. Both ask first with Cancel selected. Use the curved arrow to back out.
 
 Rescue 12 friends, then light 12 beacons and bring the sun back to Star Harbor. The [field guide](FIELD.md) covers the day rescue, night finale, optional challenges and provisional handheld checks.
 
@@ -22,7 +26,7 @@ Rescue 12 friends, then light 12 beacons and bring the sun back to Star Harbor. 
 
 **Older apps share the same save folder and can overwrite newer progress.** Use one version at a time and back up your saves before switching. Version 1.1.1 reads existing TD1 saves from `~/Library/Application Support/Tiny Dungeon/`.
 
-**Save and Exit** and window close both try to save. Reloading starts the room over with the hearts you had at entry, including the one-time charm bonus. Damage still counts against a flawless run. Shrine healing is temporary until you clear the room. A spent shield stays spent. Room one includes the weapon choice again. Older checkpoints use the health recorded at the time.
+**Save + Exit** and window close both try to save. Reloading starts the room over with the hearts you had at entry, including the one-time charm bonus. Enemies, seals and the room key reset together. Damage still counts against a flawless run. Shrine healing is temporary until you clear the room. A spent shield stays spent. Room one includes the weapon choice again. Older checkpoints use the health recorded at the time.
 
 If either file cannot be read, the game protects both files for that session. Restore read access and reopen the game to recover the latest checkpoint. Any progress made while saves are locked will be lost on exit. For ordinary write failures, cancel and retry or explicitly exit without saving.
 
@@ -41,7 +45,7 @@ The build looks under the prefix inferred from LuaJIT on PATH. Export `PREFIX` f
 ./tests/check.sh full
 ```
 
-The build produces the app, Mac ZIP and provisional LÖVE payload. Checks extract the ZIP, use isolated saves, verify signatures and library loading, compare notices and game files, and exercise both normal play and saving failures. Omit `full` to skip the accelerated campaign. See [source and license notes](SOURCES.md).
+The build produces the app, Mac ZIP and provisional LÖVE payload. Checks extract the ZIP, use isolated saves, verify signatures and library loading, compare notices and game files, and exercise both normal play and saving failures. Omit `full` to skip the accelerated campaign. See [source and license notes](SOURCES.md) and [renderer checks and measurements](PERFORMANCE.md).
 
 For real-time automated play, allow about 33 minutes. The driver uses dummy audio and video. Its log, 640×480 captures and isolated saves stay under the printed run folder. Use a fresh directory for each run. Change `real` to `alternate` for an accelerated run with different equipment and less precise dodges.
 

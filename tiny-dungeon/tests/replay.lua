@@ -71,7 +71,8 @@ local function snap(D,name)
  f:close()
 end
 local lastRoom,roomStart,routeStart,help=-1,0,0,0
-local oldKey,oldOpen,oldLoot
+local oldKey,oldHeld,oldOpen,oldLoot
+local instantKeys=0
 local prevPads,prevWard,prevShrines,prevReady=0,false,0,0
 local early,wards,shrines,refunds=0,0,0,0
 local seen={}
@@ -116,11 +117,16 @@ function d.step(g,k,b)
  if g.open and not oldOpen then
   assert(#g.pads==0 and #g.foes==0 and not g.key)
   totals.doors=totals.doors+1
-  if g.room>0 then totals.keysTaken=totals.keysTaken+1 end
+  if g.room>0 then assert(g.heldKey) end
  end
- if g.key then assert(#g.foes==0 and not g.open) end
+ if g.heldKey and not oldHeld then
+  totals.keysTaken=totals.keysTaken+1
+  if not oldKey then instantKeys=instantKeys+1 end
+ end
+ if g.key then assert(#g.foes==0 and not g.open and not g.heldKey) end
+ if g.heldKey then assert(#g.foes==0 and g.open==(#g.pads==0)) end
  if oldLoot and not g.chest then totals.loot=totals.loot+1 end
- oldKey=g.key oldOpen=g.open oldLoot=g.chest
+ oldKey=g.key oldHeld=g.heldKey oldOpen=g.open oldLoot=g.chest
  assert(totals.steps-roomStart<11000,'stuck '..g.room..' '..g.task..' '..#g.foes..' '..#g.pads..' '..g.mode)
 end
 local function drive(g)
@@ -172,7 +178,7 @@ function d.input(g)
  if probe then probe(g) return end
  if kind=='reset' then assert(g.room==0 and not g.seq) leave(g) return end
  if kind=='backup' then
-  assert(g.seq==1 and g.room==1 and g.weapon==1 and g.note=='RESTORED BACKUP')
+  assert(g.seq==1 and g.room==1 and g.weapon==1 and g.note=='backup')
   leave(g) return
  end
  if kind=='health' then
@@ -256,6 +262,7 @@ function d.finish(g)
  for _ in pairs(seen) do unique=unique+1 end
  log('distinct combat rooms',unique,'overlap frames with visible hood',totals.visible or 0)
  log('early seal sets',early,'wards broken',wards,'shrines',shrines,'dash refreshes',refunds)
+ log('keys collected on drop',instantKeys)
  log('final route',g.route,'clears',g.clears,'secrets mask',g.secrets,'stars mask',g.stars,'quit',g.quit)
  log(string.format('wall %.3fs simulated %.3fs active-input %.3fs FPS %.2f interval ms median %.3f p95 %.3f p99 %.3f max %.3f',wall,totals.steps/60,totals.active/60,#times/wall,times[math.ceil(#times*.5)],times[math.ceil(#times*.95)],times[math.ceil(#times*.99)],times[#times]))
  assert(g.quit)
@@ -264,6 +271,7 @@ function d.finish(g)
  if kind=='fast' or kind=='real' or alternate then
   assert((totals.visible or 0)>0)
   assert(unique==120 and g.clears==24 and totals.rooms==120 and totals.keysTaken==120 and totals.loot>=24)
+  assert(instantKeys>0,'never picked up a key on the drop tick')
   assert((alternate or g.secrets==16777215) and totals.pad>0 and totals.keys>0 and totals.audio>0)
   assert(wards>=13 and early>0 and (alternate or shrines>=24))
   for i=1,3 do assert(shots['final-seal-'..i]) end

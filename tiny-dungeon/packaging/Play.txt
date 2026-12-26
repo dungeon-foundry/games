@@ -16,22 +16,23 @@ Choose Sun Blade for wide, quick cuts or Moon Disc for return hits.
 Keep holding to auto-aim. The red stripes hurt your feet when they flash.
 Dash through a hit to avoid it and instantly refill the mint dash meter.
 
-Finish each wave and light the seals, then take the key to the arch.
+Walk over the last foe's gold key. A check means you have it.
+If the door stays red, finish the floor seals. Enter the mint arch.
 Follow numbers in order, catch stars, attack on + or dash across >>.
 Finish the seals during combat for fast attacks. Dash over the gold crack
 in room three for a secret shield. A lost fight gives you a stronger retry.
 
 Bring 12 friends home by day. At night, light 12 beacons to bring back
 the sun. Purple lanes flare. Dash across just one shrine per fight.
-BOOM hits nearby foes, RUSH speeds attacks, ICE freezes, HEAL adds hearts.
+BLAST hits nearby foes, FAST speeds attacks, ICE freezes, HEAL adds hearts.
 When a boss raises a mint ward, finish its seals to freeze it.
 Try the no-hit star challenge on any trail at camp with left or right.
 
-Save and Exit or close the window to save. Resume starts the room with
-its entry hearts. A hit still counts against a flawless run.
+Save + Exit or close the window to save. Resume resets the room, seals
+and key to room entry. A hit still counts against a flawless run.
 If saving fails, cancel to keep playing or choose to exit without saving.
-Restart Room restores full health and ends this attempt at a no-hit star.
-Return to Camp gives up this room checkpoint. Both default to Cancel.
+Retry Room restores full health and ends this attempt at a no-hit star.
+Camp gives up this room checkpoint. Both default to Cancel.
 
 Older apps share these saves and can overwrite them. Use one version.
 If saves are locked, fix read access and reopen before playing further.

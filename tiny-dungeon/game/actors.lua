@@ -101,24 +101,37 @@ local function foe(g,e)
  R(x-10,top,21,4,dark) R(x-9,top+1,math.ceil(e.hp/e.max*19),2,k=='s' and 0xd793ff or hot)
  if e.state=='wind' then T('!',x+14,top-1,white) end
 end
-local function hazard(a)
- local x,y,r=a.x,a.y,a.r
- local edge=a.t<1 and white or a.t<14 and gold or 0xff8362
- local fill=a.t<1 and 0xe75d45 or 0x8a3447
+local edges={0xff8362,gold,white}
+local function warningKey(r,hole,phase) return (r*256+hole)*3+phase end
+local stripes,prewarm=D.sprite(function(x,y,_,r,inner,phase)
+ local edge=edges[phase]
+ local fill=phase==3 and 0xe75d45 or 0x8a3447
  -- Damage is measured at feet in screen pixels. Leave small gaps in the hatch.
  for j=-r,r do
   local l=floor(math.sqrt(r*r-j*j))
-  local hole=a.hole>abs(j) and floor(math.sqrt(a.hole*a.hole-j*j)) or 0
-  if j%3==0 or a.t<=0 and j%2==0 then
+  local hole=inner>abs(j) and floor(math.sqrt(inner*inner-j*j)) or 0
+  if j%3==0 or phase==3 and j%2==0 then
    R(x-l,y+j,l-hole,1,fill) R(x+hole,y+j,l-hole,1,fill)
   end
   local w=max(2,l-floor(math.sqrt(max(0,(r-1)^2-j*j)))+1)
   R(x-l,y+j,w,1,edge) R(x+l-w+1,y+j,w,1,edge)
   if hole>0 then R(x-hole,y+j,2,1,mint) R(x+hole,y+j,2,1,mint) end
  end
+end)
+local function mark(x,y,c,n)
+ L(x-n,y-n,x+n,y+n,c,2) L(x-n,y+n,x+n,y-n,c,2)
+end
+local cross=D.sprite(mark)
+local function hazard(a)
+ local phase=a.t<1 and 3 or a.t<14 and 2 or 1
+ local edge=edges[phase]
+ stripes(warningKey(a.r,a.hole,phase),a.x,a.y,a.r,a.r,0xffffff,a.r,a.hole,phase)
  if a.hole==0 then
   local n=max(1,floor(a.t/a.delay*8))
-  L(x-n,y-n,x+n,y+n,edge,2) L(x-n,y+n,x+n,y-n,edge,2)
+  -- At fractional centers a diagonal can round up to one more line step.
+  local x,y=a.x,a.y
+  if x+n-(x-n)>2*n or y+n-(y-n)>2*n then mark(x,y,edge,n)
+  else cross(n,x,y,n+1,n+1,edge,n) end
  end
 end
 local function hero(g)
@@ -126,7 +139,7 @@ local function hero(g)
  local x,y,f=p.x,p.y,p.dx>=0 and 1 or -1
  A.hero(p,t,g.walk)
  if g.shake>3 and g.inv>0 then
-  for _,s in ipairs{-1,1} do B(x+s*15,y-16,3,6,hot) end
+  for s=-1,1,2 do B(x+s*15,y-16,3,6,hot) end
  end
  if g.inv>0 and g.inv%12<6 or g.gift==1 then
   for i=1,16 do O(x+cos(i*.393)*15,y-14+sin(i*.393)*18,1,1,mint) end
@@ -149,47 +162,88 @@ local function hero(g)
   A.weapon(3,x+f*13,y-(g.swing>6 and 15 or 2),0,f)
  elseif g.weapon~=2 or #g.shots==0 then A.weapon(g.weapon,x+f*10,y-8,t*.1,f) end
 end
+local function dashTag(x,y,label)
+ local w=label and #label*6+3 or 0
+ local u=x-floor(w/2)
+ R(u-7,y,15+w,11,dark)
+ for i=0,3 do
+  for j=-1,1,2 do
+   R(u-5+i,y+5+j*(3-i),3,1,mint)
+   R(u+i,y+5+j*(3-i),3,1,white)
+  end
+ end
+ if label then T(label,u+8,y+2,white,1,true) end
+end
+local function number(p)
+ T(p.num,p.x,p.y-3,white)
+ for i=1,p.num do R(p.x+3*i-2-p.num*1.5,p.y+5,2,2,white) end
+end
+local function floorSeal(g,p,first)
+ local x,y=p.x,p.y
+ local active=first or g.task~='p'
+ O(x,y,13,9,dark) O(x,y,12,8,active and mint or 0x8792b0) O(x,y,10,6,0x235368)
+ if g.task=='p' then
+  if not first then number(p) end
+ elseif g.task=='r' then A.icon('dash',x,y)
+ elseif g.task=='t' then A.icon('star',x,y)
+ else
+  A.icon('blade',x-4,y)
+  R(x+3,y-1,9,3,white) R(x+6,y-4,3,9,white)
+ end
+end
+local sorted={}
+local function behind(a,b)
+ -- Only the player has no enemy kind. Draw them last on ties.
+ if a.y==b.y then return a.kind~=nil and b.kind==nil end
+ return a.y<b.y
+end
 return function(g)
  local t=g.time
+ -- Upload the two large rings at startup, before their first combat frame.
+ if prewarm and not D.pixels then
+  local function warmRing(r,hole)
+   for phase=1,3 do
+    prewarm(warningKey(r,hole,phase),r,r,r,hole,phase)
+   end
+  end
+  warmRing(122,63)
+  warmRing(97,43)
+  prewarm=nil
+ end
  A.scene(g) A.gate(g)
- for _,pad in ipairs(g.shrines) do
-  local x,y=pad.x,pad.y
-  local c=({0xff9254,gold,0x72dbff,0xa9f093})[pad.kind]
-  B(x,y,21,14,dark) B(x,y,19,12,c) B(x,y,16,10,0x3c3152)
-  T(({'BOOM','RUSH','ICE','HEAL'})[pad.kind],x,y-3,c)
+ if #g.foes>0 then
+  for _,pad in ipairs(g.shrines) do
+   local x,y,shrine=pad.x,pad.y,A.shrines[pad.kind]
+   B(x,y,21,14,dark) B(x,y,19,12,shrine.color) B(x,y,16,11,0x3c3152)
+   A.icon(shrine.icon,x,y)
+   dashTag(x,y+11,shrine.name)
+  end
  end
  if g.blast>0 then
   local r=97-g.blast*4
   for i=1,96 do B(g.origin.x+cos(i*.066)*r,g.origin.y+sin(i*.066)*r,3,2,gold) end
  end
  for _,a in ipairs(g.haz) do hazard(a) end
- for i,p in ipairs(g.pads) do
-  local c=g.task=='p' and i~=1 and 0xc3b9c9 or mint
-  O(p.x,p.y,13,9,dark) O(p.x,p.y,12,8,c) O(p.x,p.y,10,6,0x235368)
-  if g.task~='p' or i~=1 then
-   T(g.task=='p' and p.num or g.task=='d' and '+' or g.task=='t' and '*' or '>>',p.x,p.y-3,white)
-  end
- end
+ for i,p in ipairs(g.pads) do floorSeal(g,p,i==1) end
  if g.secret then
   local x,y=g.secret.x,g.secret.y
   B(x,y,13,8,dark) B(x,y,11,7,0x684d50)
-  L(x-7,y+1,x,y-2,gold) L(x,y-2,x-1,y+2,gold) L(x-1,y+2,x+7,y-2,gold)
+  A.icon('crack',x,y)
+  dashTag(x,y+6)
   if t%120<60 then A.spark(x,y-8,gold) end
  end
  if g.chest then A.chest(g.chest.x,g.chest.y,t) end
  local p=g.p
- local sorted={p}
- for _,e in ipairs(g.foes) do sorted[#sorted+1]=e end
- table.sort(sorted,function(a,b)
-  if a.y==b.y then return a~=p and b==p end
-  return a.y<b.y
- end)
+ sorted[1]=p
+ for i,e in ipairs(g.foes) do sorted[i+1]=e end
+ table.sort(sorted,behind)
  for _,e in ipairs(sorted) do
   O(e.x,e.y,9,4,0x24253d)
   if e==p then O(e.x,e.y,10,4,mint) O(e.x,e.y,8,3,dark) end
  end
- for _,e in ipairs(sorted) do
+ for i,e in ipairs(sorted) do
   if e==p then hero(g) else foe(g,e) end
+  sorted[i]=nil
  end
  -- Keep the hood and foot marker visible even under a foreground boss.
  for _,e in ipairs(g.foes) do
@@ -214,16 +268,21 @@ return function(g)
  end
  if g.key then
   local x,y=g.key.x,g.key.y
-  O(x,y,8,3,dark) y=y+sin(t*.1)*2
-  O(x,y-14,7,7,dark) R(x-3,y-9,10,11,dark)
-  O(x,y-14,5,5,gold) O(x,y-14,2,2,dark) R(x-1,y-10,3,11,gold) R(x,y-4,5,3,gold)
-  A.spark(x-5,y-19,white)
+  O(x,y,15,5,dark) O(x,y,13,4,gold) O(x,y,10,3,dark)
+  A.icon('key',x,y-10+sin(t*.1)*2)
+  A.spark(x-8,y-18,white)
+  A.point(x,y-31,t,gold)
  end
  -- Keep the next number above sprites and particles, below imminent danger.
  local seal=g.task=='p' and g.pads[1]
  if seal then
   O(seal.x,seal.y,7,7,mint) O(seal.x,seal.y,6,6,dark)
-  T(seal.num,seal.x,seal.y-3,white)
+  number(seal)
+ end
+ if #g.foes==0 or g.boss and g.boss.ward then
+  for i,pad in ipairs(g.pads) do
+   if g.task~='p' or i==1 then A.point(pad.x,pad.y-20,t,mint) end
+  end
  end
  -- At the north wall, move beside the hood and below the boss bar.
  for _,a in ipairs(g.haz) do

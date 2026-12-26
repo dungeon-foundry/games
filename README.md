@@ -6,7 +6,7 @@ Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters
 
 | [Pocket Digger](pocket-digger/) | [Monster Garden](monster-garden/) |
 |:---:|:---:|
-| ![A miner uncovers a blue gem above a buried bunny beside a log cabin.](pocket-digger/screenshots/gameplay.png)<br>Dig for gems and rescue buried friends. | ![The gardener jumps between flower platforms to face the crowned Sun Squash.](monster-garden/screenshots/gameplay.png)<br>Bank shots off walls to hit shielded monsters. |
+| ![A miner uncovers a blue gem above a buried bunny beside a log cabin.](pocket-digger/screenshots/gameplay.png)<br>Dig for gems and rescue buried friends. | ![A gardener in an orange hat fires three arrows in midair between beds of carrots and a radish.](monster-garden/screenshots/gameplay.png)<br>Jump and shoot through rows of garden monsters. |
 | **[Tiny Dungeon](tiny-dungeon/)** | **[Boom Caves](boom-caves/)** |
 | ![A hooded hero dodges red blast circles beneath the shielded Eclipse Moth.](tiny-dungeon/screenshots/gameplay.png)<br>Dash between seals to break a boss’s shield. | ![A chain reaction shatters blue ice beside purple puffs trapped in orange blocks.](boom-caves/screenshots/gameplay.png)<br>Bounce bombs off walls to free the puffs. |
 | **[Duck & Cover](duck-and-cover/)** | **[Sprout Spout](sprout-spout/)** |
@@ -38,7 +38,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | Game and guide | First moves | Pause and quit |
 |---|---|---|
 | [Pocket Digger](pocket-digger/PLAY.md) | Press Space to swing. Dig left and down with the arrows. | Esc → Save and Exit |
-| [Monster Garden](monster-garden/PLAY.md) | Tap Z to shoot. Run with ←/→ and jump with X. | Return → ↑ → Z for Save + Quit |
+| [Monster Garden](monster-garden/PLAY.md) | Use the arrows to run and aim in eight directions. Tap or hold Z to shoot. Jump with X. | Return → ↑ → Z for Save + Quit |
 | [Tiny Dungeon](tiny-dungeon/README.md) | Hold Z to cut vines. Walk through the arch with the arrows. | Esc → Save and Exit |
 | [Boom Caves](boom-caves/README.md) | Press Space to toss. Adjust aim and power with the arrows. | Esc pauses. Q saves and quits. |
 | [Duck & Cover](duck-and-cover/README.md) | Z starts and lays an egg. Turn a corner with the arrows. X kicks and C shields. | Esc → ↑ → Z for Save + Exit |

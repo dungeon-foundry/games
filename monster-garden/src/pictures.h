@@ -6,10 +6,10 @@ static void seedIcon(int x,int y,int k,int size){
             "......*......",".....***.....","....**+**....","......+......",
             "****..+..****","**....+....**","*.*...+...*.*","*..+..+..+..*",
             "....+.+.+....",".....+++.....","......+......",".....+++.....","......o......"},
-        [SPRING]={
-            ".***********.",".+++++++++++.",".......oo++..","....oo+++....",
-            "..++++.......",".+*++++......",".....+++++...","........++*+.",
-            "......oo+++..","...oo+++.....","..+++........",".***********.",".+++++++++++."},
+        [RAPID]={
+            "......*......","......**.....",".+++++***....","......**.....",
+            "......*..+...",".........++..","...******+++.",".........++..",
+            "......*..+...","......**.....",".+++++***....","......**.....","......*......"},
         [FROST]={
             "......*......","....+.*.+....",".+...+*+...+.",".*+...*...+*.",
             ".++*..*..*++.","....*+*+*....","..+++***+++..","....*+*+*....",
@@ -42,10 +42,10 @@ static void seedIcon(int x,int y,int k,int size){
     }
 }
 static void arrow(int x,int y,int dx,int dy,int c){
-    for(int i=-1;i<=0;i++)line(x-5*dx+i*dy,y-5*dy+i*dx,x+3*dx+i*dy,y+3*dy+i*dx,c);
+    for(int i=-1;i<=0;i++)line(x-5*dx+i*dy,y-5*dy-i*dx,x+3*dx+i*dy,y+3*dy-i*dx,c);
     for(int i=0;i<=4;i++){
         int u=x+(5-i)*dx,v=y+(5-i)*dy;
-        line(u-i*dy,v-i*dx,u+i*dy,v+i*dx,c);
+        line(u+i*dy,v-i*dx,u-i*dy,v+i*dx,c);
     }
 }
 static void checkMark(int x,int y,int c){
@@ -74,8 +74,8 @@ static void control(int x,int y,int pad,int key){
     for(int i=-1;i<=1;i+=2){
         oval(x+i*7,y,2,2,0x8996b6);oval(x,y+i*6,2,2,0x8996b6);
     }
-    int u=x+(key==A?7:0),v=y+(key==B?5:0);
-    oval(u,v,6,6,INK);oval(u,v,5,5,GOLD);center(u,v-3,key==A?"A":"B",1,INK);
+    int u=x+(key==A?7:key==Y?-7:0),v=y+(key==B?5:key==X?-5:0);
+    oval(u,v,6,6,INK);oval(u,v,5,5,GOLD);center(u,v-3,key==A?"A":key==B?"B":key==Y?"Y":"X",1,INK);
 }
 static void warning(int x,int y){
     for(int i=0;i<=12;i++)rect(x-i/2,y-6+i,1+i/2*2,1,GOLD);

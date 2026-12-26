@@ -108,7 +108,7 @@ From normal play, press **Start**, tap **↑** once and confirm the highlighted 
 | Game | First controller checks | Save and check after relaunch |
 |---|---|---|
 | [Pocket Digger](pocket-digger/src/play.h) | **B** swings, drills when held, confirms and toggles map clues. Dig left and down. Tap **A** for map/back or hold it about half a second in the field to ride home. Pause can swap A/B. | **Save and Exit → B** from field or cabin. Check location and finds. |
-| [Monster Garden](monster-garden/src/main.c) | ←/→ run, ↑/↓ target. Hold **A** to focus, tap ←/→ to change aim and release to shoot. **A** confirms. **B** jumps or backs out. ↓ + **B** drops through. Retry and sound are in Pause. | **Save + Quit → A**. At seed choice use Select. Check for the same wave with full hearts or the seed choice. |
+| [Monster Garden](monster-garden/src/main.c) | Run with ←/→ and aim in eight directions. Center to shoot straight ahead. Tap or hold **A** or **Y** to shoot. **B** or **X** jumps. Hold for height or press ↓ + jump to drop through a bed. **A** confirms and **B** backs out. Retry and sound are in Pause. | **Save + Quit → A**. At seed choice use Select. Check for the same wave with full hearts or the seed choice. |
 | [Boom Caves](boom-caves/src/app.h) | ↑/↓ angle, ←/→ power. **B** tosses, skips flight or chain, and confirms. **A** undoes or backs out. **Y** cycles bounces or stays for stars. **X** restarts. Select toggles sound. | **Save and Quit → B**. Check the settled board. An unfinished toss rewinds. |
 
 ## Backups and removal

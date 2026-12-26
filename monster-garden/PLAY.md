@@ -1,59 +1,76 @@
-# A half hour in Monster Garden
+# A walk through Monster Garden
 
-There are 64 plots and 366 waves. Play at your own pace. The guide uses rounded active times from the [automated route](README.md#source-and-verification). You can pause or stay at seed choice as long as you like.
+Grow a garden across 64 plots and 366 waves. Each plot ends with two seeds to choose from, except the last, where you can open the map and see the flowers you earned.
 
-## Keep your garden safe
+## Your first three waves
 
-**Avoid downgrading.** Version 1.1.1 can pick up an older garden. Earlier builds use separate files and cannot see new progress. Back up the whole save folder before changing versions.
+The button letters below are the ones printed on the RG40XX H. **A** on the right or **Y** on the left shoots. **B** on the bottom or **X** on top jumps. On Mac, use **Z** or **Space** to shoot and **X** to jump. Press Start (Mac Return) for a picture guide.
 
-If **SAVING OFF** appears, stop playing. The newest save might be hidden. Both files stay untouched until you quit, restore file access and reopen the game. Progress made with saving off will be lost on exit.
+1. **Tap shoot.** The radish in front of you pops immediately. Try holding the button as the petals fall. You can keep it down between waves.
+2. **Jump and shoot.** Keep firing and hold jump. One arrow can pop both radishes on the next ledge. Watch for the two-hit picture and the gold flower.
+3. **Look up.** Stand under a radish and press up and shoot together. Run right under its neighbor, point up and shoot again.
 
-If a write fails, the game keeps trying. On exit, press A (Mac Z) to retry or B (Mac X) to cancel. Select (Mac Escape) asks whether to discard unsaved progress. Press B to go back or A to confirm. See the [save instructions](README.md) for file locations.
+## Make the shot
 
-## Read the shot
+Use the D-pad, left stick or arrow keys. The three dots follow your direction. Left and right move you. Add up or down for a diagonal. Point straight up or down to shoot vertically. Let go of the directions to fire horizontally the last way you faced. Each arrow keeps the direction it started in, passes through plants and stops at the edge. Arrows never run out.
 
-On RG40XX H, the gold letter matches the printed button. **A** shoots and **B** jumps. The two short bars stand for Select on the left and Start on the right. Press Start for a picture guide. Move with the left stick or D-pad. Return to center between taps.
+Tap jump for a small hop. Hold it to reach a high bed. Down and jump drops you through a bed only when you're standing on it. On the turf or just before landing, you can still jump while pressing down. You can also jump just after leaving a ledge. Try firing on the way up, at the top and on the way down.
 
-Tap A (Mac Z) for a quick shot. Hold it to slow the action. The yellow triangle picks your target. Tap up or down to switch. While aiming, tap left or right to cycle routes. West and East use the side walls, Sky uses the ceiling, Low uses the floor and Line aims straight ahead. Release to shoot. You can jump while aiming.
+The thin yellow line at the bottom shrinks while the bow reloads. A tap in the last five ticks queues one arrow and turns the line mint. A held button repeats every quarter second. After pausing, retrying, rejoining with a pad or picking a seed, release shoot and press again.
 
-From Dewdrop on, a shield arrow shows the wall to hit first. The bottom strip draws that bounce. Two gold arrows pointing right mean hold A (keyboard Z) and tap right twice. Release when the shield gets a check mark. A shot can pass through a shield on its way to the wall and hit on the return. Check the badges again when the boss drops to half health.
+Watch for a **warning triangle** and dots around a plant. Move out of the way or pop it before its volley. Longer dotted lanes warn of thorns from above or the side. Jump to the winged bugs to clear flying thorns. Collect every bug and pop the plants in either order. Once the plants are gone you can collect the rest safely.
 
-Choose between firing into a pair and switching to a monster about to shoot. Look for its warning triangle. During a rescue you can also jump to a winged bug to clear incoming shots. Collect all the bugs and clear the monsters. Relaxed makes both shield matching and bug collection optional.
+From Pause, **Retry Wave** gives you five hearts at the current wave. **Relaxed** makes new thorns travel more slowly, keeps your last heart safe and lets you skip bugs.
 
-| Active minutes | Garden and idea to try |
+## Eight gardens
+
+| Garden | Try this |
 | --- | --- |
-| 0–1¼ | **Sunpatch**. Bank through two radishes on the next ledge. Dodge through the gaps in King Root's fan. |
-| 1¼–4¼ | **Dewdrop**. Practise matching your first arrow without incoming fire. You start each pod wave with at least four hearts. Pod beds can release hoppers, bobbing onions or roaming peas. Watch for Snap Pea's rebound. |
-| 4¼–8 | **Honey Hill**. In wave two get level with twins sharing a wall. In wave three pick which twin to hit first as their shields point different ways. Find the clear columns in Queen Cob's rain. |
-| 8–12½ | **Firelight**. Jump through the upper beds and fire on descent. Move sideways before Hot Pepper's aimed spray. |
-| 12½–17 | **Moon Lake**. Try a side bank through a cluster. Let Luna Bulb's ring pass before changing levels. |
-| 17–22¼ | **Snow Pear**. Drop with Down + B (Mac Down + X). Run through gaps between Ice Turnip's rows. |
-| 22¼–26¾ | **Wildrose**. Save a nearby bug for the next volley. Go for a triple on the forked beds. Thorn Beet's shots bounce back. |
-| 26¾–32¼ | **Starfall**. Dodge Sun Squash's spokes, watch the shield change, then use the garden map to revisit unfinished gold flowers. |
+| Sunpatch | Learn to pierce a pair. Thread the gaps in King Root's fan. |
+| Dewdrop | Take your time on the first wave. Later, pods split into hopping carrots, bobbing onions or roaming peas. Snap Pea swings its fan from side to side. |
+| Honey Hill | Get level with plants sharing a bed. Stand between Queen Cob's falling columns. |
+| Firelight | Fire diagonally while running. Watch which way Hot Pepper's spray tilts. |
+| Moon Lake | Drop from a ledge and shoot down through a cluster. Step through the gaps in Luna Bulb's ring. |
+| Snow Pear | Move up or down a bed when Ice Turnip sends rows from either side. |
+| Wildrose | Leave a nearby bug for the next volley. Dodge Thorn Beet's wide fan. |
+| Starfall | Jump between Sun Squash's spokes. At half health the next warning shows a denser pattern. Revisit plots from the map to finish your flowers. |
 
 ## Pick a seed
 
-The garden waits while you choose. Both little pictures play over and over. On your first visit, watch three arrows fan out on one card and a shield stop a thorn on the other.
+Both pictures repeat until you pick. Watch for the first pair of cards after the overhead radishes.
 
 1. Let go of the buttons and center the stick.
-2. Point left or right with the stick, D-pad or arrow keys. The card lifts up. Look for the thick frame and the big arrow above it.
-3. Let go again and tap **A** (Mac **Z**) to plant. You can try either side as often as you like before pressing A. Select (Mac Escape) saves and quits from here.
+2. Point left or right with the stick, D-pad or arrow keys. Look for the raised card, thick frame and big arrow.
+3. Center again and tap **A** (Mac **Z**) to plant. You can change sides as often as you like before confirming. **Select** (Mac **Escape**) saves and quits from here.
 
-Look above your hat at the start of the next plot. The same picture appears beside your hearts and when the power works. A seed lasts two plots. When you choose again, the pictures beside the check mark show your new seed and the one you keep.
-
-Sunpatch introduces the cards a few at a time. Ice arrives with the first tough beets. Heal appears after King Root. You can combine all eight powers in pairs across the gardens.
+The picture above your hat matches the one beside your hearts. A seed lasts two plots. The pictures beside the check mark show your new power and the one you keep. All 28 pairs are possible.
 
 | Card | What to watch for |
 | --- | --- |
-| Three · forked arrows | Fire three at once. Each arrow can bounce off a different wall. |
-| Block · shield | A bubble stops the first hit. It comes back each wave. |
-| Big · green seed | The wider shot can catch two plants even when it passes between them. |
-| Boom · burst | A hit splashes nearby plants. Their shield arrows still matter. |
-| Echo · two arrows | A second shot follows by itself. Switch targets to aim it somewhere else. |
-| Ice · snowflake | Hit a tough plant. If it survives, it freezes for a moment. Bosses keep moving. |
-| Bounce · spring | A bank hits for three damage. Each arrow can bounce up to five times. |
+| Three · forked arrows | One arrow follows the dots. Two more spread out on either side. |
+| Block · blue crest | A bubble absorbs the first hit each wave. |
+| Big · green seed | The wider arrow can catch two plants even when it passes between them. |
+| Boom · burst | Each direct hit also damages nearby plants. |
+| Echo · two arrows | A second arrow follows seven ticks later in the original direction, even if you turn. |
+| Ice · snowflake | A surviving plant pauses briefly. Bosses keep moving. |
+| Rapid · orange arrows | Hold shoot to fire every eight ticks instead of fifteen. |
 | Heal · heart | Send one arrow through two plants to fill a missing heart. |
 
-## Optional mastery
+## Optional gold flowers
 
-Double and triple count distinct targets hit by one arrow. Air refers to the launch, including a falling shot. Bank hits follow any bounce. Sky banks hit while traveling downward after a bounce. Long banks travel for over a second of arrow motion. For gold blooms, touch the glowing flower above a bed in three waves of the plot. A goal can be missed without blocking the next plot. Flowers appear on the map after clearing their plot.
+The top-left picture shows the plot's challenge. Fill its little bars before finishing the plot. A missed goal never blocks the next plot. Flowers appear on the map when their plots are complete.
+
+- **Double Pop / Triple Pop** count different plants pierced by a single arrow.
+- **Jump Shots** count hits from arrows fired in the air, including while falling.
+- **Up Shots / Down Shots** count hits fired in that direction, including diagonals.
+- **Slant Hits** count hits fired diagonally.
+- **Long Shots** count hits after an arrow has traveled for a quarter second.
+- **Gold Blooms** asks you to touch the gold flower above a bed in three waves.
+
+## Keep your garden safe
+
+To save and quit from play, press Start, tap up once and confirm with A. On Mac use Return, up and Z. Your wave, flowers, two powers and settings carry over. Reopening restores a pending seed choice or starts the saved wave with full hearts. Starting a plot from the map replaces your current checkpoint.
+
+If **SAVING OFF** appears, the newest save may be inaccessible. Both files stay untouched until you quit, restore read access and reopen the game. Progress made with saving off will be lost on exit.
+
+If a write fails, the game keeps trying. On exit, press A (Mac Z) to retry or B (Mac X) to cancel. Select (Mac Escape) asks whether to discard unsaved progress. Press B to go back or A to confirm. Back up the entire save folder before upgrading and avoid downgrading. See [save locations and upgrades](README.md).

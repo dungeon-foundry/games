@@ -5,7 +5,7 @@ static SDL_Renderer *renderer;
 static SDL_Texture *texture;
 static SDL_Window *window;
 static SDL_Gamepad *pad;
-static int keys,buttons,tapped,axes,stick;
+static int keys,buttons,tapped,axes,stick,centering;
 static void tilt(Game *g,int axis,int value){
     if(axis!=SDL_GAMEPAD_AXIS_LEFTX&&axis!=SDL_GAMEPAD_AXIS_LEFTY)return;
     int x=axis==SDL_GAMEPAD_AXIS_LEFTX,old=axes&(x?L|R:U|D);
@@ -34,6 +34,7 @@ static int buttoncode(int k){
         case SDL_GAMEPAD_BUTTON_DPAD_LEFT:return L;case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:return R;
         case SDL_GAMEPAD_BUTTON_DPAD_UP:return U;case SDL_GAMEPAD_BUTTON_DPAD_DOWN:return D;
         case SDL_GAMEPAD_BUTTON_EAST:return A;case SDL_GAMEPAD_BUTTON_SOUTH:return B;
+        case SDL_GAMEPAD_BUTTON_WEST:return Y;case SDL_GAMEPAD_BUTTON_NORTH:return X;
         case SDL_GAMEPAD_BUTTON_START:return START;case SDL_GAMEPAD_BUTTON_BACK:return BACK;
     }
     return 0;
@@ -47,22 +48,22 @@ static void openPad(Game *g,SDL_JoystickID id){
     pad=SDL_OpenGamepad(id);
     if(!pad)return;
     g->pad=1;g->ready=0;
-    if(g->mode!=REST)return;
     // SDL can omit events for inputs already held when a controller opens.
     for(int i=0;i<SDL_GAMEPAD_BUTTON_COUNT;i++)
         if(SDL_GetGamepadButton(pad,i))buttons|=buttoncode(i);
     tilt(g,SDL_GAMEPAD_AXIS_LEFTX,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTX));
     tilt(g,SDL_GAMEPAD_AXIS_LEFTY,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTY));
-    // Held inputs must not count as presses on a save or discard prompt.
-    g->prev|=buttons|axes;
+    // A held control on a new pad must never fire, confirm or discard.
+    centering=1;
 }
-static void events(Game *g){
+static Point events(Game *g){
+    int atPress=0,chord=0;
     SDL_Event e;
     while(SDL_PollEvent(&e)){
-        int k;
+        int k,alreadyPressed=tapped&(A|Y);
         switch(e.type){
             case SDL_EVENT_WINDOW_FOCUS_LOST:
-                keys=buttons=tapped=stick=0;
+                keys=buttons=tapped=stick=axes=0;
                 g->ready=0;
                 if(g->mode==PLAY)pauseGame(g);
                 break;
@@ -84,7 +85,7 @@ static void events(Game *g){
             case SDL_EVENT_GAMEPAD_REMOVED:
                 if(pad?e.gdevice.which==SDL_GetGamepadID(pad):g->pad){
                     if(pad)SDL_CloseGamepad(pad);
-                    pad=NULL;buttons=tapped=stick=axes=0;
+                    pad=NULL;buttons=tapped=stick=axes=centering=0;
                     if(g->mode==PLAY)pauseGame(g);
                     g->pad=g->ready=0;
                 }break;
@@ -96,16 +97,30 @@ static void events(Game *g){
                 k=buttoncode(e.gbutton.button);
                 if(e.gbutton.down){g->pad=1;tapped|=k;buttons|=k;}else buttons&=~k;break;
         }
+        // Keep the direction at press. From neutral, accept the rest of a
+        // same-tick chord only while shoot is still down.
+        int held=keys|buttons|stick;
+        if(!alreadyPressed&&(tapped&(A|Y))){
+            atPress=held&(L|R|U|D);
+            chord=0;
+        }
+        if(held&tapped&(A|Y))chord|=held;
     }
+    return tapped&(A|Y)?direction(atPress?atPress:chord,g->facing):(Point){0};
 }
 #ifdef TEST
 static Uint64 saveNS;
 #endif
 static void display(Game *g){
-    events(g);
+    Point tap=events(g);
     int mode=g->mode;
     // The cards need to see both axes until the stick is physically centered.
-    if(!g->quit)step(g,keys|buttons|tapped|(g->mode==REST?axes:stick));
+    int input=buttons|tapped|(g->mode==REST?axes:stick);
+    if(centering){
+        input=0;
+        if(!buttons&&!axes)centering=0;
+    }
+    if(!g->quit)stepWithTap(g,keys|input,tap);
     if(mode!=g->mode)stick=0;
     tapped=0;
 #ifdef TEST

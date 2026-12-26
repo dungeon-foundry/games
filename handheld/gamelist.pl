@@ -10,7 +10,7 @@ use XML::Parser;
 
 my %games = (
     'Pocket Digger'  => ['Adventure', 'Dig tunnels, find sparkling gems and rescue friends hidden underground.'],
-    'Monster Garden' => ['Shooter', 'Jump between flowers and bounce seeds off walls to beat shielded monsters.'],
+    'Monster Garden' => ['Shooter', 'Jump between flower beds, shoot in eight directions and pierce rows of garden monsters.'],
     'Boom Caves'     => ['Puzzle-Game', 'Aim a bouncing bomb and set off a chain of blasts to free the purple puffs.'],
     'Duck & Cover'   => ['Action', 'Lay popping eggs, dodge the blasts and lead little ducklings home in a silly hat.'],
     'Sprout Spout'   => ['Puzzle-Game', 'Help an otter join the pipes, water sleepy sprouts and grow silly flowers.'],

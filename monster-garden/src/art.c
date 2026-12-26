@@ -99,7 +99,7 @@ static void bed(Bed b){
     rect(x+1,y,w-2,1,0xe5ff86);
     if(w>41){flower(x+7,y-3,2,CREAM);leaf(x+w-8,y-1,1,5,0x37804b,0x81d450);}
 }
-static void hero(int x,int y,int d,int stride,int clock,int held){
+static void hero(int x,int y,int d,int stride,int clock,Point dir){
     oval(x,y-1,8,1,INK);
     for(int k=-1;k<=1;k+=2)rect(x+k*(3+stride)-2,y-5,5,5,INK);
     y-=(stride==3);
@@ -112,13 +112,16 @@ static void hero(int x,int y,int d,int stride,int clock,int held){
     oval(x,y-23,6,4,0xf89336);oval(x,y-21,10,2,GOLD);
     rect(x-7,y-23,14,2,0xaf4934);rect(x-3,y-26,5,1,CREAM);
     leaf(x-4*d,y-23,-d,6,0x1e6345,0xa4eb4c);
-    int ox=x+9*d;
+    float dx=dir.x/8,dy=dir.y/8;
+    int reach=dy<-.9f?15:10;
+    int ox=x+roundf(dx*reach),oy=y-13+roundf(dy*reach);
     for(int i=-1;i<=1;i+=2){
-        line(ox-d*2,y-12+i*8,ox+d*4,y-12,INK);
-        line(ox-d*2,y-12+i*7,ox+d*3,y-12,GOLD);
-        line(ox-d*2,y-12+i*8,ox-d*(held?6:2),y-12,CREAM);
+        int u=ox-2*dx-8*i*dy,v=oy-2*dy+8*i*dx;
+        line(u,v,ox+4*dx,oy+4*dy,INK);
+        line(u+dy*i,v-dx*i,ox+3*dx,oy+3*dy,GOLD);
+        line(u,v,ox-3*dx,oy-3*dy,CREAM);
     }
-    rect(ox-2,y-13,4,4,INK);rect(ox-1,y-12,2,2,CREAM);
+    rect(ox-2,oy-2,4,4,INK);rect(ox-1,oy-1,2,2,CREAM);
 }
 static int blend(int a,int b,int t){
     int c=0;
@@ -189,11 +192,26 @@ static void scene(Game *g){
     }
 }
 #include "pictures.h"
+static void telegraph(const Veg *v){
+    Speck shots[MAX_VOLLEY];
+    int count=volley(v,shots);
+    for(int j=0;j<count;j++){
+        Speck s=shots[j];
+        int offset=s.x==v->x&&s.y==v->y?v->r:0;
+        for(int i=1;i<=3;i++){
+            int t=offset+6*i;
+            int x=s.x+s.vx*t,y=s.y+s.vy*t;
+            if(x<LEFT||x>RIGHT||y<TOP||y>FLOOR)break;
+            rect(x-1,y-1,3,3,INK);dot(x,y,i==1?PINK:GOLD);
+        }
+    }
+}
 static void veggie(Veg v,int clock){
     static const int colors[]={0xf34c59,0xff8030,0x8ecd3b,0x9951c6,0xff333d,0xc0adff,0xf6af34,0x55c579,
         0xef446a,0x7dc84c,0xfbb42c,0xe73545,0xaa81ec,0x91ecff,0xe7438a,0xff9034};
     int x=v.x,y=v.y,k=v.type,r=v.r,big=r>14;
-    int warn=v.age%v.period>v.period-40;
+    int warn=v.period&&!v.stun&&v.age%v.period>=v.period-WARN;
+    if(warn)telegraph(&v);
     int c=v.flash?CREAM:v.stun?0x78edff:colors[k];
     int h=r+(k==CARROT||k==CHILI?2:0)-(warn?2:0);
     int w=r+(warn?1:0)-(k==CARROT||k==CHILI?2:0);
@@ -273,13 +291,6 @@ static void veggie(Veg v,int clock){
         oval(px,py,8,8,INK);warning(px,py);
     }
 }
-static void badge(Veg v,int match){
-    int x=v.x,y=v.y+v.r,side=x>300?-1:1;
-    int dx=v.guard==1?-1:v.guard==2,dy=v.guard==3?-1:v.guard==4;
-    panel(x-7-(match&&side<0?11:0),y-7,match?26:15,15,INK);
-    arrow(x,y,dx,dy,match?AQUA:GOLD);
-    if(match)checkMark(x+11*side,y,AQUA);
-}
 static void bug(int x,int y){
     for(int d=-1;d<=1;d+=2){
         oval(x+d*5,y-3,5,4,INK);oval(x+d*5,y-3,4,3,CREAM);
@@ -302,7 +313,7 @@ static void thorn(int x,int y,int r){
     rect(x-1,y-1,2,2,CREAM);
 }
 static void hazards(Game *g){
-    int h=weather(g),t=g->pace;
+    int h=weather(g),t=g->tick;
     if(h==1||h==2){
         int x=hazardX(g),y=h==1?202:135+24*sinf(t*.025);
         if(h==2){oval(x-6,y-5,6,3,CREAM);oval(x+6,y-5,6,3,CREAM);}
@@ -321,19 +332,14 @@ static void hazards(Game *g){
     }
     for(int i=0;i<64;i++)if(g->danger[i].life)thorn(g->danger[i].x,g->danger[i].y,g->danger[i].kind?6:5);
 }
-static void path(Game *g,Shot a){
-    Veg *v=g->veg+g->target;
-    for(int i=0;i<175;i++){
-        int hit=advance(&a);
-        if(!a.life)break;
-        if(hit){
-            star(a.x,a.y,6,INK);star(a.x,a.y,5,GOLD);
-            if(!g->held&&a.banks>1)break;
-        }else if((i+g->clock/6)%2){
-            int r=(g->held||(!g->stage&&!g->wave))?2:1;
-            rect(a.x-1,a.y-1,r+2,r+2,INK);rect(a.x,a.y,r,r,a.banks?GOLD:CREAM);
-        }
-        if(!g->held && canHit(g,v,&a) && hypotf(a.x-v->x,a.y-v->y)<v->r+6)break;
+static void cue(Game *g,Point dir){
+    for(int i=0;i<3;i++){
+        float t=2.4f+i*.85f;
+        int x=roundf(g->x+dir.x*t),y=roundf(g->y-13+dir.y*t);
+        if(x<LEFT||x>RIGHT||y<TOP||y>FLOOR)break;
+        int r=(g->clock/8)%3==i?2:1;
+        rect(x-r,y-r,2*r+1,2*r+1,INK);
+        rect(x-r+1,y-r+1,2*r-1,2*r-1,r==2?GOLD:CREAM);
     }
 }
 static const char lockedHelp[]="SAVING OFF   RESTORE FILE ACCESS AND REOPEN";
@@ -344,13 +350,12 @@ static void projectile(Shot s,int giant){
     int vertical=fabsf(s.vy)>fabsf(s.vx);
     for(int i=-1;i<=1;i++){
         int x=s.x+i*vertical,y=s.y+i*!vertical;
-        line(x,y,x-3*s.vx,y-3*s.vy,i?INK:GOLD);
+        line(x,y,x-2*s.vx,y-2*s.vy,i?INK:GOLD);
     }
     if(giant){oval(s.x,s.y,8,8,INK);seedIcon(s.x,s.y,GIANT,1);return;}
-    // Turn the outlined arrowhead with the shot, including after a bounce.
     for(int y=-6;y<=6;y++)for(int x=-6;x<=6;x++){
-        float along=(x*s.vx+y*s.vy)/5;
-        float edge=along+1.5f*fabsf(y*s.vx-x*s.vy)/5;
+        float along=(x*s.vx+y*s.vy)/8;
+        float edge=along+1.5f*fabsf(y*s.vx-x*s.vy)/8;
         if(along>=-3&&edge<=5)dot(s.x+x,s.y+y,along>=-2&&edge<=3?CREAM:INK);
     }
 }
@@ -359,16 +364,15 @@ static void seedEffects(Game *g){
         int t=g->bloom[k].life;
         if(!t)continue;
         int x=g->bloom[k].x,y=g->bloom[k].y;
-        if(k==BLAST)burst(x,y,(24-t)*42/24);
         if(k==GIANT)continue; // The giant seed is the projectile.
-        if(k==FROST)x+=x>285?-14:14;
-        if(k==HONEY||k==SHELL||k==ECHO||k==FORK){
+        if(k==BLAST)burst(x,y,(24-t)*42/24);
+        else if(k==FROST)x+=x>285?-14:14;
+        else{
             // Follow a jumping player instead of leaving a badge in their path.
             x=g->x;y=g->y-23;
             if(g->y<70)x+=g->x<W/2?31:-31;
             if(g->save.old)x+=g->save.seed==(unsigned)k?-10:10;
         }
-        if(k==SPRING)x+=x<160?8:-8;
         x=fminf(309,fmaxf(10,x));y=fminf(202,fmaxf(33,y-16-(24-t)/2));
         oval(x,y,8,8,INK);seedIcon(x,y,k,1);
         if(k==HONEY)heart(x>285?x-15:x+15,y,PINK);
@@ -382,67 +386,47 @@ static void goalIcon(int x,int y,int k){
             oval(u,y,3,3,PINK);oval(u,y,1,1,CREAM);
         }
     }else if(k==4)flower(x,y,3,GOLD);
-    else{
-        if(k==1||k==7)arrow(x-4,y,0,-1,AQUA);
-        if(k==7)star(x+4,y,4,GOLD);
-        else{
-            int sign=k==5?-1:1;
-            line(x-1,y-3*sign,x+2,y+2*sign,CREAM);line(x+2,y+2*sign,x+7,y-3*sign,CREAM);
-            rect(x-2,y+3*sign,10,1,GOLD);
-            if(k==6)for(int i=0;i<=2;i++)dot(x-8+2*i,y-3,GOLD);
-        }
-    }
+    else if(k==1){
+        rect(x-9,y+3,8,2,GOLD);arrow(x-4,y-1,0,-1,AQUA);star(x+5,y-2,3,GOLD);
+    }else if(k==6){
+        for(int i=0;i<3;i++)dot(x-10+i*3,y,GOLD);
+        arrow(x+3,y,1,0,CREAM);
+    }else arrow(x,y,k==7,k==5?1:-1,AQUA);
 }
-// Draw the first bank in miniature, in the same orientation as the shield.
-static void bank(int x,int y,int route){
-    if(route==4){arrow(x,y,1,0,CREAM);return;}
-    int d=route%2?1:-1;
-    if(route<2){
-        rect(x+10*d,y-7,2,15,AQUA);
-        for(int i=-1;i<=1;i+=2)line(x-9*d,y+6*i,x+9*d,y,CREAM);
-        star(x+9*d,y,3,GOLD);
-    }else{
-        rect(x-12,y+6*d,25,2,AQUA);
-        for(int i=-1;i<=1;i+=2)line(x+11*i,y-5*d,x,y+5*d,CREAM);
-        star(x,y+5*d,3,GOLD);
+static void compass(int x,int y){
+    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+        if(!i&&!j)continue;
+        int u=i*(j?6:8),v=j*(i?6:8);
+        line(x+u/2,y+v/2,x+u,y+v,AQUA);
+        rect(x+u-1,y+v-1,3,3,GOLD);
     }
 }
 static void controls(Game *g){
-    int guard=g->relax?0:g->veg[g->target].guard,y=229;
-    int pad=padHints(g);
-    char s[70];
+    int y=229,pad=padHints(g);
     if(g->error||(g->recovered&&g->tick<250)){
         action(17,y,g->error?DISCARD:SAVE,0);warning(36,y);
         center(178,y-3,g->error==SAVE_LOCKED?lockedHelp:g->error?"SAVE FAILED   RETRYING   PAUSE TO QUIT":
                g->recovered==1?"BACKUP RESTORED":"DAMAGED SAVES   FRESH GARDEN",1,CREAM);
-    }else if(g->cleared||(g->toast&&!guard&&!g->held&&!g->flies)){
+    }else if(g->cleared||(g->toast&&!g->flies&&g->stage)){
         flower(71,y,5,PINK);checkMark(91,y,AQUA);
         center(177,y-3,g->toast?"GOLD FLOWER!  TRICK COMPLETE":"IN BLOOM!",1,GOLD);
-    }else if(g->flies&&!g->relax&&(!living(g)||(!g->held&&g->tick<130))){
+    }else if(g->flies&&!g->relax&&(!living(g)||g->tick<150)){
         control(26,y,pad,B);arrow(46,y,0,-1,AQUA);bug(67,y);
         center(191,y-3,"JUMP TO BUGS TO CLEAR THORNS",1,CREAM);
         thorn(295,y,6);line(289,y+6,301,y-6,CREAM);
-    }else if(guard||g->held){
-        int turn=(guard-1+5-g->route)%5;
-        control(14,y,pad,A);
-        if(guard&&turn){
-            int d=turn<=2?1:-1,n=turn<=2?turn:5-turn;
-            rect(29,y,7,1,CREAM);rect(32,y-3,1,7,CREAM);
-            for(int i=0;i<n;i++)arrow(45+13*i,y,d,0,GOLD);
-            bank(82,y,guard-1);
-            snprintf(s,sizeof s,"HOLD %s  TAP %s%s",pad?"A":"Z",d>0?"RIGHT":"LEFT",n==2?" TWICE":"");
-        }else{
-            if(guard)checkMark(36,y,AQUA);
-            else{arrow(32,y,-1,0,AQUA);arrow(46,y,1,0,AQUA);}
-            bow(64,y);bank(86,y,g->route);
-            snprintf(s,sizeof s,"%s%s   %s",routes[g->route],guard?" MATCH!":"",g->held?"RELEASE":"SHOOT");
-        }
-        center(179,y-3,s,1,CREAM);
-        arrow(270,y,0,-1,AQUA);arrow(284,y,0,1,AQUA);target(303,y);
+    }else if(!g->stage&&g->wave==1){
+        control(18,y,pad,B);arrow(39,y,0,-1,AQUA);
+        control(65,y,pad,A);bow(88,y);
+        arrow(107,y,1,0,CREAM);target(122,y);target(139,y);
+        label(162,y-3,"JUMP + SHOOT THROUGH TWO",1,GOLD);
+    }else if(!g->stage&&g->wave==2){
+        arrow(22,y,-1,0,AQUA);arrow(38,y,1,0,AQUA);
+        arrow(66,y,0,-1,AQUA);control(88,y,pad,A);arrow(112,y,0,-1,CREAM);
+        label(133,y-3,"GET UNDER THEM   UP + SHOOT",1,GOLD);
     }else{
-        arrow(12,y,-1,0,AQUA);arrow(26,y,1,0,AQUA);label(36,y-3,"RUN",1,CREAM);
-        control(77,y,pad,B);arrow(94,y,0,-1,AQUA);label(103,y-3,"JUMP",1,CREAM);
-        control(150,y,pad,A);bow(171,y);label(185,y-3,"SHOOT",1,CREAM);
+        arrow(10,y,-1,0,AQUA);arrow(23,y,1,0,AQUA);label(32,y-3,"RUN",1,CREAM);
+        control(67,y,pad,B);arrow(84,y,0,-1,AQUA);label(93,y-3,"JUMP",1,CREAM);
+        compass(132,y);control(156,y,pad,A);bow(178,y);label(190,y-3,"SHOOT",1,CREAM);
         control(242,y,pad,START);
         rect(261,y-5,3,11,AQUA);rect(267,y-5,3,11,AQUA);label(278,y-3,"PAUSE",1,CREAM);
     }
@@ -484,18 +468,19 @@ static void hud(Game *g){
     if(g->muted)action(229,11,SOUND,0);
     if(g->relax)checkMark(241,10,AQUA);
     for(int i=0;i<5;i++)heart(253+14*i,11,i<g->hearts?PINK:0x505675);
-    if(!g->stage&&!g->wave&&!g->shots&&!g->held&&!g->jumps&&g->x==65){
+    if(!g->stage&&!g->wave&&!g->shots&&!g->jumps&&g->x==65){
         panel(56,28,208,51,0x293654);
         center(160,34,"MONSTER GARDEN",2,GOLD);
         flower(59,50,6,PINK);flower(261,50,6,AQUA);
         control(79,63,padHints(g),A);bow(101,63);
-        line(115,59,157,72,CREAM);line(157,72,203,58,CREAM);rect(139,73,36,2,AQUA);
-        star(157,71,4,GOLD);
         int t=g->clock%90;
-        oval(114+t,72-abs(t-43)/3,3,3,INK);star(114+t,72-abs(t-43)/3,2,GOLD);
-        veggie((Veg){.x=226,.y=65,.base=65,.r=9,.period=300,.hp=1},g->clock);
+        for(int i=0;i<3;i++)rect(118+i*7,62,3,3,CREAM);
+        if(t<56){
+            veggie((Veg){.x=226,.y=65,.base=65,.r=9,.hp=1},g->clock);
+            arrow(112+2*t,63,1,0,GOLD);
+        }else if(t<78)burst(225,63,(t-56)*13/22);
     }
-    if(g->cd)rect(0,219,W*g->cd/26,2,g->queued?AQUA:GOLD);
+    if(g->cd)rect(0,219,W*g->cd/reload(g),2,g->queued?AQUA:GOLD);
     if(g->mode==PLAY)controls(g);
 }
 // A two-second loop on each card. Only the pictures move while choosing.
@@ -503,25 +488,22 @@ static void seedPreview(int x,int y,int k,int t){
     panel(x-60,y-26,121,53,INK);
     int p=t*72/120;
     Veg v={.x=x+26,.y=y+4,.base=y+4,.r=10,.period=300,.hp=1};
-    if(k!=SPRING&&k!=SHELL)bow(x-47,y);
+    if(k!=SHELL)bow(x-47,y);
     if(k==FORK){
         for(int i=-1;i<=1;i++){
-            line(x-35,y,x-21,y+10*i,0x546381);
-            line(x-21,y+10*i,x+44,y+16*i,0x546381);
+            line(x-35,y,x+44,y+16*i,0x546381);
             target(x+44,y+16*i);
-            if(p<65)arrow(x-21+p,y+(10+p/10)*i,1,0,CREAM);
+            int travel=t*4/5;
+            if(travel<79)arrow(x-35+travel,y+(travel*i)/5,1,0,CREAM);
             else star(x+44,y+16*i,6,GOLD);
         }
-    }else if(k==SPRING){
-        rect(x-52,y-20,105,3,AQUA);rect(x-52,y+18,105,3,AQUA);
-        for(int i=0;i<4;i++){
-            int a=x-48+i*24,h=i%2?16:-16;
-            line(a,y+h,a+24,y-h,CREAM);
-            star(a,y+h,3,GOLD);
+    }else if(k==RAPID){
+        target(x+45,y);
+        for(int i=0;i<5;i++){
+            int u=t-18*i;
+            if(u>=0&&u<40)arrow(x-35+2*u,y,1,0,CREAM);
+            if(u>=40&&u<48)star(x+45,y,6,GOLD);
         }
-        target(x+48,y-15);
-        if(t<96)star(x-48+t,y+16-abs(t%48-24)*32/24,5,GOLD);
-        else star(x+48,y-15,7,GOLD);
     }else if(k==FROST){
         v.type=BEET;v.hp=2;
         if(t<50){v.x+=10-t/5;arrow(x-30+t,y,1,0,CREAM);}
@@ -542,7 +524,7 @@ static void seedPreview(int x,int y,int k,int t){
             seedIcon(x+11,y-3,BLAST,2);
         }
     }else if(k==SHELL){
-        hero(x-29,y+14,1,0,t,0);
+        hero(x-29,y+14,1,0,t,(Point){8,0});
         seedIcon(x-3,y-1,SHELL,2);
         heart(x-47,y-10,PINK);
         if(t<56)thorn(x+48-t*4/7,y,7);
@@ -575,7 +557,7 @@ static void seedPreview(int x,int y,int k,int t){
     }
 }
 static void seedCards(Game *g){
-    static const char *names[]={"","THREE","BOUNCE","ICE","BOOM","BLOCK","HEAL","BIG","ECHO"};
+    static const char *names[]={"","THREE","RAPID","ICE","BOOM","BLOCK","HEAL","BIG","ECHO"};
     int t=g->clock;
     for(int i=0;i<2;i++){
         int x=83+154*i,k=g->offers[i],sel=g->menu==i;
@@ -636,18 +618,26 @@ static void choice(int x,int y,int pad,int key,int icon,const char *s,int c){
     label(x+41,y-3,s,1,c);
 }
 static void guide(Game *g){
-    const char *names[]={"MOVE","JUMP","DROP","TARGET","HOLD / BANK","RELEASE"};
+    const char *names[]={"RUN","AIM","SHOOT","HOLD TO FIRE","JUMP","DROP"};
+    int pad=padHints(g);
     for(int i=0;i<6;i++){
         int y=66+i*21;
         if(i==0){arrow(169,y,-1,0,AQUA);arrow(186,y,1,0,AQUA);}
-        if(i==1||i==2){
-            control(169,y,padHints(g),B);arrow(191,y,0,i==1?-1:1,AQUA);
-            rect(184,y+(i==1?7:-7),15,2,GOLD);
+        if(i==1)compass(178,y);
+        if(i==2||i==4){
+            control(161,y,pad,i==2?A:B);
+            if(pad)control(190,y,pad,i==2?Y:X);
+            if(i==2)bow(209,y);
+            else arrow(209,y,0,-1,AQUA);
         }
-        if(i==3){arrow(161,y,0,-1,AQUA);arrow(177,y,0,1,AQUA);target(195,y);}
-        if(i==4){control(159,y,padHints(g),A);arrow(179,y,-1,0,GOLD);arrow(192,y,1,0,GOLD);}
-        if(i==5){bow(163,y);bank(189,y,g->route);}
-        label(209,y-3,names[i],1,CREAM);
+        if(i==3){
+            control(161,y,pad,A);
+            for(int j=0;j<3;j++)arrow(181+j*13,y,1,0,CREAM);
+        }
+        if(i==5){
+            arrow(164,y,0,1,AQUA);control(187,y,pad,B);rect(201,y-7,15,2,GOLD);arrow(208,y+2,0,1,CREAM);
+        }
+        label(221,y-3,names[i],1,CREAM);
     }
 }
 static void menu(Game *g){
@@ -703,7 +693,7 @@ static void menu(Game *g){
     }
     rect(0,220,320,20,INK);
     if(g->error){warning(19,230);center(169,227,g->error==SAVE_LOCKED?lockedHelp:"SAVE FAILED",1,PINK);}
-    else if(g->mode==PAUSE)center(160,227,g->menu==1?"RELAXED   SAFE HEART   SKIP SHIELDS + BUGS":"MATCH THE SHIELD ARROW TO THE FIRST BOUNCE",1,AQUA);
+    else if(g->mode==PAUSE)center(160,227,g->menu==1?"RELAXED   SAFE HEART   OPTIONAL BUGS":"8 DIRECTIONS    NEUTRAL = STRAIGHT AHEAD",1,AQUA);
     else center(160,227,"M O N S T E R   G A R D E N",1,AQUA);
 }
 void draw(Game *g){
@@ -714,32 +704,21 @@ void draw(Game *g){
     if(goalType(g)==4&&g->orb>=0){
         Bed b=g->bed[g->orb];oval(b.x+b.w/2,b.y-16,9,9,INK);flower(b.x+b.w/2,b.y-16,5,GOLD);
     }
-    Shot a=aim(g);
-    if(living(g))path(g,a);
+    Point dir=direction(g->prev,g->facing);
     for(int i=g->n-1;i>=0;i--)if(g->veg[i].hp)veggie(g->veg[i],g->clock);
     for(int i=0;i<g->nbed;i++)if(g->flies&(1<<i))firefly(g->bed[i],g->clock+i*9);
-    if(!g->relax)for(int i=g->n-1;i>=0;i--){
-        Veg v=g->veg[i];
-        if(v.hp&&v.guard)badge(v,g->route==v.guard-1);
-    }
-    if(living(g)){
-        Veg v=g->veg[g->target];
-        int x=v.x,y=v.y-v.r-11-(g->clock/12)%2;
-        if(y<27)y=v.y+v.r+7;
-        for(int i=0;i<5;i++)rect(x-4+i,y+i,9-2*i,2,INK);
-        for(int i=0;i<3;i++)rect(x-2+i,y+1+i,5-2*i,1,GOLD);
-    }
     if(g->ward){
         oval(g->x,g->y-14,14,16,0x84e7ee);oval(g->x,g->y-14,12,14,0x488dc3);
     }
+    if(living(g))cue(g,dir);
+    for(int i=0;i<24;i++)if(g->arrow[i].life)projectile(g->arrow[i],power(g,GIANT));
     int stride=g->ground?(fabsf(g->vx)>.6?((g->clock/5)%2)*3:0):3;
-    hero(g->x,g->y,a.vx>0?1:-1,stride,g->clock,g->held);
+    hero(g->x,g->y,g->facing,stride,g->clock,dir);
     if(g->ward){
         int x=g->x+(g->x>285?-12:12),y=g->y-5;
         oval(x,y,8,8,INK);seedIcon(x,y,SHELL,1);
     }
     if(g->inv&&g->inv<100&&g->clock%10<6&&g->damage)star(g->x+9,g->y-20,4,CREAM);
-    for(int i=0;i<24;i++)if(g->arrow[i].life)projectile(g->arrow[i],power(g,GIANT));
     for(int i=0;i<164;i++)if(g->dust[i].life){
         Speck p=g->dust[i];
         oval(p.x,p.y,p.life>9?2:1,1,p.kind==2?GOLD:i%3?(i%2?PINK:0xffa7a5):CREAM);

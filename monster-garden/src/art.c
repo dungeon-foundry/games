@@ -1,5 +1,8 @@
 #include "game.h"
 #include <SDL3/SDL.h>
+#ifdef __EMSCRIPTEN__
+#include "arcade.h"
+#endif
 uint32_t pixels[H][W];
 #define INK 0x192139
 #define CREAM 0xfff5cc
@@ -598,10 +601,10 @@ static void seedCards(Game *g){
         oval(84,y-2,6,6,0x809bbc);
         for(int i=0;i<3;i++){
             int u=i==1?154:167,v=y+(i-1)*13;
-            oval(u,v,6,6,0x4d6081);center(u,v-3,i==0?"X":i==1?"Y":"B",1,CREAM);
+            oval(u,v,6,6,0x4d6081);center(u,v-3,faceLabel(i==0?X:i==1?Y:B),1,CREAM);
         }
     }
-    oval(185,y,13,13,GOLD);center(185,y-7,pad?"A":"Z",2,INK);
+    oval(185,y,13,13,GOLD);center(185,y-7,pad?faceLabel(A):"Z",2,INK);
     checkMark(211,y,AQUA);
     seedIcon(239,y-1,g->offers[g->menu],2);
     if(g->save.seed){

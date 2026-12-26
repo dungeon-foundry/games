@@ -1,4 +1,7 @@
 #include <SDL3/SDL.h>
+#ifdef __EMSCRIPTEN__
+#include "browser.h"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -15,7 +18,7 @@
 static SDL_Window *window;
 static int boot(void){
     if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS))return 0;
-#ifndef TEST
+#if !defined(TEST) && !defined(__EMSCRIPTEN__)
     if(!SDL_getenv("POCKET_OFFSCREEN"))SDL_InitSubSystem(SDL_INIT_GAMEPAD);
 #endif
     screen=SDL_CreateSurface(640,480,SDL_PIXELFORMAT_ARGB8888);
@@ -39,9 +42,26 @@ static void finish(void){
 static void frame(void){
     SDL_Event e;while(running&&SDL_PollEvent(&e))event(&e);
     if(running)update();
+#ifdef __EMSCRIPTEN__
+    pad=webPad();
+#endif
     draw();
 }
-#ifndef TEST
+#ifdef __EMSCRIPTEN__
+static void webTick(void){
+    frame();
+    if(dirty&&!writeError)checkpoint();
+    SDL_Surface *out=SDL_GetWindowSurface(window);
+    if(!out||!SDL_BlitSurface(screen,NULL,out,NULL)||!SDL_UpdateWindowSurface(window))abort();
+    webStatus(mode==PAUSE,save.swapped,!running);
+}
+int main(void){
+    if(!boot())return 1;
+    window=SDL_CreateWindow("Pocket Digger",640,480,0);
+    if(!window)return 1;
+    emscripten_set_main_loop(webFrame,0,1);
+}
+#elif !defined(TEST)
 static int drawFailure(void){
     // Respect an explicit unsaved exit even if the last presentation fails.
     if(running)checkpoint();

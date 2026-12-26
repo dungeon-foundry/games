@@ -37,6 +37,10 @@ local cluster={egg={5,0,gold,"A"},kick={0,5,"ff8582","B"},
                quack={0,-5,I.blue,"X"},remote={-5,0,I.mint,"Y"}}
 function A.button(action,x,y)
     A.draw("button"..action,x,y)
+    if webLetter then
+        local p=cluster[action]
+        I.text(webFace(p[4]),x+p[1]*.8-2,y+p[2]*.6-3,dark)
+    end
 end
 local function button(action)
     local p=cluster[action]
@@ -46,7 +50,7 @@ local function button(action)
     end
     local u,v=x+p[1],y+p[2]
     box(u-5,v-5,11,11,dark) box(u-4,v-4,9,9,p[3])
-    I.text(p[4],u-2,v-3,dark)
+    if not webLetter then I.text(p[4],u-2,v-3,dark) end
 end
 
 function A.arrow(x,y,c)

@@ -18,6 +18,10 @@ Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters
   Carry butter up a mountain of bread and make the waffle smile.
 </p>
 
+## Play in a browser
+
+Run `python3 web/arcade.py preview` from the repository root to build and play all seven games locally. See [Pixel Arcade](web/README.md) for requirements, controls, browser tests and delivery.
+
 ## Sync to KNULLI
 
 From the project root on a Mac, run `./sync-knulli.sh` to build all seven games and preview changes on `smb://knulli/share`. After [checking prerequisites and backing up](SYNC.md), run `./sync-knulli.sh --apply`. Either command builds from source, even on a fresh checkout. Append a game ID such as `butterpeak` to build and sync just that game.

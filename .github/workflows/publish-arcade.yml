@@ -1,0 +1,57 @@
+name: Publish Pixel Arcade
+
+on:
+  workflow_call:
+    inputs:
+      artifact-id:
+        type: string
+        required: true
+    secrets:
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+      CLOUDFLARE_API_TOKEN:
+        required: true
+
+permissions: {}
+
+jobs:
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.artifact-id != ''
+    permissions:
+      contents: read
+    # Keep a late rerun from evicting a newer pending deployment.
+    concurrency:
+      group: pixel-arcade-publish
+      queue: max
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ inputs.artifact-id }}
+          merge-multiple: true
+      - working-directory: publish
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Publish static files
+        working-directory: publish
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          main=$(gh api --hostname github.com "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          unset GH_TOKEN
+          test -n "$main"
+          if [ "$main" != "$GITHUB_SHA" ]; then
+            echo 'Skipping superseded revision.'
+            exit 0
+          fi
+          ./node_modules/.bin/wrangler deploy

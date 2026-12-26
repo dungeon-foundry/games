@@ -36,8 +36,13 @@ function love.joystickremoved(joy)
 end
 function love.update(dt)
     dt=math.min(.1,dt)
+    local cursor=g.cursor
     input.update(dt)
     game.update(g,dt)
+    if webStatus then
+        if g.dirty or g.cursor~=cursor then game.checkpoint(g) end
+        webStatus(g.panel~=nil,false,g.quit)
+    end
     if g.quit then love.event.quit() end
 end
 function love.draw() view.draw(g) end

@@ -1,0 +1,8 @@
+{
+  "name": "pixel-arcade",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "games.amanda.sk", "custom_domain": true }],
+  "assets": { "directory": "../dist" }
+}

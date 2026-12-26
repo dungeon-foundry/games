@@ -128,7 +128,9 @@ struct App {
         texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,320,240);
         if(!texture)return false;
         SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
+#ifndef __EMSCRIPTEN__
         if(string(SDL_GetCurrentVideoDriver())!="dummy")SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+#endif
         if(SDL_InitSubSystem(SDL_INIT_AUDIO))audio.start();
         return true;
     }

@@ -91,11 +91,15 @@ return function(a,draw)
     draw(pose(g),x-24,y-40,g.face<0)
     if g.win and g.win>=Peak.replayAt then
         draw("again",119,194)
+        if webLetter then Menu.letter(draw,"B",134,205) end
     elseif g.wall and g.vy>0 then
-        draw("kick"..(-g.wall),math.max(2,math.min(275,x-21-g.wall*17)),y-65)
+        local left=math.max(2,math.min(275,x-21-g.wall*17))
+        draw("kick"..(-g.wall),left,y-65)
+        if webLetter then Menu.letter(draw,"B",left+13,y-54) end
         draw("crumb",x+4*g.wall,y+g.age%9)
     elseif g.ground==1 and x<133 then
         draw("intro",7,143)
+        if webLetter then Menu.letter(draw,"B",53,154) end
     end
     Menu.draw(a,draw)
 end

@@ -60,6 +60,13 @@ static void heart(int x,int y,int c){
 }
 // The KNULLI build uses the SDL2 adapter, including before a pad connects.
 static int padHints(const Game *g){return SDL_MAJOR_VERSION==2||g->pad;}
+static const char *faceLabel(int key){
+#ifdef __EMSCRIPTEN__
+    return webLabel(key==A?1:key==B?0:key==Y?2:3);
+#else
+    return key==A?"A":key==B?"B":key==Y?"Y":"X";
+#endif
+}
 static void control(int x,int y,int pad,int key){
     if(!pad){center(x,y-3,key==A?"Z":key==B?"X":key==START?"ENTER":"ESC",1,GOLD);return;}
     if(key==START||key==BACK){
@@ -75,7 +82,7 @@ static void control(int x,int y,int pad,int key){
         oval(x+i*7,y,2,2,0x8996b6);oval(x,y+i*6,2,2,0x8996b6);
     }
     int u=x+(key==A?7:key==Y?-7:0),v=y+(key==B?5:key==X?-5:0);
-    oval(u,v,6,6,INK);oval(u,v,5,5,GOLD);center(u,v-3,key==A?"A":key==B?"B":key==Y?"Y":"X",1,INK);
+    oval(u,v,6,6,INK);oval(u,v,5,5,GOLD);center(u,v-3,faceLabel(key),1,INK);
 }
 static void warning(int x,int y){
     for(int i=0;i<=12;i++)rect(x-i/2,y-6+i,1+i/2*2,1,GOLD);

@@ -1,4 +1,4 @@
-local ffi=require'ffi'
+local ffi=not webStatus and require'ffi'
 local D={}
 if not love then D.pixels=ffi.new('uint32_t[?]',320*240) end
 local floor,sqrt,min,max=math.floor,math.sqrt,math.min,math.max
@@ -7,6 +7,10 @@ local atlas,batch,white,color
 local background,tiles,last
 local rows,bottom,dots={},0,{}
 local size=1024
+local function pixels(data)
+ if not ffi then return data end
+ return ffi.cast('uint32_t *',data:getFFIPointer())
+end
 
 -- One nearest-filtered texture holds the reusable pixel art. Group
 -- similarly sized sprites in rows so a large ring doesn't waste a row of text.
@@ -25,7 +29,7 @@ end
 local function paint(q,draw,...)
  local x,y,w,h=q:getViewport()
  local data=love.image.newImageData(w,h,'rgba8')
- p,width,height=ffi.cast('uint32_t *',data:getFFIPointer()),w,h
+ p,width,height=pixels(data),w,h
  draw(...)
  p=nil
  atlas:replacePixels(data,1,1,x,y)
@@ -45,6 +49,13 @@ local function rect(x,y,w,h,c)
  end
  x,y=floor(x+.5),floor(y+.5)
  local l,r=max(0,x),min(width-1,x+w-1)
+ if not ffi then
+  local red,green,blue=floor(c/65536)%256/255,floor(c/256)%256/255,c%256/255
+  for j=max(y,0),min(height-1,y+h-1) do
+   for i=l,r do p:setPixel(i,j,red,green,blue,1) end
+  end
+  return
+ end
  -- Mac uses XRGB. The handheld's little-endian ImageData needs RGBA.
  if atlas then c=bit.bswap(c*256+255) end
  for j=max(y,0),min(height-1,y+h-1) do
@@ -61,9 +72,9 @@ function D.beginBatch()
   io.flush()
   local data=love.image.newImageData(size,size,'rgba8')
   -- Put every white mask in the initial upload, including the solid pixel.
-  p,width,height=ffi.cast('uint32_t *',data:getFFIPointer()),size,size
+  p,width,height=pixels(data),size,size
   white=slot(1,1)
-  p[0]=0xffffffff
+  if ffi then p[0]=0xffffffff else p:setPixel(0,0,1,1,1,1) end
   for _,d in pairs(dots) do
    d.quad=slot(5,7)
    local x,y=d.quad:getViewport()

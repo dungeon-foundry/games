@@ -104,6 +104,12 @@ function I.init()
 end
 function I.text(s,x,y,c,size,align)
     s=tostring(s):upper()
+    if webLetter then
+        s=s:gsub("^([ABXY]) ",function(key) return webFace(key).." " end)
+        if not webPad() then
+            if s=="START" then s="ESC" elseif s=="SELECT" then s="M" end
+        end
+    end
     size=size or 1
     if align then x=x-math.floor(font:getWidth(s)*size*align) end
     I.color(c)

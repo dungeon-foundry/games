@@ -42,7 +42,7 @@ local function cap(letter,x,y)
     x,y=x+p[1],y+p[2]
     round(x-6,y-6,13,14,5,ink)
     round(x-5,y-5,11,11,4,p[3])
-    text(letter,x-2,y-3,ink)
+    if not webLetter then text(letter,x-2,y-3,ink) end
 end
 
 local function badge(w)
@@ -172,10 +172,29 @@ function Menu.paint()
         I.sprite("glyph"..c,640+j*7,442,5,7)
         text(c,0,0,cream)
     end
+    if webLetter then
+        for j,c in ipairs{"A","B","X","Y","Z","C"} do
+            I.sprite("key"..c,640+j*7,452,5,7)
+            text(c,0,0,ink)
+        end
+    end
+end
+
+-- The sheet is baked once. Draw just the lettering separately when the
+-- player can switch between a keyboard and different controller layouts.
+function Menu.letter(draw,k,x,y)
+    local c=webFace(k)
+    if c~=" " then draw("key"..c,x+caps[k][1]/2-2,y+caps[k][2]/2-3) end
 end
 
 function Menu.draw(a,draw)
     if a.mode=="play" then
+        if webStatus and a.data.locked then
+            -- A locked record never reaches the browser's save hook.
+            draw("meter",76,1)
+            draw("meter",76,6)
+            draw("failed",76,2)
+        end
         if a.toast>0 then draw(a.data.mute and "off" or "on",291,7) end
         if a.meter and a.meter.label then
             draw("meter",76,224)
@@ -189,6 +208,10 @@ function Menu.draw(a,draw)
     end
     draw("dim",0,0,false,.68)
     draw("panel",56,32)
+    if webLetter then
+        Menu.letter(draw,"A",90,163)
+        Menu.letter(draw,"B",178,163)
+    end
     draw(a.mode,76,45)
     local failed=a.mode=="failed"
     for i=1,3 do
@@ -196,6 +219,10 @@ function Menu.draw(a,draw)
     end
     if not failed then
         draw("actions",70,175)
+        if webLetter then
+            Menu.letter(draw,"X",90,185)
+            Menu.letter(draw,"Y",178,185)
+        end
         draw(a.data.mute and "off" or "on",191,176)
     end
 end

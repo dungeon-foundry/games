@@ -5,6 +5,7 @@ Input.pad = {a="B", b="A", x="Y", y="X", start="start", back="select",
     dpleft="left", dpright="right", dpup="up", dpdown="down"}
 Input.keys = {space="B", ["return"]="A", x="X", y="Y", escape="start", m="select",
     left="left", right="right", up="up", down="down", a="left", d="right", w="up", s="down"}
+if webLetter then Input.keys.z,Input.keys.c="B","A" end
 
 function Input.new()
     return setmetatable({held={}, tap={}, x=0, y=0, stick=0}, Input)

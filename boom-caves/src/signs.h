@@ -1,5 +1,8 @@
     // RG40XX H legends differ from SDL's logical button names.
     static const char *faceLabel(Key key){
+#ifdef __EMSCRIPTEN__
+        return webLabel(key==Go?0:key==Undo?1:key==Type?2:3);
+#else
         switch(key){
         case Go:return "B";
         case Undo:return "A";
@@ -7,6 +10,7 @@
         case Retry:return "X";
         default:return "";
         }
+#endif
     }
     void keycap(int x,int y,Key key){
         if(!padLabels){

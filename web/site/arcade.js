@@ -1,0 +1,259 @@
+import { games } from './games.js'
+import { diagram, touchPad, watchPad } from './pad.js'
+import { start } from './runtime.js'
+
+const byId = id => document.getElementById(id)
+const focused = () => !document.hidden && document.hasFocus()
+const selected = new URLSearchParams(location.search).get('play')
+const game = games.find(item => item.id === selected)
+if (game) player(game)
+else gallery()
+
+function onBlur(blur) {
+  addEventListener('blur', blur)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) blur() })
+  addEventListener('pagehide', blur)
+}
+
+function gallery() {
+  byId('gallery').hidden = false
+  const list = byId('games')
+  const template = byId('card').content.firstElementChild
+  const cards = games.map(game => {
+    const card = template.cloneNode(true)
+    card.id = game.id
+    card.href = '?play=' + game.id
+    card.style.setProperty('--accent', game.color)
+    card.querySelector('img').src = game.id + '.png'
+    card.querySelector('strong').textContent = game.title
+    card.querySelector('.goal').textContent = game.goal
+    list.append(card)
+    return card
+  })
+  let current = cards.find(c => '#' + c.id === location.hash) || cards[0]
+  list.addEventListener('focusin', event => { current = event.target })
+  list.addEventListener('focusout', () => current.classList.remove('selected'))
+  function focus(card) {
+    card.focus({ preventScroll: true })
+    card.classList.add('selected')
+    card.scrollIntoView({ block: 'nearest' })
+  }
+  if (location.hash) focus(current)
+  else if (!matchMedia('(pointer: coarse)').matches) current.focus({ preventScroll: true })
+
+  function move(direction) {
+    const horizontal = direction === 'Left' || direction === 'Right'
+    const step = direction === 'Left' || direction === 'Up' ? -1 : 1
+    const index = cards.indexOf(current)
+    let target = cards[index + step]
+    if (!horizontal) {
+      // Read the actual wrapped rows, including the centered last row.
+      const dy = c => (c.offsetTop - current.offsetTop) * step
+      const dx = c => Math.abs(c.offsetLeft - current.offsetLeft)
+      target = cards.filter(c => dy(c) > 0).sort((a, b) => dy(a) - dy(b) || dx(a) - dx(b))[0]
+    }
+    focus(target || current)
+  }
+  addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.key === 'Enter' && event.repeat) event.preventDefault()
+    if (event.key.startsWith('Arrow')) {
+      event.preventDefault()
+      move(event.key.slice(5))
+    } else if (event.key === 'Enter' && document.activeElement === document.body && !event.repeat) {
+      current.click()
+    }
+  })
+  const axes = [0, 0]
+  const resetPad = watchPad(focused, (key, value) => {
+    if (key >= 16) {
+      const axis = key - 16
+      const sign = Math.abs(value) >= .55 ? Math.sign(value) : 0
+      if (sign && sign !== axes[axis]) move(axis ? (sign > 0 ? 'Down' : 'Up') : (sign > 0 ? 'Right' : 'Left'))
+      if (!value || sign) axes[axis] = sign
+    } else if (value && key >= 12) move(['Up', 'Down', 'Left', 'Right'][key - 12])
+    else if (value && (key === 0 || key === 9)) current.click()
+  }, letters => {
+    axes.fill(0)
+    byId('controller').classList.toggle('connected', !!letters)
+    byId('controller').querySelector('span').textContent = letters ? 'Connected' : 'Gamepad'
+    if (letters) {
+      focus(current)
+      byId('choose').textContent = 'D-pad / left stick'
+      byId('play').replaceChildren(...diagram(0, letters), ' to play')
+    } else {
+      byId('choose').textContent = 'Arrow keys to choose'
+      byId('play').textContent = 'Enter to play'
+    }
+  })
+  onBlur(() => {
+    resetPad()
+    axes.fill(0)
+  })
+}
+
+function controls(game, letters, swapped, touch) {
+  const list = byId('controls')
+  byId('controls-title').textContent = touch ? 'Touch controls' : letters ? 'Controller' : 'Keyboard'
+  list.replaceChildren()
+  function row(action, ...buttons) {
+    const term = document.createElement('dt')
+    const description = document.createElement('dd')
+    term.append(...buttons)
+    description.textContent = action
+    list.append(term, description)
+  }
+  function key(label) {
+    const kbd = document.createElement('kbd')
+    kbd.textContent = label
+    return kbd
+  }
+  if (letters) row(game.move, touch ? 'D-pad' : 'D-pad / left stick')
+  else row(game.move, ...['←', '↑', '↓', '→'].map(key))
+  for (const [label, position, action, extra] of game.actions) {
+    const face = swapped && position < 2 ? 1 - position : position
+    const buttons = letters ? diagram(face, letters) : label.split(' ').map(key)
+    if (letters && extra === 'down') buttons.unshift('↓')
+    if (extra === 'hold') buttons.unshift('Hold')
+    row(action, ...buttons)
+  }
+  const pause = byId('pause')
+  if (!touch && !pause.disabled) row(pause.textContent, key(letters ? 'Start / +' : game.pause))
+}
+
+function player(game) {
+  const startLabels = game.start || { '-1': 'Select', 0: 'Pause', 1: 'Resume' }
+  const canvas = byId('canvas')
+  const cover = byId('cover')
+  const pause = byId('pause')
+  const sound = byId('sound')
+  const back = byId('back')
+  byId('player').hidden = false
+  byId('player').style.setProperty('--accent', game.color)
+  byId('game-title').textContent = game.title
+  byId('tip').textContent = game.tip
+  document.title = game.title + ' · Pixel Arcade'
+  canvas.setAttribute('aria-label', game.title)
+  back.href = './#' + game.id
+
+  let runtime, audio, state, swapped, letters, failed = false
+  let touch = matchMedia('(any-pointer: coarse)').matches
+  if (touch) letters = 'ABXY'
+  function prompts(layout, tapping = false) {
+    if (letters === layout && tapping === touch) return
+    letters = layout
+    touch = tapping
+    if (runtime) runtime.letters = letters
+    controls(game, letters, swapped, touch)
+  }
+  function warn(message) {
+    byId('warning').textContent = message
+    byId('warning').hidden = !message
+  }
+  function fail() {
+    failed = true
+    pause.disabled = true
+    cover.hidden = false
+    cover.textContent = 'The game couldn’t start. Reload the page to try again.'
+  }
+  function frame(mode, swap, quit) {
+    if (failed) return
+    if (quit) {
+      state = undefined
+      location.replace(back.href)
+      return
+    }
+    if (state === undefined) {
+      canvas.classList.add('ready')
+      cover.hidden = true
+      if (!focused() || document.activeElement !== canvas) queueMicrotask(blur)
+      audio = runtime?.audioContext?.() || runtime?.SDL3?.audioContext
+      if (audio) {
+        const update = () => { sound.hidden = audio.state === 'running' }
+        audio.addEventListener('statechange', update)
+        update()
+      }
+    }
+    if (mode !== state || swap !== swapped) {
+      state = mode
+      const label = startLabels[state]
+      pause.disabled = !label
+      pause.textContent = label || 'Start'
+      pause.setAttribute('aria-pressed', state === 1)
+      pause.classList.toggle('play-icon', label === 'Resume')
+      pause.classList.toggle('no-icon', state < 0 || state > 1)
+      swapped = swap
+      controls(game, letters, swapped, touch)
+    }
+  }
+  const focus = () => canvas.focus({ preventScroll: true })
+  const ready = () => runtime && state !== undefined && !failed
+  const active = () => ready() && focused() && document.activeElement === canvas
+  const resetPad = watchPad(active, (key, value, layout) => {
+    if (value) {
+      unlock()
+      prompts(layout)
+    }
+    runtime._webInput(key, value)
+  }, (layout, removed) => {
+    if (removed && ready()) {
+      blur()
+      runtime._webInput(-2, 0)
+    }
+    if (!touch) prompts(layout)
+  })
+
+  function blur() {
+    resetPad()
+    if (ready()) {
+      runtime._webInput(-1, 0)
+      // The neutral sample after a blur is consumed by the browser gate.
+      runtime._webInput(16, 0)
+      runtime._webInput(17, 0)
+    }
+    resetTouch()
+    // Navigation can close the context while suspend is pending.
+    if (!focused() && audio?.state === 'running') {
+      audio.suspend().catch(() => {})
+    }
+  }
+  canvas.addEventListener('blur', blur)
+  onBlur(blur)
+
+  function unlock() {
+    if (audio && audio.state !== 'running') audio.resume().catch(() => { sound.hidden = false })
+  }
+  addEventListener('pointerdown', unlock, true)
+  addEventListener('keydown', event => {
+    if (event.key === 'Tab' || event.ctrlKey || event.metaKey || event.altKey || !active()) {
+      event.stopImmediatePropagation()
+      return
+    }
+    if (event.repeat) {
+      event.stopImmediatePropagation()
+      event.preventDefault()
+      return
+    }
+    unlock()
+    prompts(undefined)
+  }, true)
+  sound.addEventListener('click', () => { unlock(); focus() })
+  for (const button of [pause, sound]) button.addEventListener('pointerdown', e => e.preventDefault())
+  pause.addEventListener('click', () => {
+    focus()
+    unlock()
+    runtime._webInput(9, 1)
+    runtime._webInput(9, 0)
+  })
+  const resetTouch = touchPad(byId('touch'), () => {
+    if (!ready()) return false
+    focus()
+    prompts('ABXY', true)
+    return true
+  }, (key, value) => runtime._webInput(key, value))
+  focus()
+  start(game, canvas, letters, frame, warn, fail).then(module => {
+    runtime = module
+    runtime.letters = letters
+  }).catch(fail)
+}

@@ -245,6 +245,9 @@ struct Game {
         case Type:a.b=(a.b+1)%3;break;
         default:return;
         }
+#ifdef __EMSCRIPTEN__
+        dirty=true;
+#endif
         sfx(Tick);
     }
     void burst(){

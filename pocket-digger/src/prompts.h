@@ -1,5 +1,11 @@
 // Use the RG40XX H legends for the actual bound buttons, including swaps.
-static const char *faceLabel(int key){return faceButton(key)==SDL_GAMEPAD_BUTTON_SOUTH?"B":"A";}
+static const char *faceLabel(int key){
+#ifdef __EMSCRIPTEN__
+    return webLabel(faceButton(key)==SDL_GAMEPAD_BUTTON_SOUTH?0:1);
+#else
+    return faceButton(key)==SDL_GAMEPAD_BUTTON_SOUTH?"B":"A";
+#endif
+}
 static void face(int x,int y,int key){
     if(key==START){
         for(int i=-1;i<=1;i+=2){

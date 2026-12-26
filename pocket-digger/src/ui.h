@@ -423,7 +423,13 @@ static void draw(void){
             heading("TAKE A BREATHER");
             const char *options[]={"RESUME","FIELD GUIDE","LIFT TO CABIN","RESTART THIS DIG",
                 !save.hatched?"EGG ASLEEP":contains(&g,'m')&&prev==FIELD?"USE THE MIRROR":save.bird?"PLAY AS MINER":"PLAY AS HATCHLING",
-                save.quiet?"SOUND OFF":"SOUND ON","SWAP A AND B","SAVE AND EXIT"};
+                save.quiet?"SOUND OFF":"SOUND ON",
+#ifdef __EMSCRIPTEN__
+                "SWAP PAD BUTTONS",
+#else
+                "SWAP A AND B",
+#endif
+                "SAVE AND EXIT"};
             for(int i=0;i<8;i++){
                 int y=87+i*42;
                 if(i==menu){panel(86,y,468,39,GOLD,0x573847);pointer(109,y+19,RIGHT,GOLD);}

@@ -42,7 +42,8 @@ local function face(g,x,y,second)
  O(x+6,y,2,2,muted) O(x,y+6,2,2,muted)
  local u,v=x+(east and 6 or 0),y+(east and 0 or 5)
  O(u,v,7,7,dark) O(u,v,6,6,east and mint or gold)
- T(east and 'A' or 'B',u,v-3,dark)
+ local k=east and 'A' or 'B'
+ T(webLetter and webFace(k) or k,u,v-3,dark)
 end
 local function action(g,x,y,id,label,second)
  face(g,x,y,second)
@@ -66,10 +67,14 @@ end
 local function diagram(g,x,y)
  if g.portable then
   local function key(u,v,k,c)
-   O(u,v,8,8,c) T(k,u,v-3,dark)
+   O(u,v,8,8,c) T(webLetter and webFace(k) or k,u,v-3,dark)
   end
   key(x,y-17,'X',muted) key(x-18,y,'Y',muted)
   key(x+18,y,'A',mint) key(x,y+17,'B',gold)
+ elseif webLetter then
+  T('ARROWS / WASD',x,y-19,muted)
+  T('Z HIT',x,y-3,gold)
+  T('X DASH',x,y+12,mint)
  else
   T('ARROWS / WASD',x,y-19,muted)
   T(g.swap==1 and 'PAD B HIT' or 'PAD A HIT',x,y-3,gold)
@@ -104,7 +109,7 @@ local function pause(g)
  end
  option(1,'play','PLAY')
  option(2,g.mute and 'mute' or 'sound',g.mute and 'SOUND OFF' or 'SOUND ON')
- option(3,'swap','SWAP A/B')
+ option(3,'swap',webLetter and 'SWAP PAD BUTTONS' or 'SWAP A/B')
  option(4,'retry','RETRY ROOM')
  option(5,'camp','CAMP')
  option(6,'save','SAVE + EXIT')

@@ -1,6 +1,9 @@
 #include "game.h"
 #include <SDL3/SDL.h>
 #include "local.h"
+#ifdef __EMSCRIPTEN__
+#include "browser.h"
+#endif
 static SDL_Renderer *renderer;
 static SDL_Texture *texture;
 static SDL_Window *window;
@@ -64,6 +67,10 @@ static Point events(Game *g){
         switch(e.type){
             case SDL_EVENT_WINDOW_FOCUS_LOST:
                 keys=buttons=tapped=stick=axes=0;
+#ifdef __EMSCRIPTEN__
+                // Focus can return with a fresh press before the next tick.
+                g->prev=0;
+#endif
                 g->ready=0;
                 if(g->mode==PLAY)pauseGame(g);
                 break;
@@ -136,6 +143,9 @@ static void display(Game *g){
         if(g->mode==PLAY)pauseGame(g);
     }
     sound(g);
+#ifdef __EMSCRIPTEN__
+    g->pad=webPad();
+#endif
     draw(g);
     SDL_UpdateTexture(texture,NULL,pixels,W*4);
     SDL_RenderClear(renderer);
@@ -145,8 +155,18 @@ static void display(Game *g){
 #ifdef TEST
 #include "../tests/driver.h"
 #endif
+#ifdef __EMSCRIPTEN__
+static Game game;
+static void webTick(void){
+    display(&game);
+    // Start has no action on the seed cards or while confirming a failed save.
+    webStatus(game.exitPrompt?REST:game.mode,0,game.quit);
+}
+#endif
 int main(void){
+#ifndef __EMSCRIPTEN__
     Game game;
+#endif
 #ifdef TEST
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"dummy");
     SDL_SetHint(SDL_HINT_AUDIO_DRIVER,"dummy");
@@ -156,7 +176,9 @@ int main(void){
     if(!renderer)goto fail;
 #else
     if(!SDL_Init(SDL_INIT_VIDEO))goto fail;
+#ifndef __EMSCRIPTEN__
     if(strcmp(SDL_GetCurrentVideoDriver(),"dummy"))SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+#endif
     if(!SDL_CreateWindowAndRenderer("Monster Garden",640,480,SDL_WINDOW_RESIZABLE,&window,&renderer))goto fail;
 #endif
     loadGame(&game);
@@ -171,6 +193,9 @@ int main(void){
     SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
 #ifdef TEST
     drive(&game);
+#elif defined(__EMSCRIPTEN__)
+    SDL_SetWindowResizable(window,false);
+    emscripten_set_main_loop(webFrame,0,1);
 #else
     Uint64 next=SDL_GetTicksNS();
     while(!game.quit){

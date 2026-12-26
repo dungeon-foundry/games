@@ -6,12 +6,19 @@ local U = {}
 local oval, rect, box, line, text=p.oval,p.rect,p.box,p.line,p.text
 local ink,paper=p.ink,p.paper
 local buttons={A=0xff7862,B=0xffd249,X=0x70dbff,Y=0xa1ed70}
+local positions={A={4,0},B={0,4},X={0,-4},Y={-4,0}}
 
 function U.button(x,y,k)
     oval(x,y+1,9,9,ink)
     oval(x,y-1,8,8,0xfffcdd)
     oval(x,y,8,8,buttons[k])
-    text(k,x,y,ink,2)
+    local label=webLetter and webFace(k) or k
+    if label==' ' then
+        for key,pos in pairs(positions) do
+            local r=key==k and 3 or 1
+            oval(x+pos[1],y+pos[2],r,r,ink)
+        end
+    else text(label,x,y,ink,2) end
 end
 
 function U.arrow(x,y,d,c)
@@ -121,6 +128,6 @@ function U.footer(g,key)
     box(276,213,24,10,4,0x788797)
     rect(284,215,3,6,paper)
     rect(290,215,3,6,paper)
-    text('START',288,227,paper)
+    text(webLetter and not webPad() and 'ESC' or 'START',288,227,paper)
 end
 return U

@@ -47,7 +47,16 @@ function love.update(dt)
     debt=math.min(debt+dt,0.1)
     while debt>=1/60 do
         local screen=app.screen
+        local d=app.data
+        local seq,mute,stage,rivals,waves=d.seq,d.mute,d.stage,d.rivals,d.waves
         app:tick(input.consume())
+        if webStatus then
+            -- A completed stage or explicit save already rotated the backup.
+            if d.seq==seq and (mute~=d.mute or stage~=d.stage or rivals~=d.rivals or waves~=d.waves) then
+                app:save()
+            end
+            webStatus(app.screen=="pause",false,app.quit,app.screen=="home")
+        end
         if screen~=app.screen then input.transition(app.screen) end
         debt=debt-1/60
         if app.quit then love.event.quit() return end

@@ -1,0 +1,709 @@
+import assert from 'node:assert/strict'
+import { isDeepStrictEqual } from 'node:util'
+import { chromium, firefox, webkit } from 'playwright'
+import { games } from '../site/games.js'
+
+const [, , url, ...engines] = process.argv
+const saveKey = game => 'pixel-arcade/1/' + game.id
+
+// Instrument real audio output and supply a standard controller in a disposable
+// browser context. No test hooks, save fixtures or mocked game code ship.
+function instruments() {
+  const sources = []
+  window.audioState = () => sources[0]?.context.state
+  const connect = AudioNode.prototype.connect
+  AudioNode.prototype.connect = function (node, ...args) {
+    if (node === this.context.destination) {
+      const meter = this.context.createAnalyser()
+      connect.call(this, meter)
+      sources.push(meter)
+    }
+    return connect.call(this, node, ...args)
+  }
+  window.audible = false
+  const samples = new Float32Array(2048)
+  function listen() {
+    for (const meter of sources) {
+      meter.getFloatTimeDomainData(samples)
+      if (samples.some(n => Math.abs(n) > .001)) {
+        window.audible = true
+        return
+      }
+    }
+    requestAnimationFrame(listen)
+  }
+  requestAnimationFrame(listen)
+
+  let pad
+  Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] })
+  window.controller = (index, value, id) => {
+    if (index < 0) { pad = null; return }
+    pad ??= {
+      index: 0, id, mapping: 'standard', axes: [0, 0],
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false })),
+    }
+    if (index >= 16) pad.axes[index - 16] = value
+    else pad.buttons[index].pressed = Boolean(value)
+  }
+}
+
+async function switchTabs(page) {
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.waitForFunction(() => window.audioState() === 'suspended')
+  await page.evaluate(() => {
+    delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await frames(page)
+}
+
+const frames = (page, count = 4) => page.evaluate(async count => {
+  for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame)
+}, count)
+
+async function pad(page, index, value, id = 'Xbox Wireless Controller') {
+  await page.evaluate(args => window.controller(...args), [index, value, id])
+  await frames(page)
+}
+
+async function tap(page, index, value = 1) {
+  await pad(page, index, value)
+  await pad(page, index, 0)
+}
+
+async function key(page, code, delay = 85) {
+  await page.keyboard.press(code, { delay })
+  await frames(page)
+}
+
+async function ready(page) {
+  await page.waitForSelector('canvas.ready')
+  await frames(page)
+  assert.deepEqual(await page.locator('canvas').evaluate(canvas => [
+    document.activeElement === canvas, canvas.width, canvas.height,
+    Math.abs(canvas.clientWidth / canvas.clientHeight - 4 / 3) < .01,
+  ]), [true, 640, 480, true])
+  // Sample a real painted frame before WebGL swaps the back buffer.
+  await page.waitForFunction(() => {
+    const sample = document.createElement('canvas').getContext('2d')
+    sample.imageSmoothingEnabled = false
+    sample.drawImage(document.querySelector('canvas'), 0, 0, 128, 96)
+    const pixels = sample.getImageData(0, 0, 128, 96)
+    return new Set(new Uint32Array(pixels.data.buffer)).size > 16
+  })
+}
+
+async function paused(page, expected) {
+  await page.waitForSelector('#pause[aria-pressed="' + expected + '"]')
+}
+
+// Decode only fields that demonstrate gameplay and a restored setting. The
+// games themselves validate checksums, versions and rotating slot order.
+function latest(game, raw) {
+  const records = Object.values(JSON.parse(raw)).map(text => {
+    const b = Buffer.from(text, 'base64')
+    if (game.id === 'monster-garden') {
+      return { seq: b.readUInt32LE(4), progress: b.readUInt32LE(12), mute: b.readUInt32LE(40) }
+    }
+    if (game.id === 'pocket-digger') {
+      return { seq: b.readUInt32LE(4), progress: b[12 + 39 * 23], mute: b.at(-4) }
+    }
+    const line = b.toString().split('\n')[game.id === 'boom-caves' ? 1 : 0]
+    const [format, ...values] = line.split('#')[0].split(' ')
+    if (format === 'BP1') return { seq: +values[0], progress: +values[1], x: +values[2], mute: +values[4] }
+    const [sound, progress] = { DC1: [5, 9], SS1: [5, 6], TD1: [10, 2], BOOM2: [3, 5] }[format]
+    return { seq: +values[0], progress: +values[progress], mute: +values[sound] }
+  })
+  return records.sort((a, b) => b.seq - a.seq)[0]
+}
+
+async function mute(page, game) {
+  if (game.id === 'pocket-digger') {
+    for (let i = 0; i < 3; i++) await key(page, 'ArrowUp')
+    await key(page, 'Space')
+  } else await key(page, 'm')
+}
+
+async function play(page, game) {
+  const read = () => page.evaluate(key => localStorage.getItem(key), saveKey(game))
+  await page.locator('#' + game.id).click()
+  await ready(page)
+  await paused(page, false)
+  const playKey = game.actions[0][0]
+  if (game.id === 'duck-and-cover') {
+    // Choose three rivals, then start Adventure and lay a timed egg.
+    for (const code of ['ArrowDown', 'ArrowRight', 'ArrowUp', playKey]) await key(page, code)
+  }
+  const before = await read()
+  await key(page, playKey)
+  if (game.id === 'monster-garden' || game.id === 'boom-caves') {
+    // Let the first shot clear the wave or settle the bomb.
+    await page.waitForFunction(([key, old]) => localStorage.getItem(key) !== old, [saveKey(game), before])
+  }
+  if (game.id === 'sprout-spout') {
+    await key(page, 'y') // Send water through the first bend.
+    await key(page, 'y') // Fast forward to the bloom.
+  } else if (game.id === 'tiny-dungeon') {
+    // After cutting the vines, walk diagonally through the arch.
+    await page.keyboard.down('ArrowUp')
+    await page.keyboard.down('ArrowRight')
+    await page.waitForFunction(k => localStorage.getItem(k), saveKey(game))
+    await page.keyboard.up('ArrowRight')
+    await page.keyboard.up('ArrowUp')
+  } else {
+    await key(page, 'ArrowRight', 330)
+    if (game.id === 'butter-peak') {
+      // Landing, not the jump itself, commits the new ledge.
+      await page.waitForFunction(k => localStorage.getItem(k), saveKey(game))
+    }
+  }
+  await page.waitForFunction(() => window.audible)
+  const pauseKey = game.pause === 'Esc' ? 'Escape' : game.pause
+  await key(page, pauseKey)
+  await paused(page, true)
+  await mute(page, game)
+  await page.waitForFunction(key => localStorage.getItem(key), saveKey(game))
+  const raw = await read()
+  const saved = latest(game, raw)
+  assert.equal(saved.mute, 1, game.id)
+  if (game.id === 'pocket-digger') assert.ok(saved.progress > 19)
+  else assert.equal(saved.progress, { 'duck-and-cover': 3, 'butter-peak': 2 }[game.id] || 1, game.id)
+  assert.equal(await page.locator('#warning').isVisible(), false)
+  // A browser can deliver another frame while navigation is pending.
+  await page.evaluate(() => dispatchEvent(new Event('beforeunload')))
+  await frames(page)
+  assert.ok(await read() === raw, 'navigation must not rotate the backup')
+  await page.reload()
+  await ready(page)
+  assert.ok(await read() === raw, 'launch must not replace a checkpoint')
+  if (game.id === 'pocket-digger') await key(page, pauseKey)
+  await mute(page, game)
+  const restored = latest(game, await read())
+  assert.ok(restored.seq > saved.seq)
+  assert.equal(restored.mute, 0, 'second toggle must use the restored setting')
+  assert.equal(restored.progress, saved.progress)
+  if (game.id === 'pocket-digger') await key(page, pauseKey)
+  if (game.id === 'duck-and-cover') await key(page, playKey)
+  await paused(page, false)
+
+  await pad(page, 9, 1) // A held control on first connection must be inert.
+  await pad(page, 9, 0)
+  await paused(page, false)
+  await tap(page, 9)
+  await paused(page, true)
+  const confirm = game.id === 'butter-peak' ? 1 : game.actions[0][1]
+  assert.equal(await page.locator('#controls-title').textContent(), 'Controller')
+  assert.equal(await page.locator('.cluster .lit').first().textContent(), 'ABXY'[game.actions[0][1]])
+  await tap(page, 13) // D-pad down
+  await tap(page, 17, -.92) // Left stick up, back to Resume
+  await tap(page, confirm)
+  await paused(page, false)
+
+  await switchTabs(page)
+  await paused(page, true)
+  await tap(page, 9)
+  await page.waitForFunction(() => window.audioState() === 'running')
+  await paused(page, false)
+
+  await pad(page, 9, 1)
+  await paused(page, true)
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await frames(page)
+  await pad(page, 9, 0)
+  await paused(page, true)
+  await page.locator('#pause').click()
+  await paused(page, false)
+  await pad(page, -1)
+  await paused(page, true)
+  await page.locator('#pause').click()
+  await paused(page, false)
+  assert.equal(await page.locator('#controls-title').textContent(), 'Keyboard')
+  // Lose the key-up while outside the page, then press the very same key.
+  await frames(page) // Let the game consume the on-screen Start release.
+  await page.keyboard.down(pauseKey)
+  await paused(page, true)
+  await page.evaluate(() => {
+    document.querySelector('canvas').blur()
+    addEventListener('keyup', e => e.stopImmediatePropagation(), { capture: true, once: true })
+  })
+  await page.keyboard.up(pauseKey)
+  await paused(page, true)
+  await page.locator('#canvas').focus()
+  await key(page, pauseKey)
+  await paused(page, false)
+  await page.locator('#back').click()
+  await page.waitForSelector('#games a:focus')
+  assert.equal(await page.evaluate(() => document.activeElement.id), game.id)
+}
+
+async function gallery(page) {
+  const response = await page.goto(url)
+  assert.match(response.headers()['content-security-policy'], /script-src 'self' 'wasm-unsafe-eval'/)
+  for (const name of ['.git/config', 'arcade.py', 'publish/wrangler.json', '_headers']) {
+    assert.equal((await page.request.get(url + name)).status(), 404)
+  }
+  assert.deepEqual(await page.locator('.game strong').allTextContents(), games.map(g => g.title))
+  assert.equal(new Set(games.map(game => game.id)).size, 7)
+  assert.ok(await page.locator('.game img').evaluateAll(imgs => imgs.every(i => i.naturalWidth === 640 && i.naturalHeight === 480)))
+  for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]) {
+    await page.setViewportSize({ width, height })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+  await key(page, 'ArrowRight')
+  assert.equal(await page.evaluate(() => document.activeElement.id), games[1].id)
+  await key(page, 'ArrowDown')
+  assert.ok(await page.evaluate(() => document.activeElement.offsetTop > document.querySelector('.game').offsetTop))
+  await key(page, 'ArrowUp')
+  assert.ok(await page.evaluate(() => document.activeElement.offsetTop === document.querySelector('.game').offsetTop))
+  await page.locator('#' + games[1].id).focus()
+  await pad(page, 0, 0, 'Nintendo Switch Pro Controller')
+  assert.equal(await page.locator('#play .lit').textContent(), 'B')
+  await tap(page, 14)
+  assert.equal(await page.evaluate(() => document.activeElement.id), games[0].id)
+  await pad(page, 16, .95)
+  assert.equal(await page.evaluate(() => document.activeElement.id), games[1].id)
+  // Release the stick out of focus, then move in the same direction.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hasFocus', { value: () => false, configurable: true })
+    dispatchEvent(new Event('blur'))
+  })
+  await pad(page, 16, 0)
+  await page.evaluate(() => { delete document.hasFocus })
+  await frames(page)
+  await tap(page, 16, .95)
+  assert.equal(await page.evaluate(() => document.activeElement.id), games[2].id)
+  await pad(page, -1)
+}
+
+async function protection(page) {
+  console.log('Checking repeated Save + Exit, stale tabs, quota, backups and blocked storage')
+  const duck = games[0]
+  const slot = saveKey(duck)
+  const read = () => page.evaluate(k => localStorage.getItem(k), slot)
+  // Exercise the same save format on browsers without typed-array base64.
+  await page.addInitScript(() => {
+    delete Uint8Array.fromBase64
+    delete Uint8Array.prototype.toBase64
+  })
+  async function failedExit(original) {
+    await key(page, 'ArrowUp') // Save + Exit
+    for (let i = 0; i < 3; i++) {
+      await key(page, 'z') // Try Again on the game's failure screen
+      assert.equal(page.url(), url + '?play=' + duck.id)
+      assert.equal(await page.locator('canvas.ready').isVisible(), true)
+      assert.equal(await page.locator('#warning').isVisible(), true)
+      assert.ok(await read() === original, 'failed exit overwrote progress')
+    }
+  }
+  function fillStorage() {
+    return page.evaluate(() => {
+      window.restore = Storage.prototype.setItem
+      Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
+    })
+  }
+  await page.goto(url + '?play=' + duck.id)
+  await ready(page)
+  const previous = await read()
+  const second = await page.context().newPage()
+  await second.goto(page.url())
+  await ready(second)
+  await key(second, 'm')
+  const updated = await second.evaluate(k => localStorage.getItem(k), slot)
+  assert.ok(updated !== previous, 'second tab must make progress')
+  await second.close()
+  await page.bringToFront()
+  await key(page, 'm')
+  await page.getByText(/another tab/).waitFor()
+  await failedExit(updated)
+
+  await page.reload()
+  await ready(page)
+  await fillStorage()
+  await key(page, 'm')
+  await page.getByText(/Make space/).waitFor()
+  await failedExit(updated)
+  await page.evaluate(() => { Storage.prototype.setItem = window.restore })
+  await key(page, 'z') // Real retry succeeds and returns to the gallery.
+  await page.waitForSelector('#duck-and-cover:focus')
+  const saved = latest(duck, updated)
+  const retried = latest(duck, await read())
+  assert.equal(retried.seq, saved.seq + 1)
+  assert.equal(retried.mute, 0)
+  assert.equal(saved.mute, 1)
+  const good = duck.slots[saved.seq % 2]
+  const backup = { [good]: JSON.parse(updated)[good] }
+  const broken = { [duck.slots[1 - saved.seq % 2]]: '%' }
+  for (const pair of [{ ...backup, ...broken }, { ...broken, ...backup }]) {
+    const raw = JSON.stringify(pair)
+    await page.goto(url)
+    await page.evaluate(([k, v]) => localStorage.setItem(k, v), [slot, raw])
+    await page.locator('#' + duck.id).click()
+    await ready(page)
+    await page.getByText(/stay untouched/).waitFor()
+    // Only the valid muted backup produces a sound when M is pressed.
+    await key(page, 'm')
+    await page.waitForFunction(() => window.audible)
+    await failedExit(raw)
+  }
+  for (const bad of ['{', '{}', '{"newer.dat":"AQ=="}', '{"nest0.dat":"%"}', '{"nest0.dat":"  "}']) {
+    await page.goto(url)
+    await page.evaluate(([k, v]) => localStorage.setItem(k, v), [slot, bad])
+    await page.locator('#' + duck.id).click()
+    await ready(page)
+    await page.getByText(/stay untouched/).waitFor()
+    await key(page, 'm')
+    assert.ok(await read() === bad, 'unreadable save was overwritten')
+  }
+  // A full store on first launch must still allow retry. Mute and confirm
+  // together to exercise both the game's save and the web autosave in one tick.
+  await page.evaluate(k => localStorage.removeItem(k), slot)
+  await page.reload()
+  await ready(page)
+  await fillStorage()
+  await failedExit(null)
+  await page.evaluate(() => { Storage.prototype.setItem = window.restore })
+  await pad(page, 0, 0)
+  await page.evaluate(() => { window.controller(1, 1); window.controller(8, 1) })
+  await page.waitForSelector('#duck-and-cover:focus')
+  const first = latest(duck, await read())
+  assert.equal(first.seq, 1)
+  assert.equal(first.mute, 1)
+
+  const blocked = await page.context().newPage()
+  await blocked.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() { throw new DOMException('Unavailable', 'SecurityError') },
+    })
+  })
+  await blocked.goto(url + '?play=monster-garden')
+  await ready(blocked)
+  await blocked.getByText(/stay untouched/).waitFor()
+  await key(blocked, 'z')
+  await blocked.waitForFunction(() => window.audible)
+  await blocked.goto(url + '?play=butter-peak')
+  await ready(blocked)
+  await key(blocked, 'ArrowRight', 250)
+  await blocked.getByText(/stay untouched/).waitFor()
+  await paused(blocked, false)
+  await blocked.close()
+}
+
+async function butterLockedSave(browser) {
+  console.log('Checking Butter Peak locked-save warning, movement, reload and backup recovery')
+  const game = games.find(g => g.id === 'butter-peak')
+  const page = await browser.newPage()
+  const read = () => page.evaluate(k => localStorage.getItem(k), saveKey(game))
+  const seed = raw => page.evaluate(([k, v]) => localStorage.setItem(k, v), [saveKey(game), raw])
+  const reload = async () => {
+    await page.reload()
+    await ready(page)
+  }
+  // Read the actual SAVE FAILED lettering and the mouse's blue coat.
+  const frame = () => page.evaluate(async () => {
+    await new Promise(requestAnimationFrame)
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.canvas.width = 320
+    ctx.canvas.height = 240
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(document.querySelector('canvas'), 0, 0, 320, 240)
+    const pixels = ctx.getImageData(0, 0, 320, 240).data
+    let letters = 0, mouse = -1
+    for (let i = 0; i < pixels.length; i += 4) {
+      const color = pixels[i] * 65536 + pixels[i + 1] * 256 + pixels[i + 2]
+      if (color === 0xff9e82) letters++
+      if (color === 0x318eeb) mouse = Math.max(mouse, i / 4 % 320)
+    }
+    return { letters, mouse }
+  })
+
+  await page.goto(url + '?play=' + game.id)
+  await ready(page)
+  assert.equal((await frame()).letters, 0)
+  await key(page, 'm') // Keep a valid muted backup from the game itself.
+  const good = JSON.parse(await read())
+  const damaged = '{"pat1.dat":"AQ=="}'
+  await seed(damaged)
+  for (let pass = 0; pass < 2; pass++) {
+    await reload()
+    const start = await frame()
+    assert.ok(start.letters > 0, 'missing SAVE FAILED warning')
+    await key(page, 'ArrowRight', 330)
+    await paused(page, false)
+    const moved = await frame()
+    assert.ok(start.mouse >= 0 && moved.mouse > start.mouse + 10)
+    assert.equal(moved.letters, start.letters)
+    assert.equal(await read(), damaged)
+    await key(page, 'Escape')
+    await key(page, 'ArrowUp')
+    await key(page, 'c') // Compare with the title in the explicit Save + Exit dialog.
+    await paused(page, true)
+    assert.equal((await frame()).letters, start.letters)
+    assert.equal(await read(), damaged)
+  }
+  await seed(JSON.stringify({ 'pat0.dat': 'AQ==', ...good }))
+  await reload()
+  assert.equal((await frame()).letters, 0)
+  await key(page, 'm')
+  const restored = latest(game, await read())
+  assert.equal(restored.mute, 0)
+  assert.equal(restored.seq, 2)
+  await page.close()
+}
+
+async function butterStorage(browser) {
+  console.log('Checking Butter Peak walking, autosave recovery and explicit exit at real quota')
+  const game = games.find(g => g.id === 'butter-peak')
+  for (const exit of [false, true]) {
+    const page = await browser.newPage()
+    const read = () => page.evaluate(k => localStorage.getItem(k), saveKey(game))
+    await page.goto(url + '?play=' + game.id)
+    await ready(page)
+    await key(page, 'm') // Keep one good generation. The next needs more space.
+    const original = await read()
+    await page.evaluate(() => {
+      // Fill this disposable origin in progressively smaller chunks.
+      for (let size = 8 * 1024 * 1024; size; size >>= 1) {
+        try { localStorage.setItem('filler-' + size, 'x'.repeat(size)) }
+        catch (e) { if (e.name !== 'QuotaExceededError') throw e }
+      }
+    })
+    await key(page, 'ArrowRight', 330)
+    await page.getByText(/Make space/).waitFor()
+    await paused(page, false)
+    assert.equal(await read(), original)
+    if (exit) {
+      await key(page, 'Escape')
+      await key(page, 'ArrowUp') // Save + Exit
+      await key(page, 'c')
+      await key(page, 'Escape') // Back from the retry dialog must still be paused.
+      await paused(page, true)
+      await key(page, 'c') // Choose Save + Exit again.
+      await key(page, 'c') // Retry while full.
+      await paused(page, true)
+      assert.equal(await read(), original)
+    }
+    await page.evaluate(() => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith('filler-')) localStorage.removeItem(key)
+    })
+    await key(page, 'c') // Retry should quit only after an explicit exit.
+    if (exit) await page.waitForSelector('#butter-peak:focus')
+    else {
+      await key(page, 'm') // Save the position reached while full, without moving again.
+      await paused(page, false)
+      assert.equal(await page.locator('#warning').isVisible(), false)
+    }
+    const before = latest(game, original)
+    const saved = latest(game, await read())
+    assert.ok(saved.x > before.x + 10, 'walking stopped at the first missed checkpoint')
+    assert.equal(saved.seq, before.seq + 1)
+    await page.close()
+  }
+}
+
+async function controllerChecks(page) {
+  console.log('Checking focus, held inputs, layout, swaps and in-game exit')
+  await page.goto(url + '?play=tiny-dungeon')
+  await ready(page)
+  await pad(page, 0, 0, 'Nintendo Switch Pro Controller')
+  await tap(page, 9)
+  await paused(page, true)
+  const first = page.locator('.cluster .lit').first()
+  assert.equal(await first.textContent(), 'B')
+  await tap(page, 13)
+  await tap(page, 13)
+  await tap(page, 0)
+  assert.equal(await first.textContent(), 'A')
+  await page.reload()
+  await ready(page)
+  await pad(page, 0, 0, 'Nintendo Switch Pro Controller')
+  await tap(page, 9)
+  assert.equal(await first.textContent(), 'A')
+  await tap(page, 1)
+  await paused(page, false)
+  await pad(page, -1)
+  await paused(page, true)
+  await pad(page, 0, 0, 'Unmarked standard controller')
+  await tap(page, 9)
+  assert.equal(await first.textContent(), ' ')
+  assert.match(await page.locator('#controls dt').nth(1).textContent(), /Right/)
+  await paused(page, false)
+  await page.keyboard.press('Shift+Tab')
+  // WebKit can skip buttons in Tab order depending on system settings.
+  await page.locator('#pause').focus()
+  await paused(page, true)
+  await page.keyboard.press('Enter')
+  await paused(page, false)
+  for (const disconnect of [false, true]) {
+    // Replace a held pad before the next poll, first with a different ID,
+    // then with the same model and an explicit disconnect at the same index.
+    await pad(page, 16, -.9)
+    await page.evaluate(disconnect => {
+      if (disconnect) {
+        const event = new Event('gamepaddisconnected')
+        Object.defineProperty(event, 'gamepad', { value: navigator.getGamepads()[0] })
+        dispatchEvent(event)
+      }
+      window.controller(-1)
+      window.controller(9, 1, 'Xbox Wireless Controller')
+    }, disconnect)
+    await paused(page, true)
+    await frames(page)
+    assert.equal(await page.locator('#controls-title').textContent(), 'Keyboard')
+    await pad(page, 9, 0)
+    await paused(page, true)
+    assert.equal(await first.textContent(), 'B') // swapped Xbox
+    await tap(page, 9)
+    await paused(page, false)
+  }
+
+  await page.goto(url + '?play=duck-and-cover')
+  await ready(page)
+  await key(page, 'ArrowUp')
+  assert.equal(await page.locator('#controls dd').last().textContent(), 'Select')
+  await page.getByRole('button', { name: 'Select', exact: true }).click()
+  await page.waitForSelector('#duck-and-cover:focus')
+}
+
+async function duckHealth(page) {
+  console.log('Checking two hearts in all four modes and damage from the player’s own egg')
+  for (let mode = 0; mode < 4; mode++) {
+    await page.goto(url + '?play=duck-and-cover')
+    await ready(page)
+    for (let i = 0; i < mode; i++) await key(page, 'ArrowDown')
+    await key(page, 'z')
+    for (const hearts of [2, 1]) {
+      if (hearts === 1) await key(page, 'z') // Stay on the egg until it explodes.
+      await page.waitForFunction(hearts => {
+        const ctx = document.createElement('canvas').getContext('2d')
+        ctx.drawImage(document.querySelector('canvas'), 0, 0, 140, 24, 0, 0, 140, 24)
+        const pixels = ctx.getImageData(0, 0, 140, 24).data
+        const color = (x, y) => {
+          const i = (y * 280 + x * 2) * 4
+          return pixels[i] * 65536 + pixels[i + 1] * 256 + pixels[i + 2]
+        }
+        // Check the five actual heart slots, the red -1 cue and the grace bar.
+        const filled = [10, 20, 30, 40, 50].filter(x => color(x, 6) >= 0xb00000)
+        return filled.length === hearts && (hearts === 2 ||
+          (color(56, 6) === 0xff5860 && color(6, 11) === 0x6cf5bc))
+      }, hearts)
+    }
+  }
+}
+
+async function monsterFinish(page) {
+  // A complete version-2 record for the sixth wave of the final plot.
+  const fields = [2, 1, 63, 5, 63, 0, 0, 0, 0, 0, 0, 0, 1]
+  const checksumOffset = fields.length * 4
+  const record = Buffer.alloc(checksumOffset + 4)
+  fields.forEach((value, i) => record.writeUInt32LE(value, i * 4))
+  const check = record.subarray(0, checksumOffset).reduce((sum, b) => (sum * 33 + b) >>> 0, 1)
+  record.writeUInt32LE(check, checksumOffset)
+  await page.evaluate(([key, data]) => localStorage.setItem(key, JSON.stringify({ 'sprout1.sav': data })),
+    [saveKey(games[1]), record.toString('base64')])
+  await page.goto(url + '?play=monster-garden')
+  await ready(page)
+  assert.equal(await page.locator('#pause').textContent(), 'Exit')
+  await pad(page, 0, 0)
+  assert.equal(await page.locator('#controls dt').last().textContent(), 'Start / +')
+  assert.equal(await page.locator('#controls dd').last().textContent(), 'Exit')
+  await page.locator('#pause').click()
+  await page.waitForSelector('#monster-garden:focus')
+}
+
+async function touchChecks(browser) {
+  console.log('Checking touch and landscape')
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  page.setDefaultTimeout(10000)
+  await page.goto(url + '?play=duck-and-cover')
+  await ready(page)
+  assert.equal(await page.locator('#controls-title').textContent(), 'Touch controls')
+  await page.locator('[data-pad="1"]').tap()
+  await page.getByRole('button', { name: 'Pause', exact: true }).waitFor()
+  await page.locator('[data-pad="15"]').tap()
+  await page.locator('#pause').tap()
+  await paused(page, true)
+  for (const [w, h] of [[320, 568], [390, 844], [768, 1024], [1024, 1366], [820, 1180]]) {
+    for (const [width, height] of [[w, h], [h, w]]) {
+      await page.setViewportSize({ width, height })
+      await frames(page)
+      assert.ok(await page.evaluate(() => {
+        const rect = document.getElementById('canvas').getBoundingClientRect()
+        const buttons = [...document.querySelectorAll('[data-pad]')]
+        return rect.bottom <= innerHeight && buttons.length === 8 && buttons.every(button => {
+          const b = button.getBoundingClientRect()
+          return b.left >= 0 && b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth &&
+            (b.right <= rect.left || b.left >= rect.right || b.top >= rect.bottom) &&
+            document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === button
+        })
+      }), 'unreachable touch button at ' + width + '×' + height)
+    }
+  }
+  await page.locator('#pause').tap()
+  await paused(page, false)
+  const box = await page.locator('#dpad').boundingBox()
+  const point = (x, y) => [box.x + box.width * (.5 + x / 3), box.y + box.height * (.5 + y / 3)]
+  const held = () => page.locator('#touch .held').evaluateAll(nodes => nodes.map(n => +n.dataset.pad).sort((a,b) => a-b))
+  await page.mouse.move(...point(0, 0))
+  await page.mouse.down()
+  for (const [x, y, keys] of [[0, -1, [12]], [1, -1, [12, 15]], [1, 0, [15]], [1, 1, [13, 15]],
+    [0, 1, [13]], [-1, 1, [13, 14]], [-1, 0, [14]], [-1, -1, [12, 14]], [0, 0, []]]) {
+    await page.mouse.move(...point(x, y))
+    assert.deepEqual(await held(), keys)
+  }
+  await page.mouse.move(...point(0, 1))
+  await page.mouse.up()
+  assert.deepEqual(await held(), [])
+  if (browser.browserType() === chromium) {
+    const cdp = await page.context().newCDPSession(page)
+    const contacts = []
+    for (const key of [15, 1, 3]) {
+      const b = await page.locator('[data-pad="' + key + '"]').boundingBox()
+      contacts.push({ id: key, x: b.x + b.width / 2, y: b.y + b.height / 2 })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: contacts })
+    }
+    assert.deepEqual(await held(), [1, 3, 15])
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+    assert.deepEqual(await held(), [])
+    await cdp.detach()
+  }
+  await page.close()
+}
+
+for (const name of engines) {
+  const browser = await ({ chromium, firefox, webkit })[name].launch({ headless: true })
+  console.log(name, browser.version())
+  try {
+    const context = await browser.newContext()
+    context.setDefaultTimeout(10000)
+    await context.addInitScript(instruments)
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 150)) })
+    page.on('request', request => { if (!request.url().startsWith(url)) errors.push('Off-site request') })
+    await gallery(page)
+    for (const game of games) {
+      console.log('Playing', game.title)
+      const before = await page.evaluate(() => ({ ...localStorage }))
+      await play(page, game)
+      const after = await page.evaluate(() => ({ ...localStorage }))
+      delete after[saveKey(game)]
+      assert.ok(isDeepStrictEqual(before, after), game.title + ' changed another game’s save')
+      assert.deepEqual(errors, [])
+    }
+    await controllerChecks(page)
+    await duckHealth(page)
+    await protection(page)
+    await monsterFinish(page)
+    assert.deepEqual(errors, [])
+    await context.close()
+    await butterLockedSave(browser)
+    await butterStorage(browser)
+    await touchChecks(browser)
+  } finally {
+    await browser.close()
+  }
+}

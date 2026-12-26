@@ -46,6 +46,9 @@ static void loadSlots(Game *g,char paths[][4150]){
 static void loadGame(Game *g){
     serial=0;
     begin(g);
+#ifdef __EMSCRIPTEN__
+    strcpy(root,"/save");
+#else
 #ifdef TEST
     const char *home="build/test-home";
 #else
@@ -54,6 +57,7 @@ static void loadGame(Game *g){
     if(!home||!*home||snprintf(root,sizeof root,"%s/Library/Application Support/Monster Garden",home)>=(int)sizeof root){
         g->error=SAVE_LOCKED;return;
     }
+#endif
     for(int i=0;i<2;i++)snprintf(slots[i],sizeof slots[i],"%s/sprout%d.sav",root,i);
     loadSlots(g,slots);
     // Older builds can only write the original pair. Import only on first use.

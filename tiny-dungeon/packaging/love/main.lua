@@ -1,5 +1,5 @@
 -- Provisional LÖVE 11.5 + LuaJIT host. The game and art use the Mac build's modules.
-local ffi=require'ffi'
+local ffi=not webStatus and require'ffi'
 local game=require'game'
 local ink=require'ink'
 local g,input,controller
@@ -9,8 +9,11 @@ local sources={}
 local function sound(samples)
  if not love.audio then return end
  if not sources[samples] then
-  local data=love.sound.newSoundData(ffi.sizeof(samples)/2,22050,16,1)
-  ffi.copy(data:getFFIPointer(),samples,ffi.sizeof(samples))
+  local data=samples
+  if ffi then
+   data=love.sound.newSoundData(ffi.sizeof(samples)/2,22050,16,1)
+   ffi.copy(data:getFFIPointer(),samples,ffi.sizeof(samples))
+  end
   sources[samples]=love.audio.newSource(data,'static')
  end
  local source=sources[samples]
@@ -57,6 +60,11 @@ function love.quit()
 end
 local debt=0
 function love.update(dt)
+ if webStatus then
+  local controllerMode=webPad()
+  if g.portable~=controllerMode then g.portable=controllerMode redraw=true end
+  dt=math.min(.1,dt)
+ end
  -- Catch up in fixed ticks even after a slow frame. Bound long suspend gaps.
  debt=debt+math.min(.25,dt)
  while debt>=1/60 do
@@ -64,6 +72,7 @@ function love.update(dt)
   if not g.pause or next(press) then redraw=true end
   input.tick()
   debt=debt-1/60
+  if webStatus then webStatus(g.pause~=nil,g.swap==1,g.quit) end
   if g.quit then love.event.quit() return end
  end
 end

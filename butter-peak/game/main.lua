@@ -37,7 +37,17 @@ function love.draw()
 end
 
 function love.update(dt)
+    local g,mute=app.game,app.data.mute
+    local last,x,berries=g.last,g.safeX,g.berries
     app:update(dt)
+    if webStatus then
+        g=app.game
+        if last~=g.last or x~=g.safeX or berries~=g.berries or mute~=app.data.mute then
+            -- The browser warns on autosave failure. Only Save + Exit can offer to quit.
+            require("save").write(app.data,g)
+        end
+        webStatus(app.mode~="play",false,app.quit)
+    end
     if app.quit then love.event.quit() end
 end
 

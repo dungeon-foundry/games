@@ -291,6 +291,11 @@ struct Paint {
         for(auto ob:b.tiles)if(puffTile(ob.id)||ob.id=='f')tile(ob,group);
         hero(24,178,g.kick);
         if(g.mode==Aiming){
+            // Hidden Choir: mark the lone pearl on the near side of the wall.
+            if(g.room==56)for(auto o:b.tiles)if(o.id=='p'&&o.pos.x<160){
+                int x=o.pos.x,y=o.pos.y;
+                rim(x,y,11,ink);rim(x,y,10,gold);rim(x,y,9,gold);
+            }
             vector<V> arc,banks;Wave w=predict(b,b.aim,&arc,&banks);
             if(g.assist){
                 Board preview=b;

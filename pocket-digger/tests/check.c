@@ -65,10 +65,26 @@ static void stickTest(void){
     run(1);check(!running&&!writeError,"stick exit");
     puts("PASS left stick, D-pad overlap, drift, dig, pickup, pause, restart, virtual reopen and exit.");
 }
+static Col mapPixel(int x,int y){return pixels[y*pitch+x]&0xffffff;}
 static int mapArrow(char spot){
     // The gold arrow shaft covers this pixel at both animation heights.
     int p=point(spot),x=86+12*placeX(p)+6,y=67+12*placeY(p)-13;
-    return (pixels[y*pitch+x]&0xffffff)==GOLD;
+    return mapPixel(x,y)==GOLD;
+}
+static void gemRide(int back,int toggle){
+    tap(back);
+    check((g.loot&GEM)&&strstr(mapHint(save.site).text,"BACK THEN HOLD"),"gem ride instruction");
+    // Sample the gold edge of both caps, right A or bottom B after a swap.
+    int x=back==LIFT?172:160,y=back==LIFT?358:365;
+    for(int on=0;on<=1;on++){
+        check(mode==MAP&&hints==on,"post-gem map with and without clues");
+        check(mapPixel(x,y)==GOLD&&mapPixel(x+190,y)==GOLD,"mapped Back and Hold");
+        check(mapPixel(210,367)==MINT&&mapPixel(394,366)==GOLD&&mapPixel(434,360)==ROSE,"back arrow, hold dots and cabin roof");
+        tap(toggle);
+    }
+    tap(back);check(mode==FIELD&&!lifting,"Back returns to the mine");
+    button(back,1);run(35);button(back,0);run(1);
+    check(mode==CABIN,"separate hold rides home");
 }
 static void verifySaves(const char *arg){
     if(!strcmp(arg,"stick"))stickTest();
@@ -225,12 +241,16 @@ static void verifySaves(const char *arg){
         check(mapArrow('0')&&!mapArrow('E'),"Twin Mines hides the wing-locked firefly");
         puts("PASS spent ice and lamps, gated rain, chick and firefly arrows, four arrow warnings.");
     }else if(!strcmp(arg,"choice")){
-        tap(PICK);lift();visit(1);
+        controller=1;tap(LIFT);
+        check(mode==MAP&&mapPixel(434,360)!=ROSE,"no ride prompt before gem");
+        tap(LIFT);tap(PICK);gemRide(LIFT,PICK);
+        tap(LIFT);pauseAt(6);tap(START);gemRide(PICK,LIFT);
+        controller=0;visit(1);
         check(contains(&g,'?')&&buried(3,11),"discovery");
         tap(LIFT);tap(PICK);check(!buried(3,11),"uncover with hints");tap(LIFT);
         travel(0,0,'?');check(!contains(&g,'?'),"other shortcut closed");
         pauseAt(3);tap(PICK);check(contains(&g,'?'),"new choice on restart");
-        printf("PASS discovery, optional map clues and shortcut consequences.\n");
+        printf("PASS mapped Back then Hold, discovery, optional map clues and shortcut consequences.\n");
     }else if(!strcmp(arg,"loop")){
         check(!serial,"loop fresh");
         run(60);tap(PICK);run(60);go(15,6);go(24,9);lift();visit(1);

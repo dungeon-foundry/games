@@ -78,8 +78,8 @@ end
 local function checkPictures()
     local G,art=love.graphics,require "art"
     local text,sprite=G.print,art.draw
-    local icons,last={}
-    G.print=function() end
+    local icons,words,last={},{}
+    G.print=function(s) words[s]=true end
     art.draw=function(name,...)
         icons[name],last=true,name
         sprite(name,...)
@@ -103,18 +103,32 @@ local function checkPictures()
     assert(footer()==buttons and last=="no")
     a.data.locked=true
     assert(footer()==buttons and last=="no")
+    -- draw.lua captures art.draw at load time. Use the recorder above.
+    local draw=assert(love.filesystem.load("cart/draw.lua"))()
+    local function play(g)
+        G.origin()
+        icons,words={},{}
+        a.screen,a.game="play",g
+        draw(a)
+    end
     local g=require("game").new("adventure",1,2,function() end,131)
-    a.screen,a.game,g.enemies,g.nests="play",g,{},0
-    require("draw")(a)
+    g.enemies,g.nests={},0
+    play(g)
     assert(icons.closed and not icons.pool)
     g:breakCrate(g.gate)
-    G.origin()
-    icons={}
-    require("draw")(a)
+    play(g)
     assert(icons.pool and not icons.closed)
+    g=require("game").new("adventure",8,2,function() end,8*131)
+    play(g)
+    assert(icons.remote and words["FIND REMOTE"] and not icons.buttonremote)
+    g:breakCrate(19)
+    g.player.cell=19
+    g:tick({},{})
+    play(g)
+    assert(g.player.remote and icons.buttonremote and words["Y POP EGGS"])
     G.pop()
     G.print,art.draw=text,sprite
-    print("PASS wordless freeze target, visible A/B during recovery, failed or locked saves, covered and open gate")
+    print("PASS wordless freeze target, visible A/B during recovery, failed or locked saves, gate and remote prompts")
 end
 
 local function check(pilot)

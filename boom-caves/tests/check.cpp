@@ -32,6 +32,26 @@ static void mutedAim(){
     g.saveError=NoError;
     for(auto recovery:{BackupLoaded,NoValidSave}){g.recovered=recovery;checkSpark();}
 }
+static void hiddenChoir(){
+    Game g;Paint paint{};
+    g.load(56);g.key(Silent);
+    // Sample the gold rim on the right edge of each pearl.
+    auto marked=[&](int x,int y){return paint.pix[y][x+10]==(gold|0xff000000);};
+    paint.draw(g,true);
+    assert(marked(136,184));
+    for(int y:{72,136,200})assert(!marked(216,y));
+    // Two low bank shots open the ice. The third links the pearls with one puff left.
+    g.b.aim={1,1,1};
+    for(int shot=1;shot<=3;shot++){
+        g.key(Go);
+        while(g.resolving()||!g.fx.empty())g.tick();
+        paint.draw(g,true);
+        assert(g.mode==Aiming&&marked(136,184)==(shot<3));
+    }
+    assert(g.b.rescued==g.b.total-1);
+    assert(string(rooms[g.room].tip)=="PEARLS LINK THROUGH STONE");
+    g.key(Undo);paint.draw(g,true);assert(marked(136,184));
+}
 static void press(App& app,Key key,bool pad=false){
     event(key,pad,true);app.input();
     if(!app.g.quit){event(key,pad,false);app.input();}
@@ -157,6 +177,7 @@ static void nestedSaveTests(){
     assert(fs::canonical(dir).parent_path()==fs::canonical("build")&&fs::is_empty(dir));
     stickTest();
     mutedAim();
+    hiddenChoir();
     {
         Play p(false);auto& g=p.g;
         assert(!g.assist);

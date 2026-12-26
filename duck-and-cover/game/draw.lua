@@ -368,7 +368,8 @@ local lessons={
     [8]="Y  REMOTE POP", [13]="MOTHS CAN FLY", [19]="FREEZE THE FOES",
     [25]="DIAGONAL BLASTS",
 }
-local function hints(g)
+local function hints(g,meter)
+    if meter and meter.label then return meter.label end
     if g.message then return g.message end
     if g.player.shield>0 then return "QUACK! SHIELD UP" end
     if g.mode~="adventure" then return end
@@ -378,6 +379,7 @@ local function hints(g)
         elseif g.nests>0 and g.time%420<220 then return "RESCUE THE PEEP"
         elseif #g.enemies>0 and g.time%420>=220 then return "BLAST THE RED BEAN" end
     elseif g.time<165 then
+        if g.level==8 and not g.player.remote then return "FIND REMOTE","remote" end
         return lessons[g.level] or g.name
     end
 end
@@ -391,12 +393,13 @@ local function action(x,hint,key,icon,label)
 end
 local function footer(g,meter)
     local p=g.player
-    local hint=meter and meter.label or hints(g)
+    local hint,icon=hints(g,meter)
     rect(0,223,320,17,dark)
     local x=action(8,hint,"egg","egg","Egg")
     x=action(x,hint,"kick",p.punch and "punch" or "boot",p.punch and "Punch" or "Kick")
     x=action(x,hint,"quack","shield","Quack")
     if p.remote then action(x,hint,"remote","remote","Pop") end
+    if icon then sprite(icon,143,231) end
     if hint then center(hint,p.remote and 202 or 185,229,gold) end
     text("START",293,229,blue,1,1)
     box(299,226,17,12,"4c466d")

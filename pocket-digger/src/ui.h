@@ -159,7 +159,7 @@ static int targetOpen(int x,int y){
     return 0;
 }
 static Clue mapHint(int n){
-    if(g.loot&GEM)return (Clue){'@',"GEM FOUND!  HOLD LIFT IN THE MINE TO TRAVEL"};
+    if(g.loot&GEM)return (Clue){'@',"GEM FOUND!  GO BACK THEN HOLD TO RIDE HOME"};
     if(g.cargo=='u')return (Clue){'n',"BRING THE CHICK TO A NEST"};
     char sunLock=0,rainLock=0;
     Clue budGate={0};
@@ -206,7 +206,7 @@ static Clue mapHint(int n){
 static void mapView(void){
     int n=save.site;
     center(320,10,3,GOLD,regions[branch(n)].name);
-    Clue clue=hints?mapHint(n):night(n)?(Clue){'z',"FIND THREE STARS TO OPEN THE STAR GATE"}:
+    Clue clue=(hints||(g.loot&GEM))?mapHint(n):night(n)?(Clue){'z',"FIND THREE STARS TO OPEN THE STAR GATE"}:
         (Clue){regions[branch(n)].icon,regions[branch(n)].clue};
     center(320,41,2,MILK,clue.text);
     int sx=86,sy=67;
@@ -241,9 +241,14 @@ static void mapView(void){
     }
     int x=sx+g.x*12+6,y=sy+g.y*12+6;
     oval(x,y,8,8,INK);oval(x,y,4+tick/16%2,4+tick/16%2,MILK);
-    if(hints){
-        if(clue.tile=='@')keycap(281,367,LIFT);
-        else if(clue.tile=='H')keycap(281,367,START);
+    if(clue.tile=='@'){
+        keycap(160,367,LIFT);backArrow(210,367);label(234,360,2,MILK,"BACK");
+        pointer(310,367,RIGHT,GOLD);
+        keycap(350,367,LIFT);
+        for(int i=0;i<3;i++)box(384+i*10,365,6,4,GOLD);
+        house(434,367);label(456,360,2,MILK,"HOLD");
+    }else if(hints){
+        if(clue.tile=='H')keycap(281,367,START);
         else pointer(299,367,DOWN,GOLD);
         picture(338,367,clue.tile);
     }else pair(320,367,clue.tile);

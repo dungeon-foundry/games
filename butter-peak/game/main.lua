@@ -1,0 +1,62 @@
+local App = require "app"
+local Input = require "input"
+local draw = require "draw"
+local G = love.graphics
+local app, sheet, quads
+
+function love.load()
+    print("Butter Peak graphics",G.getRendererInfo())
+    io.stdout:flush()
+    G.setDefaultFilter("nearest","nearest")
+    local rgba
+    rgba,quads=require("art")()
+    sheet=G.newImage(love.image.newImageData(1024,1024,"rgba8",rgba))
+    for key,p in pairs(quads) do
+        quads[key]=G.newQuad(p.x,p.y,p.w,p.h,1024,1024)
+    end
+    love.filesystem.createDirectory("climb")
+    app=App.new(love.filesystem.getSaveDirectory().."/climb",require("sound")())
+end
+
+local function sprite(key,x,y,flip,alpha)
+    local quad=quads[key]
+    G.setColor(1,1,1,alpha or 1)
+    if flip then
+        local _,_,width=quad:getViewport()
+        G.draw(sheet,quad,x+width,y,0,-1,1)
+    else
+        G.draw(sheet,quad,x,y)
+    end
+end
+
+function love.draw()
+    G.push()
+    G.scale(2,2)
+    draw(app,sprite)
+    G.pop()
+end
+
+function love.update(dt)
+    app:update(dt)
+    if app.quit then love.event.quit() end
+end
+
+function love.keypressed(_,key,repeatKey)
+    if not repeatKey then app.pad:button(Input.keys[key],true) end
+end
+function love.keyreleased(_,key) app.pad:button(Input.keys[key],false) end
+function love.gamepadpressed(_,key) app.pad:button(Input.pad[key],true) end
+function love.gamepadreleased(_,key) app.pad:button(Input.pad[key],false) end
+function love.gamepadaxis(_,name,value) app.pad:axis(name,value) end
+function love.focus(active)
+    if app and not active then app:pause() end
+end
+function love.joystickremoved() love.focus(false) end
+
+function love.quit()
+    if app and not app.quit then
+        app:pause()
+        app:exit()
+        return not app.quit
+    end
+end

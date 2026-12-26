@@ -22,14 +22,14 @@ roms/ports/
 
 Use the **D-pad or left stick** to move and choose. The letters in these instructions match the buttons printed on the RG40XX H with [KNULLI's default layout](https://knulli.org/play/basic-inputs/).
 
-| Button | Position | SDL / LÖVE button | Duck & Cover | Sprout Spout |
-|---|---|---|---|---|
-| **A** | East · right | `b` | Egg / Pick | Put / Pick |
-| **B** | South · bottom | `a` | Kick / Back | Undo / Back |
-| **X** | North · top | `y` | Quack | Turn |
-| **Y** | West · left | `x` | Pop with remote | Send water |
+| Button | Position | SDL / LÖVE button | Duck & Cover | Sprout Spout | Butter Peak |
+|---|---|---|---|---|---|
+| **A** | East · right | `b` | Egg / Pick | Put / Pick | Choose in Pause |
+| **B** | South · bottom | `a` | Kick / Back | Undo / Back | Jump / Back / Replay |
+| **X** | North · top | `y` | Quack | Turn | Frame meter in Pause |
+| **Y** | West · left | `x` | Pop with remote | Send water | Sound in Pause |
 
-For all six games, match the icon and action word to the printed letter. Check gameplay, help, menus, pause, retry and exit with the default controls and any available in-game swaps. Confirm that the displayed letter changes with the action. Arrow prompts indicate movement or selection.
+For all seven games, match the icon and action word to the printed letter. Check gameplay, help, menus, pause, retry and exit with the default controls and any available in-game swaps. Confirm that the displayed letter changes with the action. Arrow prompts indicate movement or selection.
 
 KNULLI normally confirms with A. For **Tiny Dungeon** with default controls, try these checks.
 
@@ -91,9 +91,22 @@ Press **A** to place the first bend and **Y** to wake the sprout. Use **X** to t
 
 The [launcher](sprout-spout/packaging/portmaster/Sprout%20Spout.sh) uses the [same PortMaster runtime](#tiny-dungeon-runtime-details) and controller fallback as Duck & Cover. Check `sproutspout/log.txt` if launch fails. The [input map](sprout-spout/game/input.lua) uses the printed buttons above. The stick engages at 52% travel and releases at 32%. Center it between menu choices. On the board, hold to repeat and turn freely. Device performance remains untested.
 
+## Butter Peak
+
+For a local preview run `/bin/bash butter-peak/packaging/portmaster/build.sh`. For a transfer, follow [Copy and play](#copy-and-play) with `butterpeak` in both commands. Keep these paths together under `roms/ports/`.
+
+```text
+Butter Peak.sh
+butterpeak/ButterPeak-0.1.0.love
+```
+
+Run right and tap **B** to hop. Hold **B** to reach the toast. Steer during a fall or press toward a crust and tap **B** to kick off it. **Select** toggles sound. **Start → ↑ → A** saves and exits. Relaunch and check the last safe landing, berries and sound. Once the waffle smiles, tap **B** to play again. See the [picture guide](butter-peak/).
+
+The [launcher](butter-peak/packaging/portmaster/Butter%20Peak.sh) uses the [same PortMaster runtime](#tiny-dungeon-runtime-details) and controller fallback as Duck & Cover. Check `butterpeak/log.txt` if launch fails. The stick engages at 52% and releases at 32%. Test D-pad takeover with stick drift. Use **Start → X → Start** to show the frame meter. [Handheld performance](butter-peak/TESTING.md#still-to-verify) remains untested.
+
 ## Pocket Digger, Monster Garden and Boom Caves
 
-Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.md](SYNC.md) to build and transfer all six games with `./sync-knulli.sh --apply`, or append one selector from the table. Select the title in **Ports** and verify controls and saves on your KNULLI version.
+Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.md](SYNC.md) to build and transfer all seven games with `./sync-knulli.sh --apply`, or append one selector from the table. Select the title in **Ports** and verify controls and saves on your KNULLI version.
 
 | Game | Launcher | Selector |
 |---|---|---|
@@ -120,6 +133,7 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 | [Tiny Dungeon](tiny-dungeon/game/save.lua) | `conf/love/tiny-dungeon/trails/` holds `trail0.dat` and `trail1.dat`. The launcher sets `XDG_DATA_HOME` to `tinydungeon/conf/`. |
 | [Duck & Cover](duck-and-cover/game/save.lua) | `conf/love/duck-and-cover/pond/` holds `nest0.dat` and `nest1.dat`. Keep both together. |
 | [Sprout Spout](sprout-spout/game/save.lua) | `conf/love/sprout-spout/beds/` holds `bed0.sav` and `bed1.sav`. Keep both together. |
+| [Butter Peak](butter-peak/game/save.lua) | `conf/love/butter-peak/climb/` holds `pat0.dat` and `pat1.dat`. Keep both together. See [save recovery](butter-peak/#saves-and-recovery). |
 | [Pocket Digger](pocket-digger/src/storage.h) | With `POCKET_SAVE_DIR` set to the port's `conf/`, keep `flight-1.sav` through `flight-3.sav`. Otherwise it uses SDL preferences and checks `Pocket Digger Saves` beside the executable. |
 | [Monster Garden](monster-garden/src/local.h) | With the game process's `HOME` set to the port's `conf/`, look in `conf/Library/Application Support/Monster Garden/` for `sprout0.sav` and `sprout1.sav`. This game always uses the Mac-style suffix, even on Linux. |
 | [Boom Caves](boom-caves/src/save.h) | With `BOOM_CAVES_SAVE` set to the port's `conf/`, keep `grotto-a.sav` and `grotto-b.sav`. Otherwise it uses SDL preferences. |

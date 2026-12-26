@@ -9,24 +9,24 @@ use File::Spec;
 use XML::Parser;
 
 my %games = (
-    'Pocket Digger'  => ['Adventure', 'Dig tunnels, find sparkling gems and rescue friends hidden underground.'],
-    'Monster Garden' => ['Shooter', 'Jump between flower beds, shoot in eight directions and pierce rows of garden monsters.'],
-    'Boom Caves'     => ['Puzzle-Game', 'Aim a bouncing bomb and set off a chain of blasts to free the purple puffs.'],
+    'Pocket Digger'  => ['Adventure', 'Dig tunnels, find sparkling gems and rescue friends hidden underground.', 'Pocket Digger contributors'],
+    'Monster Garden' => ['Shooter', 'Jump between flower beds, shoot in eight directions and pierce rows of garden monsters.', 'Monster Garden contributors'],
+    'Boom Caves'     => ['Puzzle-Game', 'Aim a bouncing bomb and set off a chain of blasts to free the purple puffs.', 'Boom Caves contributors'],
     'Duck & Cover'   => ['Action', 'Lay popping eggs, dodge the blasts and lead little ducklings home in a silly hat.'],
     'Sprout Spout'   => ['Puzzle-Game', 'Help an otter join the pipes, water sleepy sprouts and grow silly flowers.'],
-    'Tiny Dungeon'   => ['Action', 'Cut through vines, dodge monsters and rescue your friends in a tiny dungeon.'],
+    'Butter Peak'    => ['Platform', 'Carry butter up a mountain of bread and make a giant waffle smile.'],
+    'Tiny Dungeon'   => ['Action', 'Cut through vines, dodge monsters and rescue your friends in a tiny dungeon.', 'Tiny Dungeon contributors'],
 );
 
 my (%wanted, @launchers);
 while (@ARGV) {
     my ($launcher, $image) = splice @ARGV, 0, 2;
     (my $title = $launcher) =~ s/\.sh$//;
-    my ($genre, $desc) = @{$games{$title} or die "No metadata for $launcher\n"};
+    my ($genre, $desc, $developer) = @{$games{$title} or die "No metadata for $launcher\n"};
     push @launchers, $launcher;
     $wanted{$launcher} = {
         path => "./$launcher", name => $title, desc => $desc, genre => $genre,
-        players => '1', developer => ($title eq 'Duck & Cover' || $title eq 'Sprout Spout') ? undef : "$title contributors",
-        image => "./$image",
+        players => '1', developer => $developer, image => "./$image",
     };
 }
 

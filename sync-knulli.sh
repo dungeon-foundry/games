@@ -5,7 +5,7 @@ build_path=$PATH
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C COPYFILE_DISABLE=1
 
 fail() { print -ru2 -- "sync-knulli: $*"; exit 1; }
-usage='Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon|duckandcover|sproutspout]'
+usage='Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon|duckandcover|sproutspout|butterpeak]'
 if [[ $# == 1 && ( $1 == -h || $1 == --help ) ]]; then
     print -r -- "$usage"
     print 'Build locally and preview changes. Use --apply to write to the share.'
@@ -35,7 +35,7 @@ typeset -A programs folders
 launchers=()
 required=()
 need_native=0
-for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout'; do
+for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Butter Peak'; do
     stem=${${title:l}//&/and}
     game=${stem// /}
     [[ $# == 0 || $1 == "$game" ]] || continue
@@ -49,6 +49,8 @@ for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck 
         programs[$launcher]=$game/DuckAndCover-1.0.0.love
     elif [[ $game == sproutspout ]]; then
         programs[$launcher]=$game/SproutSpout-1.0.0.love
+    elif [[ $game == butterpeak ]]; then
+        programs[$launcher]=$game/ButterPeak-0.1.0.love
     else
         need_native=1
         programs[$launcher]=$game/$game.aarch64
@@ -149,6 +151,8 @@ for launcher in "${launchers[@]}"; do
                  "$dir"/game/{routes,save,sound,view}.lua)
         elif [[ $launcher == 'Sprout Spout.sh' ]]; then
             lua=("$dir"/game/{beds,board,conf,friends,game,gardens,hose,input,main,menu,pixel,save,scenery,sound,ui,view}.lua)
+        elif [[ $launcher == 'Butter Peak.sh' ]]; then
+            lua=("$dir"/game/{app,art,bakery,bread,conf,draw,ink,input,main,menu,mouse,peak,save,sound}.lua)
         else
             lua=("$dir"/game/{app,art,brain,conf,draw,game,icons,ink,input,main,menu,save,sound,worlds}.lua)
         fi
@@ -161,7 +165,7 @@ for launcher in "${launchers[@]}"; do
     check_exec "$src/$launcher" build
     check_exec "$src/$program" build
     if [[ $program == *.love ]]; then
-        rebuild="Rebuild ${launcher:r} with ./$folders[$launcher]/packaging/portmaster/build.sh"
+        rebuild="Rebuild ${launcher:r} with /bin/bash $folders[$launcher]/packaging/portmaster/build.sh"
         cmp -s "$dir/packaging/portmaster/$launcher" "$src/$launcher" || fail "$rebuild"
         # Check both module boundaries and contents without extracting files.
         sizes=$(unzip -l "$src/$program" | awk '$4 ~ /\.lua$/ {print $1}')

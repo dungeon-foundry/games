@@ -1,0 +1,59 @@
+-- Two small, alternating records. Never overwrite an unreadable or newer save.
+local Peak = require "peak"
+local Save = {}
+
+local function slot(dir,n)
+    return dir.."/pat"..(n%2)..".dat"
+end
+
+local function check(text)
+    local sum=0
+    for i=1,#text do sum=(sum*31+text:byte(i))%65521 end
+    return sum
+end
+
+local function read(dir,n)
+    local file,_,err=io.open(slot(dir,n),"rb")
+    if not file then return nil,err~=2 end
+    local text,why=file:read(128)
+    file:close()
+    if why then return nil,true end
+    if not text then return false end
+    local version=text:match("^BP(%d+) ")
+    if version and version~="1" then return nil,true end
+    local body,seq,id,x,berries,mute,sum=text:match("^(BP1 (%d+) (%d+) (%d+) (%d+) ([01])) (%d+)\n$")
+    if not body or check(body)~=tonumber(sum) then return false end
+    seq,id,x,berries=tonumber(seq),tonumber(id),tonumber(x),tonumber(berries)
+    local p=Peak.ledges[id]
+    if seq%2~=n or not p or x<p.x+6 or x>p.x+p.w-6 or berries>15 then return false end
+    return {seq=seq,id=id,x=x,berries=berries,mute=mute=="1"}
+end
+
+function Save.fresh()
+    return {seq=0,id=1,x=27,berries=0,mute=false}
+end
+
+function Save.load(dir)
+    local a,lockedA=read(dir,0)
+    local b,lockedB=read(dir,1)
+    local best=a
+    if b and (not best or b.seq>best.seq) then best=b end
+    local data=best or Save.fresh()
+    data.dir=dir
+    data.locked=lockedA or lockedB or (not best and (a==false or b==false))
+    return data
+end
+
+function Save.write(data,g)
+    if data.locked then return false end
+    local seq=data.seq+1
+    local path=slot(data.dir,seq)
+    local text=table.concat({"BP1",seq,g.last,g.safeX,g.berries,data.mute and 1 or 0}," ")
+    local file=io.open(path..".tmp","wb")
+    if not file then return false end
+    local ok=file:write(text," ",check(text),"\n")
+    if not file:close() or not ok or not os.rename(path..".tmp",path) then return false end
+    data.seq=seq
+    return true
+end
+return Save

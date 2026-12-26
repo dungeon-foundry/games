@@ -18,8 +18,15 @@ No installed LÖVE app, remote compiler or cross-origin isolation is needed.
 ## Play and saves
 
 Use arrows and Enter in the gallery, or a standard controller's D-pad, left
-stick and bottom button. Games keep their own controls. Follow the keycaps
-or the highlighted button positions. Slide one thumb around the touch
+stick and bottom button.
+
+In games, use **WASD** or **← ↑ ↓ →** to move or aim. The highlighted
+half of each mouse icon shows which button to press on the game screen.
+**Space** jumps in Monster Garden and Butter Peak. Use **Z** to shoot in
+Monster Garden or place in Sprout Spout, and **Space** or **Enter** to
+toss in Boom Caves.
+
+Slide one thumb around the touch
 D-pad for diagonals and return to the center to stop. A key press or tap
 enables sound when the browser requires it.
 

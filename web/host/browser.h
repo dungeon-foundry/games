@@ -20,6 +20,9 @@ EMSCRIPTEN_KEEPALIVE void webInput(int index, double value) {
         e.type = SDL_EVENT_WINDOW_FOCUS_LOST;
     } else if (index == -2) {
         e.type = SDL_EVENT_GAMEPAD_REMOVED;
+    } else if (index == -3) {
+        if (!value) return;
+        e.type = SDL_EVENT_QUIT;
     } else if (index == 16 || index == 17) {
         e.type = SDL_EVENT_GAMEPAD_AXIS_MOTION;
         e.gaxis.axis = index == 16 ? SDL_GAMEPAD_AXIS_LEFTX : SDL_GAMEPAD_AXIS_LEFTY;

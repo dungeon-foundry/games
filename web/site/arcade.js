@@ -92,9 +92,13 @@ function gallery() {
   })
 }
 
+function faceButton(position, swapped) {
+  return swapped && position < 2 ? 1 - position : position
+}
+
 function controls(game, letters, swapped, touch) {
   const list = byId('controls')
-  byId('controls-title').textContent = touch ? 'Touch controls' : letters ? 'Controller' : 'Keyboard'
+  byId('controls-title').textContent = touch ? 'Touch controls' : letters ? 'Controller' : 'Keyboard + mouse'
   list.replaceChildren()
   function row(action, ...buttons) {
     const term = document.createElement('dt')
@@ -109,11 +113,22 @@ function controls(game, letters, swapped, touch) {
     return kbd
   }
   if (letters) row(game.move, touch ? 'D-pad' : 'D-pad / left stick')
-  else row(game.move, ...['←', '↑', '↓', '→'].map(key))
+  else row(game.move, key('←↑↓→'), key('WASD'))
   for (const [label, position, action, extra] of game.actions) {
-    const face = swapped && position < 2 ? 1 - position : position
-    const buttons = letters ? diagram(face, letters) : label.split(' ').map(key)
-    if (letters && extra === 'down') buttons.unshift('↓')
+    const face = faceButton(position, swapped)
+    const buttons = letters ? diagram(face, letters) : [key(label)]
+    if (!letters) {
+      const mouse = game.actions.slice(0, 2).findIndex(a => a[1] === position)
+      if (mouse >= 0) {
+        const icon = document.createElement('span')
+        icon.className = mouse ? 'mouse right' : 'mouse'
+        icon.role = 'img'
+        icon.title = icon.ariaLabel = mouse ? 'Right click' : 'Left click'
+        buttons.unshift(icon)
+      }
+      if (game.aliases?.Space === position && !extra) buttons.push(key('Space'))
+    }
+    if (extra === 'down') buttons.unshift(letters ? '↓' : key('↓'))
     if (extra === 'hold') buttons.unshift('Hold')
     row(action, ...buttons)
   }
@@ -136,7 +151,7 @@ function player(game) {
   canvas.setAttribute('aria-label', game.title)
   back.href = './#' + game.id
 
-  let runtime, audio, state, swapped, letters, failed = false
+  let runtime, audio, state, swapped, letters, stopped = false
   let touch = matchMedia('(any-pointer: coarse)').matches
   if (touch) letters = 'ABXY'
   function prompts(layout, tapping = false) {
@@ -151,15 +166,16 @@ function player(game) {
     byId('warning').hidden = !message
   }
   function fail() {
-    failed = true
+    stopped = true
     pause.disabled = true
     cover.hidden = false
     cover.textContent = 'The game couldn’t start. Reload the page to try again.'
   }
   function frame(mode, swap, quit) {
-    if (failed) return
+    if (stopped) return
     if (quit) {
-      state = undefined
+      // The game can keep reporting quit until the gallery loads.
+      stopped = true
       location.replace(back.href)
       return
     }
@@ -187,14 +203,27 @@ function player(game) {
     }
   }
   const focus = () => canvas.focus({ preventScroll: true })
-  const ready = () => runtime && state !== undefined && !failed
+  const ready = () => runtime && state !== undefined && !stopped
   const active = () => ready() && focused() && document.activeElement === canvas
+  // The host sees one virtual pad. Release a button only after its last
+  // source lets go, even if the player changed the swap setting meanwhile.
+  const held = new Map()
+  function button(source, index, down) {
+    if (held.has(source) === !!down) return
+    if (!down) {
+      index = held.get(source)
+      held.delete(source)
+    }
+    if (![...held.values()].includes(index)) runtime._webInput(index, Number(down))
+    if (down) held.set(source, index)
+  }
   const resetPad = watchPad(active, (key, value, layout) => {
     if (value) {
       unlock()
       prompts(layout)
     }
-    runtime._webInput(key, value)
+    if (key >= 16) runtime._webInput(key, value)
+    else button(key, key, value)
   }, (layout, removed) => {
     if (removed && ready()) {
       blur()
@@ -204,6 +233,8 @@ function player(game) {
   })
 
   function blur() {
+    held.clear()
+    mouse = undefined
     resetPad()
     if (ready()) {
       runtime._webInput(-1, 0)
@@ -224,6 +255,15 @@ function player(game) {
     if (audio && audio.state !== 'running') audio.resume().catch(() => { sound.hidden = false })
   }
   addEventListener('pointerdown', unlock, true)
+  const bindings = {
+    ArrowUp: 12, KeyW: 12, ArrowDown: 13, KeyS: 13,
+    ArrowLeft: 14, KeyA: 14, ArrowRight: 15, KeyD: 15,
+    ...game.aliases,
+  }
+  const clicks = game.actions.slice(0, 2)
+  for (const [label, position] of game.actions) {
+    bindings[label === 'Space' ? label : 'Key' + label] = position
+  }
   addEventListener('keydown', event => {
     if (event.key === 'Tab' || event.ctrlKey || event.metaKey || event.altKey || !active()) {
       event.stopImmediatePropagation()
@@ -236,7 +276,48 @@ function player(game) {
     }
     unlock()
     prompts(undefined)
+    // Follow the printed letter across layouts, but release by physical key.
+    const letter = /^[a-z]$/i.test(event.key) ? 'Key' + event.key.toUpperCase() : undefined
+    const position = bindings[letter] ?? game.shortcuts?.[letter] ?? bindings[event.code]
+    if (position !== undefined) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      button(event.code || event.key, faceButton(position, swapped), true)
+    } else if (game.shortcuts?.[event.code] !== undefined) {
+      // SDL also binds these physical keys. Only the printed shortcuts should fire.
+      event.stopImmediatePropagation()
+    }
   }, true)
+  addEventListener('keyup', event => {
+    const source = event.code || event.key
+    if (!held.has(source)) return
+    event.stopImmediatePropagation()
+    button(source, undefined, false)
+  }, true)
+
+  // Only the first and last mouse button generate pointerdown/up.
+  // Chord changes arrive as pointermove with a new buttons mask.
+  let mouse
+  function mouseButtons(event) {
+    if (event.pointerId !== mouse) return
+    const mask = event.type === 'pointercancel' ? 0 : event.buttons
+    for (const [i, [, position]] of clicks.entries()) {
+      button('mouse' + i, faceButton(position, swapped), !!(mask & (1 << i)))
+    }
+    if (!mask) mouse = undefined
+  }
+  canvas.addEventListener('contextmenu', event => event.preventDefault())
+  canvas.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'mouse' || !(event.buttons & 3) || !ready()) return
+    event.preventDefault()
+    focus()
+    prompts(undefined)
+    mouse = event.pointerId
+    canvas.setPointerCapture(mouse)
+    mouseButtons(event)
+  })
+  // Chromium can lose capture while the second button is still down.
+  for (const type of ['pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(type, mouseButtons)
   sound.addEventListener('click', () => { unlock(); focus() })
   for (const button of [pause, sound]) button.addEventListener('pointerdown', e => e.preventDefault())
   pause.addEventListener('click', () => {
@@ -250,7 +331,7 @@ function player(game) {
     focus()
     prompts('ABXY', true)
     return true
-  }, (key, value) => runtime._webInput(key, value))
+  }, (key, value) => button('touch' + key, key, value))
   focus()
   start(game, canvas, letters, frame, warn, fail).then(module => {
     runtime = module

@@ -79,6 +79,25 @@ async function key(page, code, delay = 85) {
   await frames(page)
 }
 
+// Send printed letters and physical codes in one task, before the next game tick.
+async function letters(page, ...keys) {
+  await page.evaluate(keys => {
+    for (const [key, code] of keys) {
+      for (const type of ['keydown', 'keyup']) {
+        document.activeElement.dispatchEvent(new KeyboardEvent(type, {
+          key, code, keyCode: key.toUpperCase().charCodeAt(0), bubbles: true, cancelable: true,
+        }))
+      }
+    }
+  }, keys)
+  await frames(page)
+}
+
+async function click(page, button = 'left') {
+  await page.locator('canvas').click({ button })
+  await frames(page)
+}
+
 async function ready(page) {
   await page.waitForSelector('canvas.ready')
   await frames(page)
@@ -109,12 +128,16 @@ function latest(game, raw) {
       return { seq: b.readUInt32LE(4), progress: b.readUInt32LE(12), mute: b.readUInt32LE(40) }
     }
     if (game.id === 'pocket-digger') {
-      return { seq: b.readUInt32LE(4), progress: b[12 + 39 * 23], mute: b.at(-4) }
+      return { seq: b.readUInt32LE(4), progress: b[12 + 39 * 23], mute: b.at(-4), cabin: b.at(-3) }
     }
-    const line = b.toString().split('\n')[game.id === 'boom-caves' ? 1 : 0]
+    const lines = b.toString().split('\n')
+    const line = lines[game.id === 'boom-caves' ? 1 : 0]
     const [format, ...values] = line.split('#')[0].split(' ')
     if (format === 'BP1') return { seq: +values[0], progress: +values[1], x: +values[2], mute: +values[4] }
-    const [sound, progress] = { DC1: [5, 9], SS1: [5, 6], TD1: [10, 2], BOOM2: [3, 5] }[format]
+    if (format === 'BOOM2') return { seq: +values[0], progress: +values[5], mute: +values[3], board: lines.at(-2) }
+    if (format === 'SS1') return { seq: +values[0], progress: +values[6], mute: +values[5],
+      cursor: +values[9], tile: +values[11][values[9] - 1] }
+    const [sound, progress] = { DC1: [5, 9], TD1: [10, 2] }[format]
     return { seq: +values[0], progress: +values[progress], mute: +values[sound] }
   })
   return records.sort((a, b) => b.seq - a.seq)[0]
@@ -135,26 +158,54 @@ async function play(page, game) {
   const playKey = game.actions[0][0]
   if (game.id === 'duck-and-cover') {
     // Choose three rivals, then start Adventure and lay a timed egg.
-    for (const code of ['ArrowDown', 'ArrowRight', 'ArrowUp', playKey]) await key(page, code)
+    for (const code of ['s', 'd', 'w', playKey]) await key(page, code)
+  }
+  if (game.id === 'boom-caves') {
+    // Physical Q/M must not quit or mute on a Cyrillic keyboard.
+    const original = await read()
+    await letters(page, ['й', 'KeyQ'], ['ь', 'KeyM'])
+    assert.equal(await read(), original)
+    // AZERTY A and M, including a second press after release.
+    await letters(page, ['a', 'KeyQ'], ['m', 'Semicolon'])
+    assert.equal(latest(game, await read()).mute, 1)
+    await letters(page, ['A', 'KeyQ'], ['M', 'Semicolon'])
+    await key(page, 'w')
+    const aimed = latest(game, await read())
+    assert.equal(aimed.mute, 0)
+    assert.match(aimed.board, /^0 10 5 /)
+    await key(page, 'd')
+    await key(page, 'd')
+    await key(page, 's')
   }
   const before = await read()
-  await key(page, playKey)
+  await click(page)
   if (game.id === 'monster-garden' || game.id === 'boom-caves') {
     // Let the first shot clear the wave or settle the bomb.
     await page.waitForFunction(([key, old]) => localStorage.getItem(key) !== old, [saveKey(game), before])
   }
   if (game.id === 'sprout-spout') {
-    await key(page, 'y') // Send water through the first bend.
-    await key(page, 'y') // Fast forward to the bloom.
+    const placed = await read()
+    await click(page, 'right')
+    assert.notEqual(await read(), placed, 'turn the placed pipe')
+    await key(page, 'b') // Undo the turn.
+    await letters(page, ['b', 'KeyB'], ['x', 'KeyX']) // Undo placement, then turn the loose pipe.
+    const empty = latest(game, await read())
+    assert.equal(empty.tile, 0)
+    await key(page, 'b') // Undo the turn.
+    await letters(page, ['a', 'KeyQ']) // AZERTY
+    assert.equal(latest(game, await read()).cursor, empty.cursor - 1)
+    await key(page, 'd')
+    // QWERTZ: place, send water and fast forward to the bloom.
+    await letters(page, ['z', 'KeyY'], ['y', 'KeyZ'], ['y', 'KeyZ'])
   } else if (game.id === 'tiny-dungeon') {
     // After cutting the vines, walk diagonally through the arch.
-    await page.keyboard.down('ArrowUp')
-    await page.keyboard.down('ArrowRight')
+    await page.keyboard.down('w')
+    await page.keyboard.down('d')
     await page.waitForFunction(k => localStorage.getItem(k), saveKey(game))
-    await page.keyboard.up('ArrowRight')
-    await page.keyboard.up('ArrowUp')
+    await page.keyboard.up('d')
+    await page.keyboard.up('w')
   } else {
-    await key(page, 'ArrowRight', 330)
+    await key(page, 'd', 330)
     if (game.id === 'butter-peak') {
       // Landing, not the jump itself, commits the new ledge.
       await page.waitForFunction(k => localStorage.getItem(k), saveKey(game))
@@ -162,6 +213,11 @@ async function play(page, game) {
   }
   await page.waitForFunction(() => window.audible)
   const pauseKey = game.pause === 'Esc' ? 'Escape' : game.pause
+  await key(page, pauseKey)
+  await paused(page, true)
+  // Right is Back or Butter Peak's Pick. Sprout uses left to pick.
+  await click(page, game.id === 'sprout-spout' ? 'left' : 'right')
+  await paused(page, false)
   await key(page, pauseKey)
   await paused(page, true)
   await mute(page, game)
@@ -220,7 +276,7 @@ async function play(page, game) {
   await paused(page, true)
   await page.locator('#pause').click()
   await paused(page, false)
-  assert.equal(await page.locator('#controls-title').textContent(), 'Keyboard')
+  assert.equal(await page.locator('#controls-title').textContent(), 'Keyboard + mouse')
   // Lose the key-up while outside the page, then press the very same key.
   await frames(page) // Let the game consume the on-screen Start release.
   await page.keyboard.down(pauseKey)
@@ -304,6 +360,25 @@ async function protection(page) {
       Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
     })
   }
+  // AZERTY Q must use the game's save failure prompt and allow retry.
+  const boom = games.find(g => g.id === 'boom-caves')
+  await page.goto(url + '?play=' + boom.id)
+  await ready(page)
+  const checkpoint = () => page.evaluate(k => localStorage.getItem(k), saveKey(boom))
+  const original = await checkpoint()
+  await fillStorage()
+  await letters(page, ['q', 'KeyA'])
+  await paused(page, true)
+  await page.getByText(/Make space/).waitFor()
+  assert.equal(await checkpoint(), original)
+  await page.evaluate(() => { Storage.prototype.setItem = window.restore })
+  await page.locator('canvas').dispatchEvent('keydown', { key: 'Q', code: 'KeyA' })
+  await page.waitForSelector('#boom-caves:focus')
+  const beforeExit = latest(boom, original)
+  const savedBoom = latest(boom, await checkpoint())
+  assert.ok(savedBoom.seq > beforeExit.seq)
+  assert.equal(savedBoom.board, beforeExit.board)
+
   await page.goto(url + '?play=' + duck.id)
   await ready(page)
   const previous = await read()
@@ -503,8 +578,80 @@ async function butterStorage(browser) {
   }
 }
 
+async function desktopChecks(browser) {
+  console.log('Checking desktop aim, jump, chords, release outside and focus')
+  const page = await browser.newPage()
+  page.setDefaultTimeout(10000)
+  await page.goto(url + '?play=monster-garden')
+  await ready(page)
+  await letters(page, ['Z', 'KeyW']) // AZERTY shot clears the first wave.
+  await page.waitForFunction(k => localStorage.getItem(k), saveKey(games[1]))
+  assert.deepEqual(await page.evaluate(() => ['canvas', 'back'].map(id =>
+    document.getElementById(id).dispatchEvent(new MouseEvent('contextmenu', { cancelable: true, bubbles: true }))
+  )), [false, true])
+
+  // Read the two unobscured aiming dots, then the orange hat above its starting height.
+  await page.keyboard.down('w')
+  await page.keyboard.down('ArrowUp')
+  await page.keyboard.up('w')
+  await page.waitForFunction(() => {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(document.querySelector('canvas'), 130, 330, 1, 30, 0, 0, 1, 30)
+    const pixels = ctx.getImageData(0, 0, 1, 30).data
+    return [0, 14].every(y => pixels[4 * y] === 255)
+  })
+  await page.keyboard.up('ArrowUp')
+  await page.keyboard.down('Space')
+  await page.waitForFunction(() => {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(document.querySelector('canvas'), 130, 200, 1, 120, 0, 0, 1, 120)
+    const pixels = ctx.getImageData(0, 0, 1, 120).data
+    return pixels.some((v, i) => i % 4 === 0 && v === 248 && pixels[i + 1] === 147 && pixels[i + 2] === 54)
+  })
+  await page.locator('#pause').focus()
+  await paused(page, true)
+  await page.keyboard.up('Space')
+  await click(page, 'right')
+  await paused(page, false)
+
+  const digger = games.find(g => g.id === 'pocket-digger')
+  await page.goto(url + '?play=' + digger.id)
+  await ready(page)
+  await page.locator('canvas').hover()
+  await page.mouse.down()
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.up()
+  await page.mouse.move(2, 2)
+  const read = () => page.evaluate(k => localStorage.getItem(k), saveKey(digger))
+  await frames(page)
+  await page.waitForFunction(([k, old]) => localStorage.getItem(k) !== old, [saveKey(digger), await read()])
+  assert.equal(latest(digger, await read()).cabin, 1, 'keep lifting after releasing left')
+  await page.mouse.up({ button: 'right' })
+  await click(page, 'right')
+  assert.equal(latest(digger, await read()).cabin, 0, 'a fresh right click returns from the cabin')
+  await page.close()
+}
+
 async function controllerChecks(page) {
   console.log('Checking focus, held inputs, layout, swaps and in-game exit')
+  await page.goto(url + '?play=sprout-spout')
+  await ready(page)
+  await pad(page, 0, 0, 'Nintendo Switch Pro Controller')
+  await tap(page, 9)
+  await paused(page, true)
+  // The upper-left pixel of the paused select glyph is clear in A and inked in Z.
+  const inked = () => page.evaluate(async () => {
+    await new Promise(requestAnimationFrame)
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(document.querySelector('canvas'), 181, 385, 1, 1, 0, 0, 1, 1)
+    return ctx.getImageData(0, 0, 1, 1).data[0] < 100
+  })
+  assert.equal(await inked(), false)
+  await pad(page, -1)
+  assert.equal(await inked(), true)
+  await key(page, 'z')
+  await paused(page, false)
+
   await page.goto(url + '?play=tiny-dungeon')
   await ready(page)
   await pad(page, 0, 0, 'Nintendo Switch Pro Controller')
@@ -551,7 +698,7 @@ async function controllerChecks(page) {
     }, disconnect)
     await paused(page, true)
     await frames(page)
-    assert.equal(await page.locator('#controls-title').textContent(), 'Keyboard')
+    assert.equal(await page.locator('#controls-title').textContent(), 'Keyboard + mouse')
     await pad(page, 9, 0)
     await paused(page, true)
     assert.equal(await first.textContent(), 'B') // swapped Xbox
@@ -609,8 +756,16 @@ async function monsterFinish(page) {
   await pad(page, 0, 0)
   assert.equal(await page.locator('#controls dt').last().textContent(), 'Start / +')
   assert.equal(await page.locator('#controls dd').last().textContent(), 'Exit')
+  let navigations = 0
+  await page.route(url, async route => {
+    navigations++
+    // Let several more FINISH ticks run before the gallery loads.
+    await new Promise(resolve => setTimeout(resolve, 200))
+    await route.continue()
+  })
   await page.locator('#pause').click()
   await page.waitForSelector('#monster-garden:focus')
+  assert.equal(navigations, 1)
 }
 
 async function touchChecks(browser) {
@@ -700,6 +855,7 @@ for (const name of engines) {
     await monsterFinish(page)
     assert.deepEqual(errors, [])
     await context.close()
+    await desktopChecks(browser)
     await butterLockedSave(browser)
     await butterStorage(browser)
     await touchChecks(browser)

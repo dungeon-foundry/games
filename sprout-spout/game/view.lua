@@ -11,7 +11,7 @@ local floor,sin=math.floor,math.sin
 local oval,rect,box=p.oval,p.rect,p.box
 local V={}
 local land,frame,layout
-local lastPanel,lastChoice,lastPick,lastMute
+local lastPanel,lastChoice,lastPick,lastMute,lastFace
 
 function V.load()
     lg.setDefaultFilter('nearest','nearest')
@@ -237,9 +237,10 @@ function V.draw(g)
         setup(g.bed)
         lastPanel=nil
     end
-    if not g.panel or g.panel~=lastPanel or g.choice~=lastChoice or g.pick~=lastPick or g.mute~=lastMute then
+    local face=g.panel and webFace and webFace('A')
+    if not g.panel or g.panel~=lastPanel or g.choice~=lastChoice or g.pick~=lastPick or g.mute~=lastMute or face~=lastFace then
         p.bake(frame,function() play(g) end)
-        lastPanel,lastChoice,lastPick,lastMute=g.panel,g.choice,g.pick,g.mute
+        lastPanel,lastChoice,lastPick,lastMute,lastFace=g.panel,g.choice,g.pick,g.mute,face
     end
     local w,h=lg.getDimensions()
     local scale=math.min(w/320,h/240)

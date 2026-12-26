@@ -192,6 +192,15 @@ h2 { font-size: 19px; color: var(--accent) }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 13px 10px; align-items: center; margin: 18px 0 }
 dt { gap: 3px; font-size: 13px; flex-wrap: wrap; max-width: 112px; color: var(--muted) }
 dd { font-size: 15px }
+.mouse {
+  width: 18px;
+  height: 24px;
+  border: 2px solid currentColor;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.mouse::before { content: ""; display: block; width: 6px; height: 9px; background: var(--accent) }
+.mouse.right::before { margin-left: auto }
 #tip { padding-top: 16px; border-top: 2px solid #444674; color: #cdd1ef; line-height: 1.5; font-size: 15px }
 #sound, #warning { margin-top: 14px; font-size: 14px; color: var(--gold) }
 .cluster { position: relative; width: 36px; height: 36px; flex: none; margin-right: 4px }

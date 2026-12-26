@@ -23,11 +23,15 @@ g=start()
 g:tick({},{egg=true,kick=true})
 wait(g,10)
 assert(g.eggs[18] and not g.eggs[16])
-g.player.punch,g.player.cell=true,25
+g.player.cell=25
 wait(g,3)
 g:tick({},{kick=true})
-assert(g.tiles[26]==".")
-print("PASS buffered turn, leave egg, blocked re-entry, kick, punch and cover")
+assert(g.tiles[26]=="+")
+g=start()
+g:spawn(17,"b")
+g:tick({},{kick=true})
+assert(g.enemies[#g.enemies].stun==49 and g.hits==0)
+print("PASS buffered turn, leave egg, blocked re-entry, kick, stun and intact cover")
 
 -- Breaking cover during a charge must not extend the marked danger lane.
 g=start()
@@ -57,19 +61,19 @@ wait(g,1)
 assert(g.chain==3 and p.laid==0 and not next(g.eggs))
 assert(g.fire[67] and not g.fire[85] and not g.fire[128] and g.tiles[98]==".")
 g=start()
-for _,item in ipairs{"egg","range","speed","punch","remote","freeze","rainbow","ghost"} do
+for _,item in ipairs{"egg","range","speed","remote","freeze","rainbow","ghost"} do
     g.items[16]=item
     wait(g,1)
 end
 p=g.player
-assert(p.max==2 and p.range==3 and p.speed==10 and p.punch and p.remote and p.rainbow)
+assert(p.max==2 and p.range==3 and p.speed==10 and p.remote and p.rainbow)
 assert(g.frozen>0 and p.ghost>0 and g:open(46,p) and not g:open(32,p))
-g:tick({},{egg=true,quack=true,remote=true})
-assert(g.fire[16] and p.shield>0 and p.hp==2 and g.blocked==g.time)
+g:tick({},{egg=true,remote=true})
+assert(g.fire[16] and p.hp==1 and p.safe==Game.grace)
 p.cell,p.ghost=26,1
 wait(g,1)
 assert(p.ghost>0)
-print("PASS chain, diagonal rays, all eight powers, shield and safe ghost expiry")
+print("PASS chain, diagonal rays, remote, own blast damage and safe ghost expiry")
 
 local function write(file,s)
     local f=assert(io.open(file,"wb"))
@@ -103,14 +107,14 @@ assert(app.quit)
 print("PASS two generations, torn save, future format, locked saves and failed write retry")
 
 -- A fresh, muted run. Let both of our eggs burn all the way down, with
--- enough time between them to see the shield-free recovery period end.
+-- enough time between them to see the recovery period end.
 for _,mode in ipairs(App.modes) do
     local a=App.new(Save.load(work.."/retry"),function() error("sound while muted") end,130)
     a.mode,a.data.mute,a.data.rivals=mode,1,1
     a:start()
     local run=a.game
     for hit=1,2 do
-        assert(run.player.hp==3-hit and run.player.safe==0 and run.player.shield==0)
+        assert(run.player.hp==3-hit and run.player.safe==0 and run.player.shield==nil)
         a:tick({},{egg=true})
         for _=1,131 do a:tick({},{}) end
         assert(run.fire[run.player.cell] and run.hits==hit and run.player.hp==2-hit)
@@ -147,61 +151,63 @@ for _,cell in ipairs{18,33} do
     assert(g.chain==2 and g.fire[cell] and g.player.hp==1 and g.hits==1 and g.rescued==1)
 end
 
--- A bubble on its last tick still absorbs a chain, including the next
--- tile's fire. It must not extend protection to a separate explosion.
+-- Two independent fuses on opposite sides, or a chain on the same side.
+-- Both rays hit the crate before any rewards are exposed.
+for _,chain in ipairs{false,true} do
+    for _,item in ipairs{"heart","egg","range","speed","remote","freeze","rainbow","ghost","nest","gate","star"} do
+        g=start()
+        g.enemies={}
+        for i=76,84 do g.tiles[i]="." end
+        g.tiles[80],g.items[80]="+",item
+        p=g.player
+        p.max,p.cell=2,78
+        g:lay(p)
+        p.cell=chain and 79 or 82
+        g:lay(p)
+        g.eggs[78].fuse=1
+        if not chain then g.eggs[82].fuse=1 end
+        p.cell=16
+        wait(g,1)
+        assert(g.chain==(chain and 2 or 1) and p.laid==0 and g.fire[80])
+        assert(g.tiles[80]=="." and g.items[80]==item)
+        wait(g,chain and 10 or 24)
+        assert(g.fire[80] and g.items[80]==item)
+        -- Also hit a revealed reward again while the first flames are live.
+        if not chain then
+            wait(g,1)
+            assert(not g.fire[80] and g.items[80]==item)
+        end
+        p.cell=78
+        g:lay(p)
+        g.eggs[78].fuse=1
+        p.cell=16
+        wait(g,1)
+        local protected=item=="nest" or item=="gate" or item=="star"
+        assert(g.fire[80] and g.items[80]==(protected and item or nil))
+        local lost=0
+        for _,fx in ipairs(g.effects) do
+            if fx.cell==80 and fx.kind=="lost" and fx.text==item then lost=lost+1 end
+        end
+        assert(lost==(protected and 0 or 1))
+    end
+end
+-- The first real peep is inaccessible until its ordinary crate breaks.
 g=start()
 p=g.player
-armChain(g)
-p.shield=2
-g:tick({},{left=true})
-assert(g.blocked==g.time and p.hp==2 and g.chain==2)
-wait(g,24)
-assert(p.cell==17 and p.shield==0 and g.hits==0)
+p.cell,p.ghost=78,60
 wait(g,1)
+assert(g.items[78]=="nest" and g.tiles[78]=="+" and g.rescued==0)
+p.cell=77
 g:lay(p)
-g.eggs[17].fuse=1
-wait(g,1)
-assert(g.hits==1 and p.hp==1)
-
--- In Chaos, independent eggs at 16 and 33 both reach 18. Pop both with
--- Y, or lay one at tick 900 so it pops one tick before the other.
-local function crossing(early,stay)
-    local round=Game.new("chaos",1,2,silent,1)
-    local taps={
-        [970]={quack=true,egg=early~=16,right=true}, [980]={right=true},
-        [1010]={left=not stay}, [1032]={remote=true},
-    }
-    if early==33 then
-        taps[870],taps[880],taps[890]={right=true},{right=true},{down=true}
-        taps[900],taps[910],taps[920]={egg=true,up=true},{left=true},{left=true}
-    else
-        if early==16 then taps[900]={egg=true} end
-        taps[990],taps[1000]={down=true},{egg=true,up=true}
-    end
-    for t=1,1032 do round:tick({},taps[t] or {}) end
-    assert(round.player.shield==1 and round.blocked and round.hits==0)
-    assert(round.fire[16] and round.fire[18] and round.fire[33])
-    return round
-end
-for _,early in ipairs{false,16,33} do
-    g=crossing(early)
-    g:tick({},{right=true})
-    assert(Game.at(g.player)==17 and g.player.shield==0 and g.hits==0)
-    wait(g,4)
-    assert(Game.at(g.player)==18 and g.player.hp==1 and g.player.safe==150)
-    wait(g,20)
-    assert(g.hits==1 and not g.fire[18])
-end
-g=crossing(33)
-wait(g,19)
+g.eggs[77].fuse=1
+p.cell=16
+wait(g,26)
+assert(g.tiles[78]=="." and g.items[78]=="nest")
+p.cell=77
 g:tick({},{right=true})
-wait(g,4)
-assert(Game.at(g.player)==18 and g.fire[18] and not g.fire[33] and g.hits==0)
-g=crossing(nil,true) -- Shield both at the intersection, then leave it.
-g:tick({},{down=true})
-wait(g,24)
-assert(g.player.cell==33 and g.hits==0)
-print("PASS independent blasts at a crossing, both orders, shield and separate expiry")
+wait(g,11)
+assert(g.rescued==1 and g.nests==0 and not g.items[78] and g.hits==0)
+print("PASS simultaneous and chain reveals, lingering fire, later blast, eight treats, peep, gate and star")
 
 g=start()
 g:spawn(16,"b")
@@ -263,7 +269,7 @@ print("PASS Survival hat and record on wave 3 break, exit and late hit")
 
 -- Fresh campaign with only gameplay inputs. No state edits, skipped rooms,
 -- cheats or simulated waits between stages. Exclude stationary ticks.
-local active,total,moves,eggs,retries=0,0,0,0,0
+local active,total,moves,eggs=0,0,0,0
 local function play(a,limit)
     local run=a.game
     for _=1,limit do
@@ -280,26 +286,47 @@ local function play(a,limit)
     return run
 end
 app=App.new(Save.load(work.."/progress"),silent,123)
+for _,arena in ipairs(maps.arenas) do
+    for j=2,10 do assert(not arena[j]:find("p")) end
+end
 for n,map in ipairs(maps) do
     assert(#map==10)
-    for j=2,10 do assert(#map[j]==13) end
+    for j=2,10 do assert(#map[j]==13 and not map[j]:find("p")) end
     app:tick({},{egg=true})
     assert(app.game.level==n and (app.game.boss~=nil)==(n%6==0))
+    -- Let the frog jump or a patrol pass before setting out.
+    local delay=({[6]=96,[15]=60,[27]=12,[30]=24})[n] or 0
+    for _=1,delay do app:tick({},{}) end
+    total=total+delay
     local run=play(app,60*120)
-    if run.state=="lost" then
-        app:tick({},{egg=true})
-        assert(app.game.level==n and app.game.player.hp==2)
-        -- Let foes walk ahead by two duck steps before taking the route again.
-        local delay=2*app.game.player.speed
-        for _=1,delay do app:tick({},{}) end
-        total,retries=total+delay,retries+1
-        run=play(app,60*120)
-    end
     assert(run.state=="won" and run:unlocked() and run.rescued>0,"stage "..n)
     assert(Save.load(work.."/progress").cleared==n)
 end
 assert(app.data.cleared==30 and app:unlocked(7))
-print(("PASS 30 stages / 5 bosses / %d retries in %.2fs of game time (%.2fs active)"):format(retries,total/60,active/60))
+print(("PASS 30 stages / 5 bosses / 0 retries in %.2fs of game time (%.2fs active)"):format(total/60,active/60))
+
+-- All three arenas share their layout with Survival. Battle has no healing
+-- for either side, so its two-heart bars cannot overflow.
+local arenas={}
+for seed=1,3 do
+    local battle=Game.new("battle",3,1,silent,seed)
+    local survival=Game.new("survival",1,1,silent,seed)
+    assert(not arenas[battle.name] and battle.name==survival.name)
+    arenas[battle.name]=true
+    local ducks={battle.player,battle.enemies[1]}
+    for i,item in pairs(survival.items) do
+        if item=="heart" then
+            assert(battle.tiles[i]=="+" and not battle.items[i],"Battle heart crate")
+            battle:breakCrate(i)
+            table.remove(ducks).cell=i
+        end
+    end
+    assert(#ducks==0)
+    wait(battle,1)
+    assert(battle.player.hp==2)
+    for _,rival in ipairs(battle.enemies) do assert(rival.hp==2) end
+end
+print("PASS all Battle arenas keep plain crates and two hearts for player and rivals")
 
 for rivals=1,3 do
     local battle=Game.new("battle",rivals,1,silent,17)
@@ -317,12 +344,12 @@ local function arcade(mode,seed,rivals,seconds)
     a:start()
     return play(a,60*seconds)
 end
-for n=1,3 do assert(arcade("battle",34,n,120).state=="won") end
+for n=1,3 do assert(arcade("battle",1,n,120).state=="won") end
 assert(arcade("battle",17,3,120).state=="lost")
-assert(arcade("chaos",17,1,90).state=="won")
-local timeout=arcade("chaos",102,1,90)
+assert(arcade("chaos",102,1,90).state=="won")
+local timeout=arcade("chaos",3,1,90)
 assert(timeout.state=="lost" and timeout.time==5400 and timeout.player.hp>0)
-local run=arcade("survival",17,1,1050)
+local run=arcade("survival",20,1,1050)
 assert(run.wave>=10)
 local wave=run.wave
 wait(run,60*120)

@@ -71,4 +71,21 @@ function H.point(x,y,from,to,t)
     local b=r*(1-math.cos(t*math.pi/2))
     return x+a*dx[from]+b*dx[to],y+a*dy[from]+b*dy[to]
 end
+
+function H.fill(x,y,tile,node,t)
+    local u,v=H.point(x,y,node.from,node.to,t)
+    -- Clip the wet sprite along the dominant axis of travel through the bend.
+    local d=t<.5 and board.opposite[node.from] or node.to
+    local left=dx[d]==0 and x-H.s/2 or math.floor(u+.5)-(dx[d]>0 and H.s or 0)
+    local top=dy[d]==0 and y-H.s/2 or math.floor(v+.5)-(dy[d]>0 and H.s or 0)
+    -- Keep the change of clip axis under the bubble at the inside of a bend.
+    if tile>2 and t>=.25 and t<.75 then
+        local edge=t<.5 and node.from or node.to
+        left,top=left+dx[edge],top+dy[edge]
+    end
+    lg.setScissor(left,top,H.s,H.s)
+    H.draw(x,y,tile,2)
+    lg.setScissor()
+    return u,v
+end
 return H

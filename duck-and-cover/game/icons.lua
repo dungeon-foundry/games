@@ -19,9 +19,6 @@ local sprites={
     speed={
         "..w...www..","...w..wbb..","ww..w.wbb..",".wwwwwbbb..","..wwwwbbbw.",
         "....wbbwwww","..gggbbwwww",".gwwwwwwww.",".ggggggggg."},
-    punch={
-        "..rrrrrrr..",".rpprprprr.",".rwrprprprr",".rprprprprr","..rrrrrrrrr",
-        "rrprrrrrrrd","rwrrrdddddd",".rrrdddddd.","..yyyyyyy..","..wwwwwww..","..yyyyyyy.."},
     freeze={
         ".....w.....",".b..bwb..b.","..b..w..b..","...wwwww...",".b.w.w.w.b.",
         "wwwwwwwwwww",".b.w.w.w.b.","...wwwww...","..b..w..b..",".b..bwb..b.",".....w....."},
@@ -40,9 +37,6 @@ local sprites={
     lock={
         "...www...","..wwwww..",".ww...ww.",".ww...ww.","yyyyyyyyy","yyyykyyyy",
         "yyykkkyyy","yyyykyyyy","yyyyyyyyy",".ooooooo."},
-    shield={
-        ".....w.....","..wwwbwww..","wwbbbbbbbww","wbbbbbbwbbw","wbbbbbwwbbw",
-        "wbwwbwwbbbw",".wbwwwbbbw.",".wbbwbbbbw.","..wbbbbbw..","...wwbww...",".....w....."},
     boot={
         "wwwwww.....","ryrryr.....","rrrrrr.....","ryyyrr.....","rrrrrrwww..",
         "rwwrrrrrrw.","rwwwrrrrrrw","yyyyyyyyyyy","ooooooooooo"},

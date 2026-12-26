@@ -26,10 +26,12 @@ end
 local function route(g,start,when)
     local goals={}
     local p=g.player
-    for i,item in pairs(g.items) do
+    for i=16,148 do
+        local item=g.tiles[i]=="." and g.items[i]
         if item=="nest" or item=="star" then goals[i]=-7
-        elseif item=="gate" and g:unlocked() then goals[i]=-50
-        elseif item~="gate" and g.tiles[i]=="." and not g:unlocked() then
+        elseif g.tiles[i]=="+" and (g.nests>0 or g.mode=="chaos") then goals[i]=-7
+        elseif i==g.gate and g:unlocked() then goals[i]=-50
+        elseif item and item~="gate" and not g:unlocked() then
             goals[i]=(item=="heart" and p.hp<4 or item=="egg" or item=="remote") and -4 or 2
         end
     end
@@ -65,34 +67,27 @@ end
 local function pilot(g)
     local tap={}
     local p=g.player
-    local i=g.at(p)
+    if p.to then return tap end
+    local i=p.cell
     local when=g:danger()
     for j in pairs(g.sparks) do when[j]=0 end
-    local touch=false
     local nearby={}
-    local x,y=g.position(p)
     -- Leave time to clear a waking foe and get around the next corner.
     local escape=2*p.speed
     for _,e in ipairs(g.enemies) do
         if e.marks then for j in pairs(e.marks) do when[j]=math.min(when[j] or 999,e.tell) end end
-        local a,b=g.position(e)
-        if e.kind~="duck" and e.stun<=escape and g.frozen<=escape then
-            if (a-x)^2+(b-y)^2<1.1 then touch=true end
-            if p.quack>0 and p.shield<=escape and p.safe<=escape then
-                nearby[g.at(e)]=true
-                if e.to then nearby[e.to]=true end
-            end
+        if e.kind~="duck" and e.stun<=escape and g.frozen<=escape and p.safe<=escape then
+            nearby[g.at(e)]=true
+            if e.to then nearby[e.to]=true end
         end
     end
-    if p.quack==0 and p.safe<8 and (touch or (when[i] or 999)<6 or (when[p.to] or 999)<6) then tap.quack=true end
-    if p.to then return tap end
     local d,goal=route(g,i,when)
     for j in pairs(nearby) do when[j]=0 end
     local flee=when[i] and (when[i]<85 or not goal)
     if p.laid<p.max and g:open(i) and not flee then
         local attack=d and g.tiles[i+d]=="+" and not g:open(i+d,p)
         g:blast({cell=i,range=p.range,rainbow=p.rainbow},function(j)
-            if g.tiles[j]=="+" and (j==goal or (g.mode=="chaos" and g.items[j]=="star")) then attack=true end
+            if g.tiles[j]=="+" and (j==goal or g.mode=="chaos") then attack=true end
             for _,e in ipairs(g.enemies) do
                 if g.at(e)==j or e.to==j then attack=true end
             end

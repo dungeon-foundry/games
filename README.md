@@ -10,7 +10,7 @@ Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters
 | **[Tiny Dungeon](tiny-dungeon/)** | **[Boom Caves](boom-caves/)** |
 | ![A hooded hero dodges red blast circles beneath the shielded Eclipse Moth.](tiny-dungeon/screenshots/gameplay.png)<br>Dash between seals to break a boss’s shield. | ![A chain reaction shatters blue ice beside purple puffs trapped in orange blocks.](boom-caves/screenshots/gameplay.png)<br>Bounce bombs off walls to free the puffs. |
 | **[Duck & Cover](duck-and-cover/)** | **[Sprout Spout](sprout-spout/)** |
-| ![A yellow duck in a teapot hat quacks to shield itself from an egg blast.](duck-and-cover/screenshots/gameplay.png)<br>Pop baskets and lead the ducklings home. | ![An otter watches a glowing droplet follow a bend toward two stars and a sleeping sprout.](sprout-spout/screenshots/gameplay.png)<br>Join the pipes and wake silly flowers. |
+| ![A duck in a teapot hat heads toward a newly freed duckling.](duck-and-cover/screenshots/gameplay.png)<br>Pop crates and lead the ducklings home. | ![An otter watches white bubbles round a bend toward two stars and a sleeping sprout.](sprout-spout/screenshots/gameplay.png)<br>Join the pipes and wake silly flowers. |
 
 <p align="center">
   <a href="butter-peak/"><strong>Butter Peak</strong></a><br>
@@ -51,7 +51,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Monster Garden](monster-garden/PLAY.md) | Use the arrows to run and aim in eight directions. Tap or hold Z to shoot. Jump with X. | Return → ↑ → Z for Save + Quit |
 | [Tiny Dungeon](tiny-dungeon/README.md) | Hold Z to cut vines. Walk through the arch with the arrows. | Esc → Save and Exit |
 | [Boom Caves](boom-caves/README.md) | Press Space to toss. Adjust aim and power with the arrows. | Esc pauses. Q saves and quits. |
-| [Duck & Cover](duck-and-cover/README.md) | Z starts and lays an egg. Turn a corner with the arrows. X kicks and C shields. | Esc → ↑ → Z for Save + Exit |
+| [Duck & Cover](duck-and-cover/README.md) | Z starts and lays an egg. Turn a corner with the arrows. X kicks. V pops your eggs with the remote. | Esc → ↑ → Z for Save + Exit |
 | [Sprout Spout](sprout-spout/README.md) | A fits the bend. Y sends water. Move with arrows, turn with X and undo with B. | Esc → ↑ → A to save and quit |
 | [Butter Peak](butter-peak/README.md) | Run with the arrows. Tap Space to hop or hold it for a high jump. | Esc → ↑ → Return to save and quit |
 

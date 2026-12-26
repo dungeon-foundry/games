@@ -24,11 +24,13 @@ Sync uses macOS tools including zsh, `shasum`, `xmllint` and the system Perl wit
 | `monstergarden` | `Monster Garden.sh` | `monstergarden/monstergarden.aarch64` |
 | `boomcaves` | `Boom Caves.sh` | `boomcaves/boomcaves.aarch64` |
 | `tinydungeon` | `Tiny Dungeon.sh` | `tinydungeon/TinyDungeon-1.1.1-provisional.love` |
-| `duckandcover` | `Duck & Cover.sh` | `duckandcover/DuckAndCover-1.0.1.love` |
-| `sproutspout` | `Sprout Spout.sh` | `sproutspout/SproutSpout-1.0.0.love` |
+| `duckandcover` | `Duck & Cover.sh` | `duckandcover/DuckAndCover-1.0.2.love` |
+| `sproutspout` | `Sprout Spout.sh` | `sproutspout/SproutSpout-1.0.1.love` |
 | `butterpeak` | `Butter Peak.sh` | `butterpeak/ButterPeak-0.1.0.love` |
 
-The [Duck & Cover](duck-and-cover/) launcher has a literal ampersand in its filename. Its XML path is `./Duck &amp; Cover.sh`. Preview with `./sync-knulli.sh duckandcover` and apply with `./sync-knulli.sh --apply duckandcover`. For an existing 1.0.0 pair, sync verifies the old archive, installs 1.0.1 and updates the launcher. The old archive and the entire `duckandcover/conf/` folder stay in place.
+The [Duck & Cover](duck-and-cover/) launcher has a literal ampersand in its filename. Its XML path is `./Duck &amp; Cover.sh`. Preview with `./sync-knulli.sh duckandcover` and apply with `./sync-knulli.sh --apply duckandcover`. For an existing 1.0.0 or 1.0.1 pair, sync verifies the old archive, installs 1.0.2 and updates the launcher. The old archive and the entire `duckandcover/conf/` folder stay in place.
+
+For **Sprout Spout**, `./sync-knulli.sh --apply sproutspout` upgrades a verified 1.0.0 pair to 1.0.1. It keeps the old archive and both saves in `sproutspout/conf/`.
 
 **Multiple mounts** — Give the exact mounted root before the optional game, for example `./sync-knulli.sh "/Volumes/share-1" tinydungeon`. Use the same path with `--apply`. Sync verifies the SMB host, share and existing `roms/ports/` directory. A folder name alone never qualifies. If the connection fails, use Finder → ⌘K with the address above and preview again.
 

@@ -157,6 +157,8 @@ async function play(page, game) {
   await paused(page, false)
   const playKey = game.actions[0][0]
   if (game.id === 'duck-and-cover') {
+    const keys = await page.locator('#controls kbd').allTextContents()
+    assert.deepEqual(keys.filter(key => /^[ZXCV]$/.test(key)), ['Z', 'X', 'V'])
     // Choose three rivals, then start Adventure and lay a timed egg.
     for (const code of ['s', 'd', 'w', playKey]) await key(page, code)
   }
@@ -715,28 +717,38 @@ async function controllerChecks(page) {
 }
 
 async function duckHealth(page) {
-  console.log('Checking two hearts in all four modes and damage from the player’s own egg')
+  console.log('Checking two hearts, kicked and stationary fuses, then own egg damage')
+  const check = state => page.waitForFunction(state => {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(document.querySelector('canvas'), 0, 0, 160, 112, 0, 0, 160, 112)
+    const pixels = ctx.getImageData(0, 0, 160, 112).data
+    const color = (x, y) => {
+      const i = (y * 320 + x * 2) * 4
+      return pixels[i] * 65536 + pixels[i + 1] * 256 + pixels[i + 2]
+    }
+    const hearts = [10, 20, 30, 40, 50].filter(x => color(x, 6) >= 0xb00000).length
+    if (state === 'ready') return hearts === 2
+    // The gold fuse starts at x=65 under the egg two tiles from spawn.
+    // The blast also reaches this tile without a kick, but has no fuse.
+    const moved = color(64, 54) === 0x14162f && color(65, 54) === 0xffdf55 && color(65, 55) === 0x14162f
+    if (state === 'kick') {
+      if (hearts === 1) throw Error('Damage before the egg moved')
+      return hearts === 2 && moved
+    }
+    if (state === 'stay' && moved) throw Error('Detected a kicked egg without a kick')
+    return hearts === 1 && color(56, 6) === 0xff5860 && color(6, 11) === 0x6cf5bc
+  }, state)
   for (let mode = 0; mode < 4; mode++) {
     await page.goto(url + '?play=duck-and-cover')
     await ready(page)
     for (let i = 0; i < mode; i++) await key(page, 'ArrowDown')
     await key(page, 'z')
-    for (const hearts of [2, 1]) {
-      if (hearts === 1) await key(page, 'z') // Stay on the egg until it explodes.
-      await page.waitForFunction(hearts => {
-        const ctx = document.createElement('canvas').getContext('2d')
-        ctx.drawImage(document.querySelector('canvas'), 0, 0, 140, 24, 0, 0, 140, 24)
-        const pixels = ctx.getImageData(0, 0, 140, 24).data
-        const color = (x, y) => {
-          const i = (y * 280 + x * 2) * 4
-          return pixels[i] * 65536 + pixels[i + 1] * 256 + pixels[i + 2]
-        }
-        // Check the five actual heart slots, the red -1 cue and the grace bar.
-        const filled = [10, 20, 30, 40, 50].filter(x => color(x, 6) >= 0xb00000)
-        return filled.length === hearts && (hearts === 2 ||
-          (color(56, 6) === 0xff5860 && color(6, 11) === 0x6cf5bc))
-      }, hearts)
-    }
+    await check('ready')
+    await key(page, 'z')
+    if (mode === 0) await click(page, 'right')
+    if (mode === 1) await key(page, 'x')
+    if (mode < 2) await check('kick')
+    await check(mode < 2 ? 'hit' : 'stay')
   }
 }
 
@@ -775,6 +787,7 @@ async function touchChecks(browser) {
   await page.goto(url + '?play=duck-and-cover')
   await ready(page)
   assert.equal(await page.locator('#controls-title').textContent(), 'Touch controls')
+  assert.deepEqual(await page.locator('#face button:visible').allTextContents(), ['X', 'B', 'A'])
   await page.locator('[data-pad="1"]').tap()
   await page.getByRole('button', { name: 'Pause', exact: true }).waitFor()
   await page.locator('[data-pad="15"]').tap()
@@ -786,8 +799,8 @@ async function touchChecks(browser) {
       await frames(page)
       assert.ok(await page.evaluate(() => {
         const rect = document.getElementById('canvas').getBoundingClientRect()
-        const buttons = [...document.querySelectorAll('[data-pad]')]
-        return rect.bottom <= innerHeight && buttons.length === 8 && buttons.every(button => {
+        const buttons = [...document.querySelectorAll('[data-pad]:not([hidden])')]
+        return rect.bottom <= innerHeight && buttons.length === 7 && buttons.every(button => {
           const b = button.getBoundingClientRect()
           return b.left >= 0 && b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth &&
             (b.right <= rect.left || b.left >= rect.right || b.top >= rect.bottom) &&
@@ -814,12 +827,12 @@ async function touchChecks(browser) {
   if (browser.browserType() === chromium) {
     const cdp = await page.context().newCDPSession(page)
     const contacts = []
-    for (const key of [15, 1, 3]) {
+    for (const key of [15, 1, 2]) {
       const b = await page.locator('[data-pad="' + key + '"]').boundingBox()
       contacts.push({ id: key, x: b.x + b.width / 2, y: b.y + b.height / 2 })
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: contacts })
     }
-    assert.deepEqual(await held(), [1, 3, 15])
+    assert.deepEqual(await held(), [1, 2, 15])
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
     assert.deepEqual(await held(), [])
     await cdp.detach()

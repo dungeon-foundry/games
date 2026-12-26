@@ -51,9 +51,7 @@ local function rival(g,p)
     end
     local when=g:danger(nil,danger)
     local d=search(g,p,when,target)
-    if when[p.cell] then
-        if not d and p.quack==0 and when[p.cell]<=16 then g:quack(p) end
-    elseif p.laid<p.max and g:open(p.cell) and p.cd<=0 then
+    if not when[p.cell] and p.laid<p.max and g:open(p.cell) and p.cd<=0 then
         local egg={cell=p.cell,range=p.range,rainbow=p.rainbow}
         local hit,crate=false,false
         g:blast(egg,function(i)
@@ -62,8 +60,7 @@ local function rival(g,p)
         end)
         if hit or (crate and (not d or g:roll(3)==1)) then
             local way=search(g,p,g:danger(egg,proposed),target)
-            -- A trapped rival can time its shield to blast its way out.
-            if way or (not d and p.quack==0) then
+            if way then
                 g:lay(p)
                 p.cd=35+g:roll(30)
                 d=way
@@ -78,8 +75,7 @@ local function rival(g,p)
     g.move(p,d,p.speed)
 end
 
--- A tell locks the target in place. The duck can move out of the marked tiles
--- or duck under the hit. Freezing an enemy pauses the tell too.
+-- A tell locks the target in place. Freezing an enemy pauses the tell too.
 local function aim(g,p,target)
     local i=p.cell
     local cells={}

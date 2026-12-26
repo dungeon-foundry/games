@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 root=$PWD
 unset KNULLI_BUILD_PORTS
 ports=$(./packaging/portmaster/build.sh)
-archive="$ports/sproutspout/SproutSpout-1.0.0.love"
+archive="$ports/sproutspout/SproutSpout-1.0.1.love"
 mkdir -p build/captures
 work=$(mktemp -d "$root/build/engine.XXXXXX")
 trap 'rm -rf "$work"' EXIT

@@ -46,9 +46,9 @@ for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck 
     if [[ $game == tinydungeon ]]; then
         programs[$launcher]=$game/TinyDungeon-1.1.1-provisional.love
     elif [[ $game == duckandcover ]]; then
-        programs[$launcher]=$game/DuckAndCover-1.0.1.love
+        programs[$launcher]=$game/DuckAndCover-1.0.2.love
     elif [[ $game == sproutspout ]]; then
-        programs[$launcher]=$game/SproutSpout-1.0.0.love
+        programs[$launcher]=$game/SproutSpout-1.0.1.love
     elif [[ $game == butterpeak ]]; then
         programs[$launcher]=$game/ButterPeak-0.1.0.love
     else
@@ -263,11 +263,18 @@ for launcher in "${launchers[@]}"; do
     folder_program[$game]=$program
     [[ ! -L $game && ! -L $launcher ]] || fail "Symlink at $game or $launcher"
     installed=$program
-    # A Duck upgrade installs the new archive before switching launchers.
+    # An upgrade installs the new archive before switching launchers.
     # Recognize the old pair even on retry, and leave the old archive intact.
-    if [[ $game == duckandcover && -f $launcher ]] &&
-       grep -Fxq 'payload="$PWD/DuckAndCover-1.0.0.love"' "$launcher"; then
-        installed=$game/DuckAndCover-1.0.0.love
+    if [[ $game == duckandcover && -f $launcher ]]; then
+        for old in DuckAndCover-1.0.0.love DuckAndCover-1.0.1.love; do
+            if grep -Fxq 'payload="$PWD/'"$old"'"' "$launcher"; then
+                installed=$game/$old
+                break
+            fi
+        done
+    elif [[ $game == sproutspout && -f $launcher ]] &&
+         grep -Fxq 'payload="$PWD/SproutSpout-1.0.0.love"' "$launcher"; then
+        installed=$game/SproutSpout-1.0.0.love
     fi
     if [[ -e $game || -e $launcher ]]; then
         [[ -d $game && $(stat -f %d "$game") == "$device" &&

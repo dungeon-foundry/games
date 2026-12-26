@@ -7,7 +7,7 @@ fail() {
 }
 [[ $(uname -sm) == "Linux aarch64" ]] || fail "Expected aarch64 Linux"
 exec >>log.txt 2>&1 || exit 1
-payload="$PWD/DuckAndCover-1.0.1.love"
+payload="$PWD/DuckAndCover-1.0.2.love"
 [[ -r "$payload" ]] || fail "Missing $payload"
 
 controlfolder="${XDG_DATA_HOME:-$HOME/.local/share}/PortMaster"

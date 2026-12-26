@@ -5,11 +5,11 @@ export const games = [
   {
     id: 'duck-and-cover', title: 'Duck & Cover', color: '#ffda58',
     goal: 'Lead the ducklings home',
-    tip: 'Lay an egg by a crate, then turn a corner to dodge the blast.',
-    folder: 'pond', slots: ['nest0.dat', 'nest1.dat'], keys: 'XZVC',
+    tip: 'Pop crates to find ducklings. Turn a corner to dodge the blast.',
+    folder: 'pond', slots: ['nest0.dat', 'nest1.dat'], keys: 'XZV ',
     move: 'Move', pause: 'Esc',
     aliases: { Space: 1, Backspace: 0 },
-    actions: [['Z', 1, 'Select / lay egg'], ['X', 0, 'Kick / back'], ['C', 3, 'Shield'], ['V', 2, 'Remote pop']],
+    actions: [['Z', 1, 'Select / lay egg'], ['X', 0, 'Kick / back'], ['V', 2, 'Remote pop']],
   },
   {
     id: 'monster-garden', title: 'Monster Garden', color: '#ff906e',

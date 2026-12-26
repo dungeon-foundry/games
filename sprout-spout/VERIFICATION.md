@@ -1,10 +1,10 @@
-# Sprout Spout 1.0.0 checks
+# Sprout Spout 1.0.1 checks
 
-**Desktop prototype on base `142699c`.** The RG40XX H and real SMB shares remain untested. All saves and sync destinations used here were disposable.
+**Desktop prototype on base `1d23f5f`.** The RG40XX H and real SMB shares remain untested. All saves and sync destinations used here were disposable.
 
-**Runtime warning.** The LÖVE 11.5 macOS ZIP used for earlier engine tests had SHA-256 `6795bb3a1656af6a2fdfe741e150787b481886d3a280327a261a3fdded586913`. Apple's offline strict signature check of the extracted bundle, including nested code and all architectures, failed with `errSecCSUnsigned` (−67062). Do not use that copy. The engine results below are historical observations from an unverified runtime. The game package excludes the Mac runtime and its ZIP.
+**Runtime warning.** The LÖVE 11.5 macOS ZIP used for earlier engine tests had SHA-256 `6795bb3a1656af6a2fdfe741e150787b481886d3a280327a261a3fdded586913`. Apple's offline strict signature check of the extracted bundle, including nested code and all architectures, failed with `errSecCSUnsigned` (−67062). Do not use that copy. The earlier Mac engine results came from that unverified runtime. The game package excludes the Mac runtime and its ZIP.
 
-## Independent checks
+## Reproducible checks
 
 Run from the repository root on a Mac. The [game tests](tests/check.sh) use standalone LuaJIT and a shell stub for the launcher. The [sync tests](../tests/sync-knulli.sh) use the [native build tools and pinned packages](../handheld/native/NATIVE.md). Neither suite launches LÖVE.
 
@@ -13,13 +13,26 @@ Run from the repository root on a Mac. The [game tests](tests/check.sh) use stan
 /bin/zsh -f tests/sync-knulli.sh
 ```
 
-All 17 game test groups passed with standalone LuaJIT 2.1.1795877850. The [builder](packaging/portmaster/build.sh) exported a launcher and an archive containing exactly 16 Lua files matching the game source. A clean copy in a path containing spaces and a rebuild after changing source timestamps produced identical bytes. Both saves survived the update. A missing source left the old export intact.
+All 18 game test groups passed with standalone LuaJIT 2.1.1795877850. The [builder](packaging/portmaster/build.sh) exported a launcher and an archive containing exactly 16 Lua files matching the game source. A clean copy in a path containing spaces and a rebuild after changing source timestamps produced identical bytes. Both saves survived the update. A missing source left the old export intact.
 
 | File | SHA-256 |
 |---|---|
-| `SproutSpout-1.0.0.love` | `4eadfc97b121267e5370726d044382b0068115d4f9236e6b1d996f5d5a4c97ec` |
-| `Sprout Spout.sh` | `a21767145c4f9560023daa51086cd39de5c05fb9cd4379b8f6d0d2a83b10d0aa` |
-| `screenshots/gameplay.png` | `45b1cc9866e6d84011c0a73fb0d9d0fc4cbf9aa6be8573585d129f01c1164560` |
+| `SproutSpout-1.0.1.love` | `1d679f089166bad3c0063311609066dffad764ec7be9bc1997b4642d6d4357cf` |
+| `web/dist/sprout-spout.love` | `fd288e3323601fbdaea9bc4bcf40de393c4baefb96d626624028c5558e26e3f8` |
+| `Sprout Spout.sh` | `66b3d28fff30f0f96bdcd056af69e06bd8273dd8a959172fc2af444366f37bd5` |
+| `screenshots/gameplay.png` | `4a4e573517577593b602242b0c255de32b39f00b4a27b073a0808fad1a0fe50c` |
+
+### Water flow
+
+The [rendering test](tests/flow.lua) observes draw commands from the packaged game on bed 72. It checks the preview, eight positions per pipe over 34 pipes, the end of the pour and the bloom. All six pipe shapes carry water in both directions. Each pipe has two ends.
+
+On bed 96’s long route, 138 updates at 64 Hz put the tip a quarter of the way through pipe 18. The white glint must appear over the star and the star must be visible again 12 frames later. The test also checks the inside edge halfway through the first bend on bed 1. These beds use 24 and 46 logical pixels per tile, respectively.
+
+The [guide](README.md) uses five 640×480 web captures with simulated handheld button labels. The controls picture is unchanged from 1.0.0. The gallery and Ports use bed 9.
+
+The [web build](../web/README.md) passed all eight publication tests. In Chromium, fixed time steps showed the dots giving way to bubbles, the water filling around a bend and the bubbles disappearing at the bloom. Two paused frames a second apart matched byte for byte. Checks also covered resume, the first leak and skipping a pour. With all 37 spaces filled in bed 72, the pour reached bloom in 65 simulated steps at 15 Hz. The WebGL counter peaked at ten draw calls per frame during that pour. This checks rendering work only. Handheld frame times remain unmeasured.
+
+All 26 sync test groups passed. A separate simulated upgrade from the base checkout replaced the launcher and selected the new gameplay image. Both save files and the 1.0.0 archive stayed byte-identical. Repeating the sync made no changes.
 
 ### How much garden?
 
@@ -39,10 +52,10 @@ At an assumed two moves or edits per second, the quick route's 3,967 actions bud
 - With `leftx = .4`, two D-pad down taps from Pause selected the third row, and D-pad presses moved the cursor in play. The [regression tests](tests/controls.lua) also check D-pad takeover after stick use, repeat, release and a fresh stick gesture after centering.
 - The [save checks](tests/saves.lua) covered a new game, edit, win, mid-pour exit, four kinds of damaged checkpoint, both slots damaged, newer format, read failure, failed write, interrupted rename, retry, cancellation and explicit exit without saving.
 
-### Additional local checks without LÖVE
+## Historical checks on 1.0.0 without LÖVE
 
 - A scratch LuaJIT harness called the unpacked game's entry points with simulated input, graphics and audio. It completed 108 beds and entered Mix with the D-pad and again with the stick, sound muted and only A/B/X/Y lettering enabled. The muted run requested zero sounds. Both runs recovered from an interrupted save on Retry. Fresh processes restored Mix, all scores, streak, record and mute. Disconnect and focus loss paused play.
-- The [guide](README.md) uses six earlier engine captures. Independent checks verified exact file matches, PNG checksums, 640×480 dimensions and uniform 2×2 pixel blocks. The harness compared 178,933 opaque logical pixels from gameplay drawing commands with the six images and found zero mismatches. It excluded background scenery, translucent overlays and scaled sprite sampling. The root gallery and Ports image use bed 9.
+- The 1.0.0 guide used six earlier engine captures. Independent checks verified exact file matches, PNG checksums, 640×480 dimensions and uniform 2×2 pixel blocks. The harness compared 178,933 opaque logical pixels from gameplay drawing commands with the six images and found zero mismatches. It excluded background scenery, translucent overlays and scaled sprite sampling. The root gallery and Ports image use bed 9.
 - A seeded trial filled 100 variations of each layout with a mix of random pipes and partial routes. Hints converged on all 20,400 boards. All 18,785 leaks selected an editable tile.
 - A second pilot reopened the save midway through each layout, after the bloom and after advancing. All 612 reloads preserved the tiles, tray, cursor, progress and records, including a 96-round Mix streak. Both checkpoint files stayed below 1 KiB.
 - A sweep of 3,072 stick rolls in the unpacked archive covered Pause, Retry, changing beds, save failure and both map axes. It varied signs, callback order, whether a frame elapsed before the roll and how close the stick came to center. Each gave one menu step, then allowed a fresh step after centering.

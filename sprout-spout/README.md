@@ -2,7 +2,7 @@
 
 Join the otter's pipes and send a drink to the sleepy sprout.
 
-**Press A, then Y.** The bend is already lined up. Watch the little drop reach the pot and the flower stick out its tongue. Press **A** to meet the next sprout, or **B** to keep tinkering with this bed.
+**Press A, then Y.** The bend is already lined up. Watch the bubbles reach the pot and the flower stick out its tongue. Press **A** to meet the next sprout, or **B** to keep tinkering with this bed.
 
 | Fit the bend | Wake the flower |
 |:---:|:---:|
@@ -10,13 +10,13 @@ Join the otter's pipes and send a drink to the sleepy sprout.
 
 ## Follow the drop
 
-The glowing drop follows every change. The big piece in the tray goes first. The next two slide toward it. Put a new piece over an old one whenever you like. Every tray has a straight and a bend. Turn a pipe to go around stones.
+Dots show where the water will go. The drop marks the end of the route. Press **Y** and follow the big white bubble. The pipe fills behind it and stays still. The big piece in the tray goes first. The next two slide toward it. Put a new piece over an old one whenever you like. Every tray has a straight and a bend. Turn a pipe to go around stones.
 
 **Try the water any time.** A leak wiggles and points to the gap. Your pieces stay put. Follow the little button hints in the first few beds. Later, rest for five seconds to see a suggestion. There is no countdown.
 
 | Fix a leak | Try a detour |
 |:---:|:---:|
-| ![A red arrow and a splash mark a missing bend.](screenshots/leak.png) | ![The glowing stream curves between stones toward two stars in bed nine.](screenshots/gameplay.png) |
+| ![A red arrow and a splash mark a missing bend.](screenshots/leak.png) | ![White bubbles round a bend in bed nine. The filled pipe behind them is bright and the dry pipe ahead is dark.](screenshots/gameplay.png) |
 
 ## Buttons
 
@@ -42,7 +42,7 @@ There are **108 short beds in nine gardens**, from the windmill to the festival.
 
 | Button guide | Moonlit garden |
 |:---:|:---:|
-| ![Pause shows four buttons in their physical positions, plus a grid, restart, sound and exit.](screenshots/controls.png) | ![On a moonlit bed, one star lies in the water and one remains beside a stone.](screenshots/moon.png) |
+| ![Pause shows four buttons in their physical positions, plus a grid, restart, sound and exit.](screenshots/controls.png) | ![On a moonlit bed, the bubbles have passed the first star and are heading toward the second.](screenshots/moon.png) |
 
 ## Build and play
 
@@ -52,7 +52,7 @@ From the project root on a Mac, use the [builder](packaging/portmaster/build.sh)
 ./sprout-spout/packaging/portmaster/build.sh
 ```
 
-It creates `Sprout Spout.sh` beside `sproutspout/SproutSpout-1.0.0.love` under `build/knulli/ports/`. The archive contains only [game Lua files](game/), with fixed order, permissions and timestamps.
+It creates `Sprout Spout.sh` beside `sproutspout/SproutSpout-1.0.1.love` under `build/knulli/ports/`. The archive contains only [game Lua files](game/), with fixed order, permissions and timestamps.
 
 - **Mac** — Open the archive in LÖVE 11.5 or run `love sprout-spout/game` from the repository root.
 - **KNULLI** — Use the installed aarch64 PortMaster LÖVE 11.5 runtime. Follow the [handheld setup](../ANBERNIC.md#sprout-spout) and [sync guide](../SYNC.md). Preview with `./sync-knulli.sh sproutspout`. Check backups and destination before `./sync-knulli.sh --apply sproutspout`. The [launcher](packaging/portmaster/Sprout%20Spout.sh) honors supplied SDL mappings, then the generated controller database, then the shared RG40XX H fallback for this process. Check `sproutspout/log.txt` if launch fails.

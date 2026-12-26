@@ -13,7 +13,7 @@ cp -R game packaging "$work/clean source/sprout-spout/"
 cd "$work/clean source"
 builder=sprout-spout/packaging/portmaster/build.sh
 launcher='Sprout Spout.sh'
-archive='sproutspout/SproutSpout-1.0.0.love'
+archive='sproutspout/SproutSpout-1.0.1.love'
 unset KNULLI_BUILD_PORTS
 bash -n "$builder"
 ports=$("./$builder")
@@ -27,6 +27,7 @@ diff -r sprout-spout/game "$work/lua"
     cd "$work/lua"
     export LUA_PATH="./?.lua;$root/tests/?.lua"
     luajit "$root/tests/routes.lua"
+    luajit "$root/tests/flow.lua"
     luajit "$root/tests/controls.lua"
     luajit "$root/tests/saves.lua" "$work/save"
 )
@@ -53,7 +54,7 @@ printf '#!/bin/bash\necho "Linux aarch64"\n' > "$work/bin/uname"
 cat > "$work/bin/testlove" <<'STUB'
 #!/bin/bash
 set -eu
-[[ $1 == --smoke && $2 == "$PWD/SproutSpout-1.0.0.love" && -r $2 ]]
+[[ $1 == --smoke && $2 == "$PWD/SproutSpout-1.0.1.love" && -r $2 ]]
 [[ $XDG_DATA_HOME == "$PWD/conf" && -d $XDG_DATA_HOME ]]
 printf '%s\n' "${SDL_GAMECONTROLLERCONFIG-}" > "$PWD/seen"
 printf '%s\n' "${SDL_GAMECONTROLLERCONFIG_FILE-}" > "$PWD/seen-file"

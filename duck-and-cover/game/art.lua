@@ -34,7 +34,7 @@ end
 -- Physical face cluster, with the requested button raised above the others.
 -- Letters are the labels printed on the RG40XX H. SDL names live in input.lua.
 local cluster={egg={5,0,gold,"A"},kick={0,5,"ff8582","B"},
-               quack={0,-5,I.blue,"X"},remote={-5,0,I.mint,"Y"}}
+               remote={-5,0,I.mint,"Y"}}
 function A.button(action,x,y)
     A.draw("button"..action,x,y)
     if webLetter then
@@ -45,6 +45,7 @@ end
 local function button(action)
     local p=cluster[action]
     local x,y=12-p[1]/5,12-2*p[2]/5
+    rect(x-1,y-6,3,3,"8587aa") -- unused top button
     for k,other in pairs(cluster) do
         if k~=action then rect(x+other[1]-1,y+other[2]-1,3,3,"8587aa") end
     end
@@ -91,7 +92,7 @@ local coats={
 local function duck(color,pose)
     local coat=coats[color]
     local pal={k=dark,y=coat[1],s=coat[2],l=coat[3],b=coat[4],w=white,o="ff8026",h="ffb344",p="ff8b67",i="552348"}
-    -- Feet alternate in front of the tail. The bill opens for the quack.
+    -- Feet alternate in front of the tail. The bill opens in celebration.
     local left,right=pose==2 and 3 or 6,pose==3 and 16 or 13
     box(left,18,7,5,dark) rect(left+1,20,5,2,"ff8122")
     box(right,18,7,5,dark) rect(right+1,20,5,2,"ff8122")
@@ -533,9 +534,7 @@ function A.init()
     paint("closed",pool,false)
     paint("badge",badge)
     paint("dashes",dashes)
-    paint("nest",function() oval(12,10,6,5,dark) oval(12,10,5,4,"fff5c3") end)
     paint("shade",oval,12,12,9,2,"343350")
-    paint("bubble",function() oval(12,12,12,12,"60ebff") oval(12,12,11,11,"4584bd") end)
     paint("spirit",function() oval(12,12,12,12,"bd87ff") oval(12,12,11,11,"4584bd") end)
     require("icons")(paint)
     rect(511,511,1,1,"ffffff")

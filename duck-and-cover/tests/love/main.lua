@@ -12,7 +12,7 @@ void SDL_JoystickClose(void *pad);
 local sdl=ffi.C
 local index,pad,app
 local stick=false
-local buttons={kick=0,egg=1,remote=2,quack=3,mute=4,pause=6,up=11,down=12,left=13,right=14}
+local buttons={kick=0,egg=1,remote=2,top=3,mute=4,pause=6,up=11,down=12,left=13,right=14}
 local axes={up={1,-1},down={1,1},left={0,-1},right={0,1}}
 local function pump()
     love.event.pump()
@@ -121,7 +121,7 @@ end
 local function checkLabels()
     local G,art,ink=love.graphics,require "art",require "ink"
     local canvas=G.newCanvas(32,40)
-    for _,v in ipairs{{"egg","A",4,0},{"kick","B",0,3},{"quack","X",0,-3},{"remote","Y",-4,0}} do
+    for _,v in ipairs{{"egg","A",4,0},{"kick","B",0,3},{"remote","Y",-4,0}} do
         G.push("all")
         G.setCanvas(canvas)
         G.clear()
@@ -135,7 +135,7 @@ local function checkLabels()
             assert(a==1 and (r<.2 and g<.2 and b<.3)==(glyph>0),v[2].." button")
         end end
     end
-    print("PASS printed A egg, B kick, X quack and Y remote in physical positions")
+    print("PASS printed A egg, B kick and Y remote in physical positions")
 end
 
 -- Compare actual 640x480 pixels with and without a duck behind the rim.
@@ -170,6 +170,18 @@ local function checkField()
         paint()
         assert(pixels(45,66,10,7)~=front,"hat hidden in front of "..tile)
     end
+    g=round("adventure")
+    paint()
+    local hidden=pixels(61,117,22,22)
+    g.items[78]=nil
+    paint()
+    assert(pixels(61,117,22,22)==hidden)
+    g:breakCrate(78)
+    paint()
+    local emptyTile=pixels(61,117,22,22)
+    g.items[78]="nest"
+    paint()
+    assert(pixels(61,117,22,22)~=emptyTile)
     -- The Battle bar is full at two hearts and half full at one.
     g=round("battle")
     paint()
@@ -177,14 +189,11 @@ local function checkField()
     local idle=cue()
     local full,empty=pixels(22,57,6,1),pixels(22,56,6,1)
     assert(full~=empty and pixels(28,57,6,1)==full)
-    local function pop(shield)
-        g:tick({},{egg=true})
-        for _=1,131 do g:tick({},{quack=shield and g.time==110}) end
-        paint()
-    end
-    pop(false)
+    g:tick({},{egg=true})
+    for _=1,131 do g:tick({},{}) end
+    paint()
     assert(g.player.hp==1 and pixels(22,57,6,1)==full and pixels(28,57,6,1)==empty)
-    -- Muted loss, recovery and shield have distinct cues. Recovery ends
+    -- Muted loss and recovery have distinct cues. Recovery ends
     -- when the duck is vulnerable again.
     local loss,hud=pixels(46,38,24,14),cue()
     for _=1,45 do g:tick({},{}) end
@@ -194,12 +203,7 @@ local function checkField()
     for _=1,105 do g:tick({},{}) end
     paint()
     assert(g.player.safe==0 and cue()==idle)
-    g=round("battle")
-    pop(true)
-    local block=cue()
-    assert(g.hits==0 and g.blocked and pixels(46,38,24,14)~=loss)
-    assert(block~=hud and block~=grace and block~=idle)
-    print("PASS stone and crate occlusion, ten hats, Battle bars, loss, shield and recovery pixels")
+    print("PASS stone and crate occlusion, ten hats, Battle bars, hidden peep, loss and recovery pixels")
 end
 
 -- Record the sprites painted by the package with words and audio off.
@@ -301,7 +305,7 @@ local function check(pilot)
     tap("pause") tick(18)
     assert(app.game.player.cell==17 and not app.game.player.to)
     tap("kick") assert(app.game.player.kick>0)
-    tap("quack") assert(app.game.player.shield>0)
+    set("top",1) assert(not next(input.tap)) set("top",0)
     tap("mute") assert(app.data.mute==1) tap("mute")
     pause()
     local before=app.game.time
@@ -397,8 +401,10 @@ function love.load()
         end
         key("left") key("z") key("space") key("right") tick(11)
         assert(app.game.player.laid==1 and app.game.player.cell==17)
-        key("c") key("x")
-        assert(app.game.player.shield>0 and app.game.player.kick>0)
+        love.keypressed("c","c",false)
+        assert(not next(require("input").tap))
+        love.keyreleased("c","c")
+        key("x") assert(app.game.player.kick>0)
         love.focus(false) assert(app.screen=="pause") love.focus(true)
         key("escape") assert(app.screen=="play")
         key("return") key("up") key("z") assert(app.quit)

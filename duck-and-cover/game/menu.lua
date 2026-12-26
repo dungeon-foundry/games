@@ -122,7 +122,7 @@ local function preview(a)
         sprite("egg11",179,y)
         A.arrow(197,y,gold)
         if phase==0 then
-            sprite("crate"..math.ceil(d.stage/6).."0",217,y) sprite("peep",217,y-1)
+            sprite("crate"..math.ceil(d.stage/6).."0",217,y)
         elseif phase==1 then sprite("range",217,y,false,2)
         else sprite("peep",217,y+sin(t/6),false,2) end
         A.arrow(240,y,gold)
@@ -150,7 +150,7 @@ local function preview(a)
         center("WIN HATS + DRESS UP",233,194,white)
     elseif row==6 then
         A.button("egg",178,y) sprite("egg11",202,y)
-        A.button("quack",248,y) sprite("shield",274,y,false,2)
+        A.button("kick",248,y) sprite("boot",274,y,false,2)
         center("BUTTONS + TIPS",233,194,white)
     else
         sprite("disk",193,y,false,2) A.arrow(229,y,gold) sprite("door",267,y,false,2)
@@ -190,26 +190,25 @@ end
 
 local guides={
     {title="Duck School",rows={
-        {"A  EGG","Lay a timed egg"},
-        {"D-PAD/STICK","Turn to hide"},
-        {"B  KICK","Kick an egg or stun"},
-        {"X  QUACK","Shield + stun"},
-        {"Y  POP","Use the remote"},
-        {"START","Pause / Save + Exit"},
-        {"SELECT","Sound on / off"},
+        {"A  EGG","Lay a timed egg","egg","egg11"},
+        {"D-PAD/STICK","Turn to hide","move","speed"},
+        {"B  KICK","Kick an egg or stun","kick","boot"},
+        {"Y  POP","Use the remote","remote","remote"},
+        {"START","Pause / Save + Exit","start","pause"},
+        {"SELECT","Sound on / off","select","sound"},
     }},
     {title="Peep Patrol",rows={
-        {"NEST","Blast it. Pick up the peep"},
-        {"FOES","Catch them in a blast"},
-        {"GATE","Clear foes + save peeps"},
-        {"LOCK","Pop this crate for the gate"},
-        {"STARS","Win without getting hit"},
-        {"BATTLE","Escape the fizzy flood"},
-        {"CHAOS","Grab 15 stars before time"},
+        {"CRATE","Pop it. Pick up the peep","crate10","peep"},
+        {"FOES","Catch them in a blast","egg11","b0"},
+        {"GATE","Clear foes + save peeps","peep","gate"},
+        {"LOCK","Pop this crate for the gate","lock","gate"},
+        {"STARS","Win without getting hit","heart","star"},
+        {"BATTLE","Escape the fizzy flood","wave","duck11"},
+        {"CHAOS","Grab 15 stars before time","time","star"},
     }},
     {title="Treats",rows={
         {"egg","Lay another egg"},{"range","Longer blasts"},{"speed","Faster feet"},
-        {"punch","Break crates with B"},{"freeze","Freeze foes for 5 seconds"},
+        {"freeze","Freeze foes for 5 seconds"},
         {"remote","Y pops your eggs early"},{"ghost","Slip through crates + eggs"},
         {"rainbow","Also blast diagonally"},{"heart","Get two hearts back"},
     }},
@@ -221,66 +220,66 @@ local function help(a)
     panel(12,9,296,201)
     center(page.title,160,20,gold,2)
     if a.page==1 then
-        local actions={"egg","move","kick","quack","remote","start","select"}
-        local art={"egg11","speed","boot","shield","remote","pause","sound"}
         for j,v in ipairs(page.rows) do
-            local y=25+j*22
-            local key=actions[j]
-            if j==2 then
+            local y=25+j*25
+            local key=v[3]
+            if key=="move" then
                 rect(21,y-2,11,5,white) rect(24,y-5,5,11,white)
                 oval(40,y,5,5,"67658e") oval(41,y-1,3,3,white)
-            elseif j<6 then A.button(key,33,y)
-            else
-                box(20,y-3,11,7,j==7 and white or "67658e")
-                box(34,y-3,11,7,j==6 and white or "67658e")
-            end
+            elseif key=="start" or key=="select" then
+                box(20,y-3,11,7,key=="select" and white or "67658e")
+                box(34,y-3,11,7,key=="start" and white or "67658e")
+            else A.button(key,33,y) end
             A.arrow(50,y,gold)
-            sprite(art[j],65,y)
+            sprite(v[4],65,y)
             text(v[1],84,y-3,mint)
             text(v[2],154,y-3,white)
         end
     elseif a.page==2 then
-        local first={"crate10","egg11","peep","lock","heart","wave","time"}
-        local last={"peep","b0","gate","gate","star","duck11","star"}
         for j,v in ipairs(page.rows) do
             local y=25+j*22
-            sprite(first[j],33,y)
-            if j==1 then sprite("peep",33,y) end
+            sprite(v[3],33,y)
             A.arrow(51,y,gold)
-            if last[j]=="gate" then A.gate(68,y,true,tick)
-            else sprite(last[j],68,y) end
-            if j==2 and tick%80>39 then sprite("range",68,y,false,2) end
+            if v[4]=="gate" then A.gate(68,y,true,tick)
+            else sprite(v[4],68,y) end
+            if v[4]=="b0" and tick%80>39 then sprite("range",68,y,false,2) end
             text(v[1],87,y-3,mint)
             text(v[2],136,y-3,white)
         end
     else
         local phase=floor(tick/30)%3
         for j,v in ipairs(page.rows) do
-            local y=28+j*17
-            sprite(v[1],35,y)
+            local y=26+j*18
+            local item=v[1]
+            sprite(item,35,y)
             A.arrow(51,y,blue)
             text(v[2],130,y-3,white)
-            if j==1 then
+            if item=="egg" then
                 for n=1,phase+1 do sprite("egg",56+n*13,y) end
-            elseif j==2 then
+            elseif item=="range" then
                 for n=0,phase+1 do sprite("range",68+n*11,y) end
-            elseif j==3 then
+            elseif item=="speed" then
                 sprite("peep",67+floor(tick/2)%39,y)
-            elseif j==4 or j==6 then
-                A.button(j==4 and "kick" or "remote",71,y)
-                sprite(phase==2 and "range" or j==4 and "punch" or "egg",97,y)
-            elseif j==5 then
+            elseif item=="remote" then
+                A.button("remote",71,y)
+                sprite(phase==2 and "range" or "egg",97,y)
+            elseif item=="freeze" then
                 sprite("b0",78,y,false,.75)
                 rect(71,y-5,15,12,blue,.45)
                 sprite("freeze",87,y-2)
-            elseif j==7 then
+            elseif item=="ghost" then
                 box(78,y-6,13,13,"d47736") sprite("ghost",65+floor(tick/2)%42,y)
-            elseif j==8 then
+            elseif item=="rainbow" then
                 for k=-1,1 do star(82+k*6,y+k*5,gold) star(82+k*6,y-k*5,I.red) end
             else
                 for k=0,2 do sprite("heart",72+k*10,y) end
             end
         end
+        sprite("range",35,188)
+        A.arrow(51,188,gold)
+        sprite("heart",78,188)
+        sprite("no",85,190)
+        text("Blasts burn loose treats",130,185,gold)
     end
     for j=1,3 do box(142+j*9,198,5,5,j==a.page and gold or "615a89") end
     controls(a.page==3 and "yes" or "play","back",nil,a.page==3 and "Done" or "Next")
@@ -317,14 +316,14 @@ local function results(a)
     if g.mode=="adventure" and g.level==30 and g.state=="won" then finale(a) return end
     local won=g.state=="won"
     local title=won and "Stage Clear!" or "Try Again!"
-    local line1=won and "Peep parade!" or "X shields you from blasts"
+    local line1=won and "Peep parade!" or "Turn a corner to hide"
     local advance=won and g.mode=="adventure"
     local again=advance and "Next Stage" or won and "Replay" or "Retry"
     if g.mode=="survival" then
         title="Wave "..g.wave
         line1="Best clear / "..a.data.waves
     elseif g.mode=="battle" then
-        title=won and "Top Duck!" or #g.enemies==0 and "Tie!" or "Outquacked!"
+        title=won and "Top Duck!" or #g.enemies==0 and "Tie!" or "Try Again!"
         line1=a.data.wins.." battle wins"
     elseif g.mode=="chaos" then
         title=won and "Star Duck!" or "Time to shine"

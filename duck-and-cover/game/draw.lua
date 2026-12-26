@@ -88,12 +88,7 @@ local function items(g)
         local x,y=xy(i)
         local bob=floor(sin(t/12+i)*1.5)
         if g.tiles[i]=="+" then
-            if name=="nest" then
-                -- A downy tuft and a tiny beak peek out of a trapped nest.
-                sprite("nest",x,y)
-                rect(x-3,y-4+bob,2,2,dark) rect(x+2,y-4+bob,2,2,dark)
-                rect(x-2,y-2+bob,4,2,"f77521")
-            elseif name=="gate" and g:unlocked() then
+            if name=="gate" and g:unlocked() then
                 box(x-6,y-9+bob,12,12,dark) sprite("lock",x,y-4+bob)
                 star(x+6,y-8-bob,white)
             end
@@ -216,11 +211,11 @@ local function actor(g,p)
     if p.kind=="duck" then
         local cell=g.at(p)
         y=math.max(46,y)
-        if p.shield>0 or p.ghost>0 then
-            sprite(p.shield>0 and "bubble" or "spirit",x,y)
+        if p.ghost>0 then
+            sprite("spirit",x,y)
             star(x+9,y-7,white)
         end
-        local pose=p.shield>38 and 5 or t%197>189 and 4 or p.to and step+2 or 1
+        local pose=t%197>189 and 4 or p.to and step+2 or 1
         sprite("duck"..p.color..pose,x,y,flip)
         sprite("hat"..p.hat,x,math.max(36,y-11+step),flip)
         local egg=g.eggs[cell]
@@ -248,8 +243,7 @@ local function actor(g,p)
             end
         end
         local tail=(flip or egg) and x+11 or x-11
-        if p.shield>0 then sprite("shield",tail,y+7)
-        elseif p.ghost>0 then sprite("ghost",tail,y+7) end
+        if p.ghost>0 then sprite("ghost",tail,y+7) end
     elseif p.kind=="B" then sprite("boss"..g.world..floor(t/13)%2,x,y-2,flip)
     else sprite(p.kind..floor(t/10)%2,x,y,flip) end
     if p.safe>0 then star(x-10,y-4,mint) star(x+9,y+3,mint) end
@@ -279,23 +273,18 @@ local function particles(g)
             if n<15 then
                 for j=-1,1,2 do star(x+j*(6+n*.6),y+6-n,white) end
             end
-        elseif e.kind=="pickup" then
+        elseif e.kind=="pickup" or e.kind=="lost" then
             local u=math.max(15,math.min(305,x))
             local v=y<68 and y+22+n*.35 or y-25-n*.35
             box(u-8,v-8,17,17,dark)
             sprite(e.text,u,v)
-            star(u+8,v-4,gold)
+            if e.kind=="lost" then sprite("no",u+6,v+3)
+            else star(u+8,v-4,gold) end
         elseif e.text then
             x=math.max(28,math.min(292,x))
             y=math.max(30,y-8-n/3)
             box(x-26,y-3,52,13,dark)
             center(e.text,x,y,gold)
-        elseif e.kind=="quack" then
-            local r=6+n*1.6
-            for j=1,24 do
-                local a=j*6.283/24
-                rect(x+r*cos(a),y+r*sin(a),2,2,n<16 and white or blue)
-            end
         elseif sprays<10 and n<36 then
             sprays=sprays+1
             for j=1,8 do
@@ -357,9 +346,8 @@ end
 local function feedback(g)
     local p=g.player
     local lost=p.safe>g.grace-45
-    local blocked=g.blocked and g.time-g.blocked<30
     if p.safe>0 then rect(6,11,math.ceil(48*p.safe/g.grace),1,mint) end
-    if not lost and not blocked then
+    if not lost then
         if p.safe>0 then sprite("time",60,6) end
         return
     end
@@ -370,19 +358,13 @@ local function feedback(g)
     if y<65 then x=x+(x<160 and 30 or -30)
     else y=y-31 end
     box(x-14,y-8,28,16,dark)
-    rect(x-10,y+6,20,1,lost and I.red or blue)
-    if lost then
-        text("-1",x-10,y-4,white)
-        sprite("heart",x+5,y-1)
-        text("-1",56,3,I.red)
-    else
-        sprite("shield",x-6,y-1)
-        sprite("yes",x+6,y-1)
-        sprite("yes",60,6)
-    end
+    rect(x-10,y+6,20,1,I.red)
+    text("-1",x-10,y-4,white)
+    sprite("heart",x+5,y-1)
+    text("-1",56,3,I.red)
 end
 
-local boosts={"speed","punch","remote","rainbow","ghost","freeze"}
+local boosts={"speed","remote","rainbow","ghost","freeze"}
 local function status(g)
     local p=g.player
     rect(0,0,320,24,dark) rect(0,23,320,2,"38345d") rect(0,25,320,1,gold)
@@ -393,9 +375,6 @@ local function status(g)
     sprite("egg",10,17)
     text((p.max-p.laid).."/"..p.max,17,14,white)
     sprite("range",42,17) text(p.range,50,14,gold)
-    sprite("shield",72,6)
-    rect(82,4,51,5,"38365b")
-    rect(82,4,floor(51*(180-p.quack)/180),5,p.quack==0 and mint or blue)
     local x=71
     for _,k in ipairs(boosts) do
         if p[k]==true or (k=="speed" and p.speed<12) or (k=="ghost" and p.ghost>0) or (k=="freeze" and g.frozen>0) then
@@ -412,20 +391,19 @@ local function status(g)
 end
 
 local lessons={
-    [2]="X  SHIELD + STUN", [3]="B  KICK AN EGG", [4]="DODGE THE CRAB",
-    [5]="GLOVE BREAKS CRATES", [6]="SHIELD THE SPLASH", [7]="DODGE PINK TILES",
+    [2]="POP CRATES FOR PEEPS", [3]="B  KICK AN EGG", [4]="DODGE THE CRAB",
+    [5]="GRAB TREATS BEFORE BOOM", [6]="DODGE THE SPLASH", [7]="DODGE PINK TILES",
     [8]="Y  REMOTE POP", [13]="MOTHS CAN FLY", [19]="FREEZE THE FOES",
     [25]="DIAGONAL BLASTS",
 }
 local function hints(g,meter)
     if meter and meter.label then return meter.label end
     if g.message then return g.message end
-    if g.player.shield>0 then return "QUACK! SHIELD UP" end
     if g.mode~="adventure" then return end
     if g:unlocked() then return g.tiles[g.gate]=="+" and "BLAST THE LOCK" or "GATE OPEN! HOP IN" end
     if g.level==1 then
         if g.time<215 then return "A EGG + TURN A CORNER"
-        elseif g.nests>0 and g.time%420<220 then return "RESCUE THE PEEP"
+        elseif g.nests>0 and g.time%420<220 then return "POP CRATES + SAVE PEEPS"
         elseif #g.enemies>0 and g.time%420>=220 then return "BLAST THE RED BEAN" end
     elseif g.time<165 then
         if g.level==8 and not g.player.remote then return "FIND REMOTE","remote" end
@@ -445,8 +423,7 @@ local function footer(g,meter)
     local hint,icon=hints(g,meter)
     rect(0,223,320,17,dark)
     local x=action(8,hint,"egg","egg","Egg")
-    x=action(x,hint,"kick",p.punch and "punch" or "boot",p.punch and "Punch" or "Kick")
-    x=action(x,hint,"quack","shield","Quack")
+    x=action(x,hint,"kick","boot","Kick")
     if p.remote then action(x,hint,"remote","remote","Pop") end
     if icon then sprite(icon,143,231) end
     if hint then center(hint,p.remote and 202 or 185,229,gold) end

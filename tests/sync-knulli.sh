@@ -21,7 +21,7 @@ titles=('Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cov
 game=tinydungeon
 launcher='Tiny Dungeon.sh'
 archive=$game/TinyDungeon-1.1.1-provisional.love
-sprout=sproutspout/SproutSpout-1.0.0.love
+sprout=sproutspout/SproutSpout-1.0.1.love
 sprout_title='Sprout Spout.sh'
 butter=butterpeak/ButterPeak-0.1.0.love
 butter_title='Butter Peak.sh'
@@ -197,7 +197,7 @@ print 'PASS standalone Monster Garden and Boom Caves builds with their own SDL n
 # Duck alone from a clean output with no native sources or compiler on PATH.
 mv unselected/duck-and-cover .
 mv handheld/native unselected/
-duck=duckandcover/DuckAndCover-1.0.1.love
+duck=duckandcover/DuckAndCover-1.0.2.love
 duck_title='Duck & Cover.sh'
 duck_shot=duck-and-cover/screenshots/gameplay.png
 duck_node="/gameList/game[path='./$duck_title']"
@@ -212,24 +212,27 @@ mkdir -p "$pond"
 print previous > "$pond/nest0.dat"
 print save > "$pond/nest1.dat"
 print renderer > "$ports/duckandcover/log.txt"
-# Upgrading a recognized 1.0.0 pair must keep the original archive and
-# switch launchers only after the new payload is in place.
-old_duck=duckandcover/DuckAndCover-1.0.0.love
-sed -i '' 's/DuckAndCover-1\.0\.1\.love/DuckAndCover-1.0.0.love/' "$ports/$duck_title"
-mv "$ports/$duck" "$ports/$old_duck"
-duck_only > output
-grep -Fq "Add $duck" output
-[[ ! -s moves && ! -e $ports/$duck ]]
-mv "$ports/$old_duck" previous-duck
-reject 'Unrecognized install' duck_only --apply
-mv previous-duck "$ports/$old_duck"
-duck_only --apply "$share" > output
-[[ $(<moves) == "$duck"$'\n'"$duck_title" &&
-   $(<"$pond/nest0.dat") == previous && $(<"$pond/nest1.dat") == save &&
-   $(<"$ports/duckandcover/log.txt") == renderer ]]
-cmp "built/$duck" "$ports/$old_duck"
-cmp "$src/$duck" "$ports/$duck"
-cmp "$src/$duck_title" "$ports/$duck_title"
+# Verify both upgrades, including a retry with a missing old archive.
+for version in 1.0.0 1.0.1; do
+    old_duck=duckandcover/DuckAndCover-$version.love
+    sed -i '' "s/DuckAndCover-1\.0\.2\.love/DuckAndCover-$version.love/" "$ports/$duck_title"
+    : > moves
+    cp "$ports/$duck" previous-build
+    mv "$ports/$duck" "$ports/$old_duck"
+    duck_only > output
+    grep -Fq "Add $duck" output
+    [[ ! -s moves && ! -e $ports/$duck ]]
+    mv "$ports/$old_duck" previous-duck
+    reject 'Unrecognized install' duck_only --apply
+    mv previous-duck "$ports/$old_duck"
+    duck_only --apply "$share" > output
+    [[ $(<moves) == "$duck"$'\n'"$duck_title" &&
+       $(<"$pond/nest0.dat") == previous && $(<"$pond/nest1.dat") == save &&
+       $(<"$ports/duckandcover/log.txt") == renderer ]]
+    cmp previous-build "$ports/$old_duck"
+    cmp "$src/$duck" "$ports/$duck"
+    cmp "$src/$duck_title" "$ports/$duck_title"
+done
 grep -Fq '<path>./Duck &amp; Cover.sh</path>' "$list"
 grep -Fq '<name>Duck &amp; Cover</name>' "$list"
 cmp "$ports/$(xpath "string($duck_node/image)")" "$duck_shot"
@@ -272,6 +275,17 @@ for dir in sprout-spout butter-peak; do
     print first > "$slots[1]"
     print second > "$slots[2]"
     print renderer > "$ports/$id/log.txt"
+    if [[ $id == sproutspout ]]; then
+        old_sprout=sproutspout/SproutSpout-1.0.0.love
+        sed -i '' 's/SproutSpout-1\.0\.1\.love/SproutSpout-1.0.0.love/' "$ports/$title"
+        reject 'Unrecognized install' run_sync --apply "$id"
+        mv "$ports/$program" "$ports/$old_sprout"
+        run_sync --apply "$id" > output
+        [[ $(<moves) == "$program"$'\n'"$title" ]]
+        cmp "built/$program" "$ports/$old_sprout"
+        cmp "built/$title" "$ports/$title"
+        : > moves
+    fi
     print -- '-- next build' >> "$dir/game/main.lua"
     run_sync "$id" > output
     grep -Fq "Update $program" output

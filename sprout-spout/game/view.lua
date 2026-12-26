@@ -47,31 +47,47 @@ local function cursor(x,y,s,c)
     end
 end
 
+local function bubble(x,y,r)
+    oval(x,y,r+1,r+1,p.ink)
+    oval(x,y,r,r,0xffffff)
+end
+
 local function stream(g)
     local f,t=g.flow,g.time
-    local n=#f
-    if g.mode=='run' then n=math.min(n,floor(g.wet)+1) end
-    for i=1,n do
+    local preview=g.mode=='play' and not g.leak
+    local wet=g.mode=='run' and g.wet or #f
+    for i=1,math.min(#f,floor(wet)) do
         local node=f[i]
         local x,y=center(node.i)
-        hose.draw(x,y,g.tiles[node.i],2)
+        if preview then
+            for j=1,3 do
+                local u,v=hose.point(x,y,node.from,node.to,(j-.5)/3)
+                rect(u-1,v-1,3,3,0x99ffff)
+            end
+        else
+            hose.draw(x,y,g.tiles[node.i],2)
+        end
     end
-    -- Keep all hose quads together before adding the moving highlights.
-    for i=1,n do
-        local node=f[i]
+    local node=f[floor(wet)+1]
+    if node then
         local x,y=center(node.i)
-        local u,v=hose.point(x,y,node.from,node.to,(t*1.6)%1)
-        oval(u,v,1,1,0xffffff)
+        local u,v=hose.fill(x,y,g.tiles[node.i],node,wet%1)
+        -- Sample behind the tip across seams, including the previous bend.
+        for j=2,1,-1 do
+            local at=wet-j*9/layout.s
+            local tail=f[floor(at)+1]
+            if tail then
+                local a,b=center(tail.i)
+                a,b=hose.point(a,b,tail.from,tail.to,at%1)
+                bubble(a,b,3-j)
+            end
+        end
+        return u,v
     end
-    if g.mode=='won' then return end
+    if g.mode~='play' then return end
     local d=f.dir
     local x=layout.x+(f.x-.5-.5*board.dx[d])*layout.s
     local y=layout.y+(f.y-.5-.5*board.dy[d])*layout.s
-    if g.mode=='run' and g.wet<#f then
-        local node=f[floor(g.wet)+1]
-        local u,v=center(node.i)
-        x,y=hose.point(u,v,node.from,node.to,g.wet%1)
-    end
     if g.leak then
         local dx,dy=board.dx[d],board.dy[d]
         for j=1,4 do
@@ -184,14 +200,25 @@ local function play(g)
         local x,y=center(g.cursor)
         hose.draw(x,y,g.piece,3)
     end
-    stream(g)
+    local u,v=stream(g)
     for i in pairs(g.bed.stars) do
         local x,y=center(i)
-        if g.tiles[i] or i==g.cursor then
-            x,y=x-s/2+7,y-s/2+7
+        local tile=g.tiles[i]
+        if tile or i==g.cursor then
+            -- Keep the star in the open corner opposite the bend.
+            local offset=s/2-7
+            x=x+((tile==5 or tile==6) and offset or -offset)
+            y=y+((tile==3 or tile==6) and offset or -offset)
         end
         if g.mode=='won' and (g.flow.picks[1]==i or g.flow.picks[2]==i) then p.spark(x,y,p.paper)
         else p.star(x,y+math.floor(sin(g.time*3)),true) end
+    end
+    -- Keep the leading bubble above stars only while it passes them.
+    if u then
+        local r=floor(s*.08)+4
+        bubble(u,v,r)
+        oval(u-1,v+1,r-2,r-2,0x28cfff)
+        rect(u-2,v-2,3,2,0xffffff)
     end
     if g.mode=='play' then
         local x,y=center(g.cursor)

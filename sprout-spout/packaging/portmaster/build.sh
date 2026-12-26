@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/../../.."
 ports=${KNULLI_BUILD_PORTS:-"$PWD/build/knulli/ports"}
 launcher='Sprout Spout.sh'
-archive=SproutSpout-1.0.0.love
+archive=SproutSpout-1.0.1.love
 sources=(sprout-spout/game/{beds,board,conf,friends,game,gardens,hose,input,main,menu,pixel,save,scenery,sound,ui,view}.lua)
 script="sprout-spout/packaging/portmaster/$launcher"
 for path in build build/knulli "$ports" "$ports/sproutspout" "$ports/$launcher" "$ports/sproutspout/$archive" \

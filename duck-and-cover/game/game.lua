@@ -8,10 +8,10 @@ local fireTicks=25
 local directions = {1, 15, -1, -15}
 local keys = {"right", "down", "left", "up"}
 local diagonals = {-16, -14, 14, 16}
-local hidden = {o="nest", [">"]="gate", e="egg", r="range", s="speed", p="punch",
+local hidden = {o="nest", [">"]="gate", e="egg", r="range", s="speed",
                 t="freeze", d="remote", g="ghost", a="rainbow", h="heart"}
 local labels = {nest="PEEP SAVED!", egg="EXTRA EGG", range="LONGER BLAST", speed="FAST FEET",
-                punch="B BREAKS CRATES", freeze="FROZEN FOES", remote="Y POP EGGS",
+                freeze="FROZEN FOES", remote="Y POP EGGS",
                 ghost="WALK THROUGH CRATES", rainbow="DIAGONAL BLAST", heart="HEART", star="STAR!"}
 local function actor(cell,kind)
     return {cell=cell, kind=kind, face=1, t=0, hp=1, safe=0, wait=0, stun=0, cd=90}
@@ -20,7 +20,7 @@ end
 local function duck(cell, color, hat)
     local p = actor(cell,"duck")
     p.hp, p.speed, p.range, p.max, p.laid = 2, 12, 2, 1, 0
-    p.shield, p.quack, p.ghost, p.kick = 0, 0, 0, 0
+    p.ghost, p.kick = 0, 0
     p.color, p.hat = color, hat
     return p
 end
@@ -45,7 +45,7 @@ function Game.new(mode,level,hat,sound,seed)
     local adventure=mode=="adventure"
     local g=setmetatable({
         mode=mode, level=level, time=0, sound=sound, state="play", seed=seed,
-        tiles={}, items={}, eggs={}, fire={}, blasts={}, sparks={}, enemies={}, nests=0, rescued=0,
+        tiles={}, items={}, eggs={}, fire={}, sparks={}, enemies={}, nests=0, rescued=0,
         effects={}, trail={}, frozen=0, revision=0, stars=0, wave=0, hits=0, chain=0,
     },Game)
     local map=adventure and maps[level] or maps.arenas[g:roll(#maps.arenas)]
@@ -56,6 +56,7 @@ function Game.new(mode,level,hat,sound,seed)
     for y=1,9 do
         for x=1,13 do
             local i, c=y*15+x, map[y+1]:sub(x,x)
+            if mode=="battle" and c=="h" then c="+" end
             if c=="@" then
                 g.player=duck(i,1,hat)
             elseif c=="D" then
@@ -225,8 +226,6 @@ local function kick(g,p)
     g.sound("kick")
     if egg then
         egg.dir,egg.slide=p.face,0
-    elseif p.punch and g.tiles[i]=="+" then
-        g:breakCrate(i)
     else
         for _,foe in ipairs(g.enemies) do
             if Game.at(foe)==i and foe.kind~="B" then foe.stun=50 end
@@ -234,29 +233,21 @@ local function kick(g,p)
     end
 end
 
-function Game:quack(p)
-    p.shield,p.quack=63,180
-    self:effect(Game.at(p),"quack")
-    self.sound("quack")
-    if p==self.player then
-        for _,foe in ipairs(self.enemies) do
-            if Game.distance(Game.at(foe),Game.at(p))<=3 and foe.kind~="B" then
-                foe.stun=math.max(foe.stun,95)
-            end
-        end
-    end
-end
-
-local function explode(g,egg,broken,blast)
+local function explode(g,egg,broken)
     g.eggs[egg.cell]=nil
     egg.owner.laid=egg.owner.laid-1
     g.chain=g.chain+1
     g:effect(egg.cell,"boom")
     g:blast(egg,function(i,d)
-        blast[i]=true
         g.fire[i]={life=fireTicks,dir=d,rainbow=egg.rainbow}
-        if g.tiles[i]=="+" then broken[i]=true end
-        if g.eggs[i] then explode(g,g.eggs[i],broken,blast) end
+        local item=g.items[i]
+        if g.tiles[i]=="+" then
+            broken[i]=true
+        elseif item and item~="nest" and item~="gate" and item~="star" then
+            g.items[i]=nil
+            g:effect(i,"lost",item)
+        end
+        if g.eggs[i] then explode(g,g.eggs[i],broken) end
     end)
 end
 
@@ -297,11 +288,7 @@ local function fuses(g)
         if egg.fuse<=0 or g.fire[i] then
             broken=broken or {}
             g.chain=0
-            -- One plume per tile, but each independent chain can hit the
-            -- player until its own flames expire or the bubble catches it.
-            local blast={}
-            g.blasts[blast]=g.time+fireTicks
-            explode(g,egg,broken,blast)
+            explode(g,egg,broken)
             if g.chain>1 then g:effect(i,"points",g.chain.." CHAIN!") end
             g.sound(g.chain>1 and "chain" or "pop")
         end
@@ -355,7 +342,7 @@ end
 
 local function refill(g,n)
     local cells=vacant(g)
-    local drops={"egg","range","speed","punch","freeze","heart","rainbow","ghost","remote"}
+    local drops={"egg","range","speed","freeze","heart","rainbow","ghost","remote"}
     for _=1,math.min(n,#cells) do
         local i=table.remove(cells,g:roll(#cells))
         g.tiles[i]="+"
@@ -430,8 +417,6 @@ local function arcade(g)
 end
 
 local function timers(g,p)
-    p.shield=math.max(0,p.shield-1)
-    p.quack=math.max(0,p.quack-1)
     -- Keep the ghost exit open until both feet have left solid cover.
     if p.ghost>1 or (p.ghost==1 and g.tiles[p.cell]=="." and (not p.to or g.tiles[p.to]==".")) then
         p.ghost=p.ghost-1
@@ -451,7 +436,7 @@ local function foes(g)
         elseif g.frozen==0 then brain.update(g,foe) end
         local i=Game.at(foe)
         if foe.kind=="duck" then collect(g,foe) end
-        if (g.fire[i] or (foe.kind=="duck" and g.sparks[i])) and foe.safe==0 and (foe.shield or 0)==0 then
+        if (g.fire[i] or (foe.kind=="duck" and g.sparks[i])) and foe.safe==0 then
             foe.hp,foe.safe=foe.hp-1,64
             g:effect(i,"poof")
             g.sound("bonk")
@@ -486,7 +471,6 @@ function Game:tick(held,tap)
     if d then p.face=d end
     if tap.egg then self:lay(p) end
     if tap.kick and p.kick==0 then kick(self,p) end
-    if tap.quack and p.quack==0 then self:quack(p) end
     if tap.remote and p.remote then
         for _,egg in pairs(self.eggs) do if egg.owner==p then egg.fuse=0 end end
     end
@@ -501,17 +485,7 @@ function Game:tick(held,tap)
     local hurt=foes(self)
     local i=Game.at(p)
     p.safe=math.max(0,p.safe-1)
-    local danger=hurt or self.sparks[i]
-    for blast,expires in pairs(self.blasts) do
-        if self.time>=expires then self.blasts[blast]=nil
-        elseif blast[i] then
-            danger=true
-            if p.shield>0 then self.blasts[blast]=nil end
-        end
-    end
-    if danger and p.shield>0 then
-        self.blocked=self.time
-    elseif danger and p.safe==0 then
+    if p.safe==0 and (hurt or self.sparks[i] or self.fire[i]) then
         p.hp,p.safe=p.hp-1,Game.grace
         -- A bump scatters nearby grumps and buys room to get away.
         for _,foe in ipairs(self.enemies) do

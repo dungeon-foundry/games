@@ -5,7 +5,7 @@ cd -- "$(dirname "$0")/../../.."
 ports=${KNULLI_BUILD_PORTS:-"$PWD/build/knulli/ports"}
 game=duckandcover
 launcher='Duck & Cover.sh'
-archive=DuckAndCover-1.0.1.love
+archive=DuckAndCover-1.0.2.love
 sources=(duck-and-cover/game/{app,art,brain,conf,draw,game,icons,ink,input,main,menu,save,sound,worlds}.lua)
 script="duck-and-cover/packaging/portmaster/$launcher"
 for path in build build/knulli "$ports" "$ports/$game" "$ports/$launcher" "$ports/$game/$archive" \

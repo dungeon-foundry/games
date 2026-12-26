@@ -1,8 +1,8 @@
 -- LÖVE uses SDL positions. KNULLI prints A on the right, B on the bottom.
 local pad={dpup="up",dpdown="down",dpleft="left",dpright="right",
-           b="egg",a="kick",y="quack",x="remote",start="pause",back="mute"}
+           b="egg",a="kick",x="remote",start="pause",back="mute"}
 local keys={up="up",down="down",left="left",right="right",w="up",a="left",s="down",d="right",
-            z="egg",space="egg",x="kick",backspace="kick",c="quack",v="remote",
+            z="egg",space="egg",x="kick",backspace="kick",v="remote",
             escape="pause",["return"]="pause",m="mute"}
 local input={held={},tap={}}
 local devices={}

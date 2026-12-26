@@ -8,7 +8,7 @@ Dig left and down to meet the bunny. Follow F for a fossil hat. Hold X for half 
 
 | Action | Keyboard | Controller |
 | --- | --- | --- |
-| Move, dig or choose | Arrows or physical WASD positions | D-pad |
+| Move, dig or choose | Arrows or physical WASD positions | D-pad or left stick |
 | Swing or select | Space or physical Z | A |
 | Map or back | Tap physical X or Backspace | Tap B |
 | Reveal or hide clues on the map | Space | A |
@@ -16,6 +16,8 @@ Dig left and down to meet the bunny. Follow F for a fossil hat. Hold X for half 
 | Pause and field guide | Esc or Return | Start |
 
 Hold a direction to keep going. Hold Space to drill straight. A quick turn during a swing is remembered. Release and press again after a find. Vertical moves rig ladders for the miner. The safety line prevents falls. A starts on the bottom button and B on the right. Swap them in Pause.
+
+Digging stays on one axis at a time. Center the stick between menu choices and after a find. On the RG40XX H, **B** (bottom) swings or selects and **A** (right) opens the map or rides home by default.
 
 ## Reading the tunnels
 

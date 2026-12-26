@@ -12,6 +12,8 @@ before=$(cksum "$work/Test App/driver")
     cd "$work"
     RUN="${1:-check}" "./Test App/driver"
     if test "${1:-check}" = check; then
+        mkdir -p stick/build
+        (cd stick && RUN=stick "../Test App/driver")
         RUN=cold "./Test App/driver"
         RUN=restored "./Test App/driver"
     fi

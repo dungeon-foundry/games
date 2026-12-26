@@ -6,7 +6,7 @@ Extract the Mac ZIP and double-click **Boom Caves.app**. A local build puts it i
 
 | Action | Mac | SDL gamepad position |
 |---|---|---|
-| Angle / power | Up and Down / Left and Right | D-pad |
+| Angle / power | Up and Down / Left and Right | D-pad or left stick |
 | Toss, select or continue | Space or Return | A / bottom |
 | Finish a flying bomb or chain immediately | Press Space again | Press A again |
 | Undo a toss or restart / back | Z | B / right |
@@ -15,6 +15,8 @@ Extract the Mac ZIP and double-click **Boom Caves.app**. A local build puts it i
 | Pause, Field Notes, Cave Atlas, Chain Assist, save and quit | Esc | Start |
 | Toggle sound | M | Back / Select |
 | Save and quit directly | Q | Pause menu |
+
+Tilt diagonally to change angle and power together. Use the D-pad or left stick in Pause and the atlas. Center the stick to stop repeating. On the RG40XX H the bottom, right, left and top buttons are printed **B**, **A**, **Y** and **X** respectively.
 
 Hold a direction to repeat. Disconnecting the pad restores keyboard hints and pauses play. Any open dialog stays open. The moss floor springs a bouncing bomb upward. Stone stops flight but a blast crosses it. The first three rooms show the blast radius in gold. For a full preview, turn on **Chain Assist** in Pause. Mint rings show the targets and relays the whole chain will reach. The same records and gold awards apply with assist on or off.
 

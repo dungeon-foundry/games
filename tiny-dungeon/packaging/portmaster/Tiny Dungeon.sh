@@ -22,8 +22,13 @@ export XDG_DATA_HOME="$PWD/conf"
 mkdir -p "$XDG_DATA_HOME" || fail "Cannot create save folder"
 
 # Preserve KNULLI's SDL mapping. Some launches provide only its generated database.
-if [[ -z $SDL_GAMECONTROLLERCONFIG && -z $SDL_GAMECONTROLLERCONFIG_FILE && -r /tmp/gamecontrollerdb.txt ]]; then
-    export SDL_GAMECONTROLLERCONFIG_FILE=/tmp/gamecontrollerdb.txt
+if [[ -z $SDL_GAMECONTROLLERCONFIG && -z $SDL_GAMECONTROLLERCONFIG_FILE ]]; then
+    if [[ -r /tmp/gamecontrollerdb.txt ]]; then
+        export SDL_GAMECONTROLLERCONFIG_FILE=/tmp/gamecontrollerdb.txt
+    else
+        # Same process-local RG40XX H fallback as the native ports.
+        export SDL_GAMECONTROLLERCONFIG='19000000010000000100000000010000,ANBERNIC-keys,b:b3,a:b4,dpdown:h0.4,leftx:a0,lefty:a1,rightx:a2,righty:a3,lefttrigger:b13,leftstick:b12,dpleft:h0.8,rightshoulder:b8,leftshoulder:b7,righttrigger:b14,rightstick:b15,dpright:h0.2,back:b9,start:b10,dpup:h0.1,y:b6,x:b5,guide:b11,platform:Linux,'
+    fi
 fi
 
 # LOVE_RUN contains the command and its environment arguments.

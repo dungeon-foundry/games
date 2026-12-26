@@ -9,8 +9,45 @@ static void pauseAt(int option){
 static void exitGame(void){
     pauseAt(7);check(!running&&!writeError,"exit");
 }
+static void axis(int which,int value){
+    SDL_Event e={.type=SDL_EVENT_GAMEPAD_AXIS_MOTION};
+    e.gaxis.axis=which;e.gaxis.value=value;
+    check(SDL_PushEvent(&e),"push stick");run(1);
+}
+static void stickTest(void){
+    int x=SDL_GAMEPAD_AXIS_LEFTX,y=SDL_GAMEPAD_AXIS_LEFTY;
+    controller=1;
+    axis(SDL_GAMEPAD_AXIS_RIGHTX,32000);axis(x,12000);axis(y,-9000);
+    check(!stepCount&&!pad,"ignore drift and right stick");
+    axis(x,21000);axis(x,14000);axis(y,20000);
+    check(g.x==20&&g.y==2&&queued<0,"one cardinal step");
+    axis(y,0);button(RIGHT,1);axis(x,0);
+    check(held[RIGHT]&&queued<0,"D-pad takes over without a second swing");
+    axis(x,22000);button(RIGHT,0);run(1);
+    check(held[RIGHT]&&queued<0,"stick takes over");
+    axis(x,4000);run(20);
+    check(!held[RIGHT]&&g.x==20,"release stops");
+    axis(x,-24000);axis(x,0);run(cool);
+    axis(y,26000);run(30);axis(y,23000);
+    check(g.loot==GEM&&g.y==3,"pickup stops a held stick");
+    tap(START);axis(y,21000);check(mode==PAUSE&&!menu,"pause ignores held axis");
+    axis(y,0);axis(y,21000);axis(x,23000);axis(y,13500);
+    button(DOWN,1);run(1);axis(y,0);button(DOWN,0);axis(x,0);
+    check(menu==1,"one menu edge per diagonal and overlapping press");
+    axis(y,26000);axis(y,0);axis(y,26000);axis(y,0);tap(PICK);
+    check(mode==RESET,"retry chosen");tap(PICK);
+    axis(x,24000);SDL_Event unplug={.type=SDL_EVENT_GAMEPAD_REMOVED};
+    check(SDL_PushEvent(&unplug),"unplug stick");run(1);
+    check(mode==PAUSE&&!pad&&!held[RIGHT],"paused and released on unplug");
+    tap(START);run(30);check(g.x==20,"no movement on resume");
+    axis(x,25000);check(g.x==21,"fresh tilt after reconnect");
+    tap(START);axis(x,0);axis(y,-25000);check(menu==7,"save selected");
+    tap(PICK);check(!running&&!writeError,"stick exit");
+    puts("PASS left stick, D-pad overlap, drift, dig, pickup, pause, restart, unplug and exit.");
+}
 static void verifySaves(const char *arg){
-    if(!strcmp(arg,"basic")){
+    if(!strcmp(arg,"stick"))stickTest();
+    else if(!strcmp(arg,"basic")){
         check(!serial&&!writeError,"fresh");
         check(SDL_PauseAudioStreamDevice(audio),"pause dummy audio device");
         tap(PICK);check(g.loot==GEM&&g.y==3,"swing");

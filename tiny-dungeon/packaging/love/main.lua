@@ -2,7 +2,7 @@
 local ffi=require'ffi'
 local game=require'game'
 local ink=require'ink'
-local frame,pixels,texture,g
+local frame,pixels,texture,g,input,controller
 local sources={}
 local function sound(samples)
  if not love.audio then return end
@@ -24,29 +24,33 @@ function love.load()
  texture:setFilter('nearest','nearest')
  g=game.new(sound)
  g.portable=true
+ input=game.input(g)
 end
 local keys={up='u',down='d',left='l',right='r',w='u',a='l',s='d',d='r',z='a',space='a',x='b',lshift='b',escape='start',['return']='start',m='mute'}
 local pad={dpup='u',dpdown='d',dpleft='l',dpright='r',a='a',b='b',start='start',back='mute'}
-local held,press={},{}
-local function button(k,down,controller)
- if not k then return end
- if controller and g.swap==1 then
-  if k=='a' then k='b' elseif k=='b' then k='a' end
- end
- if down and not held[k] then press[k]=true end
- held[k]=down
+function love.keypressed(_,code,again) if not again then input.button(keys[code],true) end end
+function love.keyreleased(_,code) input.button(keys[code],false) end
+function love.gamepadpressed(joy,code)
+ controller=controller or joy
+ if joy==controller then input.button(pad[code],true,true) end
 end
-function love.keypressed(_,code,again) if not again then button(keys[code],true) end end
-function love.keyreleased(_,code) button(keys[code],false) end
-function love.gamepadpressed(_,code) button(pad[code],true,true) end
-function love.gamepadreleased(_,code) button(pad[code],false,true) end
+function love.gamepadreleased(joy,code)
+ if joy==controller then input.button(pad[code],false,true) end
+end
+function love.gamepadaxis(joy,axis,value)
+ if axis~='leftx' and axis~='lefty' then return end
+ if not controller and math.abs(value)>=.5 then controller=joy end
+ if joy==controller then input.axis(axis=='lefty',value) end
+end
 function love.focus(has)
- if not has and g then held={} press={} game.blur(g) end
+ if not has and g then input.reset() game.blur(g) end
 end
-function love.joystickremoved() love.focus(false) end
+function love.joystickremoved(joy)
+ if joy==controller then controller=nil input.reset(true) game.blur(g) end
+end
 function love.quit()
  if not g or g.quit then return end
- held={} press={}
+ input.reset()
  game.close(g)
  return not g.quit
 end
@@ -54,16 +58,8 @@ local debt=0
 function love.update(dt)
  debt=math.min(.1,debt+dt)
  while debt>=1/60 do
-  local swap=g.swap
-  -- Keep taps that began and ended between two fixed updates.
-  local active=held
-  if next(press) then
-   active={}
-   for k,v in pairs(held) do active[k]=v or press[k] end
-  end
-  game.tick(g,active,press)
-  if g.swap~=swap then held={} end
-  press={} debt=debt-1/60
+  input.tick()
+  debt=debt-1/60
   if g.quit then love.event.quit() return end
  end
 end

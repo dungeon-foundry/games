@@ -483,5 +483,56 @@ function G.tick(g,k,b)
   nextRoom(g)
  end
 end
+-- SDL and LÖVE send edges independently for keys, buttons and each axis.
+-- Releasing one source must not release another or repeat a menu choice.
+function G.input(g)
+ local input={}
+ local keys,buttons,stick,axes,held,press={},{},{},{},{},{}
+ local function set(source,k,down)
+  if down and not held[k] then press[k]=true end
+  source[k]=down or nil
+  held[k]=keys[k] or buttons[k] or stick[k]
+ end
+ function input.reset(unplug)
+  keys,buttons,stick,held,press={},{},{},{},{}
+  if unplug then axes={} end
+ end
+ function input.button(k,down,pad)
+  if not k then return end
+  if pad and g.swap==1 then
+   if k=='a' then k='b' elseif k=='b' then k='a' end
+  end
+  set(pad and buttons or keys,k,down)
+ end
+ function input.axis(y,value)
+  local old=axes[y]
+  local k=y and (value<0 and 'u' or 'd') or (value<0 and 'l' or 'r')
+  if abs(value)<(k==old and .30 or .50) then k=nil end
+  if old==k then return end
+  axes[y]=k
+  if old then set(stick,old,false) end
+  if k and (not axes[not y] or not g.pause and g.mode=='play') then
+   set(stick,k,true)
+  end
+ end
+ function input.tick()
+  -- Keep taps that began and ended between two fixed updates.
+  local active=held
+  if next(press) then
+   active={}
+   for k in pairs(held) do active[k]=true end
+   for k in pairs(press) do active[k]=true end
+  end
+  local swap,pause,mode=g.swap,g.pause,g.mode
+  G.tick(g,active,press)
+  if swap~=g.swap then input.reset()
+  elseif (not pause)~=(not g.pause) or mode~=g.mode then
+   for k in pairs(stick) do set(stick,k,false) end
+  end
+  press={}
+ end
+ function input.state() return held,press end
+ return input
+end
 G.draw=require'view'
 return G

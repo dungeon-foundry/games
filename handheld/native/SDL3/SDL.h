@@ -18,8 +18,9 @@
 #define SDL_Gamepad SDL_GameController
 #define SDL_OpenGamepad SDL_GameControllerOpen
 #define SDL_CloseGamepad SDL_GameControllerClose
-#define SDL_GetGamepadFromID SDL_GameControllerFromInstanceID
 #define SDL_GetGamepadID(p) SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(p))
+#define SDL_GAMEPAD_AXIS_LEFTX SDL_CONTROLLER_AXIS_LEFTX
+#define SDL_GAMEPAD_AXIS_LEFTY SDL_CONTROLLER_AXIS_LEFTY
 #define SDL_GAMEPAD_BUTTON_DPAD_UP SDL_CONTROLLER_BUTTON_DPAD_UP
 #define SDL_GAMEPAD_BUTTON_DPAD_RIGHT SDL_CONTROLLER_BUTTON_DPAD_RIGHT
 #define SDL_GAMEPAD_BUTTON_DPAD_DOWN SDL_CONTROLLER_BUTTON_DPAD_DOWN
@@ -32,6 +33,7 @@
 #define SDL_GAMEPAD_BUTTON_BACK SDL_CONTROLLER_BUTTON_BACK
 #define SDL_EVENT_GAMEPAD_ADDED SDL_CONTROLLERDEVICEADDED
 #define SDL_EVENT_GAMEPAD_REMOVED SDL_CONTROLLERDEVICEREMOVED
+#define SDL_EVENT_GAMEPAD_AXIS_MOTION SDL_CONTROLLERAXISMOTION
 #define SDL_EVENT_GAMEPAD_BUTTON_DOWN SDL_CONTROLLERBUTTONDOWN
 #define SDL_EVENT_GAMEPAD_BUTTON_UP SDL_CONTROLLERBUTTONUP
 #define SDL_EVENT_QUIT SDL_QUIT
@@ -48,12 +50,13 @@
 #define SDLK_M SDLK_m
 
 // SDL2 adds by device index and removes by instance ID. Keep those paired
-// with SDL_GameControllerOpen and SDL_GameControllerFromInstanceID above.
+// with SDL_OpenGamepad and SDL_GetGamepadID above.
 typedef struct {
     Uint32 type;
     struct { Uint64 timestamp; } common;
     SDL_ControllerDeviceEvent gdevice;
-    struct { Uint8 button, down; } gbutton;
+    SDL_ControllerAxisEvent gaxis;
+    struct { SDL_JoystickID which; Uint8 button, down; } gbutton;
     struct { SDL_Scancode scancode; SDL_Keycode key; Uint16 mod; Uint8 repeat, down; } key;
 } HandheldEvent;
 
@@ -69,7 +72,11 @@ static inline int pollEvent(HandheldEvent *out) {
     case SDL_CONTROLLERDEVICEADDED: case SDL_CONTROLLERDEVICEREMOVED:
         out->gdevice = e.cdevice;
         break;
+    case SDL_CONTROLLERAXISMOTION:
+        out->gaxis = e.caxis;
+        break;
     case SDL_CONTROLLERBUTTONDOWN: case SDL_CONTROLLERBUTTONUP:
+        out->gbutton.which = e.cbutton.which;
         out->gbutton.button = e.cbutton.button;
         out->gbutton.down = e.cbutton.state;
         break;
@@ -88,7 +95,11 @@ static inline int pollEvent(HandheldEvent *out) {
 static inline int pushEvent(const HandheldEvent *in) {
     SDL_Event e = {0};
     e.type = in->type;
-    if (e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_CONTROLLERBUTTONUP) {
+    if (e.type == SDL_CONTROLLERAXISMOTION) {
+        e.caxis = in->gaxis;
+        e.type = SDL_CONTROLLERAXISMOTION;
+    } else if (e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_CONTROLLERBUTTONUP) {
+        e.cbutton.which = in->gbutton.which;
         e.cbutton.button = in->gbutton.button;
         e.cbutton.state = in->gbutton.down;
     } else {

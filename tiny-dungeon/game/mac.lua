@@ -10,6 +10,7 @@ int SDL_RenderCopy(void*,void*,void*,void*); void SDL_RenderPresent(void*);
 int SDL_PollEvent(void*); int SDL_PushEvent(void*); void SDL_Delay(unsigned);
 uint64_t SDL_GetPerformanceCounter(void); uint64_t SDL_GetPerformanceFrequency(void);
 void *SDL_GameControllerOpen(int); int SDL_NumJoysticks(void); void SDL_GameControllerClose(void*);
+void *SDL_GameControllerGetJoystick(void*); int SDL_JoystickInstanceID(void*);
 typedef struct {int freq; uint16_t format; uint8_t channels,silence; uint16_t samples,padding; uint32_t size; void *callback,*userdata;} Audio;
 unsigned SDL_OpenAudioDevice(const char*,int,const Audio*,Audio*,int);
 void SDL_PauseAudioDevice(unsigned,int); int SDL_QueueAudio(unsigned,const void*,unsigned); unsigned SDL_GetQueuedAudioSize(unsigned);
@@ -29,12 +30,15 @@ local device=audioOK and s.SDL_OpenAudioDevice(nil,0,audio,nil,0) or 0
 if device~=0 then s.SDL_PauseAudioDevice(device,0) end
 local keys={[82]='u',[81]='d',[80]='l',[79]='r',[26]='u',[22]='d',[4]='l',[7]='r',[29]='a',[44]='a',[27]='b',[225]='b',[40]='start',[41]='start',[16]='mute'}
 local pad={[0]='a',[1]='b',[6]='start',[11]='u',[12]='d',[13]='l',[14]='r',[4]='mute'}
-local controller
-local function connect(id) if controller==nil then controller=s.SDL_GameControllerOpen(id) end end
+local controller,instance
+local function connect(id)
+ if controller~=nil then return end
+ controller=s.SDL_GameControllerOpen(id)
+ if controller~=nil then instance=s.SDL_JoystickInstanceID(s.SDL_GameControllerGetJoystick(controller)) end
+end
 if padOK then for i=0,s.SDL_NumJoysticks()-1 do connect(i) end end
 local ev=ffi.new('uint32_t[16]')
 local bytes=ffi.cast('uint8_t*',ev)
-local held,press={},{}
 local freq=tonumber(s.SDL_GetPerformanceFrequency())
 local function clock() return tonumber(s.SDL_GetPerformanceCounter())/freq end
 local ink=require'ink'
@@ -44,6 +48,7 @@ local function play(a)
  if device~=0 and s.SDL_GetQueuedAudioSize(device)<4500 then if s.SDL_QueueAudio(device,a,ffi.sizeof(a))<0 then device=0 end end
 end
 local g=game.new(play)
+local input=game.input(g)
 g.silent=device==0
 if driver then driver.begin(g,s,keys,pad,clock,device) end
 local old=clock()
@@ -52,22 +57,19 @@ while not g.quit do
  if driver and not driver.pending then driver.input(g) driver.pending=true end
  while s.SDL_PollEvent(ev)~=0 do
   local t=ev[0]
-  if t==256 then held={} press={} game.close(g)
-  elseif t==512 and bytes[12]==13 then held={} press={} game.blur(g)
+  if t==256 then input.reset() game.close(g)
+  elseif t==512 and bytes[12]==13 then input.reset() game.blur(g)
   elseif t==0x653 then connect(ev[2])
-  elseif t==0x654 then
-   if controller~=nil then s.SDL_GameControllerClose(controller) controller=nil end
-   held={} game.blur(g)
-  elseif t==768 or t==769 or t==0x651 or t==0x652 then
-   local k
-   if t<800 then k=keys[ev[4]] else k=pad[bytes[12]] end
-   if k then
-    if t>800 and g.swap==1 then
-     if k=='a' then k='b' elseif k=='b' then k='a' end
-    end
-    local down=t==768 or t==0x651
-    if down and not held[k] and (t~=768 or bytes[13]==0) then press[k]=true end
-    held[k]=down
+  elseif t==768 or t==769 then
+   if bytes[13]==0 then input.button(keys[ev[4]],t==768) end
+  elseif driver or ev[2]==instance then
+   if t==0x654 then
+    if controller~=nil then s.SDL_GameControllerClose(controller) controller=nil instance=nil end
+    input.reset(true) game.blur(g)
+   elseif t==0x650 and bytes[12]<2 then
+    input.axis(bytes[12]==1,ffi.cast('int16_t*',ev)[8]/32768)
+   elseif t==0x651 or t==0x652 then
+    input.button(pad[bytes[12]],t==0x651,true)
    end
   end
  end
@@ -77,11 +79,8 @@ while not g.quit do
  if g.quit then break end
  if debt>=1/60 then
   repeat
-   if driver then driver.step(g,held,press) end
-   local swap=g.swap
-   game.tick(g,held,press)
-   if swap~=g.swap then held={} end
-   press={}
+   if driver then driver.step(g,input.state()) end
+   input.tick()
    debt=debt-1/60
   until debt<1/60 or g.quit
   game.draw(g)

@@ -36,6 +36,41 @@ static void unplug(App& app,Panel panel){
     assert(!app.g.gamepad&&!app.held[Left]&&app.g.paused&&app.g.panel==panel);
     assert(!app.g.quit&&!app.g.discard);
 }
+static void stickTest(){
+    App app;assert(app.init());auto& g=app.g;
+    app.saves.directory/="stick";
+    assert(fs::create_directory(app.saves.directory));
+    auto axis=[&](int axis,int value){
+        SDL_Event e{};e.type=SDL_EVENT_GAMEPAD_AXIS_MOTION;
+        e.gaxis.axis=axis;e.gaxis.value=value;
+        assert(SDL_PushEvent(&e));app.input();
+    };
+    int x=SDL_GAMEPAD_AXIS_LEFTX,y=SDL_GAMEPAD_AXIS_LEFTY;
+    axis(SDL_GAMEPAD_AXIS_RIGHTX,32000);axis(x,12000);
+    assert(!g.gamepad&&g.b.aim.p==7);
+    axis(x,25000);axis(y,-24000);axis(x,13000);
+    assert(g.b.aim.p==8&&g.b.aim.a==10);
+    event(Right,true,true);axis(x,0);assert(app.held[Right]&&g.b.aim.p==8);
+    axis(x,22000);event(Right,true,false);axis(y,0);
+    for(int i=0;i<16;++i)app.update();
+    assert(g.b.aim.p==9&&g.b.aim.a==10);
+    axis(x,-24000);axis(x,0);assert(g.b.aim.p==8&&!app.held[Left]);
+    axis(y,-23000);press(app,Start,true);axis(y,-22000);axis(y,0);
+    assert(g.paused&&!g.menu);
+    for(int i=0;i<3;i++){axis(y,24000);axis(y,0);}
+    press(app,Go,true);assert(!g.paused&&g.b.aim.p==7);
+    g.unlocked=16;press(app,Start,true);
+    for(int i=0;i<2;i++){axis(y,24000);axis(y,0);}
+    press(app,Go,true);axis(y,24000);axis(x,23000);
+    assert(g.panel==Map&&g.cursor==12);
+    unplug(app,Map);press(app,Start,false);
+    for(int i=0;i<20;i++)app.update();
+    assert(!g.paused&&g.b.aim.p==7&&g.b.aim.a==9);
+    axis(y,24000);assert(g.b.aim.a==8);
+    press(app,Start,true);axis(y,0);axis(y,-26000);assert(g.menu==6);
+    press(app,Go,true);assert(g.quit&&!g.saveError);
+    cout<<"Left stick, D-pad overlap, drift, diagonal aim, repeat, pause, atlas, retry, unplug and exit OK\n";
+}
 static void prompt(App& app,const string& name){
     int w,h;assert(SDL_GetRenderOutputSize(app.renderer,&w,&h)&&w==640&&h==480);
     app.render(("evidence/v1.1.2/checks/"+name+".png").c_str());
@@ -75,6 +110,7 @@ static void nestedSaveTests(){
     checkDrivers();
     fs::path dir=getenv("BOOM_CAVES_SAVE");
     assert(fs::canonical(dir).parent_path()==fs::canonical("build")&&fs::is_empty(dir));
+    stickTest();
     {
         Play p(false);auto& g=p.g;
         assert(!g.assist);

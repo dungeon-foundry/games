@@ -6,11 +6,13 @@
 
 | Action | Keyboard | SDL gamepad |
 |---|---|---|
-| Move or select | Arrows or WASD | D-pad |
+| Move or select | Arrows or WASD | D-pad or left stick |
 | Attack or confirm | Z or Space | A |
 | Dash or cancel | X or left Shift | B |
 | Pause or resume | Enter or Esc | Start |
 | Toggle sound | M | Back |
+
+Both controls work for diagonal movement, dash direction, camp, equipment and pause menus. Center the stick between choices. On the RG40XX H, **B** (bottom) attacks or confirms and **A** (right) dashes or cancels by default.
 
 Keyboard A always moves left. Swap the two gamepad actions in pause. Losing all hearts restarts the room with extra help. **Restart Room** restores full health and ends the current no-hit attempt. **Return to Camp** gives up the expedition checkpoint. Both ask first with Cancel selected. Press X to back out.
 

@@ -5,7 +5,20 @@ static SDL_Renderer *renderer;
 static SDL_Texture *texture;
 static SDL_Window *window;
 static SDL_Gamepad *pad;
-static int keys,buttons,tapped;
+static int keys,buttons,tapped,axes,stick;
+static void tilt(Game *g,int axis,int value){
+    if(axis!=SDL_GAMEPAD_AXIS_LEFTX&&axis!=SDL_GAMEPAD_AXIS_LEFTY)return;
+    int x=axis==SDL_GAMEPAD_AXIS_LEFTX,old=axes&(x?L|R:U|D);
+    int next=x?(value<0?L:R):(value<0?U:D);
+    if(abs(value)<(next==old?10000:16384))next=0;
+    if(next==old)return;
+    axes=(axes&~old)|next;
+    stick&=~old;
+    // Both axes work together in play. A diagonal in a menu is one choice.
+    if(!next||(g->mode!=PLAY&&axes!=next))return;
+    g->pad=1;
+    tapped|=next;stick|=next;
+}
 static int keycode(SDL_Keycode k){
     switch(k){
         case SDLK_LEFT:return L;case SDLK_RIGHT:return R;
@@ -31,7 +44,7 @@ static void events(Game *g){
         int k;
         switch(e.type){
             case SDL_EVENT_WINDOW_FOCUS_LOST:
-                keys=buttons=tapped=0;
+                keys=buttons=tapped=stick=0;
                 if(g->mode==PLAY)pauseGame(g);
                 break;
             case SDL_EVENT_WINDOW_CLOSE_REQUESTED:case SDL_EVENT_QUIT:
@@ -52,12 +65,17 @@ static void events(Game *g){
                 }
                 break;
             case SDL_EVENT_GAMEPAD_REMOVED:
-                if(pad&&e.gdevice.which==SDL_GetGamepadID(pad)){
-                    SDL_CloseGamepad(pad);pad=NULL;buttons=tapped=0;
-                    if(g->pad&&g->mode==PLAY)pauseGame(g);
+                if(pad?e.gdevice.which==SDL_GetGamepadID(pad):g->pad){
+                    if(pad)SDL_CloseGamepad(pad);
+                    pad=NULL;buttons=tapped=stick=axes=0;
+                    if(g->mode==PLAY)pauseGame(g);
                     g->pad=0;
                 }break;
+            case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+                if(!pad||SDL_GetGamepadID(pad)==e.gaxis.which)tilt(g,e.gaxis.axis,e.gaxis.value);
+                break;
             case SDL_EVENT_GAMEPAD_BUTTON_DOWN:case SDL_EVENT_GAMEPAD_BUTTON_UP:
+                if(pad&&SDL_GetGamepadID(pad)!=e.gbutton.which)break;
                 k=buttoncode(e.gbutton.button);
                 if(e.gbutton.down){g->pad=1;tapped|=k;buttons|=k;}else buttons&=~k;break;
         }
@@ -68,7 +86,9 @@ static Uint64 saveNS;
 #endif
 static void display(Game *g){
     events(g);
-    if(!g->quit)step(g,keys|buttons|tapped);
+    int mode=g->mode;
+    if(!g->quit)step(g,keys|buttons|stick|tapped);
+    if(mode!=g->mode)stick=0;
     tapped=0;
 #ifdef TEST
     Uint64 startSave=SDL_GetTicksNS();
@@ -78,7 +98,7 @@ static void display(Game *g){
     saveNS=SDL_GetTicksNS()-startSave;
 #endif
     if(g->quit==1&&g->error){
-        g->quit=0;g->prev=keys|buttons;
+        g->quit=0;stick=0;g->prev=keys|buttons;
         g->exitPrompt=g->error==SAVE_LOCKED?EXIT_CONFIRM:EXIT_FAILED;
         if(g->mode==PLAY)pauseGame(g);
     }

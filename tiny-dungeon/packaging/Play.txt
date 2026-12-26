@@ -3,7 +3,7 @@ TINY DUNGEON  1.1.1    •    Apple silicon    •    macOS 26 or later
 Double-click Tiny Dungeon 1.1.1.app. It runs offline.
 
                        KEYBOARD                 GAMEPAD
-Move or choose         Arrows or WASD           D-pad
+Move or choose         Arrows or WASD           D-pad or left stick
 Attack or select       Z or Space               A
 Dash or cancel         X or left Shift          B
 Pause or resume        Enter or Esc             Start

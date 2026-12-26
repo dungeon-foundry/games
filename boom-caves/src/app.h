@@ -86,7 +86,35 @@ struct App {
     SDL_Renderer *renderer=nullptr;
     SDL_Texture *texture=nullptr;
     SDL_Gamepad *controller=nullptr;
-    int held[4]{};
+    int held[4]{},sources[4]{};
+    Key stick[2]{None,None};
+    enum {Keys=1,Buttons=2,Stick=4};
+    void clearDirections(){
+        fill_n(held,4,0);fill_n(sources,4,0);
+    }
+    void direction(Key k,bool down,int source){
+        if(down){
+            if(!sources[k]){held[k]=1;g.key(k);}
+            sources[k]|=source;
+        }else{
+            sources[k]&=~source;
+            if(!sources[k])held[k]=0;
+        }
+    }
+    void tilt(int axis,int value){
+        if(axis!=SDL_GAMEPAD_AXIS_LEFTX&&axis!=SDL_GAMEPAD_AXIS_LEFTY)return;
+        bool y=axis==SDL_GAMEPAD_AXIS_LEFTY;
+        Key old=stick[y],k=y?(value<0?Up:Down):(value<0?Left:Right);
+        if(abs(value)<(k==old?10000:16384))k=None;
+        if(k==old)return;
+        stick[y]=k;
+        if(old!=None)direction(old,false,Stick);
+        if(k==None)return;
+        g.gamepad=true;
+        // Angle and power can change together. In the atlas take one step.
+        if(g.paused&&(g.panel==Map?stick[!y]!=None:!y))return;
+        direction(k,true,Stick);
+    }
     Uint64 discardShownAt=0;
     bool init(){
         if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS))return false;
@@ -120,12 +148,16 @@ struct App {
                 if(!controller&&!g.gamepad)break;
                 if(controller&&SDL_GetGamepadID(controller)!=e.gdevice.which)break;
                 if(controller)SDL_CloseGamepad(controller);
-                controller=nullptr;g.gamepad=false;
+                controller=nullptr;g.gamepad=false;stick[0]=stick[1]=None;
                 [[fallthrough]];
             case SDL_EVENT_WINDOW_FOCUS_LOST:
                 if(!g.paused)g.pause();
-                fill_n(held,4,0);break;
+                clearDirections();break;
+            case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+                if(!controller||SDL_GetGamepadID(controller)==e.gaxis.which)tilt(e.gaxis.axis,e.gaxis.value);
+                break;
             case SDL_EVENT_GAMEPAD_BUTTON_DOWN:case SDL_EVENT_GAMEPAD_BUTTON_UP:
+                if(controller&&SDL_GetGamepadID(controller)!=e.gbutton.which)break;
                 k=pad(e.gbutton.button);down=e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN;
                 if(down)g.gamepad=true;
                 break;
@@ -133,8 +165,11 @@ struct App {
                 if(!e.key.repeat){g.gamepad=false;k=keyboard(e.key.scancode);down=e.type==SDL_EVENT_KEY_DOWN;}
                 break;
             }
-            if(k<4)held[k]=down?1:0;
-            if(k==Start)fill_n(held,4,0);
+            if(k<4){
+                direction(k,down,e.type==SDL_EVENT_KEY_DOWN||e.type==SDL_EVENT_KEY_UP?Keys:Buttons);
+                continue;
+            }
+            if(down&&(k==Start||k==Retry||(g.paused&&(k==Go||k==Undo))))clearDirections();
             // A bounce or star-hunt press queued before the prompt cannot confirm exit.
             if(!g.paused||g.panel!=ConfirmDiscard)discardShownAt=0;
             else if(k==Type&&(!discardShownAt||e.common.timestamp<discardShownAt))continue;
@@ -144,7 +179,7 @@ struct App {
         if(g.quit&&!g.discard){
             saves.write(g);
             if(g.saveError){
-                g.quit=false;g.pause();
+                g.quit=false;clearDirections();g.pause();
                 g.panel=g.saveError==ReadFailed?ConfirmDiscard:SaveFailed;
             }
         }

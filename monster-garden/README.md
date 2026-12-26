@@ -6,14 +6,16 @@
 
 | Action | Keyboard | Gamepad positions |
 | --- | --- | --- |
-| Run / pick target | Left and right / up and down | D-pad |
+| Run / pick target | Left and right / up and down | D-pad or left stick |
 | Jump / drop through | X / down + X | South (B) / down + B |
 | Focus, release to fire | Hold Z or Space | Hold east (A) |
-| Cycle West, East, Sky, Low, Line | Tap left or right while focused | Same |
+| Cycle West, East, Sky, Low, Line | Tap left or right while focused | Tap D-pad or tilt left stick |
 | Guide, pause or resume | Return or P | Start |
 | Select / back | Z / X | A / B |
 | Retry wave / sound | R / M | Pause menu |
 | Exit from seed choice | Escape | Select |
+
+Use either control for menus, the map and seed choices. Center the stick between choices or aim changes. You can run and change targets diagonally. On the RG40XX H hold **A** (right) to focus and release to shoot.
 
 **When you see a shield** — Follow the arrow on the monster. The first bounce must be off that wall. Hold Z and tap the direction shown at the bottom until the arrow turns mint and the strip says MATCH. Release. Switch targets to line up two matching shields or stop a flashing enemy. Your bank stays selected across waves and retries in the same plot. A new plot or cold start resets aim. Pause or losing focus cancels pending shots.
 

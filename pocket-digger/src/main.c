@@ -31,6 +31,7 @@ static int boot(void){
     return 1;
 }
 static void finish(void){
+    if(gamepad)SDL_CloseGamepad(gamepad);
     if(audio)SDL_DestroyAudioStream(audio);
     if(window)SDL_DestroyWindow(window);
     SDL_DestroySurface(screen);SDL_Quit();

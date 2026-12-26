@@ -39,6 +39,41 @@ static void frame(Game *g,int mask,int pad){
     for(int i=0;i<g->n;i++)assert(g->veg[i].y>=TOP&&g->veg[i].y<=FLOOR);
 }
 static void press(Game *g,int mask,int pad){frame(g,mask,pad);frame(g,0,pad);}
+static void axis(Game *g,int axis,int value){
+    SDL_Event e={.type=SDL_EVENT_GAMEPAD_AXIS_MOTION};
+    e.gaxis.axis=axis;e.gaxis.value=value;
+    assert(SDL_PushEvent(&e));display(g);
+}
+static void stickTest(Game *g){
+    int x=SDL_GAMEPAD_AXIS_LEFTX,y=SDL_GAMEPAD_AXIS_LEFTY;
+    axis(g,SDL_GAMEPAD_AXIS_RIGHTY,31000);axis(g,x,-11000);
+    assert(!g->prev&&!g->pad);
+    float start=g->x;
+    axis(g,x,24000);axis(g,y,-22000);
+    assert(g->x>start&&g->prev==(R|U));
+    inject(R,1);axis(g,x,0);axis(g,y,0);assert(g->prev==R);
+    axis(g,x,24000);inject(0,1);axis(g,x,12000);assert(g->prev==R);
+    axis(g,x,4000);assert(!g->prev);
+    frame(g,A,1);axis(g,x,24000);axis(g,x,16000);frame(g,A|R,1);
+    assert(g->held&&g->route==1);
+    frame(g,A,1);axis(g,x,-24000);assert(g->route==0);
+    frame(g,0,1);assert(g->shots==1);
+    press(g,START,1);axis(g,x,-25000);assert(g->mode==PAUSE&&!g->menu);
+    axis(g,x,0);axis(g,y,20000);axis(g,x,21000);press(g,D,1);
+    assert(g->menu==1);
+    axis(g,y,0);axis(g,x,0);
+    for(int i=0;i<2;i++){axis(g,y,25000);axis(g,y,0);}
+    press(g,A,1);assert(g->mode==PLAY&&!g->shots);
+    axis(g,x,25000);
+    SDL_Event unplug={.type=SDL_EVENT_GAMEPAD_REMOVED};
+    assert(SDL_PushEvent(&unplug));display(g);
+    assert(!g->pad&&g->mode==PAUSE&&!g->prev);
+    press(g,START,0);assert(g->mode==PLAY&&!g->prev);
+    axis(g,x,24000);assert(g->pad&&g->prev==R);
+    axis(g,x,0);press(g,START,1);axis(g,y,-23000);assert(g->menu==5);
+    press(g,A,1);assert(g->quit&&!g->error);
+    puts("PASS left stick, D-pad overlap, drift, run, focus aim, pause, retry, unplug and exit.");
+}
 static void saveFixture(Game *g){
     assert(!serial);
     press(g,A,0);
@@ -230,6 +265,7 @@ static double percentile(unsigned n,double q){
 static void drive(Game *g){
     const char *run=getenv("RUN");
     int real=run&&!strcmp(run,"real");
+    if(run&&!strcmp(run,"stick")){stickTest(g);return;}
     if(run&&!strcmp(run,"fixture")){saveFixture(g);return;}
     if(run&&!strcmp(run,"cold")){readFailures(g);return;}
     if(run&&!strcmp(run,"restored")){

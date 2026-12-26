@@ -8,6 +8,7 @@ unset POCKET_LEGACY_DIR POCKET_FALLBACK_DIR
 export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy
 ./build.sh tests/check.c build/check
 export POCKET_SAVE_DIR="$dir/player"
+POCKET_SAVE_DIR="$dir/stick" build/check stick
 build/check basic
 cp -R "$POCKET_SAVE_DIR" "$dir/read-error"
 build/check resume

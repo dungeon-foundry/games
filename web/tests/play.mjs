@@ -5,6 +5,7 @@ import { games } from '../site/games.js'
 
 const [, , url, ...engines] = process.argv
 const saveKey = game => `pixel-arcade/${game.saveVersion ?? 1}/${game.id}`
+const snapshot = page => page.evaluate(() => ({ ...localStorage }))
 
 // Instrument real audio output and supply a standard controller in a disposable
 // browser context. No test hooks, save fixtures or mocked game code ship.
@@ -338,6 +339,13 @@ async function gallery(page) {
   await pad(page, -1)
 }
 
+function fillStorage(page) {
+  return page.evaluate(() => {
+    window.restore = Storage.prototype.setItem
+    Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
+  })
+}
+
 async function protection(page) {
   console.log('Checking repeated Save + Exit, stale tabs, quota, backups and blocked storage')
   const duck = games[0]
@@ -358,19 +366,13 @@ async function protection(page) {
       assert.ok(await read() === original, 'failed exit overwrote progress')
     }
   }
-  function fillStorage() {
-    return page.evaluate(() => {
-      window.restore = Storage.prototype.setItem
-      Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
-    })
-  }
   // AZERTY Q must use the game's save failure prompt and allow retry.
   const boom = games.find(g => g.id === 'boom-caves')
   await page.goto(url + '?play=' + boom.id)
   await ready(page)
   const checkpoint = () => page.evaluate(k => localStorage.getItem(k), saveKey(boom))
   const original = await checkpoint()
-  await fillStorage()
+  await fillStorage(page)
   await letters(page, ['q', 'KeyA'])
   await paused(page, true)
   await page.getByText(/Make space/).waitFor()
@@ -400,7 +402,7 @@ async function protection(page) {
 
   await page.reload()
   await ready(page)
-  await fillStorage()
+  await fillStorage(page)
   await key(page, 'm')
   await page.getByText(/Make space/).waitFor()
   await failedExit(updated)
@@ -441,7 +443,7 @@ async function protection(page) {
   await page.evaluate(k => localStorage.removeItem(k), slot)
   await page.reload()
   await ready(page)
-  await fillStorage()
+  await fillStorage(page)
   await failedExit(null)
   await page.evaluate(() => { Storage.prototype.setItem = window.restore })
   await pad(page, 0, 0)
@@ -597,9 +599,34 @@ async function butterStorage(browser) {
   }
 }
 
+async function resetSave(page, game) {
+  const before = await snapshot(page)
+  assert.ok(before[saveKey(game)])
+  const reset = page.getByRole('button', { name: 'Reset save' })
+  let prompt
+  page.once('dialog', dialog => {
+    prompt = dialog.message()
+    return dialog.dismiss()
+  })
+  await reset.click()
+  assert.ok(prompt.includes(game.title))
+  assert.match(prompt, /progress and saved settings.*browser/)
+  assert.deepEqual(await snapshot(page), before)
+
+  page.once('dialog', dialog => dialog.accept())
+  await Promise.all([page.waitForEvent('load'), reset.click()])
+  await ready(page)
+  delete before[saveKey(game)]
+  assert.deepEqual(await snapshot(page), before)
+  await page.reload()
+  await ready(page)
+  assert.deepEqual(await snapshot(page), before)
+}
+
 async function rescueStorage(browser) {
   console.log('Checking Pocket Digger legacy isolation, damaged slot and backup')
-  const page = await browser.newPage()
+  const context = await browser.newContext()
+  const page = await context.newPage()
   const game = games.find(g => g.id === 'pocket-digger')
   const keyName = saveKey(game)
   const legacy = 'pixel-arcade/1/pocket-digger'
@@ -608,6 +635,14 @@ async function rescueStorage(browser) {
   const write = (k, v) => page.evaluate(([k, v]) => localStorage.setItem(k, v), [k, v])
   await page.goto(url)
   await write(legacy, original)
+  // The first checkpoint fails. The key will be absent again after the other tab resets.
+  const stale = await context.newPage()
+  await stale.goto(url + '?play=' + game.id)
+  await ready(stale)
+  await fillStorage(stale)
+  await key(stale, 'd')
+  await stale.getByText(/Make space/).waitFor()
+  await page.bringToFront()
   await page.goto(url + '?play=' + game.id)
   await ready(page)
   await key(page, 'd', 0)
@@ -624,6 +659,21 @@ async function rescueStorage(browser) {
   assert.equal(Buffer.from(restored[game.slots[2]], 'base64')[13], 31)
   assert.equal(restored[game.slots[1]], 'YnJva2Vu')
   assert.equal(await page.locator('#warning').isVisible(), false)
+  await resetSave(page, game)
+  await stale.bringToFront()
+  await stale.evaluate(() => {
+    Storage.prototype.setItem = window.restore
+    dispatchEvent(new Event('blur')) // Pocket Digger retries its dirty checkpoint.
+  })
+  await frames(stale)
+  assert.equal(await read(keyName), null)
+  await stale.getByText(/another tab/).waitFor()
+  await stale.reload()
+  await ready(stale)
+  await key(stale, 'd')
+  assert.equal(latest(game, await read(keyName)).progress, 44)
+  await stale.close()
+  await page.bringToFront()
   await write(keyName, '{')
   await page.reload()
   await ready(page)
@@ -642,7 +692,7 @@ async function rescueStorage(browser) {
   }
   assert.equal(await read(keyName), '{')
   assert.equal(await read(legacy), original)
-  await page.close()
+  await context.close()
 }
 
 async function desktopChecks(browser) {
@@ -879,6 +929,7 @@ async function tinyDawn(page) {
   await key(page, 'ArrowDown')
   await key(page, 'z')
   assert.deepEqual(await read(), { seq: 11, progress: 1, mute: 1 })
+  await resetSave(page, game)
 }
 
 async function monsterFinish(page) {
@@ -1004,9 +1055,9 @@ for (const name of engines) {
     await gallery(page)
     for (const game of games) {
       console.log('Playing', game.title)
-      const before = await page.evaluate(() => ({ ...localStorage }))
+      const before = await snapshot(page)
       await play(page, game)
-      const after = await page.evaluate(() => ({ ...localStorage }))
+      const after = await snapshot(page)
       delete after[saveKey(game)]
       assert.ok(isDeepStrictEqual(before, after), game.title + ' changed another game’s save')
       assert.deepEqual(errors, [])

@@ -203,6 +203,7 @@ dd { font-size: 15px }
 .mouse.right::before { margin-left: auto }
 #tip { padding-top: 16px; border-top: 2px solid #444674; color: #cdd1ef; line-height: 1.5; font-size: 15px }
 #sound, #warning { margin-top: 14px; font-size: 14px; color: var(--gold) }
+#reset { min-height: 44px; padding: 0; background: transparent; color: var(--muted); font-size: 14px; text-decoration: underline; text-underline-offset: .2em }
 .cluster { position: relative; width: 36px; height: 36px; flex: none; margin-right: 4px }
 .cluster i {
   position: absolute;

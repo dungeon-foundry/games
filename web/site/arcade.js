@@ -143,6 +143,7 @@ function player(game) {
   const cover = byId('cover')
   const pause = byId('pause')
   const sound = byId('sound')
+  const reset = byId('reset')
   const back = byId('back')
   byId('player').hidden = false
   byId('player').style.setProperty('--accent', game.color)
@@ -320,7 +321,16 @@ function player(game) {
   // Chromium can lose capture while the second button is still down.
   for (const type of ['pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(type, mouseButtons)
   sound.addEventListener('click', () => { unlock(); focus() })
-  for (const button of [pause, sound]) button.addEventListener('pointerdown', e => e.preventDefault())
+  for (const button of [pause, sound, reset]) button.addEventListener('pointerdown', e => e.preventDefault())
+  reset.addEventListener('click', () => {
+    if (!ready()) return
+    if (held.size) blur() // The native dialog can swallow key releases.
+    if (!confirm(`Reset ${game.title}? You’ll lose all progress and saved settings for this game in this browser.`)) return
+    if (!runtime.resetSave()) return
+    stopped = true
+    scrollTo(0, 0)
+    location.reload()
+  })
   pause.addEventListener('click', () => {
     focus()
     unlock()
@@ -338,5 +348,6 @@ function player(game) {
   start(game, canvas, letters, frame, warn, fail).then(module => {
     runtime = module
     runtime.letters = letters
+    reset.disabled = false
   }).catch(fail)
 }

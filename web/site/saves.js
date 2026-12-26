@@ -31,6 +31,19 @@ export function mountSaves({ FS, ENV }, game, warn) {
   }
   if (locked) warn('Saving is off. Your previous progress will stay untouched.')
 
+  // Another tab can save and reset between retries of our first checkpoint.
+  // Invalidate even a null baseline: getItem never returns undefined.
+  addEventListener('storage', event => {
+    if (event.key === key && event.newValue === null && event.storageArea === localStorage) previous = undefined
+  })
+
+  function stale() {
+    if (localStorage.getItem(key) === previous) return false
+    locked = true
+    warn('Progress changed in another tab. Reload to use that save.')
+    return true
+  }
+
   // Return real WASI errors to every caller, including repeated Save + Exit.
   // Commit to persistent storage before promoting the temporary file in MEMFS.
   const EIO = 29, ENOSPC = 51
@@ -44,20 +57,27 @@ export function mountSaves({ FS, ENV }, game, warn) {
     const updated = { ...slots, [name]: btoa(binary) }
     const next = JSON.stringify(updated)
     try {
-      if (localStorage.getItem(key) !== previous) {
-        locked = true
-      } else localStorage.setItem(key, next)
+      if (!stale()) localStorage.setItem(key, next)
     } catch (error) {
       warn('Couldn’t save. Make space or allow storage, then try again before leaving.')
       throw new FS.ErrnoError(error.name === 'QuotaExceededError' ? ENOSPC : EIO)
     }
-    if (locked) {
-      warn('Progress changed in another tab. Reload to use that save.')
-      throw new FS.ErrnoError(EIO)
-    }
+    if (locked) throw new FS.ErrnoError(EIO)
     previous = next
     slots = updated
     warn('')
     return rename(from, to)
+  }
+
+  return function resetSave() {
+    try {
+      if (stale()) return false
+      localStorage.removeItem(key)
+      locked = true // Block any final checkpoint while the page reloads.
+      return true
+    } catch {
+      warn('Couldn’t reset the save. Allow browser storage and try again.')
+      return false
+    }
   }
 }

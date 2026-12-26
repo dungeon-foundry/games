@@ -12,6 +12,7 @@ my %games = (
     'Pocket Digger'  => ['Adventure', 'Dig tunnels, find sparkling gems and rescue friends hidden underground.'],
     'Monster Garden' => ['Shooter', 'Jump between flowers and bounce seeds off walls to beat shielded monsters.'],
     'Boom Caves'     => ['Puzzle-Game', 'Aim a bouncing bomb and set off a chain of blasts to free the purple puffs.'],
+    'Duck & Cover'   => ['Action', 'Lay popping eggs, dodge the blasts and lead little ducklings home in a silly hat.'],
     'Tiny Dungeon'   => ['Action', 'Cut through vines, dodge monsters and rescue your friends in a tiny dungeon.'],
 );
 
@@ -23,7 +24,7 @@ while (@ARGV) {
     push @launchers, $launcher;
     $wanted{$launcher} = {
         path => "./$launcher", name => $title, desc => $desc, genre => $genre,
-        players => '1', developer => "$title contributors",
+        players => '1', developer => $title eq 'Duck & Cover' ? undef : "$title contributors",
         image => "./$image",
     };
 }
@@ -133,6 +134,7 @@ for my $launcher (@launchers) {
     for my $key (@keys) {
         my $old = $entry && field($entry, $key);
         my $value = $values->{$key};
+        next unless defined $value;
         next if $old && ($old->{annotated} || $old->{text} eq $value);
         # A nonempty user field wins. Only normalize the launcher and advance
         # references to our own versioned gameplay images.

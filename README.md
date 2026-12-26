@@ -2,27 +2,31 @@
 
 **[Anbernic RG40XX H setup](ANBERNIC.md)** · KNULLI with PortMaster · **[Sync games and screenshots](SYNC.md)** · **[New game checklist](NEW-GAME-CHECKLIST.md)**
 
-Use the D-pad to move or aim. Confirm with the **bottom** face button in Pocket Digger, Tiny Dungeon and Boom Caves, or the **right** face button in Monster Garden. From play, press **Start**, tap **↑** once and confirm to save and quit. Handheld support is experimental and untested on the device.
+Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden and Duck & Cover. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to save and quit. Handheld support is experimental and untested on the device.
 
 | [Pocket Digger](pocket-digger/) | [Monster Garden](monster-garden/) |
 |:---:|:---:|
 | ![A miner uncovers a blue gem above a buried bunny beside a log cabin.](pocket-digger/screenshots/gameplay.png)<br>Dig for gems and rescue buried friends. | ![The gardener jumps between flower platforms to face the crowned Sun Squash.](monster-garden/screenshots/gameplay.png)<br>Bank shots off walls to hit shielded monsters. |
 | **[Tiny Dungeon](tiny-dungeon/)** | **[Boom Caves](boom-caves/)** |
 | ![A hooded hero dodges red blast circles beneath the shielded Eclipse Moth.](tiny-dungeon/screenshots/gameplay.png)<br>Dash between seals to break a boss’s shield. | ![A chain reaction shatters blue ice beside purple puffs trapped in orange blocks.](boom-caves/screenshots/gameplay.png)<br>Bounce bombs off walls to free the puffs. |
+| **[Duck & Cover](duck-and-cover/)** | **[Duck & Cover · Chaos](duck-and-cover/#pick-a-game)** |
+| ![A yellow duck in a teapot hat quacks to shield itself from an egg blast.](duck-and-cover/screenshots/gameplay.png)<br>Pop baskets and lead the ducklings home. | ![A crowned ghost duck sets off three rainbow eggs in a mushroom forest.](duck-and-cover/screenshots/rainbow.png)<br>Race for stars as your powers change. |
 
 ## Sync to KNULLI
 
-From the project root on a Mac, run `./sync-knulli.sh` to build all four games and preview changes on `smb://knulli/share`. After [checking prerequisites and backing up](SYNC.md), run `./sync-knulli.sh --apply`. Either command builds from source, even on a fresh checkout. Append a game ID such as `tinydungeon` to build and sync just that game.
+From the project root on a Mac, run `./sync-knulli.sh` to build all five games and preview changes on `smb://knulli/share`. After [checking prerequisites and backing up](SYNC.md), run `./sync-knulli.sh --apply`. Either command builds from source, even on a fresh checkout. Append a game ID such as `tinydungeon` to build and sync just that game.
 
 ## Play on Mac
 
-All four Mac apps require **Apple silicon and macOS 26.0 or later**.
+[Duck & Cover](duck-and-cover/#build-and-play) runs in LÖVE 11.5. Open its `.love` file or run `love duck-and-cover/game` from the repository root.
+
+The four standalone Mac apps require **Apple silicon and macOS 26.0 or later**.
 
 **Before upgrading**, quit and [back up your saves](#saves-and-removal). Never run two copies at once or open shared saves with an older build.
 
 **Fresh clone** — [Build a game from source](#build-from-source) first. Git excludes the Mac apps and local `Play/` shortcuts.
 
-**Prebuilt games** — Open **Play** in Finder and double-click a game. Keep **Play** beside the four game folders so the shortcuts work.
+**Prebuilt games** — Open **Play** in Finder and double-click a game. Keep **Play** beside their game folders so the shortcuts work.
 
 If a shortcut is missing or outdated, find the highest-version Mac ZIP in the game’s `dist/` folder.
 
@@ -37,6 +41,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Monster Garden](monster-garden/PLAY.md) | Tap Z to shoot. Run with ←/→ and jump with X. | Return → ↑ → Z for Save + Quit |
 | [Tiny Dungeon](tiny-dungeon/README.md) | Hold Z to cut vines. Walk through the arch with the arrows. | Esc → Save and Exit |
 | [Boom Caves](boom-caves/README.md) | Press Space to toss. Adjust aim and power with the arrows. | Esc pauses. Q saves and quits. |
+| [Duck & Cover](duck-and-cover/README.md) | Z starts and lays an egg. Turn a corner with the arrows. X kicks and C shields. | Esc → ↑ → Z for Save + Exit |
 
 ## Saves and removal
 
@@ -46,14 +51,17 @@ Quit first. Copy each complete save folder separately and keep the original file
 - **Monster Garden** — If the only post-upgrade checkpoint is damaged, back up the entire [save folder](monster-garden/README.md) with the game closed. To restore older progress, rename the original folder, recreate `Monster Garden/` and copy in only known-good `bed0.sav` or `bed1.sav` files. Reopen the current app.
 - **Tiny Dungeon** — If saves are locked, quit and restore read access before reopening. If both files are damaged, [restore a backup](tiny-dungeon/README.md#saves-and-removal) before playing further.
 - **Boom Caves** — Keep [both checkpoints](boom-caves/README.md#checkpoints) together. The game loads the highest valid checkpoint number across 1.0 and 1.1 saves.
+- **Duck & Cover** — Keep both checkpoints together in [the pond folder](duck-and-cover/#saves-and-recovery). Save and exit restarts Adventure at the selected stage with full health.
 
 To remove a shortcut, trash only its entry in **Play**. To uninstall, quit and trash the app and any downloaded ZIP. Keep all save folders to preserve progress.
 
 ## Build from source
 
-Install Apple developer tools and the dependencies in the linked build guide. All four games use SDL3. Tiny Dungeon also needs LuaJIT and sdl2-compat.
+Duck & Cover uses built-in Mac tools to build `build/knulli/ports/duckandcover/DuckAndCover-1.0.0.love`.
 
-Run the command for your game in Terminal from the repository root. In Finder, open that game’s `dist/` folder and double-click the new app. Packaging does not create `Play/` shortcuts.
+For the four standalone apps, install Apple developer tools and the dependencies in the linked build guide. Those apps use SDL3. Tiny Dungeon also needs LuaJIT and sdl2-compat.
+
+Run the command for your game in Terminal from the repository root. For a standalone app, open its `dist/` folder and double-click the new app. Packaging does not create `Play/` shortcuts.
 
 | Build guide | Command |
 |---|---|
@@ -61,3 +69,4 @@ Run the command for your game in Terminal from the repository root. In Finder, o
 | [Monster Garden](monster-garden/README.md#source-and-verification) | `sh monster-garden/package.sh` |
 | [Tiny Dungeon](tiny-dungeon/README.md#from-source) | `sh tiny-dungeon/build.sh` |
 | [Boom Caves](boom-caves/README.md#source-build-on-macos) | `sh boom-caves/scripts/package.sh` |
+| [Duck & Cover](duck-and-cover/#build-and-play) | `./duck-and-cover/packaging/portmaster/build.sh` |

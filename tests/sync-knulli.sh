@@ -12,7 +12,7 @@ export TMPDIR=$work
 # Copy only the build and sync inputs, never previous outputs.
 tar -cf - sync-knulli.sh handheld/{native,gamelist.pl} */screenshots/gameplay.png \
     {pocket-digger,monster-garden,boom-caves}/{src,SDL3-LICENSE.txt} \
-    tiny-dungeon/{game,packaging/love,packaging/portmaster} | tar -xf - -C "$work"
+    duck-and-cover/{game,packaging/portmaster} tiny-dungeon/{game,packaging/love,packaging/portmaster} | tar -xf - -C "$work"
 cd "$work"
 share="$work/Finder share-1"
 ports=$share/roms/ports
@@ -73,17 +73,22 @@ list=$ports/gamelist.xml
 xpath() { xmllint --nonet --xpath "$1" "$list"; }
 check_all() {
     diff -r -x images -x gamelist.xml "$src" "$ports"
-    [[ $(find "$ports" -type f | wc -l) -eq 16 && $(xpath 'count(/gameList/game)') == 4 &&
+    [[ $(find "$ports" -type f | wc -l) -eq 19 && $(xpath 'count(/gameList/game)') == 5 &&
        $(xpath 'count(/gameList/game/screenshot)') == 0 ]]
     local title node png
-    for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon'; do
+    for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover'; do
         node="/gameList/game[path='./$title.sh']"
         [[ $(xpath "count($node)") == 1 && $(xpath "string($node/name)") == "$title" &&
-           $(xpath "string($node/players)") == 1 && -n $(xpath "string($node/developer)") &&
+           $(xpath "string($node/players)") == 1 &&
            -n $(xpath "string($node/genre)") && -n $(xpath "string($node/desc)") ]]
+        if [[ $title == 'Duck & Cover' ]]; then
+            [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Action ]]
+        else
+            [[ -n $(xpath "string($node/developer)") ]]
+        fi
         png=$(xpath "string($node/image)")
         [[ $png == ./images/*.png && $(xpath "count($node/image)") == 1 ]]
-        cmp "$ports/$png" "${${title:l}// /-}/screenshots/gameplay.png"
+        cmp "$ports/$png" "${${${title:l}//&/and}// /-}/screenshots/gameplay.png"
     done
 }
 reject() {
@@ -121,16 +126,17 @@ requested_once
 rm connected
 check_all
 : > moves
-touch -t 200101010000 tiny-dungeon/game/game.lua
+touch -t 200101010000 tiny-dungeon/game/game.lua duck-and-cover/game/game.lua
 run_sync --apply > output
 grep -q 'Already up to date' output
 [[ ! -s moves ]]
 check_all
-print 'PASS direct apply from source, four byte-stable rebuilds and no repeat writes'
+print 'PASS direct apply from source, five byte-stable rebuilds and no repeat writes'
 
 # A broken build must never reach mount discovery, even with usable old files.
 rm read-mounts
-for id builder in monstergarden handheld/native/build.sh tinydungeon tiny-dungeon/packaging/portmaster/build.sh; do
+for id builder in monstergarden handheld/native/build.sh tinydungeon tiny-dungeon/packaging/portmaster/build.sh \
+                  duckandcover duck-and-cover/packaging/portmaster/build.sh; do
     mv "$builder" real-builder
     print 'exit 0' > "$builder"
     reject 'Missing or invalid build output' run_sync --apply "$id"
@@ -141,7 +147,7 @@ for id builder in monstergarden handheld/native/build.sh tinydungeon tiny-dungeo
     [[ ! -e read-mounts && ! -s requests && ! -s moves ]]
 done
 check_all
-print 'PASS successful no-output builders cannot reuse stale native or Tiny Dungeon files'
+print 'PASS successful no-output builders cannot reuse stale native or LÖVE files'
 
 mv pocket-digger/src/main.c pocket.c
 reject 'Build failed: handheld/native/build.sh' run_sync --apply
@@ -151,7 +157,7 @@ mv "$src" built
 
 # Give each selector only its own source folder.
 mkdir unselected
-mv pocket-digger monster-garden boom-caves tiny-dungeon unselected/
+mv pocket-digger monster-garden boom-caves tiny-dungeon duck-and-cover unselected/
 for dir in monster-garden boom-caves; do
     id=${dir//-/}
     mv "unselected/$dir" .
@@ -164,6 +170,46 @@ for dir in monster-garden boom-caves; do
     mv "$dir" unselected/
 done
 print 'PASS standalone Monster Garden and Boom Caves builds with their own SDL notices'
+
+# Duck alone from a clean output with no native sources or compiler on PATH.
+mv unselected/duck-and-cover .
+mv handheld/native unselected/
+duck=duckandcover/DuckAndCover-1.0.0.love
+duck_title='Duck & Cover.sh'
+duck_shot=duck-and-cover/screenshots/gameplay.png
+duck_node="/gameList/game[path='./$duck_title']"
+duck_only() { PATH=/usr/bin:/bin:/usr/sbin:/sbin run_sync "$@" duckandcover; }
+print -- '-- next build' >> duck-and-cover/game/game.lua
+duck_only > output
+grep -Fq "Update $duck" output
+[[ ! -s moves && $(find "$src" -type f | wc -l) -eq 2 ]]
+cmp "$ports/$duck" "built/$duck"
+pond=$ports/duckandcover/conf/love/duck-and-cover/pond
+mkdir -p "$pond"
+print save > "$pond/nest1.dat"
+print renderer > "$ports/duckandcover/log.txt"
+print '# earlier launcher' >> "$ports/$duck_title"
+duck_only --apply "$share" > output
+[[ $(<moves) == "$duck"$'\n'"$duck_title" && $(<"$pond/nest1.dat") == save &&
+   $(<"$ports/duckandcover/log.txt") == renderer ]]
+cmp "$src/$duck" "$ports/$duck"
+cmp "$src/$duck_title" "$ports/$duck_title"
+grep -Fq '<path>./Duck &amp; Cover.sh</path>' "$list"
+grep -Fq '<name>Duck &amp; Cover</name>' "$list"
+cmp "$ports/$(xpath "string($duck_node/image)")" "$duck_shot"
+: > moves
+duck_only --apply > output
+grep -q 'Already up to date' output
+rm read-mounts
+mv duck-and-cover/game/game.lua edited-duck.lua
+reject 'Build failed: duck-and-cover/packaging/portmaster/build.sh' duck_only --apply
+[[ ! -e read-mounts && ! -s requests && ! -s moves ]]
+cmp "$src/$duck" "$ports/$duck"
+cp -X "$repo/duck-and-cover/game/game.lua" duck-and-cover/game/
+mv "$src" duck-only
+mv unselected/native handheld/
+mv duck-and-cover unselected/
+print 'PASS Duck & Cover alone, ampersand, source update, save retention and failed build before discovery'
 
 mv unselected/tiny-dungeon .
 print -- '-- updated source' >> tiny-dungeon/game/game.lua
@@ -206,7 +252,7 @@ mkdir "$src"
 mv "built/$game" "built/$launcher" "$src/"
 cp -X "$repo/tiny-dungeon/game/game.lua" tiny-dungeon/game/
 mv tiny-dungeon/packaging/portmaster/{build.sh,rebuild.sh}
-for builder in handheld/native/build.sh tiny-dungeon/packaging/portmaster/build.sh; do
+for builder in handheld/native/build.sh {tiny-dungeon,duck-and-cover}/packaging/portmaster/build.sh; do
     print 'cp -R fixtures/* "$KNULLI_BUILD_PORTS/"' > "$builder"
 done
 reject 'Missing or invalid build' run_sync
@@ -276,8 +322,12 @@ rm "$share/roms"
 mv real "$share/roms"
 print 'PASS missing builds and wrong targets'
 
-# Only the native builds remain after moving Tiny Dungeon out of this fixture.
+# Restore the remaining builds, including the second LÖVE manifest.
 mv built/* "$src/"
+mv "$src/$duck" original
+cp -X "$src/$archive" "$src/$duck"
+reject 'Invalid build' run_sync --apply duckandcover
+mv original "$src/$duck"
 mv "$src/$native" original
 head -c "$(( $(stat -f %z original) - 1 ))" original > truncated
 for bad in /usr/bin/true "$src/Pocket Digger.sh" truncated "$src/boomcaves/boomcaves.aarch64"; do
@@ -287,8 +337,8 @@ done
 mv original "$src/$native"
 print 'PASS Mac, placeholder, truncated and swapped executables rejected'
 run_sync > output
-grep -Fq 'Ports metadata for Pocket Digger, Monster Garden, Boom Caves, Tiny Dungeon' output
-[[ $(grep -c '^  Add ' output) == 16 && $(grep -c '^  Add images/' output) == 4 &&
+grep -Fq 'Ports metadata for Pocket Digger, Monster Garden, Boom Caves, Tiny Dungeon, Duck & Cover' output
+[[ $(grep -c '^  Add ' output) == 19 && $(grep -c '^  Add images/' output) == 5 &&
    -z $(ls -A "$ports") && ! -e moves ]]
 for f in "$native" "$launcher"; do
     chmod a-x "$src/$f"
@@ -305,7 +355,7 @@ requested_once
 [[ -z $(ls -A "$work/share/roms/ports") ]]
 rm connected
 check_all
-[[ $(head -n 5 moves | grep -c '^[a-z]*$') == 5 && $(tail -n 5 moves | grep -c '\.sh$') == 4 &&
+[[ $(head -n 6 moves | grep -c '^[a-z]*$') == 6 && $(tail -n 6 moves | grep -c '\.sh$') == 5 &&
    $(tail -n 1 moves) == gamelist.xml ]]
 : > moves
 before=$(stat -f '%i %m' "$list" "$ports"/images/*.png)
@@ -337,7 +387,7 @@ grep -q 'Add gamelist.xml' output
 run_sync --apply "$share" > output
 [[ $(<moves) == gamelist.xml ]]
 check_all
-print 'PASS four real builds, screenshots, XML last, repeat, collision and existing install'
+print 'PASS five real builds, screenshots, XML last, repeat, collision and existing install'
 
 # Upgrade two pictures together. Only the original, unmodified one may advance.
 tiny_image="/gameList/game[name='Tiny Dungeon']/image"
@@ -395,16 +445,16 @@ fault="create-list:$launcher" reject 'Target changed: gamelist.xml' run_sync --a
 [[ $(<"$list") == '<gameList source="frontend"/>' ]]
 run_sync --apply "$game" > output
 [[ $(xpath 'string(/gameList/@source)') == frontend ]]
-for id in pocketdigger monstergarden boomcaves; do
+for id in pocketdigger monstergarden boomcaves duckandcover; do
     run_sync --apply "$id" > output
     [[ $(grep -c '  Add .*\.sh$' output) == 1 ]]
 done
-[[ $(xpath 'count(/gameList/game)') == 4 && $(find "$ports/images" -type f | wc -l) -eq 4 ]]
+[[ $(xpath 'count(/gameList/game)') == 5 && $(find "$ports/images" -type f | wc -l) -eq 5 ]]
 run_sync > output
 grep -q 'up to date' output
 mv "$ports" selected
 mkdir "$ports"
-print 'PASS concurrent first list creation and all four selectors'
+print 'PASS concurrent first list creation and all five selectors'
 
 # A failed mode check after renaming a new folder must stop its launcher.
 fault="installed:$native" reject 'Missing execute permission' run_sync --apply "$share" pocketdigger
@@ -417,11 +467,11 @@ mkdir "$ports"
 print 'PASS staged, unchanged and installed executable checks'
 
 # Stop after the last new folder, before the first launcher.
-fault="stop:$game" reject "Add $launcher" run_sync --apply "$share"
+fault=stop:duckandcover reject "Add $launcher" run_sync --apply "$share"
 [[ -d $ports/$game && -z $(find "$ports" -name '*.sh') ]]
 : > moves
 notice=pocketdigger/SDL3-LICENSE.txt
-for f in "$native" "$notice" "$archive"; do
+for f in "$native" "$notice" "$archive" "$duck"; do
     mv "$ports/$f" original
     reject 'Unrecognized install' run_sync --apply "$share"
     cp -X original "$ports/$f"
@@ -431,9 +481,9 @@ for f in "$native" "$notice" "$archive"; do
     mv original "$ports/$f"
 done
 run_sync "$share" > output
-[[ $(grep -c '  Add .*\.sh$' output) == 4 && ! -s moves ]]
+[[ $(grep -c '  Add .*\.sh$' output) == 5 && ! -s moves ]]
 run_sync --apply "$share" > output
-[[ $(grep -c '\.sh$' moves) == 4 && $(wc -l < moves) -eq 6 ]]
+[[ $(grep -c '\.sh$' moves) == 5 && $(wc -l < moves) -eq 7 ]]
 check_all
 mv "$ports" recovered
 mkdir "$ports"
@@ -622,3 +672,8 @@ print 'PASS custom XML, stats, other ports, stale writes, backup interruption an
 print '<gameList/>' | /usr/bin/perl handheld/gamelist.pl "$launcher" 'images/A & B <1>.png' > escaped.xml
 [[ $(xmllint --nonet --xpath 'string(/gameList/game/image)' escaped.xml) == './images/A & B <1>.png' ]]
 print 'PASS XML escaping'
+
+print '<gameList><game><path>./Duck &amp; Cover.sh</path></game><game><path>Duck &#38; Cover.sh</path></game></gameList>' > "$list"
+reject 'Duplicate' duck_only --apply
+[[ ! -s moves ]]
+print 'PASS duplicate launcher paths with alternate XML escapes rejected'

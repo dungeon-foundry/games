@@ -20,11 +20,24 @@ roms/ports/
 
 ## Quick controller check
 
-Use the built-in D-pad and face buttons. [KNULLI's default layout](https://knulli.org/play/basic-inputs/) has **B at the bottom, A on the right, Y on the left and X at the top**. The frontend normally confirms with A. Tiny Dungeon confirms with B by default. Its **BOTTOM** and **RIGHT** prompts refer to the face buttons.
+Use the **D-pad or left stick** to move and choose. The letters in these instructions match the buttons printed on the RG40XX H with [KNULLI's default layout](https://knulli.org/play/basic-inputs/).
 
-1. Hold **B (bottom)** to cut the vines. Walk through the arch with the D-pad. Check all four directions and a diagonal. Tap **A (right)** to dash. In menus, **B** confirms and **A** cancels.
+| Button | Position | SDL / LÖVE button | Duck & Cover |
+|---|---|---|---|
+| **A** | East · right | `b` | Egg / Pick |
+| **B** | South · bottom | `a` | Kick / Back |
+| **X** | North · top | `y` | Quack |
+| **Y** | West · left | `x` | Pop with remote |
+
+For all five games, match the icon and action word to the printed letter. Check gameplay, help, menus, pause, retry and exit with the default controls and any available in-game swaps. Confirm that the displayed letter changes with the action. Arrow prompts indicate movement or selection.
+
+KNULLI normally confirms with A. For **Tiny Dungeon** with default controls, try these checks.
+
+1. Hold **B** to cut the vines. Walk through the arch with the D-pad. Check all four directions and a diagonal. Tap **A** to dash. In menus, **B** confirms and **A** cancels.
 2. Tap **Select** to mute and again to restore sound. Press **Start** to pause and again to resume. Check that the corners of the 640×480 screen are visible.
-3. From play, press **Start**, tap **D-pad ↑** once to highlight **Save and Exit**, then press **B (bottom)**. Check that Ports returns. Relaunch and verify the room restarts with its entry health and your settings.
+3. From play, press **Start**, tap **D-pad ↑** once to highlight **Save and Exit**, then press **B**. Check that Ports returns. Relaunch and verify the room restarts with its entry health and your settings.
+
+Repeat the checks separately with the D-pad and the left stick in each game. Check title and level choices, turns, held diagonals, pause, retry and save and exit. Release to center between choices. Verify no drift, extra menu steps or carried input after a screen change. Disconnect and reconnect a mapped pad.
 
 Tiny Dungeon needs no keyboard. If the two actions are reversed, check the attack option in Pause and any existing per-game **Switch A/B and X/Y** setting. [KNULLI identifies the built-in pad](https://knulli.org/configure/controls/) as `Anbernic RG40XX-H Controller`. Avoid global remapping.
 
@@ -46,9 +59,28 @@ The archive contains [main.lua](tiny-dungeon/packaging/love/main.lua), [conf.lua
 - **Returns immediately to Ports** — Check the last lines of `roms/ports/tinydungeon/log.txt` and the archive name. If the runtime is missing, stop. [LÖVE 11.5 ships with PortMaster](https://portmaster.games/contribute/porting/engines/love2d/). This launcher needs the aarch64 engine with LuaJIT `ffi` and `bit`. No separate LÖVE install is documented in [Options → runtime manager](https://portmaster.games/installation/installing-portmaster/).
 - **No response to buttons** — Check whether the D-pad works in KNULLI, then try Start in the game. The launcher depends on [KNULLI's SDL mapping](https://raw.githubusercontent.com/PortsMaster/PortMaster-GUI/main/PortMaster/knulli/shGenerator.py). See the runtime details below if only the game fails.
 
+## Duck & Cover
+
+For a local build with built-in Mac tools, run `./duck-and-cover/packaging/portmaster/build.sh`. For a transfer, follow [Copy and play](#copy-and-play) with `duckandcover` in both commands. Check these two paths together under `roms/ports/`.
+
+```text
+Duck & Cover.sh
+duckandcover/DuckAndCover-1.0.0.love
+```
+
+Select the chick with **A**. Tap A to lay an egg, move two tiles right and turn down. **B** backs out or kicks. **X** shields and stuns. **Y** triggers eggs with the remote. Select toggles sound. From play use **Start → ↑ → A** to save and exit. Relaunch and check the selected stage, hat and sound. See the [picture guide and modes](duck-and-cover/) and [save recovery](duck-and-cover/#saves-and-recovery).
+
+The [launcher](duck-and-cover/packaging/portmaster/Duck%20%26%20Cover.sh) follows the [same runtime setup](#tiny-dungeon-runtime-details). If launch fails, check `duckandcover/log.txt`. It keeps supplied SDL mappings, then tries KNULLI's generated `/tmp/gamecontrollerdb.txt`. If neither is available, it supplies the RG40XX H mapping for this process only. The physical **A / B / X / Y** buttons use raw buttons **3 / 4 / 6 / 5** on that fallback.
+
+The [input map](duck-and-cover/game/input.lua) uses the button table above and SDL `leftx` / `lefty` alongside the D-pad. The stick engages at 55% travel. Return both axes below 35% between menu choices. During play, turn directly without centering.
+
+After launching and exiting, look in `roms/ports/duckandcover/log.txt` for the latest `Duck & Cover graphics` line. It lists the graphics API, driver version, vendor and renderer. Look for Mali or Panfrost for GPU rendering. A renderer such as `llvmpipe` or `softpipe` indicates software rendering. The launcher leaves the renderer choice to the runtime. This information stays in the local log.
+
+On the handheld, enable **Pause → Frame time → A**, then resume. The footer shows FPS, average frame time in milliseconds and the longest frame since enabling the meter. Switch it off and on to reset. Record results for walking, a chain with three rivals and a boss fight. Check input latency separately. See the [required device checks](NEW-GAME-CHECKLIST.md#verify-on-the-device). RG40XX H performance is untested.
+
 ## Pocket Digger, Monster Garden and Boom Caves
 
-Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.md](SYNC.md) to build and transfer all four games with `./sync-knulli.sh --apply`, or append one selector from the table. Select the title in **Ports** and verify controls and saves on your KNULLI version.
+Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.md](SYNC.md) to build and transfer all five games with `./sync-knulli.sh --apply`, or append one selector from the table. Select the title in **Ports** and verify controls and saves on your KNULLI version.
 
 | Game | Launcher | Selector |
 |---|---|---|
@@ -58,7 +90,7 @@ Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.
 
 The [RG40XX H](https://anbernic.com/products/rg40xx-h) runs 64-bit ARM Linux. Leave `Play/` shortcuts, Mac apps, Mac ZIPs, `.dylib` files and build scripts on the Mac.
 
-From normal play, press **Start**, tap **↑** once and confirm the highlighted save option. The letters below are the printed labels with default mappings. Arrows mean the D-pad.
+From normal play, press **Start**, tap **↑** once and confirm the highlighted save option. The letters below are the printed labels with default mappings. Arrows mean the D-pad or left stick.
 
 | Game | First controller checks | Save and check after relaunch |
 |---|---|---|
@@ -73,6 +105,7 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 | Game | Save location |
 |---|---|
 | [Tiny Dungeon](tiny-dungeon/game/save.lua) | `conf/love/tiny-dungeon/trails/` holds `trail0.dat` and `trail1.dat`. The launcher sets `XDG_DATA_HOME` to `tinydungeon/conf/`. |
+| [Duck & Cover](duck-and-cover/game/save.lua) | `conf/love/duck-and-cover/pond/` holds `nest0.dat` and `nest1.dat`. Keep both together. |
 | [Pocket Digger](pocket-digger/src/storage.h) | With `POCKET_SAVE_DIR` set to the port's `conf/`, keep `flight-1.sav` through `flight-3.sav`. Otherwise it uses SDL preferences and checks `Pocket Digger Saves` beside the executable. |
 | [Monster Garden](monster-garden/src/local.h) | With the game process's `HOME` set to the port's `conf/`, look in `conf/Library/Application Support/Monster Garden/` for `sprout0.sav` and `sprout1.sav`. This game always uses the Mac-style suffix, even on Linux. |
 | [Boom Caves](boom-caves/src/save.h) | With `BOOM_CAVES_SAVE` set to the port's `conf/`, keep `grotto-a.sav` and `grotto-b.sav`. Otherwise it uses SDL preferences. |
@@ -87,4 +120,4 @@ If using a card reader instead of the share, shut down fully before removing a c
 
 The launcher loads [PortMaster's LÖVE definition](https://raw.githubusercontent.com/PortsMaster/PortMaster-GUI/main/PortMaster/runtimes/love_11.5/love.txt) from the [standard KNULLI location](https://portmaster.games/installation/runtimes/) at `/userdata/system/.local/share/PortMaster/runtimes/love_11.5/love.txt`. It skips [PortMaster’s general KNULLI helper](https://raw.githubusercontent.com/PortsMaster/PortMaster-GUI/main/PortMaster/knulli/control.txt), which can change system files. It installs nothing and adds no forced-exit shortcut.
 
-The launcher preserves [SDL_GAMECONTROLLERCONFIG](https://wiki.libsdl.org/SDL2/SDL_HINT_GAMECONTROLLERCONFIG) and [SDL_GAMECONTROLLERCONFIG_FILE](https://wiki.libsdl.org/SDL2/SDL_HINT_GAMECONTROLLERCONFIG_FILE). If neither is set, it uses KNULLI’s readable `/tmp/gamecontrollerdb.txt` when available. [LÖVE's gamepad buttons](https://raw.githubusercontent.com/love2d/love/11.5/src/modules/joystick/Joystick.cpp) reach the game as `dpup`, `dpdown`, `dpleft`, `dpright`, `a` (bottom), `b` (right), `start` and `back` (Select).
+The launcher preserves [SDL_GAMECONTROLLERCONFIG](https://wiki.libsdl.org/SDL2/SDL_HINT_GAMECONTROLLERCONFIG) and [SDL_GAMECONTROLLERCONFIG_FILE](https://wiki.libsdl.org/SDL2/SDL_HINT_GAMECONTROLLERCONFIG_FILE). If neither is set, it uses KNULLI’s readable `/tmp/gamecontrollerdb.txt` when available. [LÖVE's gamepad buttons](https://raw.githubusercontent.com/love2d/love/11.5/src/modules/joystick/Joystick.cpp) reach the game as `dpup`, `dpdown`, `dpleft`, `dpright`, `a` (physical **B**), `b` (physical **A**), `start` and `back` (Select).

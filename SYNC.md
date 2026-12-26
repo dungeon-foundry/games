@@ -2,7 +2,7 @@
 
 From the project root, **`./sync-knulli.sh --apply` builds and syncs all seven games**, even on a fresh checkout. Omit `--apply` to preview. Both commands build the selected games in a fresh temporary folder, verify the files and 640×480 gameplay PNGs, then refresh `build/knulli/ports/` before looking for the share. A failed or incomplete build stops sync and leaves the previous export intact. Use `./sync-knulli.sh --help` to see the syntax without building or connecting.
 
-Sync uses macOS tools including zsh, `shasum`, `xmllint` and the system Perl with `XML::Parser` and `Digest::SHA`. The [native games](handheld/native/NATIVE.md) also need Apple Clang, Clang++ and `ld.lld` on `PATH`. The first native build downloads about 11 MiB of pinned Debian packages. Later builds recheck and reuse those downloads. Selecting [Tiny Dungeon](ANBERNIC.md#prepare-tiny-dungeon-on-the-mac), [Duck & Cover](ANBERNIC.md#duck--cover), [Sprout Spout](ANBERNIC.md#sprout-spout) or [Butter Peak](ANBERNIC.md#butter-peak) alone needs only built-in Mac tools. All four use [PortMaster's LÖVE runtime](ANBERNIC.md#tiny-dungeon-runtime-details) on the handheld.
+Sync uses macOS tools including zsh, `shasum`, `xmllint` and the system Perl with `XML::Parser` and `Digest::SHA`. The [native games](handheld/native/NATIVE.md) also need Apple Clang, Clang++ and `ld.lld` on `PATH`. The first native build downloads about 11 MiB of pinned Debian packages. Later builds recheck and reuse those downloads. Selecting [Tiny Dungeon](ANBERNIC.md#prepare-tiny-dungeon-on-the-mac), [Duck & Cover](ANBERNIC.md#duck--cover), [Sprout Spout](ANBERNIC.md#sprout-spout) or [Sunken Summit](ANBERNIC.md#sunken-summit) alone needs only built-in Mac tools. All four use [PortMaster's LÖVE runtime](ANBERNIC.md#tiny-dungeon-runtime-details) on the handheld.
 
 ## Build and transfer
 
@@ -23,10 +23,10 @@ Sync uses macOS tools including zsh, `shasum`, `xmllint` and the system Perl wit
 | `pocketdigger` | `Pocket Digger.sh` | `pocketdigger/pocketdigger.aarch64` |
 | `monstergarden` | `Monster Garden.sh` | `monstergarden/monstergarden.aarch64` |
 | `boomcaves` | `Boom Caves.sh` | `boomcaves/boomcaves.aarch64` |
-| `tinydungeon` | `Tiny Dungeon.sh` | `tinydungeon/TinyDungeon-1.1.1-provisional.love` |
+| `tinydungeon` | `Tiny Dungeon.sh` | `tinydungeon/TinyDungeon-1.2.0-provisional.love` |
 | `duckandcover` | `Duck & Cover.sh` | `duckandcover/DuckAndCover-1.0.2.love` |
 | `sproutspout` | `Sprout Spout.sh` | `sproutspout/SproutSpout-1.0.1.love` |
-| `butterpeak` | `Butter Peak.sh` | `butterpeak/ButterPeak-0.1.0.love` |
+| `butterpeak` | `Butter Peak.sh` | `butterpeak/ButterPeak-0.2.0.love` |
 
 The [Duck & Cover](duck-and-cover/) launcher has a literal ampersand in its filename. Its XML path is `./Duck &amp; Cover.sh`. Preview with `./sync-knulli.sh duckandcover` and apply with `./sync-knulli.sh --apply duckandcover`. For an existing 1.0.0 or 1.0.1 pair, sync verifies the old archive, installs 1.0.2 and updates the launcher. The old archive and the entire `duckandcover/conf/` folder stay in place.
 
@@ -36,11 +36,15 @@ For **Sprout Spout**, `./sync-knulli.sh --apply sproutspout` upgrades a verified
 
 ## What changes
 
-Sync verifies transfers before installing game files, screenshots and then launchers. It merges `roms/ports/gamelist.xml` last, matching the launcher path (for example `./Tiny Dungeon.sh`). It fills missing fields with the title, description, genre and one player. It retains the contributor credits for the original four titles and omits unknown developer credits for Duck & Cover, Sprout Spout and Butter Peak.
+Sync verifies transfers before installing game files, screenshots and then launchers. It merges `roms/ports/gamelist.xml` last, matching the launcher path (for example `./Tiny Dungeon.sh`). It fills missing fields with the title, description, genre and one player. It retains the contributor credits for the original four titles and omits unknown developer credits for Duck & Cover, Sprout Spout and Sunken Summit.
 
 KNULLI uses `<image>` for the gameplay PNG under `./images/`. Sync leaves any existing `<screenshot>` field untouched. It updates a reference to an older sync PNG for the same game if the file is missing or still matches the 16-character SHA-256 prefix in its filename. Custom paths and replacement pictures stay selected. Sync keeps earlier files and stops on symlinks (even dangling ones) or access errors.
 
-Sync preserves other ports, nonempty user fields, favorites, play history, custom data, saves, logs, configuration and runtimes. Older Tiny Dungeon archives may update once because the builder now uses fixed timestamps inside the archive.
+Sunken Summit uses the existing `butterpeak` selector and `Butter Peak.sh` launcher. Sync replaces the exact stock name “Butter Peak” and the original bakery description independently. Custom titles and descriptions stay in place. The 0.1.0 archive remains alongside 0.2.0. For rollback, back up the launcher, archive, menu entry and [both saves](butter-peak/#saves-and-recovery) before updating and restore them together with the game closed.
+
+For Pocket Digger, sync replaces the exact previous stock description about gems with the rabbit rescue goal. Custom descriptions stay in place. Keep the whole `pocketdigger/conf/` folder for both adventures.
+
+Sync preserves other ports, nonempty user fields, favorites, play history, custom data, saves, logs, configuration and runtimes. When upgrading Tiny Dungeon from 1.1.1, sync installs the 1.2.0 archive before switching the launcher and leaves the previous archive in place.
 
 To test from a Git checkout, run `/bin/zsh tests/sync-knulli.sh`. It builds from a disposable source copy and simulates mount discovery and sign-in. It can run offline if the pinned packages are already in `build/knulli-native/deb/`.
 

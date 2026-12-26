@@ -14,7 +14,7 @@ The program files should look like this on the share.
 ```text
 roms/ports/
 ├── tinydungeon/
-│   └── TinyDungeon-1.1.1-provisional.love
+│   └── TinyDungeon-1.2.0-provisional.love
 └── Tiny Dungeon.sh
 ```
 
@@ -22,7 +22,7 @@ roms/ports/
 
 Use the **D-pad or left stick** to move and choose. The letters in these instructions match the buttons printed on the RG40XX H with [KNULLI's default layout](https://knulli.org/play/basic-inputs/).
 
-| Button | Position | SDL / LÖVE button | Duck & Cover | Sprout Spout | Butter Peak |
+| Button | Position | SDL / LÖVE button | Duck & Cover | Sprout Spout | Sunken Summit |
 |---|---|---|---|---|---|
 | **A** | East · right | `b` | Egg / Pick | Put / Pick | Choose in Pause |
 | **B** | South · bottom | `a` | Kick / Back | Undo / Back | Jump / Back / Replay |
@@ -36,6 +36,7 @@ KNULLI normally confirms with A. For **Tiny Dungeon** with default controls, try
 1. Hold **B** to cut the vines. Walk through the arch with the D-pad. Check all four directions and a diagonal. Tap **A** to dash. In menus, **B** confirms and **A** cancels.
 2. Tap **Select** to mute and again to restore sound. Press **Start** to pause and again to resume. Check that the corners of the 640×480 screen are visible.
 3. From play, press **Start**, tap **D-pad ↑** once to highlight **Save and Exit**, then press **B**. Check that Ports returns. Relaunch and verify the room restarts with its entry health and your settings.
+4. After the fifth exit, wait for the next chest without pressing a button. Check that pausing freezes the rescue and exiting there resumes at the next chest. After world 24, relaunch at dawn and confirm that **Play Again** defaults to **Cancel**.
 
 Repeat the checks separately with the D-pad and the left stick in each game. Check title and level choices, turns, held diagonals, pause, retry and save and exit. Release to center between choices. Verify no drift, extra menu steps or carried input after a screen change. Disconnect and reconnect a mapped pad.
 
@@ -93,16 +94,18 @@ Press **A** to place the first bend and **Y** to wake the sprout. Use **X** to t
 
 The [launcher](sprout-spout/packaging/portmaster/Sprout%20Spout.sh) uses the [same PortMaster runtime](#tiny-dungeon-runtime-details) and controller fallback as Duck & Cover. Check `sproutspout/log.txt` if launch fails. The [input map](sprout-spout/game/input.lua) uses the printed buttons above. The stick engages at 52% travel and releases at 32%. Center it between menu choices. On the board, hold to repeat and turn freely. Device performance remains untested.
 
-## Butter Peak
+<a id="butter-peak"></a>
+
+## Sunken Summit
 
 For a local preview run `/bin/bash butter-peak/packaging/portmaster/build.sh`. For a transfer, follow [Copy and play](#copy-and-play) with `butterpeak` in both commands. Keep these paths together under `roms/ports/`.
 
 ```text
 Butter Peak.sh
-butterpeak/ButterPeak-0.1.0.love
+butterpeak/ButterPeak-0.2.0.love
 ```
 
-Run right and tap **B** to hop. Hold **B** to reach the toast. Steer during a fall or press toward a crust and tap **B** to kick off it. **Select** toggles sound. **Start → ↑ → A** saves and exits. Relaunch and check the last safe landing, berries and sound. Once the waffle smiles, tap **B** to play again. See the [picture guide](butter-peak/).
+Run right and tap **B** to hop. Hold **B** to reach the first stone pillar. Climb all 60 screens to wake the sun. Steer back to a gold edge during a fall or press toward a pillar and tap **B** to kick off it. **Select** toggles sound. **Start → ↑ → A** saves and exits. Relaunch and check the last safe landing, berries and sound. Once the sun smiles, tap **B** to play again. See the [picture guide](butter-peak/).
 
 The [launcher](butter-peak/packaging/portmaster/Butter%20Peak.sh) uses the [same PortMaster runtime](#tiny-dungeon-runtime-details) and controller fallback as Duck & Cover. Check `butterpeak/log.txt` if launch fails. The stick engages at 52% and releases at 32%. Test D-pad takeover with stick drift. Use **Start → X → Start** to show the frame meter. [Handheld performance](butter-peak/TESTING.md#still-to-verify) remains untested.
 
@@ -122,7 +125,7 @@ From normal play, press **Start**, tap **↑** once and confirm the highlighted 
 
 | Game | First controller checks | Save and check after relaunch |
 |---|---|---|
-| [Pocket Digger](pocket-digger/src/play.h) | **B** swings, drills when held, confirms and toggles map clues. Dig left and down. Tap **A** for map/back or hold it about half a second in the field to ride home. Pause can swap A/B. | **Save and Exit → B** from field or cabin. Check location and finds. |
+| [Pocket Digger](pocket-digger/src/play.h) | Move to dig. Open a carrot to rescue several rabbits. **B** follows a hint, confirms or continues. **A** pauses or goes back. Pause can swap A/B. | **Save and Exit → B**. Check the tunnel and beds on reload. |
 | [Monster Garden](monster-garden/src/main.c) | Run with ←/→ and aim in eight directions. Center to shoot straight ahead. Tap or hold **A** or **Y** to shoot. **B** or **X** jumps. Hold for height or press ↓ + jump to drop through a bed. **A** confirms and **B** backs out. Retry and sound are in Pause. | **Save + Quit → A**. At seed choice use Select. Check for the same wave with full hearts or the seed choice. |
 | [Boom Caves](boom-caves/src/app.h) | ↑/↓ angle, ←/→ power. **B** tosses, skips flight or chain, and confirms. **A** undoes or backs out. **Y** cycles bounces or stays for stars. **X** restarts. Select toggles sound. | **Save and Quit → B**. Check the settled board. An unfinished toss rewinds. |
 
@@ -135,8 +138,8 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 | [Tiny Dungeon](tiny-dungeon/game/save.lua) | `conf/love/tiny-dungeon/trails/` holds `trail0.dat` and `trail1.dat`. The launcher sets `XDG_DATA_HOME` to `tinydungeon/conf/`. |
 | [Duck & Cover](duck-and-cover/game/save.lua) | `conf/love/duck-and-cover/pond/` holds `nest0.dat` and `nest1.dat`. Keep both together. |
 | [Sprout Spout](sprout-spout/game/save.lua) | `conf/love/sprout-spout/beds/` holds `bed0.sav` and `bed1.sav`. Keep both together. |
-| [Butter Peak](butter-peak/game/save.lua) | `conf/love/butter-peak/climb/` holds `pat0.dat` and `pat1.dat`. Keep both together. See [save recovery](butter-peak/#saves-and-recovery). |
-| [Pocket Digger](pocket-digger/src/storage.h) | With `POCKET_SAVE_DIR` set to the port's `conf/`, keep `flight-1.sav` through `flight-3.sav`. Otherwise it uses SDL preferences and checks `Pocket Digger Saves` beside the executable. |
+| [Sunken Summit](butter-peak/game/save.lua) | `conf/love/butter-peak/climb/` holds `pat0.dat` and `pat1.dat`. Keep both together. See [save recovery](butter-peak/#saves-and-recovery). |
+| [Pocket Digger](pocket-digger/src/storage.h) | Keep the port’s entire `conf/` folder. Version 2 uses `rescue-v1-1.sav` through `rescue-v1-3.sav` and leaves `flight-*.sav`, `dawn.sav` and `dusk.sav` alone. |
 | [Monster Garden](monster-garden/src/local.h) | With the game process's `HOME` set to the port's `conf/`, look in `conf/Library/Application Support/Monster Garden/` for `sprout0.sav` and `sprout1.sav`. This game always uses the Mac-style suffix, even on Linux. |
 | [Boom Caves](boom-caves/src/save.h) | With `BOOM_CAVES_SAVE` set to the port's `conf/`, keep `grotto-a.sav` and `grotto-b.sav`. Otherwise it uses SDL preferences. |
 

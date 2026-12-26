@@ -2,7 +2,7 @@
 // completed slots. Synchronous, small records also survive an immediate reload.
 export function mountSaves({ FS, ENV }, game, warn) {
   const root = game.folder ? `/home/web_user/love/${game.id}/${game.folder}` : '/save'
-  const key = 'pixel-arcade/1/' + game.id
+  const key = `pixel-arcade/${game.saveVersion ?? 1}/${game.id}`
   const files = new Map(game.slots.map(name => [root + '/' + name, name]))
   let slots = {}
   let previous

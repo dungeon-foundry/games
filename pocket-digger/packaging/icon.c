@@ -16,7 +16,7 @@ int main(void){
     }
     tick=31;halo(70,57,51,GOLD,70);
     star(25,36,5,GOLD);star(98,66,5,MILK);star(94,24,7,MINT);
-    miner(60,66);gem(85,39,0x42c8ee);star(94,32,5,MILK);
+    mole(59,63,5,1,0);heart(91,31,3);
     for(int i=0;i<15;i++)box(20+hash2(i,1)%85,96+hash2(i,2)%16,3,3,0xd58449);
     for(int n=16;n<=1024;n*=2){
         SDL_Surface *out=SDL_CreateSurface(n,n,SDL_PIXELFORMAT_ARGB8888);

@@ -280,12 +280,6 @@ function pictures.beacon(x,y)
  R(x-6,y+6,13,3,blue) R(x-3,y,7,7,0x6382be)
  B(x,y-2,6,8,gold) B(x,y-2,3,5,white)
 end
-function pictures.camp(x,y)
- L(x-8,y+7,x,y-7,orange,3) L(x,y-7,x+7,y+7,orange,3)
- for i=0,7 do R(x-i,y-6+i*2,2*i+1,2,gold) end
- for i=0,3 do R(x-i,y+1+i*2,2*i+1,2,dark) end
- R(x-9,y+8,20,2,mint) R(x,y-9,7,3,hot)
-end
 function pictures.move(x,y)
  R(x-9,y-3,19,7,blue) R(x-3,y-9,7,19,blue)
  for s=-1,1,2 do B(x+6*s,y,2,2,dark) B(x,y+6*s,2,2,dark) end
@@ -339,8 +333,8 @@ function pictures.warning(x,y)
 end
 A.shrines={
  {icon='boom',name='BLAST',color=0xff9254},
- {icon='bolt',name='FAST',tip='FAST HITS',color=gold},
- {icon='ice',name='ICE',tip='FREEZE',color=0x72dbff},
+ {icon='bolt',name='FAST',color=gold},
+ {icon='ice',name='ICE',color=0x72dbff},
  {icon='heart',name='HEAL',color=0xa9f093}
 }
 function A.point(x,y,t,c)

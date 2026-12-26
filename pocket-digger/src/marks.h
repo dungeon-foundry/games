@@ -1,93 +1,81 @@
-// The same 11-pixel picture fits a map cell or doubles up on a tool or door.
-static char requirement(char c){
-    switch(c){
-    case 'V':return 'v';
-    case 'S':return 's';
-    case 'B':return 'b';
-    case 'C':return '3';
-    case 'P':return 'p';
-    case 'K':return 'k';
-    case 'Z':return 'z';
-    case 'W':return 'w';
-    case 'U':return 'n';
-    case 'I':return 'i';
-    default:return c;
+static void heart(int x,int y,int s){
+    for(int j=0;j<2;j++){
+        int a=x+(j?1:-3)*s;
+        box(a,y-3*s,3*s,3*s,0xf43861);
+        box(a-s,y-2*s,5*s,2*s,0xf43861);
+    }
+    for(int i=0;i<4;i++)box(x-(3-i)*s,y+i*s,(7-i*2)*s,s,i<2?0xf43861:0xc92854);
+    box(x-2*s,y-2*s,s,s,MILK);
+}
+static void flower(int x,int y,Col c){
+    for(int d=0;d<4;d++)box(x+dx[d]*4-2,y+dy[d]*4-2,5,5,c);
+    box(x-2,y-2,5,5,GOLD);
+}
+static void sprite(int x,int y,int s,int flip,const char **art,int h,const Col *pal){
+    for(int j=0;j<h;j++)for(int i=0;art[j][i];i++){
+        char c=art[j][i];
+        if(c!='.')box(x+(i-9)*s*flip-(flip<0?s:0),y+(j-h/2)*s,s,s,pal[c-'a']);
     }
 }
-static void stamp(int x,int y,char tile,int size,int dim){
-    static const char art[][11][12]={
-        ['G']={"...*****...","..*+++++*..",".*+*+++*+*.","*++*+++*++*","***********",".o++***++o.",
-               "..o++*++o..","...o+*+o...","....o*o....",".....o.....","..........."},
-        ['p']={".++.....++.",".+*+...+*+.",".+*+...+*+.",".+*+...+*+.",".+++++++++.","+++++++++++",
-               "++..+++..++","++..+++..++","+++*****+++",".++**.**++.","..+++++++.."},
-        ['f']={"...ooooo...","..o+++++o..",".o++***++o.","o++*ooo*++o","o+*o+++oo+o","o+*o+*o.o+o",
-               "o+*oooo.o+o",".o+*..oo+o.","..o+++++ooo","...ooooo.oo",".......o..o"},
-        ['v']={"...........","++++.......","+**++......",".+++++.....","..ooo+..+++",".....+.+**+",
-               ".....+++++.",".....+ooo..",".....+.....","....o+.....","..ooooooo.."},
-        ['s']={".....*.....",".*...*...*.","..*.....*..","....+++....","...+**++...","**.+*+++.**",
-               "...+++++...","....+++....","..*.....*..",".*...*...*.",".....*....."},
-        ['b']={".......g...","......g*g..",".....o.g...",".++++.++++.",".+*++o+*++.",".+*++o+*++.",
-               ".*********.",".*********.",".+*++o+*++.",".++++o++++.",".oooo.oooo."},
-        ['1']={".....g.....","...+++++...","..+**++++..","..+*+++++..","..+*+++++..",".+++++++++.",
-               ".*********.",".....g.....","...........","...........","..........."},
-        ['t']={"..+++......",".+**++.....",".+*+++.....","..ooo......","....**.....","....**.....",
-               ".....**....",".....**....","...ggggg...",".*********.",".ooooooooo."},
-        ['o']={"....+++....","..++...++..",".+..***..+.","+..*...*..+","+.*..*..*.+","+.*.*.*.*.+",
-               "+.*..**.*.+","+..*....*.+",".+..****.+.","..++...++..","....+++...."},
-        ['k']={"...........",".***...***.","**++*.*++**","*++++.++++*",".**+++++**.","...ooooo...",
-               "...+++++...","...++*++...","....+++....",".*.......*.","..........."},
-        ['z']={".....*.....",".....*.....","....***....","+++++++++++",".+++++++++.","..+++++++..",
-               "...+++++...","...++o++...","..++...++..","..+.....+..","..........."},
-        ['r']={".....+.....","....+++....","....+++....","...+++++...","..+++++++..",".++*++++++.",
-               ".++*++++++.",".++**+++++.",".o+++++++o.","..o+++++o..","....ooo...."},
-        ['w']={"...r...r...",".r.rr.rr.r.",".rrr***rrr.",".rrr**rrrr.","..rrrrrrr..","...+++++...",
-               ".....+.....","++...+..+++",".+++.+++++.","...+++.....",".....+....."},
-        ['m']={"....+++....","..++ooo++..",".++o***o++.",".+oo**ooo+.",".+o**oo*o+.",".+oooo*oo+.",
-               ".++oo*oo++.","..++ooo++..","....+++....",".....+.....","...+++++..."},
-        ['u']={"....g.g....","..gggggg...",".ggg*gggg..",".ggggg.gg..",".ggggg.ggrr",".gggggggrrr",
-               "ggggggggg..",".g***gggg..","..g****g...","...gggg....","...r..r...."},
-        ['n']={"....***....","...*****...","..*******..","..*******..","..*******..",".o*******o.",
-               "+++++++++++",".ooooooooo.",".+++++++++.","..ooooooo..","...+++++..."},
-        ['i']={"....+++....","...+...+...",".+++++++++.","..+.....+..","..+..*..+..","..+.***.+..",
-               "..+.***.+..","..+..*..+..",".+++++++++.",".ooooooooo.","..........."},
-        ['H']={".........**","......****+","....****++o","...***++oo.","..**++oo++.",".*+++o++++.",
-               ".++oo+++o..","++o+++oo++.",".+++o++++..","..oooooo...","..........."},
-        ['M']={"....***....","...*+++**..","......++**.",".....og++*.","....og..+**","...og....+*",
-               "..og......*",".og........","og.........","g..........","..........."},
-        ['A']={"....+++....","..+++++++..",".++.....++.",".+.......+.","++.......++","++.......++",
-               "++.......++",".+.......+.",".++.....++.","..+++++++..","....+++...."},
-        ['D']={"...........","....+++....","....+++....","....+++....",".+++++++++.",".+++++++++.",
-               ".+++++++++.","....+++....","....+++....","....+++....","..........."},
-        ['?']={"...**......","....**.....",".....**....","......**...",".....**....","....**.....",
-               "...**......","....**.....",".....**....","......**...",".......**.."},
-    };
-    unsigned char c=requirement(tile);
-    if(c>=sizeof art/sizeof *art)return;
-    int dots=c>='1'&&c<='3'?c-'0':c=='a'?1:c=='d'?2:c=='e'?3:0;
-    if(dots)c=c>='1'&&c<='3'?'1':'M';
-    Col a=tile=='G'?0x69e9ff:symbol(c=='M'?tile:c);
-    Col shade=mix(a,INK,120);
-    for(int j=0;j<11;j++)for(int i=0;i<11;i++){
-        char part=art[c][j][i];
-        if(part=='.'||!part)continue;
-        Col color=part=='*'?MILK:part=='o'?shade:part=='g'?GOLD:part=='r'?ROSE:a;
-        int u=c=='t'&&g.lever?5-i:i-5;
-        box(x+u*size,y+(j-5)*size,size,size,dim?mix(color,0x64536b,145):color);
+static void mole(int x,int y,int s,int f,int moving){
+    // Blue-black fur, broad cream claws, marigold kerchief and pink nose.
+    static const char *art[]={
+        "......aaaaaa......",
+        "....aabbbccca.....",
+        "...abbbcccccca....",
+        "..abbccccccccca...",
+        "..abcccccaaacca...",
+        "..accccccaeaddaaa.",
+        ".aaccccccaaaddfffa",
+        ".agacccchhddddfffa",
+        ".aagggccddddddaaa.",
+        "agiggggggggggaa...",
+        "aaaacggggggga.....",
+        "..abccccdddda.....",
+        ".abbbcccdddda.....",
+        ".accccacdddda.....",
+        "..aaaaaaaaaa......"};
+    const Col colors[]={INK,0x657199,0x363959,0xffd5aa,0xffffff,0xff7284,0xffad27,0xd97584,0xff582e};
+    int stride=moving?(tick/4%2?3:-3):0;
+    for(int i=-1;i<=1;i+=2){
+        int u=x+(4*s+stride)*i;
+        panel(u-3*s,y+6*s,6*s,3*s+1,INK,0xdc8391);
     }
-    for(int i=0;i<dots;i++)box(x+(3*i-(3*dots-2)/2)*size,y+4*size,2*size,2*size,MILK);
+    sprite(x,y,s,f,art,SDL_arraysize(art),colors);
+    int paw=x+f*(5*s+stride);
+    panel(paw-3*s,y+3*s,6*s,5*s,INK,0xe88980);
+    for(int j=-1;j<2;j++)box(paw+j*s*2-1,y+5*s,s,2*s,MILK);
+    if(tick%174>167)box(x+f*2*s-s,y-3*s,3*s,2*s,0x363959);
 }
-static void mark(int x,int y,char tile,int size){stamp(x,y,tile,size,0);}
-static void tickMark(int x,int y){
-    line(x-8,y,x-3,y+5,3,MINT);line(x-3,y+5,x+8,y-5,3,MINT);
-}
-static void pointer(int x,int y,int d,Col color){
-    line(x-8*dx[d],y-8*dy[d],x+6*dx[d],y+6*dy[d],3,color);
-    for(int i=0;i<8;i++){
-        int u=x+(8-i)*dx[d],v=y+(8-i)*dy[d];
-        line(u-i*dy[d],v-i*dx[d],u+i*dy[d],v+i*dx[d],2,color);
+static const Col coats[]={0xfff7dc,0xffbf75,0xffe6be,0xd6d2fc};
+static void bunny(int x,int y,int s,int color,int wave,int happy){
+    static const char *art[]={
+        "....aa.....aa.....",
+        "...abba...abba....",
+        "...abca...acba....",
+        "...abca...acba....",
+        "...abca...acba....",
+        "...abbbaabbbba...",
+        "..abbbbbbbbbba....",
+        ".abbbbbbbbbbbba...",
+        ".abbbbabbbabbba..",
+        ".abbbbabbbabbba...",
+        ".abccbbddbbccba...",
+        "..abbbbbbbbbba....",
+        "...aeeeeeeeea.....",
+        "...abbbffbbba.....",
+        "...abffffffba.....",
+        "..abbbbaabbbba....",
+        "...aaaa..aaaa....."};
+    const Col colors[]={0x412039,coats[color],0xff9090,0x9d4754,s==3?0xe54056:0x21b9ac,0xfff9e9};
+    sprite(x+s,y,s,1,art,SDL_arraysize(art),colors);
+    if(happy||tick%160>154)for(int j=-1;j<=1;j+=2){
+        int u=x+(j<0?-2:2)*s;box(u-s,y,3*s,2*s,coats[color]);box(u-s,y,3*s,s,INK);
     }
-}
-static void padlock(int x,int y){
-    oval(x,y-4,7,8,MILK);oval(x,y-4,4,5,INK);
-    panel(x-10,y-3,21,15,INK,GOLD);box(x-1,y+1,3,6,INK);
+    else for(int j=-1;j<=1;j+=2)box(x+(j<0?-3:2)*s,y,2*s,2*s,INK);
+    for(int j=-1;j<=1;j+=2){
+        int u=x+j*5*s,v=y+s*5;
+        if(j>0&&wave){u+=s*2;v-=s*(3+tick/9%3);}
+        panel(u-2*s,v-2*s,4*s+1,4*s+1,0x412039,coats[color]);
+    }
 }

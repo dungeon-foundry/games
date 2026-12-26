@@ -8,7 +8,7 @@ app=${3:-"$PWD/dist/Tiny Dungeon $version.app"}
 mkdir -p "$out" "$out/temp"
 out=$(cd "$out" && pwd -P)
 case "$mode" in
- resume|backup|charm|reset|locked|health) ;;
+ again|resume|backup|charm|reset|locked|health) ;;
  *) if [ -e "$out/save" ]; then
      echo "Use a fresh output directory for a fresh run." >&2
      exit 1

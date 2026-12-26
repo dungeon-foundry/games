@@ -5,7 +5,7 @@ local G = love.graphics
 local app, sheet, quads
 
 function love.load()
-    print("Butter Peak graphics",G.getRendererInfo())
+    print("Sunken Summit graphics",G.getRendererInfo())
     io.stdout:flush()
     G.setDefaultFilter("nearest","nearest")
     local rgba
@@ -52,11 +52,11 @@ function love.update(dt)
 end
 
 function love.keypressed(_,key,repeatKey)
-    if not repeatKey then app.pad:button(Input.keys[key],true) end
+    if not repeatKey then app.pad:button(Input.keys[key],true,key) end
 end
-function love.keyreleased(_,key) app.pad:button(Input.keys[key],false) end
-function love.gamepadpressed(_,key) app.pad:button(Input.pad[key],true) end
-function love.gamepadreleased(_,key) app.pad:button(Input.pad[key],false) end
+function love.keyreleased(_,key) app.pad:button(Input.keys[key],false,key) end
+function love.gamepadpressed(joy,key) app.pad:button(Input.pad[key],true,joy) end
+function love.gamepadreleased(joy,key) app.pad:button(Input.pad[key],false,joy) end
 function love.gamepadaxis(_,name,value) app.pad:axis(name,value) end
 function love.focus(active)
     if app and not active then app:pause() end

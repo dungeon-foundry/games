@@ -119,6 +119,16 @@ local function labels(name)
         cap("A",93,163,-12,0)
         cap("B",178,166,0,-12)
         if name=="pause" then cap("X",90,182,0,12) cap("Y",175,185,12,0) end
+    elseif name=="approach" then
+        -- The sleeping sun sits behind the last three walkable stones.
+        local peak=require "peak"
+        local cam=math.floor(Host.app.game.camera+.5)
+        for id=peak.top-3,peak.top-1 do
+            local p=peak.ledges[id]
+            for x=p.x+3,p.x+p.w-4 do
+                assert(rgb(x,p.y+2-cam)==0xfff6b0,"hidden summit stone "..id)
+            end
+        end
     elseif name=="intro" then cap("B",53,157,0,-12)
     elseif name=="smile" then cap("B",134,208,0,-12) end
 end
@@ -227,6 +237,7 @@ require "conf"
 local config={window={},modules={}}
 love.conf(config)
 assert(config.identity=="butter-peak" and config.version=="11.5")
+assert(config.window.title=="Sunken Summit")
 assert(config.window.width==640 and config.window.height==480 and config.window.vsync==1)
 love.load()
 Host.attach()

@@ -28,9 +28,8 @@ static int boot(void){
     if(SDL_InitSubSystem(SDL_INIT_AUDIO))
         audio=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&want,NULL,NULL);
     if(audio)SDL_ResumeAudioStreamDevice(audio);
-    loadGame();region=destination();
-    if(save.atCabin)page(CABIN);
-    if(recovered)note('!',serial?"BACKUP RESTORED":"NEW TRAIL  /  SAVES UNREADABLE",240);
+    loadGame();beginBoard();
+    if(recovered)notice=240;
     return 1;
 }
 static void finish(void){
@@ -53,7 +52,7 @@ static void webTick(void){
     if(dirty&&!writeError)checkpoint();
     SDL_Surface *out=SDL_GetWindowSurface(window);
     if(!out||!SDL_BlitSurface(screen,NULL,out,NULL)||!SDL_UpdateWindowSurface(window))abort();
-    webStatus(mode==PAUSE,save.swapped,!running);
+    webStatus(mode==PICNIC?FIELD:mode,save.swapped,!running);
 }
 int main(void){
     if(!boot())return 1;
@@ -114,21 +113,21 @@ int main(void){
         Uint64 now=SDL_GetTicksNS();
         if(off){
             frames++;
-            if(old==FIELD&&(moving||cool||steps!=stepCount||lifting))active++;
+            if(old==FIELD&&(moving||cool||steps!=stepCount))active++;
             if(now-start>worst)worst=now-start;
             if(now-last>longest)longest=now-last;
             if(now-last>33333333)spikes++;
             last=now;
             if(frames==1||mode!=old||!running)
-                printf("frame=%d mode=%d site=%d xy=%d,%d finds=%d gems=%d hatched=%d finale=%d serial=%u error=%d active=%.3f wall=%.3f\n",
-                    frames,mode,save.site,g.x,g.y,g.loot,total(GEM),save.hatched,finished(),serial,writeError,active/60.,(now-begin)/1e9);
+                printf("frame=%d mode=%d site=%d xy=%d,%d beds=%d serial=%u error=%d active=%.3f wall=%.3f\n",
+                    frames,mode,save.site,save.pos%W,save.pos/W,save.home,serial,writeError,active/60.,(now-begin)/1e9);
             if(!replay&&frames==30)running=0;
         }
         next+=16666667;
         if(next>now)SDL_DelayNS(next-now);
         else if(now-next>50000000)next=now;
     }
-    if(off)printf("Pocket Digger 1.1.2 %s/%s frames=%d steps=%d active=%.3f wall=%.3f maxWorkMs=%.3f maxFrameGapMs=%.3f gapsOver33ms=%d\n",
+    if(off)printf("Pocket Digger 2.0.0 %s/%s frames=%d steps=%d active=%.3f wall=%.3f maxWorkMs=%.3f maxFrameGapMs=%.3f gapsOver33ms=%d\n",
         SDL_GetCurrentVideoDriver(),SDL_GetCurrentAudioDriver(),frames,stepCount,active/60.,
         (SDL_GetTicksNS()-begin)/1e9,worst/1e6,longest/1e6,spikes);
     finish();return writeError&&off?2:0;

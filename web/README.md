@@ -22,9 +22,12 @@ stick and bottom button.
 
 In games, use **WASD** or **← ↑ ↓ →** to move or aim. The highlighted
 half of each mouse icon shows which button to press on the game screen.
-**Space** jumps in Monster Garden and Butter Peak. Use **Z** to shoot in
+**Space** jumps in Monster Garden and Sunken Summit. Use **Z** to shoot in
 Monster Garden or place in Sprout Spout, and **Space** or **Enter** to
-toss in Boom Caves.
+toss in Boom Caves. In Tiny Dungeon, press either **Shift** key or **X**
+to dash or go back.
+
+In Tiny Dungeon, walk through each fifth exit to save and advance automatically. After the last beacon, dawn persists until you choose **Play Again → Start Again**. Stars and secrets carry over.
 
 Slide one thumb around the touch
 D-pad for diagonals and return to the center to stop. A key press or tap

@@ -20,10 +20,10 @@ src=build/knulli/ports
 titles=('Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Butter Peak')
 game=tinydungeon
 launcher='Tiny Dungeon.sh'
-archive=$game/TinyDungeon-1.1.1-provisional.love
+archive=$game/TinyDungeon-1.2.0-provisional.love
 sprout=sproutspout/SproutSpout-1.0.1.love
 sprout_title='Sprout Spout.sh'
-butter=butterpeak/ButterPeak-0.1.0.love
+butter=butterpeak/ButterPeak-0.2.0.love
 butter_title='Butter Peak.sh'
 native=pocketdigger/pocketdigger.aarch64
 tiny_shot=tiny-dungeon/screenshots/gameplay.png
@@ -83,7 +83,7 @@ check_all() {
     local title node png
     for title in "${titles[@]}"; do
         node="/gameList/game[path='./$title.sh']"
-        [[ $(xpath "count($node)") == 1 && $(xpath "string($node/name)") == "$title" &&
+        [[ $(xpath "count($node)") == 1 && $(xpath "string($node/name)") == "${title/Butter Peak/Sunken Summit}" &&
            $(xpath "string($node/players)") == 1 &&
            -n $(xpath "string($node/genre)") && -n $(xpath "string($node/desc)") ]]
         if [[ $title == 'Sprout Spout' ]]; then
@@ -93,7 +93,7 @@ check_all() {
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Action ]]
         elif [[ $title == 'Butter Peak' ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Platform &&
-               $(xpath "string($node/desc)") == *waffle* ]]
+               $(xpath "string($node/desc)") == *"sunken ruins"* ]]
         else
             [[ $(xpath "string($node/developer)") == "$title contributors" ]]
         fi
@@ -286,6 +286,27 @@ for dir in sprout-spout butter-peak; do
         cmp "built/$title" "$ports/$title"
         : > moves
     fi
+    if [[ $id == butterpeak ]]; then
+        # The old launcher and module inventory must work together on upgrade.
+        old=butterpeak/ButterPeak-0.1.0.love
+        mkdir bakery
+        unzip -q "$ports/$program" -d bakery
+        mv bakery/ruins.lua bakery/bread.lua
+        mv bakery/scenery.lua bakery/bakery.lua
+        zip -Xjq "$ports/$old" bakery/*.lua
+        rm "$ports/$program"
+        sed -i '' 's/ButterPeak-0.2.0/ButterPeak-0.1.0/' "$ports/$title"
+        sed -i '' 's/<name>Sunken Summit</<name>Butter Peak</;s/Climb the sunken ruins[^<]*/Carry butter up a mountain of bread and make a giant waffle smile./' "$list"
+        run_sync --apply "$id" > output
+        [[ -f $ports/$old && $(xpath "count($node)") == 1 && $(xpath "string($node/name)") == "Sunken Summit" &&
+           $(xpath "string($node/desc)") == *"sunken ruins"* &&
+           $(head -n 2 moves) == "$program"$'\n'"$title" && $(tail -n 1 moves) == gamelist.xml ]]
+        sed -i '' 's/<name>Sunken Summit</<name>My summit</;s/Climb the sunken ruins[^<]*/My climb/' "$list"
+        run_sync "$id" > output
+        grep -q 'Already up to date' output
+        [[ $(xpath "string($node/name)") == "My summit" && $(xpath "string($node/desc)") == "My climb" ]]
+        : > moves
+    fi
     print -- '-- next build' >> "$dir/game/main.lua"
     run_sync "$id" > output
     grep -Fq "Update $program" output
@@ -312,6 +333,28 @@ done
 mv unselected/native handheld/
 
 mv unselected/tiny-dungeon .
+old_tiny=$game/TinyDungeon-1.1.1-provisional.love
+trails=$ports/$game/conf/love/tiny-dungeon/trails
+mkdir -p "$trails"
+print previous > "$trails/trail0.dat"
+print current > "$trails/trail1.dat"
+sed -i '' 's/TinyDungeon-1\.2\.0-/TinyDungeon-1.1.1-/' "$ports/$launcher"
+mv "$ports/$archive" "$ports/$old_tiny"
+run_sync "$game" > output
+grep -Fq "Add $archive" output
+[[ ! -s moves && ! -e $ports/$archive ]]
+mv "$ports/$old_tiny" previous-tiny
+reject 'Unrecognized install' apply_tiny
+mv previous-tiny "$ports/$old_tiny"
+apply_tiny > output
+[[ $(<moves) == "$archive"$'\n'"$launcher" &&
+   $(<"$trails/trail0.dat") == previous && $(<"$trails/trail1.dat") == current ]]
+cmp "built/$archive" "$ports/$old_tiny"
+cmp "$src/$launcher" "$ports/$launcher"
+: > moves
+apply_tiny > output
+grep -q 'Already up to date' output
+print 'PASS Tiny Dungeon upgrade preserves the previous archive and both trails'
 print -- '-- updated source' >> tiny-dungeon/game/game.lua
 PATH=/usr/bin:/bin:/usr/sbin:/sbin run_sync --apply "$share" "$game" > output
 [[ $(<moves) == "$archive" && $(find "$src" -type f | wc -l) -eq 2 ]]
@@ -326,6 +369,10 @@ print 'PASS Tiny Dungeon alone and both build failures before mount discovery'
 
 mv tiny-dungeon unselected/
 mv unselected/pocket-digger .
+mkdir -p "$ports/pocketdigger/conf"
+for slot in flight-1 rescue-v1-1; do
+    print "$slot" > "$ports/pocketdigger/conf/$slot.sav"
+done
 mv "$src" tiny-only
 sed 's/"Pocket Digger"/"Pocket Digger preview"/' pocket.c > pocket-digger/src/main.c
 run_sync pocketdigger > output
@@ -338,6 +385,18 @@ run_sync --apply "$share" pocketdigger > output
 [[ $(<moves) == "$native" ]]
 grep -aFq 'Pocket Digger applied' "$ports/$native"
 cmp "$src/$native" "$ports/$native"
+for slot in flight-1 rescue-v1-1; do
+    [[ $(<"$ports/pocketdigger/conf/$slot.sav") == "$slot" ]]
+done
+for desc in 'Dig tunnels, find sparkling gems and rescue friends hidden underground.' 'My own description'; do
+    result=$(print -r -- "<gameList><game><path>./Pocket Digger.sh</path><desc>$desc</desc></game></gameList>" |
+        /usr/bin/perl handheld/gamelist.pl 'Pocket Digger.sh' 'images/test.png')
+    if [[ $desc == My* ]]; then
+        [[ $result == *"$desc"* ]]
+    else
+        [[ $result == *"little rabbits"* ]]
+    fi
+done
 mv unselected/* .
 print 'PASS one native game, source changes, preview without share writes and explicit apply'
 
@@ -432,7 +491,7 @@ for target other in "$duck" "$archive" "$sprout" "$duck" "$butter" "$sprout" "$a
 done
 cp -X butter-peak/game/main.lua original
 print -- '-- stale archive' >> butter-peak/game/main.lua
-reject 'Rebuild Butter Peak with /bin/bash butter-peak/packaging/portmaster/build.sh' run_sync --apply butterpeak
+reject 'Rebuild Sunken Summit with /bin/bash butter-peak/packaging/portmaster/build.sh' run_sync --apply butterpeak
 mv original butter-peak/game/main.lua
 mv "$src/$native" original
 head -c "$(( $(stat -f %z original) - 1 ))" original > truncated
@@ -443,7 +502,7 @@ done
 mv original "$src/$native"
 print 'PASS Mac, placeholder, truncated and swapped executables rejected'
 run_sync > output
-grep -Fxq "  Ports metadata for ${(j:, :)titles}" output
+grep -Fxq "  Ports metadata for ${${(j:, :)titles}/Butter Peak/Sunken Summit}" output
 [[ $(grep -c '^  Add ' output) == 25 && $(grep -c '^  Add images/' output) == $#titles &&
    -z $(ls -A "$ports") && ! -e moves ]]
 for f in "$native" "$launcher"; do

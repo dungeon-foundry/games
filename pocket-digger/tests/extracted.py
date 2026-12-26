@@ -4,7 +4,7 @@ import subprocess
 import sys
 
 root = Path(sys.argv[1])
-app = root / "Pocket Digger 1.1.2.app"
+app = root / "Pocket Digger 2.0.0.app"
 binary = Path("Contents/MacOS/Pocket Digger")
 block = root / "blocked"
 block.touch()
@@ -28,10 +28,10 @@ with subprocess.Popen([app / binary], env=env, stdin=subprocess.PIPE, stdout=sub
     for line in game.stdout:
         print(line, end="")
         modes.append(int(line.split()[1].split("=")[1]))
-        if modes[-1] == 10:
-            assert "finds=1" in line and "error=1" in line
+        if modes[-1] == 3:
+            assert "xy=5,3" in line and "error=1" in line
             break
-    assert modes == [0, 5, 0, 5, 10], modes
+    assert modes == [0, 1, 0, 1, 3], modes
     block.unlink()
     out, _ = game.communicate(tap(66, 44), timeout=10)
     print(out, end="")
@@ -40,11 +40,11 @@ with subprocess.Popen([app / binary], env=env, stdin=subprocess.PIPE, stdout=sub
 # Relocate the app while leaving the profile in place. Resume and save another step.
 moved = root / "Different Working Directory" / app.name
 app.rename(moved)
-result = subprocess.run([moved / binary], input=tap(1, 79) + tap(16, 41) + tap(26, 82) + tap(36, 44),
+result = subprocess.run([moved / binary], input=tap(1, 81) + tap(16, 41) + tap(26, 82) + tap(36, 44),
                         env=env, text=True, cwd=root, capture_output=True, timeout=10, check=True)
 print(result.stdout, end="")
-assert "xy=19,3 finds=1" in result.stdout.splitlines()[0]
-assert "xy=20,3 finds=1" in result.stdout and "serial=2 error=0" in result.stdout
+assert "xy=5,3 beds=0" in result.stdout.splitlines()[0]
+assert "xy=5,4 beds=0" in result.stdout and "serial=2 error=0" in result.stdout
 print("PASS extracted pause/resume, blocked save, retry, relocation and saved exit")
 
 # SDL pad left, Start, up twice, swap with South, immediately confirm with
@@ -53,6 +53,6 @@ buttons = [13, 6, 11, 11, 0, 1, 12, 0]
 events = "".join(tap(1+i*12, button, 1) for i, button in enumerate(buttons))
 result = subprocess.run([moved / binary], input=events, env=env, text=True, cwd=root,
                         capture_output=True, timeout=10, check=True)
-assert "xy=20,3 finds=1" in result.stdout.splitlines()[0]
-assert "mode=5 site=0 xy=19,3" in result.stdout and "serial=4 error=0" in result.stdout
+assert "xy=5,4 beds=0" in result.stdout.splitlines()[0]
+assert "mode=1 site=0 xy=4,4" in result.stdout and "serial=4 error=0" in result.stdout
 print("PASS extracted pad movement, both swaps, immediate confirmation and exit")

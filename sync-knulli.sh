@@ -44,13 +44,13 @@ for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck 
     launchers+=("$launcher")
     folders[$launcher]=${stem// /-}
     if [[ $game == tinydungeon ]]; then
-        programs[$launcher]=$game/TinyDungeon-1.1.1-provisional.love
+        programs[$launcher]=$game/TinyDungeon-1.2.0-provisional.love
     elif [[ $game == duckandcover ]]; then
         programs[$launcher]=$game/DuckAndCover-1.0.2.love
     elif [[ $game == sproutspout ]]; then
         programs[$launcher]=$game/SproutSpout-1.0.1.love
     elif [[ $game == butterpeak ]]; then
-        programs[$launcher]=$game/ButterPeak-0.1.0.love
+        programs[$launcher]=$game/ButterPeak-0.2.0.love
     else
         need_native=1
         programs[$launcher]=$game/$game.aarch64
@@ -83,6 +83,7 @@ build() {
     }
 }
 titles=${(j:, :)${launchers[@]:r}}
+titles=${titles/Butter Peak/Sunken Summit}
 print -r -- "Building $titles..."
 if (( need_native )); then
     PATH=$PATH:$build_path build handheld/native/build.sh "$@"
@@ -105,7 +106,11 @@ typeset -A love_names
 valid_program() {
     local binary=$1 title=$2
     if [[ $binary == *.love ]]; then
-        [[ $(unzip -Z1 "$binary") == "$love_names[$title.sh]" ]] && unzip -tqq "$binary"
+        local expected=$love_names[$title.sh]
+        if [[ $binary == butterpeak/ButterPeak-0.1.0.love ]]; then
+            expected=$(print -rl -- {app,art,bakery,bread,conf,draw,ink,input,main,menu,mouse,peak,save,sound}.lua)
+        fi
+        [[ $(unzip -Z1 "$binary") == "$expected" ]] && unzip -tqq "$binary"
     else
         local description=$(file -b "$binary")
         [[ $description == 'ELF 64-bit LSB '*executable,' ARM aarch64,'*'interpreter /lib/ld-linux-aarch64.so.1'* &&
@@ -152,7 +157,7 @@ for launcher in "${launchers[@]}"; do
         elif [[ $launcher == 'Sprout Spout.sh' ]]; then
             lua=("$dir"/game/{beds,board,conf,friends,game,gardens,hose,input,main,menu,pixel,save,scenery,sound,ui,view}.lua)
         elif [[ $launcher == 'Butter Peak.sh' ]]; then
-            lua=("$dir"/game/{app,art,bakery,bread,conf,draw,ink,input,main,menu,mouse,peak,save,sound}.lua)
+            lua=("$dir"/game/{app,art,conf,draw,ink,input,main,menu,mouse,peak,ruins,save,scenery,sound}.lua)
         else
             lua=("$dir"/game/{app,art,brain,conf,draw,game,icons,ink,input,main,menu,save,sound,worlds}.lua)
         fi
@@ -165,7 +170,7 @@ for launcher in "${launchers[@]}"; do
     check_exec "$src/$launcher" build
     check_exec "$src/$program" build
     if [[ $program == *.love ]]; then
-        rebuild="Rebuild ${launcher:r} with /bin/bash $folders[$launcher]/packaging/portmaster/build.sh"
+        rebuild="Rebuild ${${launcher:r}/Butter Peak/Sunken Summit} with /bin/bash $folders[$launcher]/packaging/portmaster/build.sh"
         cmp -s "$dir/packaging/portmaster/$launcher" "$src/$launcher" || fail "$rebuild"
         # Check both module boundaries and contents without extracting files.
         sizes=$(unzip -l "$src/$program" | awk '$4 ~ /\.lua$/ {print $1}')
@@ -275,6 +280,12 @@ for launcher in "${launchers[@]}"; do
     elif [[ $game == sproutspout && -f $launcher ]] &&
          grep -Fxq 'payload="$PWD/SproutSpout-1.0.0.love"' "$launcher"; then
         installed=$game/SproutSpout-1.0.0.love
+    elif [[ $game == tinydungeon && -f $launcher ]] &&
+         grep -Fxq 'payload="$PWD/TinyDungeon-1.1.1-provisional.love"' "$launcher"; then
+        installed=$game/TinyDungeon-1.1.1-provisional.love
+    elif [[ $game == butterpeak && -f $launcher ]] &&
+         grep -Fxq 'payload="$PWD/ButterPeak-0.1.0.love"' "$launcher"; then
+        installed=$game/ButterPeak-0.1.0.love
     fi
     if [[ -e $game || -e $launcher ]]; then
         [[ -d $game && $(stat -f %d "$game") == "$device" &&

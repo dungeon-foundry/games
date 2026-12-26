@@ -32,8 +32,9 @@ end
 -- Swapping actions moves both the label and the dot in the diagram.
 local function face(g,x,y,second)
  if not g.portable then
-  R(x-7,y-7,15,15,muted) R(x-6,y-6,13,12,white)
-  T(second and 'X' or 'Z',x,y-4,dark)
+  local w=second and 16 or 7
+  R(x-w,y-7,2*w+1,15,muted) R(x-w+1,y-6,2*w-1,12,white)
+  T(second and 'SHIFT' or 'Z',x,y-4,dark)
   return
  end
  local east=g.swap==1
@@ -74,7 +75,7 @@ local function diagram(g,x,y)
  elseif webLetter then
   T('ARROWS / WASD',x,y-19,muted)
   T('Z HIT',x,y-3,gold)
-  T('X DASH',x,y+12,mint)
+  T('SHIFT / X DASH',x,y+12,mint)
  else
   T('ARROWS / WASD',x,y-19,muted)
   T(g.swap==1 and 'PAD B HIT' or 'PAD A HIT',x,y-3,gold)
@@ -85,7 +86,7 @@ local function diagram(g,x,y)
 end
 local prompts={
  restart={'TRY AGAIN?','FULL HEARTS / LOSE THE NO-HIT STAR','retry','RETRY','star'},
- camp={'GO TO CAMP?','LOSE THIS ROOM SAVE','camp','GO TO CAMP','save'},
+ replay={'PLAY AGAIN?','START AT FERN HOLLOW / KEEP FINDS','play','START AGAIN','sun'},
  exit={'SAVE FAILED','LOSE NEW PROGRESS','exit','QUIT WITHOUT SAVE','save'}
 }
 local function confirm(g)
@@ -93,7 +94,8 @@ local function confirm(g)
  panel(26,25,268,190,gold)
  I('warning',55,47) T(p[1],162,40,hot,2)
  I(p[3],129,75) I(p[5],185,75)
- L(177,67,192,82,hot,3) L(144,75,165,75,muted,2)
+ if g.confirm~='replay' then L(177,67,192,82,hot,3) end
+ L(144,75,165,75,muted,2)
  L(161,71,165,75,muted,2) L(161,79,165,75,muted,2)
  T(p[2],160,92,white)
  row(64,120,192,'back','CANCEL',not g.accept)
@@ -105,15 +107,17 @@ local function pause(g)
  panel(18,6,284,228,gold)
  I('pause',112,22) T('PAUSE',169,15,gold,2)
  local function option(i,id,label)
-  row(28,48+(i-1)*23,143,id,label,g.pause==i)
+  local y=48+(i-1)*23
+  row(28,y,143,id,label,g.pause==i)
+  if id=='save' then I('exit',134,y) end
  end
  option(1,'play','PLAY')
  option(2,g.mute and 'mute' or 'sound',g.mute and 'SOUND OFF' or 'SOUND ON')
  option(3,'swap',webLetter and 'SWAP PAD BUTTONS' or 'SWAP A/B')
- option(4,'retry','RETRY ROOM')
- option(5,'camp','CAMP')
- option(6,'save','SAVE + EXIT')
- I('exit',134,163)
+ local rescue=g.mode=='rescue'
+ if not rescue then option(4,'retry','RETRY ROOM') end
+ option(rescue and 4 or 5,'save','SAVE + EXIT')
+ T(g.room==6 and 'DAWN AT STAR HARBOR' or 'WORLD '..g.route..' / 24',99,161,mint)
  R(177,36,1,138,0x485575)
  diagram(g,236,68)
  I('play',200,160) T(g.portable and 'START' or 'ENTER',218,157,mint,1,true)
@@ -122,7 +126,7 @@ local function pause(g)
  if g.failed then
   I('warning',59,220)
   T(g.readOnly and 'SAVE LOCKED / REOPEN GAME' or 'SAVE FAILED / TRY AGAIN',171,216,hot)
- else T('LOAD AT THE START OF THE ROOM',160,216,muted) end
+ else T(g.room==6 and 'LOAD AT DAWN' or 'LOAD AT THE START OF THE ROOM',160,216,muted) end
 end
 local function weaponCard(g,w,x,selected)
  panel(x-59,68,118,104,selected and gold or 0x4c597a)
@@ -184,15 +188,15 @@ local function count(n)
  local c=0 while n>0 do c=c+n%2 n=floor(n/2) end return c
 end
 local flames={0xb54244,0xff6937,gold,gold,white}
-local camper={x=148,y=112,dx=1}
-local function camp(g)
+local hero={x=148,y=112,dx=1}
+local function rescue(g)
  A.scene(g)
  local t=g.time
- local m=routes[(g.pick-1)%#routes+1]
- local rescue=g.mode=='rescue'
- local dawn=rescue and g.route==24
- T(dawn and 'DAWN AT STAR HARBOR' or g.clears>=12 and 'THE BEACON TRAIL' or 'TINY DUNGEON',160,6,gold,2)
- for i=1,math.min(12,g.clears) do
+ local dawn=g.room==6
+ local done=dawn and 24 or g.route-1
+ T(dawn and 'DAWN AT STAR HARBOR' or done==12 and 'SUNSET AT STAR HARBOR' or
+   done>12 and 'THE BEACON TRAIL' or 'TINY DUNGEON',160,6,gold,2)
+ for i=1,math.min(12,done) do
   local h=routes[i].hue
   local x,y=160+cos(i*math.pi/6)*102,107+sin(i*math.pi/6)*35
   O(x,y,13,5,dark)
@@ -206,7 +210,7 @@ local function camp(g)
   O(x,y-7,8,8,dark) O(x,y-7,7,7,h[6])
   B(x,y-15,3,4,h[7]) R(x-4,y-8,2,3,dark) R(x+2,y-8,2,3,dark)
  end
- A.hero(camper,t)
+ A.hero(hero,t)
  if dawn then
   for i=1,16 do
    local a=i*math.pi/8+t*.012
@@ -217,45 +221,34 @@ local function camp(g)
   for j=1,5 do B(174+sin(t*.12+j)*5,109-j*4,8-j,12-j,flames[j]) end
  end
  panel(15,150,290,86,0x8c9bbb)
- if rescue then
-  local title=dawn and 'THE SUN IS BACK!' or g.night and 'BEACON LIT!' or g.map.friend:upper()..' SAVED!'
-  I(dawn and 'sun' or g.night and 'beacon' or 'friend',42,168)
-  T(title,166,161,gold,2)
-  if g.clean==1 then I('star',281,168) end
-  local goal=g.clean==1 and 'NO HITS!' or 'FRIEND SAFE!'
-  if dawn then goal='ALL FRIENDS HOME / ALL LIGHTS ON'
-  elseif g.route==12 then goal='NIGHT! LIGHT THE 12 BEACONS'
-  elseif g.night then goal=(g.clears-12)..' OF 12 LIT / BRING BACK THE SUN' end
-  T(goal,160,187,white)
-  action(g,128,215,'camp','CAMP')
+ local title=dawn and 'THE SUN IS BACK!' or done>12 and 'BEACON LIT!' or routes[done].friend:upper()..' SAVED!'
+ I(dawn and 'sun' or done>12 and 'beacon' or 'friend',42,168)
+ T(title,160,161,gold,2)
+ if g.perfect then I('star',281,168) end
+ if dawn then
+  T('ALL FRIENDS HOME / ALL LIGHTS ON',160,187,white)
+  action(g,101,214,'play','PLAY AGAIN')
  else
-  local night=g.pick>12
-  I(night and 'moon' or 'sun',41,167)
-  T(night and g.pick-12 or g.pick,61,164,white)
-  T((night and m.night or m.name):upper(),175,160,gold,2)
-  local mask=2^(g.pick-1)
-  local found,perfect=bit.band(g.secrets,mask)>0,bit.band(g.stars,mask)>0
-  I('shield',34,192) T(found and 'FOUND' or 'HIDDEN',48,189,white,1,true)
-  I('star',116,192) T(perfect and 'NO HITS!' or 'NO HITS?',129,189,white,1,true)
-  if found then I('check',92,192) end
-  if perfect then I('check',185,192) end
-  A.weapon(m.weapon,202,m.weapon==2 and 193 or 200,t*.1)
-  T(weapons[m.weapon],254,189,mint)
-  directions(78,217,false) T('PICK',101,214,white,1,true)
-  action(g,181,216,'play','GO')
+  local goal=done==12 and 'NIGHT FALLS / LIGHT 12 BEACONS' or
+   done>12 and (done-12)..' OF 12 LIT / BRING BACK THE SUN' or done..' OF 12 FRIENDS HOME'
+  T(goal,160,184,white)
+  I(g.night and 'moon' or 'sun',37,210)
+  T('NEXT '..g.route..' >',79,207,white)
+  T((g.night and g.map.night or g.map.name):upper(),201,203,mint,2)
+  R(30,226,260,2,0x485575) R(30,226,floor(260*g.show/150),2,mint)
  end
  R(34,24,252,22,dark)
  I('friend',47,35) I('shield',132,35) I('star',218,35)
- T(math.min(12,g.clears)..' / 12',85,32,white)
+ T(math.min(12,done)..' / 12',85,32,white)
  T(count(g.secrets)..' / 24',170,32,white)
  T(count(g.stars)..' / 24',256,32,white)
- if g.clears>=12 then
+ if done>=12 then
   R(60,47,198,16,dark)
   I('beacon',71,55)
   for i=1,12 do
    local x=75+i*14
-   B(x,55,5,6,0x35314d) B(x,55,4,5,i+12<=g.clears and gold or 0x555078)
-   if i+12<=g.clears then A.spark(x,55,white) end
+   B(x,55,5,6,0x35314d) B(x,55,4,5,i+12<=done and gold or 0x555078)
+   if i+12<=done then A.spark(x,55,white) end
   end
  end
 end
@@ -267,13 +260,11 @@ local function tutorial(g)
  directions(68,160,true)
  face(g,143,158) I('vines',173,159)
  for i=-2,2 do R(250,158+i*4,24,2,0xa5344b) end
- face(g,232,158,true) I('dash',261,159)
+ face(g,g.portable and 232 or 226,158,true) I('dash',261,159)
  T('MOVE',68,182,mint)
  T('HOLD TO CUT',159,182,white)
  T('DASH PAST RED',246,182,white)
 end
-local sealActions={p='move',t='star',d='blade',r='dash'}
-local sealTips={r='DASH ON >>',t='CATCH STARS',d='HIT ON +'}
 local messages={
  backup={'save','BACKUP SAVE','ROOM START'},
  badSave={'warning','BAD SAVE','NEW GAME'},
@@ -286,8 +277,6 @@ local messages={
  full={'heart','HEAL USED','HEARTS FULL'},
  healOne={'heart','HEALED!','+1 HEART'},
  heal={'heart','HEALED!','+2 HEARTS'},
- ward={'ice','SHIELD DOWN','HIT NOW'},
- early={'bolt','FAST HITS','SEALS DONE'},
  shield={'shield','SHIELD!','BLOCK ONE HIT'},
  retry={'retry','TRY AGAIN','STRONGER NOW'}
 }
@@ -295,23 +284,13 @@ local function goal(g)
  if g.open then return 'door','DOOR OPEN','WALK IN' end
  if g.key then return 'key','GET THE KEY','WALK ON GOLD' end
  if g.boss and g.boss.hp<=0 then return 'foe','HIT FOES',#g.foes..' TO GO' end
- local ward=g.boss and g.boss.ward
- if g.show>0 and not ward and not g.heldKey then
+ if g.show>0 then
   return unpack(messages[g.note])
  end
  if g.room==0 then return 'vines','CUT VINES','HOLD TO HIT' end
  if g.chest then return 'chest','OPEN CHEST','WALK TO IT' end
- if #g.pads>0 then
-  local action=g.task=='p' and 'STEP ON '..g.pads[1].num or sealTips[g.task]
-  local left=#g.pads..' TO GO'
-  return sealActions[g.task],action,ward and 'BREAK SHIELD' or left
- end
  if g.secret and g.age%300<90 then return 'crack','DASH ON GOLD','GET SHIELD' end
- if #g.shrines>0 and g.age%360<100 then
-  local shrine=A.shrines[g.shrines[1].kind]
-  if #g.shrines==2 then return 'dash','DASH ON ONE','PICK A POWER' end
-  return shrine.icon,'DASH TO USE',shrine.tip or shrine.name
- end
+ if #g.shrines>0 and g.age%360<100 then return 'move','BONUS POWER','WALK TO USE' end
  if g.slow>0 then return 'ice','FROZEN','HIT NOW' end
  if g.haste>0 then return 'bolt','FAST HITS','HOLD TO HIT' end
  if g.boss then return 'crown','BOSS','DODGE RED' end
@@ -320,16 +299,16 @@ end
 local function footer(g)
  R(0,211,320,29,dark) R(0,211,320,1,g.map.hue[5])
  if g.mode~='play' then
-  I(g.mode=='charm' and 'camp' or 'door',97,225)
-  T(g.mode=='charm' and 'KEEP UNTIL CAMP' or 'KEEP FOR 5 ROOMS',169,222,white)
+  I('door',97,225)
+  T(g.mode=='charm' and 'KEEP FOR 3 ROOMS' or 'KEEP FOR 5 ROOMS',169,222,white)
   return
  end
  local icon,title,tip=goal(g)
  I(icon,15,225)
  T(title,30,216,gold,1,true) T(tip,30,228,white,1,true)
- if g.heldKey and not g.open then I('lock',116,225) end
- R(136,216,1,20,0x485575)
- action(g,150,224,'blade','HIT')
+ local divider=g.portable and 136 or 128
+ R(divider,216,1,20,0x485575)
+ action(g,divider+14,224,'blade','HIT')
  action(g,221,224,'dash','DASH',true)
  I('pause',301,221) T(g.portable and 'START' or 'ENTER',301,230,muted)
 end
@@ -365,23 +344,23 @@ local function hud(g)
   local e=g.boss
   R(63,22,194,12,dark) R(65,30,190,3,0x542a45)
   R(65,30,math.ceil(190*e.hp/e.max),3,hot)
-  I(e.ward and 'shield' or 'crown',53,32)
-  T(e.ward and 'BREAK THE SEALS' or g.route==24 and 'ECLIPSE MOTH' or g.map.lord:upper(),160,22,e.ward and mint or white)
+  I('crown',53,32)
+  T(g.route==24 and 'ECLIPSE MOTH' or g.map.lord:upper(),160,22,white)
  end
  if g.room==0 and not g.open and g.p.y<105 then tutorial(g) end
  keyHUD(g)
  footer(g)
 end
 return function(g)
- if g.pause then A.scene(g) pause(g) return end
- if g.mode=='home' or g.mode=='rescue' then camp(g)
+ if g.pause or g.confirm then A.scene(g) pause(g) return end
+ if g.mode=='rescue' then rescue(g)
  else
   actors(g)
   hud(g)
   if g.mode~='play' then gear(g) end
  end
  if g.failed then
-  if g.room==6 then R(0,0,320,21,dark) else R(105,0,108,21,dark) end
+  if g.mode=='rescue' then R(0,0,320,21,dark) else R(105,0,108,21,dark) end
   I('warning',117,10) T(g.readOnly and 'SAVE LOCKED' or 'SAVE FAILED',168,6,hot)
  end
 end

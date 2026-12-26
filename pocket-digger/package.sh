@@ -12,7 +12,7 @@ for size in 16 32 128 256 512; do
 done
 mkdir -p dist
 stage=$(mktemp -d "$PWD/build/Package.XXXXXX")
-name="Pocket Digger 1.1.2.app"
+name="Pocket Digger 2.0.0.app"
 app="$stage/$name"
 base="$app/Contents"
 exe="$base/MacOS/Pocket Digger"
@@ -41,8 +41,8 @@ cat > "$base/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>Pocket Digger</string>
 <key>CFBundleIdentifier</key><string>local.pocketdigger.game</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>4</string>
-<key>CFBundleShortVersionString</key><string>1.1.2</string>
+<key>CFBundleVersion</key><string>5</string>
+<key>CFBundleShortVersionString</key><string>2.0.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>SDL_FILESYSTEM_BASE_DIR_TYPE</key><string>parent</string>
 </dict></plist>
@@ -62,7 +62,7 @@ for file in "$exe" "$base/Frameworks/$lib"; do
     if otool -L "$file" | tail -n +2 | grep -vE '^[[:space:]]+(/System/|/usr/lib/|@executable_path/|@rpath/libSDL3.0.dylib)'; then exit 1; fi
 done
 cp PLAY.md "$stage/"
-archive=Pocket-Digger-1.1.2-$(uname -m)-macOS.zip
+archive=Pocket-Digger-2.0.0-$(uname -m)-macOS.zip
 (cd "$stage" && zip -q -r "$archive" "$name" PLAY.md)
 if test -e "dist/$name"; then mv "dist/$name" "$stage/Previous.app"; fi
 mv "$app" "$stage/$archive" "$stage/PLAY.md" dist/

@@ -1,6 +1,6 @@
-# Butter Peak verification
+# Sunken Summit verification
 
-Game-specific record for the [new game checklist](../NEW-GAME-CHECKLIST.md). The target is KNULLI with PortMaster on an RG40XX H. The results here are from an Apple silicon laptop.
+Sunken Summit 0.2.0 targets KNULLI with PortMaster on an RG40XX H. The [game checklist](../NEW-GAME-CHECKLIST.md) distinguishes local tests from device verification. All numbers below are from an Apple silicon laptop.
 
 ## Reproduce
 
@@ -11,53 +11,72 @@ From the repository root, use LuaJIT and SDL2 with virtual gamepad support. The 
 /bin/bash butter-peak/tests/check.sh --endurance
 ```
 
-The [check script](tests/check.sh) rebuilds the package and uses disposable homes and saves inside the game's ignored build directory. It makes no downloads or mount requests. The [test host](tests/desktop.lua) runs the extracted game with JIT disabled, delivers SDL virtual controller events through its regular callbacks and renders its RGBA sheet and draw calls into a 640×480 software surface. Audio goes to SDL's dummy queue. The host is excluded from the package.
+The [check script](tests/check.sh) builds the package twice and runs its extracted Lua sources with JIT disabled. The [SDL2 host](tests/desktop.lua) supplies virtual controller events, a dummy audio queue and a 640×480 software renderer. It runs in a disposable home and never launches a Mac LÖVE bundle. The game archive excludes the test host.
 
-The normal run compares the two controllers' play frames byte for byte before converting them to PNG under `butter-peak/build/frames/`. To refresh the five source captures, run `/bin/bash butter-peak/tests/check.sh --capture`. A clean copy with no screenshots regenerated all five PNGs and the same game archive.
+The ordinary check compares the two controls' frames byte for byte and exports PNGs under `butter-peak/build/frames/`, including `room1.png` through `room60.png`. On the main route the test stops on landing 380 to capture `approach.png`. It reads the 640×480 composite and checks the bright top across stones 380–382. Before the draw-order fix this failed on 381. The victory picture shows the sun and berry ring with the approach stones hidden. Use `--capture` to refresh the five source pictures. Removing the redundant waterfall fill left the 4 MiB RGBA sheet and all 70 regenerated PNGs byte-identical.
 
-## Checked locally
+## Historical results before the mixed-input fix
 
-- **Package** — Flat versioned archive, two independent builds, byte comparison against the sources, failed build with stale output, executable launcher, mapping precedence, isolated save directory, menu entry and matching gameplay image. A simulated update preserved both save slots and the port log.
-- **Movement** — Run reaches full speed in nine ticks (150 ms) and brakes in five. Short, intermediate and full jumps rose 25.6, 43.6 and 60 logical pixels. Tested late and early presses, lip catches, midair turns, a breadstick rescue, wall slide and kick, a continuous fall from the final roll and an immediate jump on the blanket.
-- **Controls** — Separate D-pad and left-stick routes through every main landing, all four shortcuts, all four berries, the smile and immediate replay. Holding B through the smile requires a fresh tap to replay. The actual drawn A/B/X/Y shapes and positions are checked in the captured frames. A separate muted pass hides captions in a temporary menu copy.
-- **Drift and resume** — Reproduced 40% idle drift blocking D-pad navigation in Pause before the fix. Tested 52% engagement, 32% release, drift after a full deflection, D-pad takeover, both axis event orders in shallow rolls, diagonals and taps between updates. Resume checks the same game, position, tick, landing, safe coordinate and berries. Tested focus loss with pending input and replacement of a virtual controller while holding B and left. A fresh B still jumps.
-- **Recovery** — Fresh play, interrupted jump, restored sound and berries, completed climb, retry after a failed write, cancel, discard, damaged record, damaged pair and unknown format. Restored the center and both safe edges of all 28 landmarks. A half-second of held input reached the same coordinates at 30, 60 and 120 Hz.
-- **Effects** — Sample bounds, silent ends, nonzero peaks, dummy audio submission and zero playback requests during muted play.
+### Climb and fall
 
-## One climb
+The [input driver](tests/route.lua) sends only directions and jump presses and releases. Starting on the shore, the [session test](tests/session.lua) ran the following on each of the D-pad and left stick.
 
-The [scripted route](tests/route.lua) sends only directions and B. Both virtual controls took **17.38 seconds** (1,043 ticks) from the blanket to the waffle with ordinary jumps and **12.70 seconds** (762 ticks) with all four shortcuts. The smile takes another 63 ticks (1.05 seconds) before B can replay.
+| Route | Jumps | Active ticks | Time | Berries |
+|---|---:|---:|---:|---:|
+| Every main landing | 370 | 15,952 | 265.87 s | 0 |
+| Skips and forks | 349 | 14,779 | 246.32 s | 12 |
 
-I also paced each rendered frame to the SDL clock at 60 Hz. The ordinary D-pad run reached the waffle in 17.39 seconds and the smile in 18.44 seconds. The left-stick shortcut run took 12.70 and 13.75 seconds respectively. These are clean scripted runs. Human completion time is unmeasured.
+The original four-screen script took 17.38 seconds. The new ordinary climb takes about 15.3 times as long. These are continuous scripted runs. The world spans 14,400 logical pixels, with 14,160 pixels of camera travel. The ordinary route includes all 60 screens without wall kicks. A separate local run also finished with takeoffs 21 pixels inside the edge and another with eight ticks of jump hold after the two teaching hops.
 
-The shortcuts jump from landmarks 4 to 6, 8 to 10, 14 to 16 and 21 to 23. With the scripted takeoffs and steering, holding B for eight ticks (about 133 ms) cleared each jump. Seven ticks came up short. The route holds B for 25 ticks and lands in 29–30 ticks (0.48–0.50 seconds) on these jumps.
+A jump to the right from the last stone missed the altar. The fall reached the shore after 2,593 active ticks (43.22 s) with no intermediate landing. The test pauses at terminal velocity, checks the frozen state, resumes, checks camera bounds and jumps again on landing. A separate physics test reverses direction after falling about 20 screens and jumps from the recovered ledge.
 
-## Laptop endurance
+- **Movement** — The mouse reaches full speed in nine ticks and brakes in five. Short, intermediate and full jumps rose 25.6, 43.6 and 60 logical pixels. Tested late and early presses, releases, air reversal, slide, kick, near misses and direct pickups at all 12 forks.
+- **Controls** — Checked the rendered A/B/X/Y positions and glyphs, instant taps, 52% engagement, 32% release, idle and active drift, D-pad takeover, both axis orders during diagonal rolls, focus loss and replacement of a controller while buttons were down. A muted, caption-free test completed the climb, replay and exit. Holding B through victory did not restart.
+- **Saves** — Checked the center and both safe edges of 383 landings, midair exit, relaunch, completed runs, mute, retry, discard, damaged records and unknown versions. The 0.1.0 game from the base revision wrote 84 BP1 records covering the centers and both safe edges of all 28 old landings. The new reader restored each one, including berries, mute and completed climbs. The new BP2 format keeps the original slot names.
+- **Packaging** — Verified identical clean builds, source contents, failed rebuild with stale output, launcher syntax and mapping precedence, log and save retention, XML and matching gameplay image. The disposable sync suite covered a 0.1.0 launcher and module inventory, switching payload before launcher, the exact old description and custom text. Also checked no-op repeats, managed and custom pictures, interrupted installs and XML failures. The local run omitted fixtures that change executable permissions. Separate disposable installs covered a fresh install and upgrades from the original 0.1.0 and pre-rename 0.2.0 packages. Each upgrade kept one entry, both saves, favorites and play counts. The stock title changed to Sunken Summit and custom names survived. Verified repeat sync and restoration from backup.
 
-Tested `ButterPeak-0.1.0.love` (20,617 bytes, SHA-256 `6b57bed1a93926c8079d8c036d5606ac12b518590ea192da4f3339ddb68204a4`) with LuaJIT 2.1.1795877850 and SDL2 2.32.76. The package has 14 game modules. They paint 83 non-overlapping regions into one 4 MiB texture.
+### Web
 
-The [endurance run](tests/endurance.lua) alternates D-pad and stick runs on the ordinary and shortcut routes. It renders every tick, including the smile, and excludes the ending and menus from the active-play count. The frame meter is enabled for half the climbs. Timings cover virtual input, update, software draw and offscreen present with no display synchronization. The Lua memory figures exclude the native SDL buffers. Peak process RSS comes from `/usr/bin/time -l`.
+Local testing used a cached love.js 11.5 runtime with matching host sources and Playwright Chromium 161.0.8219.4 on loopback. The 32-file public allowlist, archive metadata and leaked-path checks passed. The compiler and shared web engine were not rebuilt. Local Chromium retests used `--mute-audio` from launch in disposable profiles. The mixed-save check verifies that a new BP2 slot retains the two collected berries and the original BP1 backup stays byte-identical.
 
-The final run completed 120 climbs and replays, with 108,180 active ticks (30.05 simulated minutes) and 118,380 total rendered frames in 166.72 seconds. All measured frames finished within 16.67 ms on this host. The endurance run repeats the same four screens. The checklist's 30 minutes of distinct play remains unverified.
+The arcade kept one card and the same game URL. In a disposable profile the pre-rename cartridge reached ledge 20 with one berry and sound off. After reloading Sunken Summit on the same origin, Save + Exit advanced BP2 sequence 153 to 154. The new record kept ledge 20, x = 169, berry mask 1 and mute enabled. The previous record remained in the other slot. At 640×480 the 308×28 title lettering matched pixel for pixel on the shore and in Pause across SDL and Chromium.
+
+In disposable profiles, Arrow and Space events reached the summit with 12 berries and a separate run fell from landing 382 to 1 and jumped again. A standard virtual gamepad completed the ordinary climb separately with D-pad and stick. These replays used the browser animation clock stepped at 60 Hz with inputs between ticks. No game state was injected for the climbs. Wall-clock tests covered Space, pause, reload, sound, quota exhaustion, retry, damaged data and upgrade of a BP1 save. A 360-interval sample during movement averaged 60.0 animation callbacks per second with median 16.7 ms, p95 17.5 ms, p99 17.9 ms and maximum 18.3 ms. Display latency requires a device test.
+
+### Laptop endurance
+
+The [endurance check](tests/endurance.lua) includes a full drop and alternates controllers and routes. Each measured frame includes input, update, software draw and offscreen present without display synchronization. The 4 MiB texture contains 106 non-overlapping sprites. Scanning every integer height found at most six candidate ledges per collision scan and 15 per drawing scan using a conservative 130-pixel margin above the screen.
+
+The pre-polish build rendered 112,347 frames in 76.05 seconds, including 111,837 active ticks (31.07 simulated minutes), six wins and a climb followed by a full drop.
 
 | Scene | Frames | Median ms | p95 ms | p99 ms | Worst ms |
 |---|---:|---:|---:|---:|---:|
-| Climbing | 101,880 | 1.391 | 1.482 | 1.569 | 5.740 |
-| Strawberry burst | 6,300 | 1.395 | 1.485 | 1.554 | 3.915 |
-| Summit and smile | 10,200 | 1.425 | 1.522 | 1.649 | 3.157 |
+| Climb | 108,798 | 0.586 | 1.317 | 1.414 | 10.405 |
+| Berry burst | 504 | 0.580 | 0.675 | 0.734 | 0.795 |
+| Summit | 510 | 0.612 | 0.680 | 0.739 | 0.796 |
+| Terminal fall | 2,535 | 0.570 | 1.316 | 1.395 | 2.428 |
 
-Peak RSS was 48.2 MiB. Collected Lua memory went from 1,313 KiB after startup to 299 KiB after releasing the timing samples. The busiest frame submitted 71 textured quads to SDL. The number of GPU draw calls and frame delivery on the handheld remain unknown.
+Peak process RSS was 48.9 MiB. Collected Lua memory went from 1,383 to 376 KiB. The busiest frame submitted 67 textured quads against a test limit of 96.
 
-## Seven-game sync
+No frame exceeded 16.67 ms in this run. The earlier 114.575 ms outlier did not reproduce and its cause remains unknown. No game timing change was made.
 
-Run `/bin/zsh tests/sync-knulli.sh` from the repository root with the [native prerequisites](../handheld/native/NATIVE.md). The suite copies the selected sources into a temporary directory, substitutes local fixtures for mount discovery and sign-in, and uses a disposable Ports folder. The laptop run verified all ten cached ARM64 packages against the committed pins. It built the three native games and four LÖVE archives without downloading or launching an engine.
+| Pre-polish cartridge | Bytes | SHA-256 |
+|---|---:|---|
+| ButterPeak-0.2.0.love | 23,326 | `2e5d2e03c06c75dddb911c6375d2ef9b978fa7609c75e3ab73727e1e25d80748` |
+| butter-peak.love (web) | 22,105 | `8de7b09746387836b026eb39350f5a29a1baa59a3098429ed43c0514f10b6e38` |
 
-A fresh default apply installed 25 files including seven gameplay PNGs and wrote the gamelist last. Butter Peak alone installed four. The six-to-seven upgrade preserved saves, artwork, favorites, play history and the existing `<screenshot>` field. The suite also checked preview, no-op repeat, standalone source updates, interrupted installation, invalid packages and failure before mount discovery. The installed `<image>` uses `./images/butterpeak-gameplay-608897a132d4ffec.png`.
+## Current packages after the mixed-input fix
 
-A separate upgrade check created a six-game install with the sync script and gamelist helper from `bcd68f2b`. It added 13 save fixtures across those six games, custom art, a log and an unrelated launcher. Preview left the tree intact. Apply added only the Butter Peak program, launcher, picture and a backup of the old list, then updated the list. All other files kept their bytes, inodes and modification times. Both the default and single-game repeat left the entire tree unchanged. Removing Butter Peak's `main.lua` in the disposable source copy stopped the default build before mount discovery.
+| Cartridge | Bytes | SHA-256 |
+|---|---:|---|
+| ButterPeak-0.2.0.love | 23,394 | `2dad2d1a8b7e5ed2068ab28ffaf19835d7c2db735ddc2366ddcefc4e293b4eb4` |
+| butter-peak.love (web) | 22,171 | `9e9008c4e6efaa16e7e943016de92f10f27d4c95f606c6026532cd356ca67b38` |
+
+- **KNULLI archive** — In offscreen SDL2, holding Right Arrow with either D-pad Right or D kept movement active until both inputs were released, in either order. The ordinary checks also covered focus and controller changes, both 60-screen routes with D-pad and stick, all 12 berries, the full fall, save recovery, replay, matching frames and packaging. The laptop endurance run was not repeated.
+- **Web** — The rebuilt arcade passed static checks. Muted Chromium checks covered the title and URL, movement, reload, BP1 migration and backup recovery, blocked saves, quota exhaustion and exit. The browser climbs, full fall and frame timing sample were not repeated.
 
 ## Still to verify
 
-- **LÖVE and hardware** — The supplied Mac runtime archive matched the expected SHA-256 but failed strict whole-bundle signature validation. It was never executed. The actual LÖVE engine, PortMaster environment, handheld renderer, speaker output and physical controller remain untested.
-- **On the RG40XX H** — Record firmware and renderer, confirm the Ports picture and offline launch, repeat the input routes and check actual button letters. Use **Start → X → Start** to show FPS, mean frame time and longest delivered play frame. Toggle off and on to reset. Measure pacing and button-to-display latency separately for running, fast falls, pickups and the summit burst. Check drift, suspend, return to Ports, backup, update, relaunch and removal. A 30-minute human play session and child usability still need assessment.
-- **Transfer** — Real SMB authentication, filesystem behavior and the EmulationStation refresh remain untested. No live share or device was accessed.
+- **RG40XX H performance and device verification are untested.** Record firmware and renderer, confirm the Ports picture and offline launch, and check physical button labels, drift, speakers, suspend, relaunch, backups and return to Ports. Use **Start → X → Start** to show FPS and frame times. Measure slow frames and button-to-display latency during climbing, falls, pickups and the summit.
+- **Playtesting** still needs a child playing with sound off and a 30-minute human session. The endurance run repeats routes and cannot establish how long a new player will spend on distinct challenges.
+- No live share, device or native Mac LÖVE bundle was used. Firefox and WebKit were not exercised in this pass.

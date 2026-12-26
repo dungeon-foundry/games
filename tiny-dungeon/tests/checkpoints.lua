@@ -41,3 +41,29 @@ game.close(g)
 g=load()
 assert(g.hp==3 and g.gift==0 and g.clean==0 and g.help==0)
 print('PASS no shrine farming, no damage carryover, no reclaimed shield or flawless credit')
+
+-- TD1 camps may have a previously cleared trail selected. Reading alone
+-- must not rotate either generation, even when everything is complete.
+g.mute=true g.swap=1 g.stars=9 g.secrets=17 g.pick=2 g.clean=1
+for _,clears in ipairs{12,24} do
+ g.room=6 g.clears=clears
+ assert(save.write(g))
+ local resumed=load()
+ assert(resumed.seq==g.seq and save.read().room==6 and resumed.pick==2)
+ assert(resumed.stars==9 and resumed.secrets==17 and resumed.mute and resumed.swap==1)
+ if clears==12 then
+  assert(resumed.route==13 and resumed.chest and resumed.night and resumed.charm==0 and resumed.hp==7)
+ else
+  assert(resumed.route==24 and resumed.room==6 and resumed.mode=='rescue' and not resumed.perfect)
+ end
+end
+-- Returning to camp during a clean replay did not earn a final-world star.
+g.route=24 g.pick=24
+assert(save.write(g))
+local aborted=load()
+assert(aborted.room==6 and aborted.pick==24 and not aborted.perfect and aborted.stars==9)
+g.route=5 g.room=4 g.gift=1
+assert(save.write(g))
+g=load()
+assert(g.route==5 and g.room==4 and g.charm==3 and g.gift==1 and g.clears==24)
+print('PASS both TD1 generations, legacy camps at sunset and dawn, active replay and settings')

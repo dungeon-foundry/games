@@ -1,11 +1,11 @@
-TINY DUNGEON  1.1.1    •    Apple silicon    •    macOS 26 or later
+TINY DUNGEON  1.2.0    •    Apple silicon    •    macOS 26 or later
 
-Double-click Tiny Dungeon 1.1.1.app. It runs offline.
+Double-click Tiny Dungeon 1.2.0.app. It runs offline.
 
                        KEYBOARD                 GAMEPAD
 Move or choose         Arrows or WASD           D-pad or left stick
 Attack or select       Z or Space               A
-Dash or cancel         X or left Shift          B
+Dash or cancel         Either Shift key or X    B
 Pause or resume        Enter or Esc             Start
 Toggle sound           M                        Back
 
@@ -16,23 +16,27 @@ Choose Sun Blade for wide, quick cuts or Moon Disc for return hits.
 Keep holding to auto-aim. The red stripes hurt your feet when they flash.
 Dash through a hit to avoid it and instantly refill the mint dash meter.
 
-Walk over the last foe's gold key. A check means you have it.
-If the door stays red, finish the floor seals. Enter the mint arch.
-Follow numbers in order, catch stars, attack on + or dash across >>.
-Finish the seals during combat for fast attacks. Dash over the gold crack
-in room three for a secret shield. A lost fight gives you a stronger retry.
+Defeat the boss and its helpers. The last foe drops a gold key.
+Touch it to open the door, then walk into the mint arch.
+Dash over the gold crack in room three for a secret shield.
+A lost fight gives you a stronger retry.
 
 Bring 12 friends home by day. At night, light 12 beacons to bring back
-the sun. Purple lanes flare. Dash across just one shrine per fight.
+the sun. Purple lanes flare. Walk into a floating power to use it.
 BLAST hits nearby foes, FAST speeds attacks, ICE freezes, HEAL adds hearts.
-When a boss raises a mint ward, finish its seals to freeze it.
-Try the no-hit star challenge on any trail at camp with left or right.
+You can take one power per room or skip them all.
+Every exit saves your progress. After each fifth room, a short
+celebration leads straight to the next world or dawn.
+Clear five rooms unhurt for a star.
+Dawn lasts until you choose Play Again, then Start Again. You keep
+stars, secrets and settings. Older camp saves continue at the first
+uncleared world or at dawn if all 24 are complete.
 
-Save + Exit or close the window to save. Resume resets the room, seals
-and key to room entry. A hit still counts against a flawless run.
+Save + Exit or close the window to save. Resume resets the enemies
+and room key. A hit still counts against a flawless run.
 If saving fails, cancel to keep playing or choose to exit without saving.
 Retry Room restores full health and ends this attempt at a no-hit star.
-Camp gives up this room checkpoint. Both default to Cancel.
+Retry and Play Again both default to Cancel.
 
 Older apps share these saves and can overwrite them. Use one version.
 If saves are locked, fix read access and reopen before playing further.

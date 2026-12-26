@@ -4,7 +4,7 @@ import { chromium, firefox, webkit } from 'playwright'
 import { games } from '../site/games.js'
 
 const [, , url, ...engines] = process.argv
-const saveKey = game => 'pixel-arcade/1/' + game.id
+const saveKey = game => `pixel-arcade/${game.saveVersion ?? 1}/${game.id}`
 
 // Instrument real audio output and supply a standard controller in a disposable
 // browser context. No test hooks, save fixtures or mocked game code ship.
@@ -128,12 +128,14 @@ function latest(game, raw) {
       return { seq: b.readUInt32LE(4), progress: b.readUInt32LE(12), mute: b.readUInt32LE(40) }
     }
     if (game.id === 'pocket-digger') {
-      return { seq: b.readUInt32LE(4), progress: b[12 + 39 * 23], mute: b.at(-4), cabin: b.at(-3) }
+      return { seq: b.readUInt32LE(4), progress: b[13], mute: b[14], board: b[12], beds: b[17] }
     }
     const lines = b.toString().split('\n')
     const line = lines[game.id === 'boom-caves' ? 1 : 0]
     const [format, ...values] = line.split('#')[0].split(' ')
-    if (format === 'BP1') return { seq: +values[0], progress: +values[1], x: +values[2], mute: +values[4] }
+    if (format === 'BP1' || format === 'BP2') {
+      return { seq: +values[0], progress: +values[1], x: +values[2], berries: +values[3], mute: +values[4] }
+    }
     if (format === 'BOOM2') return { seq: +values[0], progress: +values[5], mute: +values[3], board: lines.at(-2) }
     if (format === 'SS1') return { seq: +values[0], progress: +values[6], mute: +values[5],
       cursor: +values[9], tile: +values[11][values[9] - 1] }
@@ -217,7 +219,7 @@ async function play(page, game) {
   const pauseKey = game.pause === 'Esc' ? 'Escape' : game.pause
   await key(page, pauseKey)
   await paused(page, true)
-  // Right is Back or Butter Peak's Pick. Sprout uses left to pick.
+  // Right is Back or Sunken Summit's Pick. Sprout uses left to pick.
   await click(page, game.id === 'sprout-spout' ? 'left' : 'right')
   await paused(page, false)
   await key(page, pauseKey)
@@ -227,7 +229,7 @@ async function play(page, game) {
   const raw = await read()
   const saved = latest(game, raw)
   assert.equal(saved.mute, 1, game.id)
-  if (game.id === 'pocket-digger') assert.ok(saved.progress > 19)
+  if (game.id === 'pocket-digger') assert.ok(saved.progress === 45)
   else assert.equal(saved.progress, { 'duck-and-cover': 3, 'butter-peak': 2 }[game.id] || 1, game.id)
   assert.equal(await page.locator('#warning').isVisible(), false)
   // A browser can deliver another frame while navigation is pending.
@@ -469,7 +471,7 @@ async function protection(page) {
 }
 
 async function butterLockedSave(browser) {
-  console.log('Checking Butter Peak locked-save warning, movement, reload and backup recovery')
+  console.log('Checking Sunken Summit locked-save warning, movement, reload and backup recovery')
   const game = games.find(g => g.id === 'butter-peak')
   const page = await browser.newPage()
   const read = () => page.evaluate(k => localStorage.getItem(k), saveKey(game))
@@ -499,6 +501,7 @@ async function butterLockedSave(browser) {
   await page.goto(url + '?play=' + game.id)
   await ready(page)
   assert.equal((await frame()).letters, 0)
+  assert.equal(await page.locator('#game-title').textContent(), 'Sunken Summit')
   await key(page, 'm') // Keep a valid muted backup from the game itself.
   const good = JSON.parse(await read())
   const damaged = '{"pat1.dat":"AQ=="}'
@@ -527,11 +530,25 @@ async function butterLockedSave(browser) {
   const restored = latest(game, await read())
   assert.equal(restored.mute, 0)
   assert.equal(restored.seq, 2)
+
+  // The first save after an upgrade leaves a BP1 backup beside the new BP2 slot.
+  const legacy = Buffer.from('BP1 1 11 58 3 1 21460\n').toString('base64')
+  await seed(JSON.stringify({ 'pat1.dat': legacy }))
+  await reload()
+  await key(page, 'm')
+  const mixed = await read()
+  const slots = JSON.parse(mixed)
+  assert.equal(slots['pat1.dat'], legacy)
+  assert.match(Buffer.from(slots['pat0.dat'], 'base64').toString(), /^BP2 /)
+  const upgraded = latest(game, mixed)
+  assert.equal(upgraded.seq, 2)
+  assert.equal(upgraded.berries, 3)
+  assert.equal(upgraded.mute, 0)
   await page.close()
 }
 
 async function butterStorage(browser) {
-  console.log('Checking Butter Peak walking, autosave recovery and explicit exit at real quota')
+  console.log('Checking Sunken Summit walking, autosave recovery and explicit exit at real quota')
   const game = games.find(g => g.id === 'butter-peak')
   for (const exit of [false, true]) {
     const page = await browser.newPage()
@@ -580,6 +597,54 @@ async function butterStorage(browser) {
   }
 }
 
+async function rescueStorage(browser) {
+  console.log('Checking Pocket Digger legacy isolation, damaged slot and backup')
+  const page = await browser.newPage()
+  const game = games.find(g => g.id === 'pocket-digger')
+  const keyName = saveKey(game)
+  const legacy = 'pixel-arcade/1/pocket-digger'
+  const original = JSON.stringify({ 'flight-1.sav': 'b2xk' })
+  const read = k => page.evaluate(k => localStorage.getItem(k), k)
+  const write = (k, v) => page.evaluate(([k, v]) => localStorage.setItem(k, v), [k, v])
+  await page.goto(url)
+  await write(legacy, original)
+  await page.goto(url + '?play=' + game.id)
+  await ready(page)
+  await key(page, 'd', 0)
+  await key(page, 's', 0)
+  await frames(page, 16)
+  const slots = JSON.parse(await read(keyName))
+  assert.equal(latest(game, JSON.stringify(slots)).progress, 57)
+  slots[game.slots[1]] = 'YnJva2Vu'
+  await write(keyName, JSON.stringify(slots))
+  await page.reload()
+  await ready(page)
+  await key(page, 'w', 0)
+  const restored = JSON.parse(await read(keyName))
+  assert.equal(Buffer.from(restored[game.slots[2]], 'base64')[13], 31)
+  assert.equal(restored[game.slots[1]], 'YnJva2Vu')
+  assert.equal(await page.locator('#warning').isVisible(), false)
+  await write(keyName, '{')
+  await page.reload()
+  await ready(page)
+  await key(page, 'd')
+  await page.locator('#warning').waitFor()
+  await key(page, 'Escape')
+  const start = page.locator('#pause')
+  for (const direction of ['ArrowDown', 'ArrowUp']) {
+    await key(page, direction)
+    await key(page, 'Space')
+    assert.equal(await start.textContent(), 'Back')
+    await start.click()
+    await paused(page, true)
+    assert.equal(await start.textContent(), 'Resume')
+    if (direction === 'ArrowDown') await key(page, 'ArrowUp') // Return to Resume.
+  }
+  assert.equal(await read(keyName), '{')
+  assert.equal(await read(legacy), original)
+  await page.close()
+}
+
 async function desktopChecks(browser) {
   console.log('Checking desktop aim, jump, chords, release outside and focus')
   const page = await browser.newPage()
@@ -619,18 +684,58 @@ async function desktopChecks(browser) {
   const digger = games.find(g => g.id === 'pocket-digger')
   await page.goto(url + '?play=' + digger.id)
   await ready(page)
+  const read = () => page.evaluate(k => localStorage.getItem(k), saveKey(digger))
   await page.locator('canvas').hover()
   await page.mouse.down()
   await page.mouse.down({ button: 'right' })
+  await paused(page, true)
   await page.mouse.up()
   await page.mouse.move(2, 2)
-  const read = () => page.evaluate(k => localStorage.getItem(k), saveKey(digger))
-  await frames(page)
-  await page.waitForFunction(([k, old]) => localStorage.getItem(k) !== old, [saveKey(digger), await read()])
-  assert.equal(latest(digger, await read()).cabin, 1, 'keep lifting after releasing left')
   await page.mouse.up({ button: 'right' })
   await click(page, 'right')
-  assert.equal(latest(digger, await read()).cabin, 0, 'a fresh right click returns from the cabin')
+  await paused(page, false)
+  assert.equal(latest(digger, await read()).progress, 44)
+  await click(page)
+  // Wait for the next-board button to replace the cave number.
+  await page.waitForFunction(() => {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(document.querySelector('canvas'), 23, 18, 1, 1, 0, 0, 1, 1)
+    return ctx.getImageData(0, 0, 1, 1).data[0] === 0x30
+  })
+  assert.equal(latest(digger, await read()).beds, 1)
+  await click(page)
+  assert.equal(latest(digger, await read()).board, 1)
+  await page.reload()
+  await ready(page)
+  assert.equal(latest(digger, await read()).board, 1)
+
+  await page.goto(url + '?play=tiny-dungeon')
+  await ready(page)
+  assert.equal(await page.locator('#controls kbd').getByText('Shift', { exact: true }).count(), 1)
+  // The right edge of the dash meter turns purple until the dash recharges.
+  const dashMeter = full => page.waitForFunction(full => {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(document.querySelector('canvas'), 172, 34, 1, 1, 0, 0, 1, 1)
+    return ctx.getImageData(0, 0, 1, 1).data[1] === (full ? 247 : 71)
+  }, full)
+  for (const [move, dash] of [['a', 'ShiftLeft'], ['d', 'ShiftRight'], ['a', 'x']]) {
+    await page.keyboard.down(move)
+    await frames(page)
+    await page.keyboard.press(dash)
+    await dashMeter(false)
+    await page.keyboard.up(move)
+    await dashMeter(true)
+  }
+  await key(page, 'Enter')
+  await paused(page, true)
+  for (const modifier of ['Control', 'Alt', 'Meta']) {
+    for (const action of ['ShiftRight', 'x', 'z']) {
+      await key(page, modifier + '+' + action)
+      await paused(page, true)
+    }
+  }
+  await key(page, 'ShiftRight')
+  await paused(page, false)
   await page.close()
 }
 
@@ -752,6 +857,30 @@ async function duckHealth(page) {
   }
 }
 
+async function tinyDawn(page) {
+  // A retired camp checkpoint with a different trail highlighted.
+  const game = games.find(g => g.id === 'tiny-dungeon')
+  const body = Buffer.from('TD1 9 4 6 24 3 2 3 0 17 9 0 1 5 0 1')
+  const check = body.reduce((sum, b) => (sum * 131 + b) % 2147483647, 7)
+  const data = Buffer.from(body + '#' + check + '\n').toString('base64')
+  await page.evaluate(([key, data]) => localStorage.setItem(key, JSON.stringify({ 'trail1.dat': data })),
+    [saveKey(game), data])
+  await page.goto(url + '?play=tiny-dungeon')
+  await ready(page)
+  const read = async () => latest(game, await page.evaluate(k => localStorage.getItem(k), saveKey(game)))
+  await key(page, 'm')
+  assert.deepEqual(await read(), { seq: 10, progress: 6, mute: 1 })
+  await page.reload()
+  await ready(page)
+  await key(page, 'z', 400)
+  await key(page, 'z') // Cancel is selected.
+  assert.equal((await read()).seq, 10)
+  await key(page, 'z')
+  await key(page, 'ArrowDown')
+  await key(page, 'z')
+  assert.deepEqual(await read(), { seq: 11, progress: 1, mute: 1 })
+}
+
 async function monsterFinish(page) {
   // A complete version-2 record for the sixth wave of the final plot.
   const fields = [2, 1, 63, 5, 63, 0, 0, 0, 0, 0, 0, 0, 1]
@@ -837,6 +966,26 @@ async function touchChecks(browser) {
     assert.deepEqual(await held(), [])
     await cdp.detach()
   }
+  await page.goto(url + '?play=tiny-dungeon')
+  await ready(page)
+  assert.equal(await page.locator('#controls-title').textContent(), 'Touch controls')
+  await page.locator('#pause').tap()
+  await paused(page, true)
+  await page.locator('[data-pad="1"]').tap()
+  await paused(page, false)
+  const digger = games.find(g => g.id === 'pocket-digger')
+  await page.goto(url + '?play=' + digger.id)
+  await ready(page)
+  await page.locator('[data-pad="15"]').tap()
+  await frames(page)
+  const raw = await page.evaluate(k => localStorage.getItem(k), saveKey(digger))
+  assert.equal(latest(digger, raw).progress, 44)
+  await page.locator('#pause').tap()
+  await paused(page, true)
+  // The upper-left corner sends Up and Left together. One move selects Save and Exit.
+  await page.touchscreen.tap(...point(-1, -1))
+  await page.locator('[data-pad="0"]').tap()
+  await page.waitForSelector('#pocket-digger:focus')
   await page.close()
 }
 
@@ -865,9 +1014,11 @@ for (const name of engines) {
     await controllerChecks(page)
     await duckHealth(page)
     await protection(page)
+    await tinyDawn(page)
     await monsterFinish(page)
     assert.deepEqual(errors, [])
     await context.close()
+    await rescueStorage(browser)
     await desktopChecks(browser)
     await butterLockedSave(browser)
     await butterStorage(browser)

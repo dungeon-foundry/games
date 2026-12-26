@@ -1,129 +1,116 @@
-enum {FIELD,MAP,CABIN,ATLAS,LIST,PAUSE,GUIDE,RESET,HATCH,FINALE,SAVE_FAIL};
-static int mode,prev,menu,region,choice,running=1,pad;
-static SDL_Gamepad *gamepad;
-static int stick[2]={-1,-1};
+enum {FIELD,PAUSE,GUIDE,SAVE_FAIL,PICNIC};
 enum {KEYBOARD=1,ALT_KEY=2,BUTTON=4,STICK=8};
-static int held[KEYS],tick,cool,lifting,swing,fx,fy,walkX,walkY,look=1;
-static int toastTime,burst,pop,blockedTime,crumb,heldDir=-1,queued=-1;
-static int badge,stepCount,ending,hints;
-static char toast[80],toastTile;
+enum {STRIDE=10,HOP=9,HUG=38,CELEBRATE=24,RESTART=48};
+static int mode,menu,running=1,pad,tick,stepCount;
+static SDL_Gamepad *gamepad;
+static int held[KEYS],stick[2],axis=-1,neutral,direction=-1,queued=-1;
+static int cool,faceDir,look=1,bump,idle,notice;
+static int debris[N],pieces,age,picked,celebration,restart;
+typedef struct {int path[N],length,time;} Run;
+static Run kits[KITS];
 static SDL_AudioStream *audio;
-static int sounds;
+enum {DIG,CHIRP,CRUNCH,THUD,KISS};
 static void sound(int kind){
     if(save.quiet||!audio)return;
-    float a[7200],v=0;unsigned noise=17;
-    for(int i=0;i<7200;i++){
-        float t=i/7200.f,e=(1-t)*(1-t)*(1-t);
+    float a[6000],v=0;
+    unsigned noise=17;
+    int n=kind==KISS?6000:kind==CRUNCH?4500:2400;
+    for(int i=0;i<n;i++){
+        float t=(float)i/n,e=(1-t)*(1-t);
         noise=noise*1664525u+1013904223u;
-        v+=kind==0?.019f+.085f*e:kind==1?.25f+.04f*t:kind==2?.045f+.14f*t:
-           kind==3?.029f+.042f*t:kind==4?.31f+.22f*sinf(t*13):.032f;
-        a[i]=e*(kind==0?.19f*sinf(v)+.27f*((noise>>16)/32768.f-1)*e:
-           kind==3?.14f*sinf(v)+.1f*((noise>>16)/32768.f-1):
-           .19f*sinf(v)+.06f*sinf(2.36f*v));
+        float grit=(noise>>16)/32768.f-1;
+        switch(kind){
+        case DIG:v+=.02f+.07f*e;a[i]=.16f*sinf(v)+.20f*grit*e;break;
+        case THUD:v+=.044f;a[i]=.24f*sinf(v)+.07f*sinf(3*v);break;
+        case CRUNCH:v+=.09f*e;a[i]=.2f*sinf(v)+.32f*grit*fabsf(sinf(14*t));break;
+        default:v+=kind==KISS?.16f+.15f*t:.27f-.12f*t;
+            a[i]=.18f*sinf(v)+.05f*sinf(2*v);
+        }
+        a[i]*=e;
     }
-    if(SDL_GetAudioStreamQueued(audio)>18000)SDL_ClearAudioStream(audio);
-    if(SDL_PutAudioStreamData(audio,a,kind==0?10000:sizeof a))sounds++;
+    if(SDL_GetAudioStreamQueued(audio)>8000)SDL_ClearAudioStream(audio);
+    SDL_PutAudioStreamData(audio,a,n*sizeof *a);
 }
-static void note(char tile,const char *s,int t){toastTile=tile;snprintf(toast,sizeof toast,"%s",s);toastTime=t;}
+static int complete(void){return save.home==(1<<count)-1;}
+static int linked(int i){return (save.home&(1<<i))||kits[i].length;}
+static int allLinked(void){
+    for(int i=0;i<count;i++)if(!linked(i))return 0;
+    return 1;
+}
+static void connectKits(void){
+    int parent[N],queue[N];
+    flood(mother,OPEN,parent,queue);
+    for(int i=0;i<count;i++){
+        int p=babies[i];
+        if(linked(i)||parent[p]<0)continue;
+        Run *r=&kits[i];
+        do{r->path[r->length++]=p;}while((p=parent[p])!=mother);
+        r->path[r->length]=mother;
+        // Stagger arrivals on shared stretches, including a shorter path
+        // joining an earlier rescue. Start together when distances allow.
+        int arrival=r->length*HOP;
+        for(int j=0;j<count;j++){
+            Run *other=&kits[j];
+            if(j==i||!other->length)continue;
+            int gap=arrival-(other->length*HOP-other->time);
+            if(abs(gap)<18){
+                arrival+=18-gap;
+                j=-1;
+            }
+        }
+        r->time=r->length*HOP-arrival;
+    }
+}
+static int hint(void){
+    int parent[N],queue[N],n=flood(save.pos,SOIL,parent,queue);
+    for(int j=1;j<n;j++)for(int i=0;i<count;i++){
+        if(linked(i)||queue[j]!=babies[i])continue;
+        int p=queue[j];
+        while(parent[p]!=save.pos)p=parent[p];
+        for(int d=0;d<4;d++)if(neighbor(save.pos,d)==p)return d;
+    }
+    return -1;
+}
 static void page(int m){
-    mode=m;heldDir=queued=-1;lifting=0;memset(held,0,sizeof held);
+    mode=m;restart=0;direction=queued=-1;neutral=axis>=0;
+    // Carry held directions across menus until every source releases.
+    for(int k=(m==FIELD||m==PICNIC)?0:PICK;k<KEYS;k++)held[k]=0;
 }
-static void enter(int n){
-    save.site=n;save.atCabin=0;
-    if(branch(n)>=SKY)save.bird=!g.miner;
-    region=branch(n);choice=night(n)?4:n-first(region);
-    walkX=walkY=toastTime=pop=swing=cool=burst=blockedTime=0;
-    page(FIELD);
-    if(n)note(0,night(n)?"NIGHT DIG  /  LINK THE THREE PINK STARS":regions[region].clue,200);
-    dirty=1;checkpoint();
+static void resumeGame(void){page(save.picnic?PICNIC:FIELD);}
+static void beginBoard(void){
+    memset(kits,0,sizeof kits);
+    cool=bump=idle=pieces=0;look=1;
+    connectKits();
+    resumeGame();
 }
-static int destination(void){
-    if(g.loot&GEM){
-        if(save.site==52)return ORCHARD;
-        if(save.site>=MIGRATION&&!finished())return branch(save.site+1);
-    }
-    return branch(save.site);
-}
-static void cabin(void){
-    dirty=save.atCabin=1;region=destination();
-    page(CABIN);sound(3);
-    if(rank()==4&&!save.hatched){
-        save.hatched=1;save.bird=1;page(HATCH);
-    }
-    if(save.site==COUNT-1&&finished()){ending=0;page(FINALE);}
-    checkpoint();
+static void advanceBoard(void){
+    if(mode==PICNIC)fresh(0);
+    else if(save.site+1==COUNT)save.picnic=1;
+    else fresh(save.site+1);
+    beginBoard();dirty=1;checkpoint();sound(CHIRP);
 }
 static void step(int d){
-    g.face=d;if(dx[d])look=dx[d];
-    int x=g.x+dx[d],y=g.y+dy[d]; char c=g.tile[y][x];
-    int before=rank();
-    if(!pass(&g,c,d,before,save.bird)){
-        if(!blockedTime&&!pop){note(c,blocked(c),92);sound(5);}
-        cool=10;blockedTime=16;return;
+    if(allLinked())return;
+    if(d==PICK)d=hint();
+    if(d<0)return;
+    faceDir=d;if(dx[d])look=dx[d];
+    int p=neighbor(save.pos,d);
+    idle=0;
+    if(p<0||tile(p)=='#'){
+        bump=9;direction=-1;sound(THUD);return;
     }
-    blockedTime=0;
-    int dig=strchr(".,adeVBSCPKZ^>_<?WIU",c)!=NULL;
-    char *at=&g.tile[y][x];
-    if(!save.bird&&dy[d]&&strchr(" :",g.tile[g.y][g.x]))g.tile[g.y][g.x]='l';
-    walkX=-dx[d]*T;walkY=-dy[d]*T;
-    dirty=1;stepCount++;
-    cool=save.bird?6:held[PICK]?7:dig?12:9;
-    if(dig||strchr(relics,c)||strchr("vbkz",c)){
-        *at=(!save.bird&&dy[d])?'l':':';
-        swing=12;fx=x;fy=y;crumb=hash2(x,y)%9;
+    bump=0;save.pos=p;dirty=1;stepCount++;cool=STRIDE;
+    if(!tunnel(p)){
+        int parent[N];
+        pieces=1;debris[0]=p;age=0;
+        if(tile(p)=='C')pieces=flood(p,CARROT,parent,debris);
+        for(int i=0;i<pieces;i++)save.dug[debris[i]]=1;
+        picked=flowerAt(p);
+        if(picked)save.flowers[save.site]=1;
+        sound(pieces>1?CRUNCH:picked?CHIRP:DIG);
+        connectKits();
     }
-    if(c=='G'||c=='p'||c=='f'){
-        g.loot|=c=='G'?GEM:c=='p'?PET:BONE;
-        if(c=='p')note(c,paw(save.site)?"PAW DOORS OPEN!":"RESCUED!  A NEW TRAIL FRIEND",140);
-        if(c=='f')note(c,"FOSSIL HAT  /  LOOK AT YOUR PALS!",140);
-        if(c=='G'){
-            const char *title=sites[save.site].name;
-            if(night(save.site))title="STAR CROWN FOR YOUR PALS!";
-            if(save.site==52)title="SKY CROWN!  FLY TO RAIN ORCHARD";
-            if(save.site==COUNT-1)title="SUNRISE!  LIFT HOME TO LEAD THE FLOCK";
-            note(c,title,140);
-        }
-        // Stop a held drill on a find so the player can see it.
-        for(int k=0;k<=PICK;k++)held[k]=0;
-        heldDir=-1;pop=72;badge=c;sound(c=='p'?4:1);
-        if(rank()!=before)burst=200;
-    }else if(c=='?'){
-        for(int j=1;j<H-1;j++)for(int i=1;i<W-1;i++)
-            if(g.tile[j][i]=='?')g.tile[j][i]='#';
-        note(c,"NEW TUNNEL!  OTHER CRACK SEALED",110);sound(3);
-    }else if(c=='m'){
-        g.miner^=1;save.bird=!g.miner;note(c,save.bird?"WINGS SLIP THROUGH MESH":"PICK CUTS THROUGH STONE DOORS",100);sound(2);
-    }else if(c=='r'){
-        if(!g.cargo&&contains(&g,'w')){g.cargo='r';note(c,"RAIN DROP!  WATER A BUD",100);sound(2);}
-    }else if(c=='w'){
-        if(g.cargo=='r'){*at='y';g.cargo=0;sound(4);
-            note(c,contains(&g,'w')?"BLOOM!  FETCH ANOTHER DROP":"GARDEN GROWN!  BUD DOORS OPEN",100);}
-        else note(c,"BRING A DROP OF RAIN",100);
-    }else if(c=='u'){
-        if(!g.cargo){*at=' ';g.cargo='u';sound(4);note(c,"A CHICK!  CARRY IT TO A NEST",100);}
-        else note(c,"ONE AT A TIME  /  FIND A NEST",100);
-    }else if(c=='n'&&g.cargo=='u'){
-        g.cargo=0;sound(4);note(c,contains(&g,'u')?"HOME SAFE!  FIND ANOTHER CHICK":"FLOCK HOME!  NEST DOORS OPEN",100);
-    }else if(c=='i'){
-        if(g.sun){*at='s';g.sun=0;sound(1);
-            note(c,contains(&g,'i')?"BEACON LIT!  REVISIT FOR SUN":"ALL LIT!  LAMP DOORS OPEN",100);}
-        else note(c,"BRING A DRY FLAME FROM THE SUN",100);
-    }else if(c=='~'&&g.sun){g.sun=0;note(c,"SPLASH!  RELIGHT AT THE SUN",95);sound(3);}
-    else if(c=='s'){g.sun=1;note(c,"LANTERN LIT  /  AVOID WATER",95);sound(1);}
-    else if(c=='v'){g.seed=1;note(c,"SEED PLANTED  /  VINES UNFURL",100);sound(2);}
-    else if(c=='b'){g.blast=1;note(c,"FUSE POP!  SHALE IS CRACKED",100);sound(3);}
-    else if(c=='z'){
-        g.stars++;note(c,g.stars==3?"CONSTELLATION COMPLETE!":g.stars==2?"TWO STARS  /  ONE TO GO":"FIRST STAR  /  TWO TO GO",105);sound(1);
-    }else if(c=='k'){
-        g.lights++;note(c,g.lights==2?"TWO FIREFLIES  /  NEST LIT":"ONE FIREFLY  /  SEEK ITS TWIN",95);sound(4);
-    }else if(c=='t'){g.lever^=1;note(c,g.lever?"PLUS OPEN  /  RING CLOSED":"RING OPEN  /  PLUS CLOSED",100);sound(5);}
-    else if(c>='1'&&c<='3'){
-        if(g.bell==c-'1'){g.bell++;note(c,g.bell==3?"ECHO GATES OPEN":g.bell==2?"RING BELL 3":"RING BELL 2",92);sound(1);}
-        else if(g.bell<c-'1')note(c,g.bell?"RING BELL 2 FIRST":"RING BELL 1 FIRST",92);
-    }else if(c=='o'){portal(&g,&x,&y);walkX=walkY=0;note(c,"WARP!  STEP BACK TO RETURN",70);sound(2);}
-    else if(dig)sound(0);
-    g.x=x;g.y=y;
-    if(c=='?'||strchr(relics,c)||strchr(tools,c)||stepCount%16==0)checkpoint();
+    if(allLinked()||stepCount%12==0)checkpoint();
 }
 static void saveExit(void){
     checkpoint();
@@ -131,112 +118,99 @@ static void saveExit(void){
     page(SAVE_FAIL);menu=0;
 }
 static void menuKey(int k){
-    int a=k==PICK,b=k==LIFT,s=k==START;
+    int accept=k==PICK,back=k==BACK||k==START;
     int delta=k==UP||k==LEFT?-1:k==DOWN||k==RIGHT?1:0;
     switch(mode){
-    case MAP:if(a)hints^=1;if(b||s)page(FIELD);break;
-    case FINALE:if(a||b){page(CABIN);sound(4);}break;
-    case HATCH:
-        if(a||b){page(CABIN);region=SKY;choice=0;sound(4);}break;
-    case CABIN:
-        if(a){page(ATLAS);region=region?region:1;}
-        if(b)enter(save.site);
-        if(s){prev=CABIN;menu=0;page(PAUSE);}break;
-    case ATLAS:
-        if(b||s)page(CABIN);
-        if(k==LEFT)region=(region+DAWN)%(DAWN+1);
-        if(k==RIGHT)region=(region+1)%(DAWN+1);
-        if(k==UP)region=region>SKY?region-1:high(0,region-3);
-        if(k==DOWN)region=region>=SKY?low(DAWN,region+1):region?low(SKY,region+3):1;
-        if(a&&available(first(region))){
-            if(!region){enter(0);break;}
-            choice=0;
-            while(choice<slots(region)-1&&(save.room[siteAt(region,choice)].loot&GEM))choice++;
-            page(LIST);
-        }
-        break;
-    case LIST:
-        if(b||s)page(ATLAS);
-        if(delta)choice=(choice+delta+slots(region))%slots(region);
-        if(a&&available(siteAt(region,choice)))enter(siteAt(region,choice));
-        break;
     case PAUSE:
-        if(b||s){page(prev);break;}
-        if(delta)menu=(menu+delta+8)%8;
-        if(!a)break;
+        if(back){resumeGame();break;}
+        menu=(menu+delta+5)%5;
+        if(!accept)break;
         switch(menu){
-        case 0:page(prev);break;
+        case 0:resumeGame();break;
         case 1:page(GUIDE);break;
-        case 2:cabin();break;
-        case 3:page(RESET);break;
-        case 4:if(save.hatched&&(!contains(&g,'m')||prev==CABIN)){save.bird^=1;dirty=1;page(prev);sound(4);}break;
-        case 5:save.quiet^=1;dirty=1;if(save.quiet&&audio)SDL_ClearAudioStream(audio);sound(2);break;
-        case 6:save.swapped^=1;dirty=1;page(PAUSE);break;
-        case 7:saveExit();break;
+        case 2:save.quiet^=1;dirty=1;if(save.quiet&&audio)SDL_ClearAudioStream(audio);sound(CHIRP);break;
+        case 3:save.swapped^=1;dirty=1;page(PAUSE);break;
+        case 4:saveExit();break;
         }
         break;
     case SAVE_FAIL:
-        if(b||s){menu=0;page(PAUSE);}
+        if(back){menu=0;page(PAUSE);}
         if(delta)menu^=1;
-        if(a){if(menu)running=0;else saveExit();}
+        if(accept){if(menu)running=0;else saveExit();}
         break;
-    case GUIDE:if(a||b||s)page(PAUSE);break;
-    case RESET:
-        if(a){generate(save.site);enter(save.site);}
-        if(b||s)page(PAUSE);
-        break;
+    case GUIDE:if(accept||back)page(PAUSE);break;
     }
+}
+static void pauseGame(void){
+    if(mode==FIELD||mode==PICNIC){menu=0;page(PAUSE);}
+    checkpoint();
 }
 static void press(int key,int down,int source){
     int was=held[key];
     if(down)held[key]|=source;else held[key]&=~source;
     if(!!was==!!held[key])return;
     if(!down){
-        if(key==LIFT&&mode==FIELD){if(lifting<34)page(MAP);lifting=0;}
-        if(heldDir==key)heldDir=-1;
+        if(key==PICK)restart=0;
+        // A stick can briefly cross the other axis on its way to center.
+        if(source==STICK&&queued==key)queued=-1;
+        if(direction==key){
+            direction=-1;
+            for(int d=0;d<4;d++)if(held[d])direction=d;
+        }
         return;
     }
-    if(mode!=FIELD){menuKey(key);return;}
-    if(key==START){prev=FIELD;menu=0;page(PAUSE);checkpoint();return;}
-    if(key==LIFT){lifting=1;return;}
-    if(key<PICK)heldDir=key;
-    if(key<=PICK&&!lifting){
-        int d=key==PICK?g.face:key;
-        if(!cool)step(d);
-        else queued=d; // Remember one quick turn, never a backlog of swings.
+    if(mode!=FIELD&&mode!=PICNIC){
+        // A diagonal is one menu gesture. Keep both presses for release tracking.
+        if(key<PICK)for(int d=0;d<4;d++)if(d!=key&&held[d])return;
+        menuKey(key);return;
     }
+    if(key==START||key==BACK){pauseGame();return;}
+    if(mode==PICNIC)return;
+    if(complete()){
+        if(key==PICK&&!celebration)advanceBoard();
+        return;
+    }
+    direction=key;
+    if(cool)queued=key; // Remember one new press, never repeat a released hold.
+    else step(key);
 }
-static void tilt(int axis,int value){
-    if(axis!=SDL_GAMEPAD_AXIS_LEFTX&&axis!=SDL_GAMEPAD_AXIS_LEFTY)return;
-    int y=axis==SDL_GAMEPAD_AXIS_LEFTY,old=stick[y],other=stick[!y];
-    int d=y?(value<0?UP:DOWN):(value<0?LEFT:RIGHT);
-    // Engage at half travel and let go near center. A diagonal keeps its
-    // first direction until that axis releases, without queuing a second dig.
-    if(abs(value)<(d==old?10000:16384))d=-1;
-    if(d==old)return;
-    stick[y]=d;
-    if(old>=0)press(old,0,STICK);
-    if(d<0)return;
-    pad=1;
-    if(other<0)press(d,1,STICK);
-    else if(mode==FIELD&&(held[other]&STICK))held[d]|=STICK;
+static void tilt(int a,int value){
+    if(a!=SDL_GAMEPAD_AXIS_LEFTX&&a!=SDL_GAMEPAD_AXIS_LEFTY)return;
+    stick[a==SDL_GAMEPAD_AXIS_LEFTY]=value;
+    if(neutral){
+        if(abs(stick[0])>=10000||abs(stick[1])>=10000)return;
+        neutral=0;
+    }
+    int major=abs(stick[1])>abs(stick[0]);
+    if(axis>=0&&abs(stick[axis])>=10000&&abs(stick[major])<abs(stick[axis])+5500)major=axis;
+    int old=axis;
+    axis=abs(stick[major])>=(major==old?10000:16384)?major:-1;
+    int d=axis<0?-1:axis?(stick[1]<0?UP:DOWN):(stick[0]<0?LEFT:RIGHT);
+    static int active=-1;
+    if(d==active)return;
+    if(active>=0)press(active,0,STICK);
+    active=d;
+    if(d>=0){
+        if(mode==PAUSE||mode==SAVE_FAIL)neutral=1;
+        pad=1;press(d,1,STICK);
+    }
 }
 static int faceButton(int key){
     return (key==PICK)^save.swapped?SDL_GAMEPAD_BUTTON_SOUTH:SDL_GAMEPAD_BUTTON_EAST;
 }
 static void event(SDL_Event *e){
     if(e->type==SDL_EVENT_QUIT||e->type==SDL_EVENT_WINDOW_CLOSE_REQUESTED){
-        prev=save.atCabin?CABIN:FIELD;saveExit();
+        saveExit();
     }
     if(e->type==SDL_EVENT_WINDOW_FOCUS_LOST){
-        memset(held,0,sizeof held);lifting=0;
-        if(mode==FIELD){prev=FIELD;menu=0;page(PAUSE);}
-        checkpoint();
+        memset(held,0,sizeof held);pauseGame();
     }
     if(e->type==SDL_EVENT_KEY_DOWN||e->type==SDL_EVENT_KEY_UP){
         const SDL_Scancode code[]={SDL_SCANCODE_UP,SDL_SCANCODE_RIGHT,SDL_SCANCODE_DOWN,SDL_SCANCODE_LEFT,SDL_SCANCODE_SPACE,SDL_SCANCODE_X,SDL_SCANCODE_ESCAPE,
                                   SDL_SCANCODE_W,SDL_SCANCODE_D,SDL_SCANCODE_S,SDL_SCANCODE_A,SDL_SCANCODE_Z,SDL_SCANCODE_BACKSPACE,SDL_SCANCODE_RETURN};
-        if(!e->key.repeat)for(int i=0;i<14;i++)if(e->key.scancode==code[i]){pad=0;press(i%7,e->key.down,i<7?KEYBOARD:ALT_KEY);}
+        if(!e->key.repeat)for(size_t i=0;i<SDL_arraysize(code);i++)if(e->key.scancode==code[i]){
+            pad=0;press(i%KEYS,e->key.down,i<KEYS?KEYBOARD:ALT_KEY);
+        }
     }
     if(e->type==SDL_EVENT_GAMEPAD_AXIS_MOTION&&(!gamepad||SDL_GetGamepadID(gamepad)==e->gaxis.which))
         tilt(e->gaxis.axis,e->gaxis.value);
@@ -244,7 +218,7 @@ static void event(SDL_Event *e){
         if(gamepad&&SDL_GetGamepadID(gamepad)!=e->gbutton.which)return;
         const int keys[]={SDL_GAMEPAD_BUTTON_DPAD_UP,SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
             SDL_GAMEPAD_BUTTON_DPAD_DOWN,SDL_GAMEPAD_BUTTON_DPAD_LEFT,
-            faceButton(PICK),faceButton(LIFT),SDL_GAMEPAD_BUTTON_START};
+            faceButton(PICK),faceButton(BACK),SDL_GAMEPAD_BUTTON_START};
         for(int i=0;i<KEYS;i++)if(e->gbutton.button==keys[i]){pad=1;press(i,e->gbutton.down,BUTTON);break;}
     }
     if(e->type==SDL_EVENT_GAMEPAD_ADDED&&!gamepad){
@@ -255,29 +229,38 @@ static void event(SDL_Event *e){
         if(gamepad&&SDL_GetGamepadID(gamepad)!=e->gdevice.which)return;
         if(!gamepad&&!pad)return;
         if(gamepad)SDL_CloseGamepad(gamepad);
-        gamepad=NULL;pad=0;stick[0]=stick[1]=-1;
-        // SDL can release a held lift as a map tap just before removal.
-        if(mode==FIELD||mode==MAP){prev=FIELD;menu=0;page(PAUSE);}
-        else page(mode);
+        gamepad=NULL;pad=0;
+        stick[0]=stick[1]=0;tilt(SDL_GAMEPAD_AXIS_LEFTX,0);
+        memset(held,0,sizeof held);pauseGame();
     }
 }
 static void update(void){
-    if(mode==PAUSE||mode==GUIDE||mode==RESET||mode==SAVE_FAIL)return;
+    if(mode!=FIELD&&mode!=PICNIC)return;
     tick=(tick+1)%360000;
-    if(mode==FINALE)ending=low(360,ending+1);
-    if(mode!=FIELD)return;
-    if(toastTime)toastTime--;
-    if(swing)swing--;
-    if(pop)pop--;
-    if(burst)burst--;
-    if(blockedTime)blockedTime--;
+    if(notice)notice--;
+    if(mode==PICNIC){
+        if(held[PICK]&&++restart==RESTART)advanceBoard();
+        return;
+    }
+    if(celebration)celebration--;
+    if(age<24)age++;
+    if(bump)bump--;
     if(cool)cool--;
-    walkX-=clip(walkX,-7,7);walkY-=clip(walkY,-7,7);
-    if(held[LIFT]){if(++lifting>=34)cabin();return;}
-    if(!cool){
-        if(queued>=0){int d=queued;queued=-1;step(d);}
-        else if(heldDir>=0&&held[heldDir])step(heldDir);
-        else if(held[PICK])step(g.face);
-        else for(int i=0;i<4;i++)if(held[i]){heldDir=i;step(i);break;}
+    if(idle<600)idle++;
+    for(int i=0;i<count;i++){
+        Run *r=&kits[i];
+        if(!r->length)continue;
+        int hug=++r->time-r->length*HOP;
+        if(hug==0)sound(KISS);
+        if(hug==HUG){
+            save.home|=1<<i;r->length=0;
+            dirty=1;checkpoint();
+            if(complete()){celebration=CELEBRATE;page(FIELD);}
+        }
+    }
+    if(!cool&&!allLinked()){
+        int d=queued>=0?queued:direction;
+        queued=-1;
+        if(d>=0)step(d);
     }
 }

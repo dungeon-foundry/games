@@ -62,7 +62,6 @@ printf broken >"$work/backup/save/trail0.dat"
 printf broken >"$work/backup/save/trail1.dat"
 tests/run reset "$work/backup" "$app" >/dev/null
 tests/run deny "$work/deny" "$app" >/dev/null
-tests/run camp "$work/camp" "$app" >/dev/null
 echo 'PASS save and exit, resume, one and two corrupt slots, blocked storage warning and exit'
 unzip -qq dist/TinyDungeon-$version-provisional.love -d "$work/portable"
 test -f "$work/portable/main.lua"
@@ -74,5 +73,7 @@ mkdir -p "$work/controller/trails"
 (cd "$work/portable" && "$app/Contents/MacOS/luajit" "$OLDPWD/tests/love-pad.lua" "$work/controller")
 if [ "${1:-}" = full ]; then
  tests/run fast "$work/fast" "$app"
+ tests/run again "$work/fast" "$app"
+ tests/run walk "$work/walk" "$app"
 fi
 diff -r "dist/$bundle" "$app"

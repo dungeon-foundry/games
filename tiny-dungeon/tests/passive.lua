@@ -17,7 +17,7 @@ local function roomStart(route,room)
  return g
 end
 for first=1,13,12 do
- local keys,losses,complete=0,0,0
+ local keys,losses=0,0
  for route=first,first+11 do
   for room=1,5 do
    local g=roomStart(route,room)
@@ -26,14 +26,14 @@ for first=1,13,12 do
     if g.help>0 then losses=losses+1 break end
     if g.key or g.heldKey then
      keys=keys+1
-     if #g.pads==0 then complete=complete+1 end
+     assert(g.open==(g.heldKey~=nil))
      break
     end
    end
   end
  end
- print(first==1 and 'DAY' or 'NIGHT','hold only / 60 rooms','keys dropped',keys,'seals also complete',complete,'lost',losses,'unresolved',60-keys-losses)
- assert(losses>0 and complete<30)
+ print(first==1 and 'DAY' or 'NIGHT','hold only / 60 rooms','keys dropped',keys,'lost',losses,'unresolved',60-keys-losses)
+ assert(losses>0 and keys>0)
 end
 
 -- Check the cue at the highest walkable point, below both kinds of HUD.
@@ -46,17 +46,6 @@ for _,room in ipairs{4,5} do
  assert(pixels[41*320+178]==0xfff4d2 and pixels[44*320+181]==0xff655c)
 end
 print('PASS north wall warning with charm and boss HUD')
-
-local arena=roomStart(1,2)
-local foe=arena.foes[1]
-for i=1,3 do
- local pad=arena.pads[1]
- foe.x=pad.x foe.y=pad.y+9 foe.state='hunt'
- game.draw(arena)
- assert(require'ink'.pixels[(pad.y-3)*320+pad.x]==0xfff4d2)
- table.remove(arena.pads,1)
-end
-print('PASS next number stays visible under enemy overlap')
 
 -- Probe the floor ring and the raised gold head on a real, stationary drop.
 for _,offset in ipairs{{0,0},{15.9,0},{0,-20}} do
@@ -77,15 +66,42 @@ for _,offset in ipairs{{0,0},{15.9,0},{0,-20}} do
  game.draw(g)
  assert(pixels[225*320+15]==0xffcf5a,'missing gold key prompt')
  stand(offset[1],offset[2])
- assert(g.heldKey==key and not g.key and key.taken==g.time)
+ assert(g.heldKey==key and not g.key and key.taken==g.time and g.open)
  stand(0,0)
- assert(key.taken<g.time and #g.pads==3 and not g.open)
+ assert(key.taken<g.time and g.open)
  for _=1,24 do game.tick(g,still,still) end
  game.draw(g)
  assert(pixels[11*320+223]==0xffcf5a and pixels[15*320+236]==0x68f7dc,'missing held key and check')
- assert(pixels[225*320+121]==0xff655c,'missing lock while seals remain')
 end
 print('PASS floor and raised-key edges, standing pickup and single trigger')
+
+-- A last foe falling at the hero's feet must unlock the exit on this tick.
+local drop=roomStart(1,2)
+local last=drop.foes[1]
+drop.wave=#drop.packs drop.foes={last}
+last.hp,last.x,last.y=0,drop.p.x,drop.p.y
+game.tick(drop,still,still)
+assert(drop.heldKey and drop.heldKey.taken==drop.time and drop.open and not drop.key)
+
+-- Walking straight up reaches BLAST before the boss finishes arriving.
+local arena22=roomStart(22,5)
+local boss=arena22.boss
+for _=1,27 do
+ game.tick(arena22,{u=true},still)
+ assert(#arena22.shrines==2 and arena22.blast==0 and boss.hp==boss.max)
+end
+game.tick(arena22,still,still)
+assert(arena22.blast>0 and boss.hp==boss.max-8 and #arena22.shrines==0)
+
+local choice=roomStart(22,5)
+choice.p.x,choice.p.y=222,121
+choice.boss.x,choice.boss.state=60,'hunt'
+game.tick(choice,still,still)
+assert(#choice.shrines==2 and choice.blast==0)
+choice.p.x,choice.hp=98,5
+game.tick(choice,still,still)
+assert(choice.hp==7 and choice.note=='heal' and #choice.shrines==0)
+print('PASS instant unlock, BLAST waits for a hit and leaves the other power available')
 
 for _,cap in ipairs{7,9} do
  for gain,event in ipairs{'full','healOne','heal'} do
@@ -93,13 +109,14 @@ for _,cap in ipairs{7,9} do
   g.charm=cap==9 and 1 or 3
   g.hp=cap-(gain-1)
   g.p.x,g.p.y=g.shrines[1].x,g.shrines[1].y
-  game.tick(g,still,{b=true})
+  game.tick(g,still,still)
   assert(g.hp==cap and g.note==event and #g.shrines==0)
   game.draw(g)
  end
 end
 print('PASS healing feedback at full health and one or two hearts short')
 
+local arena=roomStart(1,2)
 arena.charm=1 arena.hp=9 arena.readOnly=true arena.failed=true
 game.draw(arena)
 assert(require'ink'.pixels[10*320+99]==0xff655c)
@@ -121,5 +138,5 @@ for w=1,4 do
  assert(interval(w,0,360)==glove)
  local boosted=interval(w,3,360)
  assert(boosted==interval(w,3,240) and boosted<glove and boosted>=glove*.9)
- print('PASS held weapon',w,'glove ticks',glove,'with Rush or early seals',boosted)
+ print('PASS held weapon',w,'glove ticks',glove,'with Fast',boosted)
 end

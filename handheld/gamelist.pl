@@ -9,13 +9,24 @@ use File::Spec;
 use XML::Parser;
 
 my %games = (
-    'Pocket Digger'  => ['Adventure', 'Dig tunnels, find sparkling gems and rescue friends hidden underground.', 'Pocket Digger contributors'],
+    'Pocket Digger'  => ['Adventure', 'Dig tunnels through carrots and soil so the little rabbits can run home to their mother.', 'Pocket Digger contributors'],
     'Monster Garden' => ['Shooter', 'Jump between flower beds, shoot in eight directions and pierce rows of garden monsters.', 'Monster Garden contributors'],
     'Boom Caves'     => ['Puzzle-Game', 'Aim a bouncing bomb and set off a chain of blasts to free the purple puffs.', 'Boom Caves contributors'],
     'Duck & Cover'   => ['Action', 'Lay popping eggs, dodge the blasts and lead little ducklings home in a silly hat.'],
     'Sprout Spout'   => ['Puzzle-Game', 'Help an otter join the pipes, water sleepy sprouts and grow silly flowers.'],
-    'Butter Peak'    => ['Platform', 'Carry butter up a mountain of bread and make a giant waffle smile.'],
+    'Butter Peak'    => ['Platform', 'Climb the sunken ruins with a pat of butter and wake the sleeping sun.'],
     'Tiny Dungeon'   => ['Action', 'Cut through vines, dodge monsters and rescue your friends in a tiny dungeon.', 'Tiny Dungeon contributors'],
+);
+
+# Match each original field independently so custom names and descriptions survive.
+my %stock = (
+    'Butter Peak.sh' => {
+        name => 'Butter Peak',
+        desc => 'Carry butter up a mountain of bread and make a giant waffle smile.',
+    },
+    'Pocket Digger.sh' => {
+        desc => 'Dig tunnels, find sparkling gems and rescue friends hidden underground.',
+    },
 );
 
 my (%wanted, @launchers);
@@ -23,6 +34,7 @@ while (@ARGV) {
     my ($launcher, $image) = splice @ARGV, 0, 2;
     (my $title = $launcher) =~ s/\.sh$//;
     my ($genre, $desc, $developer) = @{$games{$title} or die "No metadata for $launcher\n"};
+    $title = 'Sunken Summit' if $launcher eq 'Butter Peak.sh';
     push @launchers, $launcher;
     $wanted{$launcher} = {
         path => "./$launcher", name => $title, desc => $desc, genre => $genre,
@@ -137,10 +149,10 @@ for my $launcher (@launchers) {
         my $value = $values->{$key};
         next unless defined $value;
         next if $old && ($old->{annotated} || $old->{text} eq $value);
-        # A nonempty user field wins. Only normalize the launcher and advance
-        # references to our own versioned gameplay images.
         if ($old && $old->{text} =~ /\S/ && $key ne 'path') {
-            next unless $key eq 'image' && can_update_image($old->{text}, $value);
+            my $original = $stock{$launcher}{$key};
+            next unless (defined $original && $old->{text} eq $original)
+                || ($key eq 'image' && can_update_image($old->{text}, $value));
         }
         $value =~ s/&/&amp;/g;
         $value =~ s/</&lt;/g;

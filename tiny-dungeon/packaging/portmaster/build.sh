@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../../.."
 
 ports=${KNULLI_BUILD_PORTS:-"$PWD/build/knulli/ports"}
 launcher='Tiny Dungeon.sh'
-archive=TinyDungeon-1.1.1-provisional.love
+archive=TinyDungeon-1.2.0-provisional.love
 for path in build build/knulli "$ports" "$ports/tinydungeon" "$ports/$launcher" "$ports/tinydungeon/$archive"; do
     if [[ -L "$path" ]]; then
         printf 'Refusing to build through a symlink: %s\n' "$path" >&2

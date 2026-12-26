@@ -13,7 +13,7 @@ cp -R .gitignore src packaging tests build.sh package.sh README.md PLAY.md SDL3-
   ./build.sh
   ./tests/check.sh
   ./tests/routes.sh
-  ./tests/run.sh paced > evidence/replay.log
+  ./tests/run.sh > evidence/replay.log
   tail -n 2 evidence/replay.log
   ./package.sh
   ./tests/unpack.sh

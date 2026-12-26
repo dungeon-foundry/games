@@ -2,7 +2,7 @@
 
 The target is 60 updates per second and smooth 640×480 play on the RG40XX H. All numbers here are laptop measurements. The device, firmware, GLES driver, physical controls and speaker output remain untested.
 
-## Results
+## Historical measurements before automatic progression
 
 Times are **p50 / p95 in milliseconds**, including the final icons and prompts. Each cell covers 720 measured frames. The original idle draw spent 6.69 ms median converting 76,800 pixels to RGBA and 1.66 ms drawing the scene in a separate instrumented pass. The revised path draws a cached room and a sprite batch. A paused frame can reuse both.
 
@@ -27,7 +27,6 @@ Times are **p50 / p95 in milliseconds**, including the final icons and prompts. 
 ## Campaign and visual checks
 
 - One continuous LÖVE run rendered all 118,758 ticks of the 24 routes. It encountered all 36 warning variants naturally, including three phases each of the radius 97 and 122 rings. The atlas held 232 quads covering 446,548 of 1,048,576 pixels. Its rows reserved 856 of 1,024 lines. The largest moving batch used 930 sprites. The slowest of 144 room changes took 1.34 ms to draw. The separate renderer fixture below reached 441,833 pixels before deliberately exhausting capacity.
-- The original game rejected a key 0.96 pixels from the player's feet while three seals remained. The revised game takes the key immediately. A key-first replay collected 74 keys before the seals, including all four seal types. Of 13 keys picked up on their drop tick, four still needed seals. Both routes through the campaign cleared 120 rooms and 13 boss wards. Cold reloads and retries reset keys with the room.
 - A 200 ms frame between two 1/120 s updates advanced six ticks in the original host. The revised host advanced 13 ticks and covered the same 19.76 pixels with a held stick as the smooth run. Catch-up is bounded at 250 ms for suspend gaps.
 - Before the icon changes, 200 renderer-only captures matched the original. With the new UI, 470 captured 640×480 frames matched the CPU drawing path pixel for pixel using the same state and portable prompts. These included button swaps, healing, the four-heart threshold, and screens with text suppressed. The muted campaign made zero audio requests. Child usability remains untested.
 
@@ -50,7 +49,7 @@ env -i HOME="$work/home" CFFIXED_USER_HOME="$work/home" TMPDIR="$work/tmp" \
   PATH=/usr/bin:/bin ALSOFT_DRIVERS=null SDL_AUDIODRIVER=dummy \
   SDL_JOYSTICK_HIDAPI=0 SDL_JOYSTICK_MFI=0 SDL_JOYSTICK_IOKIT=0 \
   "$work/engine/love.app/Contents/MacOS/love" "$PWD/tiny-dungeon/tests/render" \
-  "$work/build/knulli/ports/tinydungeon/TinyDungeon-1.1.1-provisional.love"
+  "$work/build/knulli/ports/tinydungeon/TinyDungeon-1.2.0-provisional.love"
 ```
 
 Expect two `PASS 24 routes` lines and `PASS full atlas draws uncached sprites`. To test an existing package, use the same last command with its absolute path as the final argument.
@@ -59,7 +58,7 @@ Expect two `PASS 24 routes` lines and `PASS full atlas draws uncached sprites`. 
 
 - The LÖVE 11.5 macOS archive matched the official GitHub release asset by SHA-256. LÖVE reported Apple M4 Pro, OpenGL 4.1 Metal 90.5 and arm64 LuaJIT 2.1.1700008891 with JIT off. A native LuaJIT or mock rendering loop misses this runtime cost. The launcher's installed PortMaster runtime may behave differently.
 - The comparison used the original `9600e70` and revised PortMaster archives. A private LÖVE harness mounted each ZIP, ran its entry point and locked the window at 640×480 to avoid desktop resizing. It used null audio, seed 53 and normal gamepad callbacks. An input pilot earned the TD1 checkpoints from the prologue. No test hooks, saves or extra modules ship in the archive.
-- Scan the original run for enemy count, simultaneous warnings and the sum of warning diameters in pixels. Replay identical recorded D-pad, stick, attack and dash inputs from the same room-entry saves. Include the busiest 360-tick windows by warning rows, the largest bursts, seven simultaneous enemies and the final boss. Check position, health, time, hazards, effects, foes, seals, movement, swing, ward and wave each tick.
+- Scan the original run for enemy count, simultaneous warnings and the sum of warning diameters in pixels. Replay identical recorded D-pad, stick, attack and dash inputs from the same room-entry saves. Include the busiest 360-tick windows by warning rows, the largest bursts, seven simultaneous enemies and the final boss. Check position, health, time, hazards, effects, foes, movement, swing and wave each tick.
 - Each measured run used a fresh process, one cold draw, unmeasured input lead-in, 30 warm-up frames and 360 measured frames. Pool two runs per build per scene. Advance one fixed tick per frame. Use `love.timer.getTime()` around update, draw through `flushBatch()`, and present separately. Total adds these three intervals. Event pumping, input dispatch, clearing and stats collection are outside those intervals. Draw measures CPU submission time. GPU work may finish later.
 - Vsync was off only in the throughput harness. The game keeps LÖVE's default. Separate passes used default vsync, counted actual `Image:replacePixels` calls and sprite counts, suppressed just the shared icons, or captured frames. No screenshot readback ran during timings.
 
@@ -67,4 +66,4 @@ Expect two `PASS 24 routes` lines and `PASS full atlas draws uncached sprites`. 
 
 1. Confirm the installed PortMaster runtime is LÖVE 11.5. Check the newest `Tiny Dungeon renderer` line in `tinydungeon/log.txt` for the API, version, vendor and GPU. A renderer such as llvmpipe indicates software rendering. The launcher sources `love_11.5/love.txt` and runs `LOVE_RUN`. It sets no software-rendering flag or vsync override. The installed runtime and driver still matter.
 2. Press **Start**, tap **R1** and resume. Check idle, movement, a crowded fight and a boss with rings. Watch the counter, input timing, audio and first attack of each type. The counter starts off and toggles the same way. Nothing is sent outside the game.
-3. Check both movement sources and Swap A/B. Collect a key before finishing the seals and check the lock, arrows and door. Save, exit and reload. The room restarts with its enemies, seals and key reset together. See the [field guide](FIELD.md) for the controls.
+3. Check both movement sources and Swap A/B. Collect the last enemy’s key and check that the door opens immediately. Save, exit and reload. The room restarts with its enemies and key reset together. See the [field guide](FIELD.md) for the controls.

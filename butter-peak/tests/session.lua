@@ -1,3 +1,4 @@
+local Peak=require "peak"
 local H=require "desktop"
 local Route=require "route"
 local a=H.app
@@ -32,7 +33,7 @@ local function drift()
     Route.climb(a,frame,true,6)
     frame(0,false) ticks(6)
     local g=a.game
-    assert(g.ground==6 and g.berries==1 and g.vx==0)
+    assert(g.ground==6 and g.berries==0 and g.vx==0)
     axis(0,.40) ticks(5)
     tap("start")
     dpad("down") assert(a.row==2,"idle .40 drift blocked D-pad in Pause")
@@ -75,7 +76,7 @@ local function drift()
     H.detach() H.attach()
     axis(0,.40) ticks(3)
     resume("A") ticks(3)
-    assert(g.vx==0 and a.game==g and g.ground==6 and g.berries==1)
+    assert(g.vx==0 and a.game==g and g.ground==6 and g.berries==0)
     tap("B")
     assert(g.vy<0 and not g.ground and g.last==6,"fresh B lost after controller change")
     axis(0,0)
@@ -149,6 +150,26 @@ local function controls()
     assert(not a.meter)
     replay()
 
+    -- Releasing one binding must leave the other active in either order.
+    for _,other in ipairs{"dpright","d"} do
+        local function hold(down)
+            if other=="dpright" then set("right",down)
+            elseif down then love.keypressed(nil,other,false)
+            else love.keyreleased(nil,other) end
+        end
+        for _,first in ipairs{true,false} do
+            hold(true)
+            love.keypressed(nil,"right",false)
+            ticks(1)
+            if first then love.keyreleased(nil,"right") else hold(false) end
+            assert(a.pad:move()==1,"release cancelled held Right")
+            if first then hold(false) else love.keyreleased(nil,"right") end
+            assert(a.pad:move()==0,"Right stuck after both releases")
+        end
+    end
+    print("PASS Right, D-pad and D overlap in both release orders")
+    replay()
+
     -- Engage both axes, reverse without centering, interrupt with the D-pad.
     local x=a.game.x
     axis(2,.97) axis(0,.5) ticks(15)
@@ -175,15 +196,21 @@ end
 local function routes()
     local g=a.game
     local start=g.age
-    Route.climb(a,function(dir,jump)
+    local screens=0
+    local function climbFrame(dir,jump)
         frame(dir,jump)
-        assert(g.kick==0 and g.y-g.camera>74 and g.y-g.camera<210)
-        if g.age==94 then H.capture("oven") end
-        if g.age==424 then H.capture("pantry") end
-        if g.age==787 then H.capture("roofs") end
-        if g.age==1023 then H.capture("gameplay") end
-    end,false)
-    assert(g.win==0)
+        assert(g.kick==0 and g.y-g.camera>40 and g.y-g.camera<210)
+        local screen=math.floor((14400-g.y)/240)
+        if screen>=screens and not g.ground and math.abs(g.vy)<.28 then
+            screens=screens+1
+            H.capture("room"..screens)
+            if screens==24 then H.capture("gameplay") end
+        end
+    end
+    Route.climb(a,climbFrame,false,Peak.top-3)
+    H.capture("approach")
+    Route.climb(a,climbFrame,false)
+    assert(screens==60 and g.win==0 and g.berries==0)
     local ordinary=g.age-start
     frame(0,false) ticks(62)
     assert(g.win==63)
@@ -197,33 +224,42 @@ local function routes()
     Route.climb(a,frame,true)
     local shortcut=g.age-start
     assert(g.win==0 and shortcut<ordinary)
-    print(("PASS %s blanket to waffle, ordinary %d ticks (%.2f s), four skips %d ticks (%.2f s)"):format(
+    print(("PASS %s shore to sun, ordinary %d ticks (%.2f s), shortcuts %d ticks (%.2f s)"):format(
         control,ordinary,ordinary/60,shortcut,shortcut/60))
     frame(0,true) ticks(74)
-    assert(a.game==g and g.win==75 and g.berries==15 and H.plays==plays,"held B replayed the climb")
+    assert(a.game==g and g.win==75 and g.berries==4095 and H.plays==plays,"held B replayed the climb")
     H.capture("smile")
     set("B",false)
     tap("B")
     assert(a.data.mute and a.game.ground==1 and H.plays==plays)
 
-    Route.climb(a,frame,true,23)
+    Route.climb(a,frame,true,Peak.top-1)
     g=a.game
-    for _=1,180 do
-        frame(1,false)
-        if g.ground==1 then break end
-        assert(not g.ground or g.ground==23)
-    end
-    assert(g.ground==1 and H.plays==plays)
+    local fast=false
+    local departure=g.age
+    frame(1,true) -- jump away from the altar and miss the last pillar
+    repeat
+        frame(1,g.age-departure<25)
+        if not fast and g.vy>=5.6 then
+            fast=true
+            tap("start") ticks(60) resume("start")
+            frame(0,false)
+        end
+        assert(g.y-g.camera>=40 and g.y-g.camera<=206)
+        assert(not g.ground or g.ground==Peak.top-1 or g.ground==1)
+    until g.ground==1
+    assert(fast and H.plays==plays)
+    print(("PASS missed jump to shore in %d ticks"):format(g.age-departure))
     frame(-1,true)
     assert(g.vx<0 and g.vy<0)
     replay()
-    print("PASS "..control.." ordinary route, immediate replay, muted four skips and four berries, smile, continuous fall")
+    print("PASS "..control.." 60 screens, replay, muted shortcuts, 12 berries, smile, continuous fall")
 
-    -- Come up short on the long jump and turn left to land on the low stick.
     Route.climb(a,frame,false,3)
-    for i=1,51 do frame(i<=27 and 1 or -1,i<=24) end
-    assert(a.game.ground==25)
-    for i=1,33 do frame(1,i<25) end
+    for i=1,36 do
+        frame(1,i==1)
+        if a.game.wall and a.game.vy>0 then break end
+    end
     assert(a.game.wall==1 and a.game.vy>0)
     H.capture("wall")
     for i=1,55 do
@@ -232,7 +268,7 @@ local function routes()
         if a.game.ground then break end
     end
     assert(a.game.ground==4)
-    print("PASS "..control.." breadstick catch and crust kick back onto toast")
+    print("PASS "..control.." wall kick onto first pillar")
 end
 
 local function exit()
@@ -255,7 +291,7 @@ local function exit()
     tap("B")
     assert(a.mode=="pause" and a.row==3)
     resume("B")
-    assert(a.game.last==11 and not a.game.ground and a.game.berries==2 and a.data.mute)
+    assert(a.game.last==11 and not a.game.ground and a.game.berries==0 and a.data.mute)
     tap("start") tap("up")
     tap("A")
     assert(a.mode=="failed")
@@ -278,7 +314,7 @@ if phase=="pictures" then
     assert(H.quit)
     print("PASS captions hidden, sound off, physical glyphs and positions, climb, replay, exit")
 elseif phase=="resume" then
-    assert(a.game.ground==11 and a.data.mute and a.game.berries==2)
+    assert(a.game.ground==11 and a.data.mute and a.game.berries==0)
     Route.climb(a,frame,false)
     ticks(68)
     assert(a.game.win==68 and not love.quit() and a.quit)

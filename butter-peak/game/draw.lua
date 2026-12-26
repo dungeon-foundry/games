@@ -27,52 +27,115 @@ local function burst(draw,x,y,t,n)
 end
 
 local function summit(g,draw,cam)
-    local y=Peak.ledges[Peak.top].y-cam
+    local altar=Peak.ledges[Peak.top]
+    local y=altar.y-cam
+    if y<=-130 then return end
+    draw("altar",altar.x,y)
     local t=g.win or 0
-    for i=1,3 do
-        local v=(g.age+i*35)%100
-        draw("steam"..(floor(g.age/9+i)%4),45+i*34,y-35-floor(v*.45),false,.39*sin(v*.0314))
-    end
-    draw(t>=54 and "eyes" or "sleep",81,y+14)
+    draw(t>=54 and "eyes" or "sleep",120,y+35)
     if t>=26 and t<48 then
         local v=(t-26)/21
-        draw("pat",round(90+v*24),y-32+round(60*v-39*sin(v*math.pi)))
+        draw("pat",round(111+v*42),y-32+round(90*v-32*sin(v*math.pi)))
     elseif t>=48 then
-        draw("melt"..math.min(10,floor((t-48)*.7)),94,y+24)
+        draw("melt"..math.min(10,floor((t-48)*.7)),133,y+52)
     end
     if t>=54 then
-        draw("heart",107,y-40+round(sin(g.age/13)*2))
-        if t<84 then burst(draw,121,y+27,(t-54)/30,22) end
-        for i,x in ipairs{61,141,157,173} do
-            if Peak.hasBerry(g,i) then draw("berry",x,y-13) end
+        draw("heart",155,y-29+round(sin(g.age/13)*2))
+        if t<84 then burst(draw,160,y+53,(t-54)/30,22) end
+        for i=1,#Peak.berries do
+            if Peak.hasBerry(g,i) then
+                local angle=(i-1)*math.pi/11
+                draw("berry",153-round(76*cos(angle)),y+25+round(84*sin(angle)))
+            end
         end
     end
 end
 
-return function(a,draw)
-    local g=a.game
-    local cam=round(g.camera)
-    draw("bakery",0,-round(cam*2/3))
-    for i=1,17 do
-        local x=(i*89+round(4*sin(g.age/89+i)))%320
-        local y=(i*47-floor(g.age/(5+i%4))-floor(cam*.8))%240
-        draw(i%7==0 and "tiny" or "mote",x,y,false,.32+.24*sin(g.age/47+i*3))
+-- Midground landmarks in travel order, from the fish to the temple.
+local landmarks={
+    "koi","relic1","koi","relic1","lanterns","koi","relic1",
+    "relic2","lanterns","relic2","relic1","lanterns","relic2",
+    "relic3","koi","relic3","relic2","relic3","koi","relic3",
+    "relic4","relic3","relic4","relic1","relic4","lanterns",
+    "relic5","relic4","relic5","lanterns","relic4","relic5","relic4",
+    "lanterns","relic6","relic5","lanterns","relic6","lanterns",
+}
+local offsets={35,166,88,195,54,113,7}
+
+local function scenery(g,draw,cam)
+    local height=Peak.scroll-cam
+    local zone=math.min(6,1+floor(height/2400))
+    local scroll=height%2400
+    local y=-32+floor(scroll/75)
+    draw("view"..zone,0,y)
+    if zone<6 and scroll>2040 then
+        draw("view"..(zone+1),0,-32,false,(scroll-2040)/360)
     end
-    draw("mountain",0,-cam)
-    for i,b in ipairs(Peak.berries) do
-        if b[2]>cam-12 and b[2]<cam+252 and not Peak.hasBerry(g,i) then
-            local y=b[2]-cam+round(2*sin(g.age/17+i))
-            draw("berry",b[1]-7,y-7)
-            local flicker=(g.age+i*12)%98
-            if flicker<12 then draw("shine",b[1]+4,y-11)
-            elseif flicker<27 then draw("tiny",b[1]+6,y-9) end
+    local offset=round(height*.65)
+    for i=floor(offset/240),floor(offset/240)+1 do
+        local key=landmarks[i+1]
+        if key then
+            local x=offsets[i%7+1]
+            local y=offset-i*240+46
+            if key=="koi" then
+                x=x+round(22*sin(g.age/78))
+                y=y+round(5*cos(g.age/37))
+            end
+            draw(key,x,y,i%2==0,.76)
+        end
+    end
+    for i=1,18 do
+        local x=(i*89+round(4*sin(g.age/89+i)))%320
+        local v=floor(g.age/(5+i%4))
+        local key=zone==1 and i%3==0 and "bubble" or i%4==0 and "tiny" or "mote"
+        if zone==3 and i%2==0 then
+            x=i%4==0 and 77+i%25 or 241+i%31
+            v=-floor(g.age*1.6)
+            key="drop"
+        end
+        local h=(i*47-v-floor(cam*.8))%256-15
+        draw(key,x,h,false,.58+.23*sin(g.age/47+i*3))
+    end
+end
+
+local function height(g,draw)
+    local n=math.min(60,1+floor((14400-g.y)/240))
+    draw("height",6,6)
+    draw("glyph"..floor(n/10),24,11)
+    draw("glyph"..(n%10),30,11)
+    draw("glyph6",45,11)
+    draw("glyph0",51,11)
+end
+
+local function platforms(g,draw,cam)
+    for id=Peak.near(cam+264),Peak.top-1 do
+        local p=Peak.ledges[id]
+        local y=p.y-cam
+        if y< -60 then break end
+        if y<240 then
+            if p.kind=="stone" and id%3~=0 and p.y>240 then
+                draw("trailing",p.x+4,y+12,id%2==0)
+            end
+            draw(p.kind=="stone" and "stone"..p.w or p.kind,p.x,y)
+        end
+        local i=p.berry
+        if i and not Peak.hasBerry(g,i) then
+            draw("berry",p.x+11,y-23+round(2*sin(g.age/17+i)))
+            if (g.age+i*12)%98<18 then draw("shine",p.x+22,y-27) end
         end
     end
     if g.pick and g.age-g.pickAge<21 then
         local b=Peak.berries[g.pick]
         burst(draw,b[1],b[2]-cam,(g.age-g.pickAge)/21,10)
     end
-    if cam<180 then summit(g,draw,cam) end
+end
+
+return function(a,draw)
+    local g=a.game
+    local cam=round(g.camera)
+    scenery(g,draw,cam)
+    summit(g,draw,cam)
+    if not g.win then platforms(g,draw,cam) end
 
     local x,y=round(g.x),round(g.y)-cam
     if g.ground then draw("shade",x-8,y-1,false,.58) end
@@ -89,6 +152,8 @@ return function(a,draw)
         y=y-round(7*sin((g.win-54)%104*math.pi/21))
     end
     draw(pose(g),x-24,y-40,g.face<0)
+    if g.win and g.win>=54 then draw("crown",x-18,y-47) end
+    if not g.win then height(g,draw) end
     if g.win and g.win>=Peak.replayAt then
         draw("again",119,194)
         if webLetter then Menu.letter(draw,"B",134,205) end
@@ -97,7 +162,11 @@ return function(a,draw)
         draw("kick"..(-g.wall),left,y-65)
         if webLetter then Menu.letter(draw,"B",left+13,y-54) end
         draw("crumb",x+4*g.wall,y+g.age%9)
+    elseif g.ground==3 then
+        draw("hold",124,y-66)
+        if webLetter then Menu.letter(draw,"B",137,y-55) end
     elseif g.ground==1 and x<133 then
+        if a.mode=="play" then draw("title",68,93) end
         draw("intro",7,143)
         if webLetter then Menu.letter(draw,"B",53,154) end
     end

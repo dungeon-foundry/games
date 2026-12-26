@@ -27,18 +27,21 @@ function love.load()
  g.portable=true
  input=game.input(g)
 end
-local keys={up='u',down='d',left='l',right='r',w='u',a='l',s='d',d='r',z='a',space='a',x='b',lshift='b',escape='start',['return']='start',m='mute'}
+local keys={up='u',down='d',left='l',right='r',w='u',a='l',s='d',d='r',z='a',space='a',x='b',lshift='b',rshift='b',escape='start',['return']='start',m='mute'}
 local pad={dpup='u',dpdown='d',dpleft='l',dpright='r',a='a',b='b',start='start',back='mute'}
-function love.keypressed(_,code,again) if not again then input.button(keys[code],true) end end
-function love.keyreleased(_,code) input.button(keys[code],false) end
+function love.keypressed(_,code,again)
+ if again or love.keyboard.isScancodeDown('lctrl','rctrl','lalt','ralt','lgui','rgui') then return end
+ input.key(keys[code],code,true)
+end
+function love.keyreleased(_,code) input.key(keys[code],code,false) end
 function love.gamepadpressed(joy,code)
  controller=controller or joy
  if joy~=controller then return end
  if code=='rightshoulder' and g.pause then showFPS=not showFPS redraw=true end
- input.button(pad[code],true,true)
+ input.button(pad[code],true)
 end
 function love.gamepadreleased(joy,code)
- if joy==controller then input.button(pad[code],false,true) end
+ if joy==controller then input.button(pad[code],false) end
 end
 function love.gamepadaxis(joy,axis,value)
  if axis~='leftx' and axis~='lefty' then return end

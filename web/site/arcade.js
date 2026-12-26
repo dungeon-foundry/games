@@ -127,6 +127,7 @@ function controls(game, letters, swapped, touch) {
         buttons.unshift(icon)
       }
       if (game.aliases?.Space === position && !extra) buttons.push(key('Space'))
+      if (game.aliases?.ShiftLeft === position) buttons.push(key('Shift'))
     }
     if (extra === 'down') buttons.unshift(letters ? '↓' : key('↓'))
     if (extra === 'hold') buttons.unshift('Hold')

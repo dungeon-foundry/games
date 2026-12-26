@@ -2,12 +2,12 @@
 # Resolve the installed runtime before moving this game's save root.
 cd -- "$(dirname "$0")/butterpeak" || exit 1
 fail() {
-    printf 'Butter Peak: %s\n' "$1" >&2
+    printf 'Sunken Summit: %s\n' "$1" >&2
     exit 1
 }
 [[ $(uname -sm) == 'Linux aarch64' ]] || fail 'Expected aarch64 Linux'
 exec >>log.txt 2>&1 || exit 1
-payload="$PWD/ButterPeak-0.1.0.love"
+payload="$PWD/ButterPeak-0.2.0.love"
 [[ -r "$payload" ]] || fail "Missing $payload"
 
 controlfolder="${XDG_DATA_HOME:-$HOME/.local/share}/PortMaster"

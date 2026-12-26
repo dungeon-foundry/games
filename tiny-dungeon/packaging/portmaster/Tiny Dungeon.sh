@@ -9,7 +9,7 @@ fail() {
 
 [[ $(uname -sm) == "Linux aarch64" ]] || fail "Expected aarch64 Linux"
 exec >>log.txt 2>&1 || exit 1
-payload="$PWD/TinyDungeon-1.1.1-provisional.love"
+payload="$PWD/TinyDungeon-1.2.0-provisional.love"
 [[ -r "$payload" ]] || fail "Missing $payload"
 
 # Use only the installed LÖVE runtime. Resolve it before moving saves into the port.

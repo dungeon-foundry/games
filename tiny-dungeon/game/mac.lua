@@ -28,7 +28,7 @@ local tex=check(s.SDL_CreateTexture(screen,0x16362004,1,320,240))
 local audio=ffi.new('Audio',{22050,0x8010,1,0,512})
 local device=audioOK and s.SDL_OpenAudioDevice(nil,0,audio,nil,0) or 0
 if device~=0 then s.SDL_PauseAudioDevice(device,0) end
-local keys={[82]='u',[81]='d',[80]='l',[79]='r',[26]='u',[22]='d',[4]='l',[7]='r',[29]='a',[44]='a',[27]='b',[225]='b',[40]='start',[41]='start',[16]='mute'}
+local keys={[82]='u',[81]='d',[80]='l',[79]='r',[26]='u',[22]='d',[4]='l',[7]='r',[29]='a',[44]='a',[27]='b',[225]='b',[229]='b',[40]='start',[41]='start',[16]='mute'}
 local pad={[0]='a',[1]='b',[6]='start',[11]='u',[12]='d',[13]='l',[14]='r',[4]='mute'}
 local controller,instance
 local function connect(id)
@@ -61,7 +61,10 @@ while not g.quit do
   elseif t==512 and bytes[12]==13 then input.reset() game.blur(g)
   elseif t==0x653 then connect(ev[2])
   elseif t==768 or t==769 then
-   if bytes[13]==0 then input.button(keys[ev[4]],t==768) end
+   local code=ev[4]
+   -- SDL_Keysym.mod at byte 24: either Ctrl, Alt or GUI.
+   local shortcut=t==768 and bit.band(ev[6],0xfc0)~=0
+   if bytes[13]==0 and not shortcut then input.key(keys[code],code,t==768) end
   elseif driver or ev[2]==instance then
    if t==0x654 then
     if controller~=nil then s.SDL_GameControllerClose(controller) controller=nil instance=nil end
@@ -69,7 +72,7 @@ while not g.quit do
    elseif t==0x650 and bytes[12]<2 then
     input.axis(bytes[12]==1,ffi.cast('int16_t*',ev)[8]/32768)
    elseif t==0x651 or t==0x652 then
-    input.button(pad[bytes[12]],t==0x651,true)
+    input.button(pad[bytes[12]],t==0x651)
    end
   end
  end

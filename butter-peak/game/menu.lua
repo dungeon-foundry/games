@@ -2,8 +2,7 @@ local I = require "ink"
 local rect,round,oval,line=I.rect,I.round,I.oval,I.line
 local Menu={}
 local ink,navy,gold,cream,muted=0x17142e,0x292340,0xffc257,0xffedc0,0x857699
--- Five columns, bottom bit at the top. Only the physical buttons and
--- optional captions use lettering. All actions also have pictures.
+-- Five columns, bottom bit at the top. All actions also have pictures.
 local font={
     A={126,9,9,9,126}, B={127,73,73,73,54}, C={62,65,65,65,34}, D={127,65,65,65,62},
     E={127,73,73,73,65}, F={127,9,9,9,1}, G={62,65,73,73,122}, H={127,8,8,8,127},
@@ -112,6 +111,12 @@ local choices={
 }
 font["+"]={8,8,62,8,8}
 function Menu.paint()
+    I.sprite("title",640,500,184,25)
+    badge(184)
+    I.star(8,12,gold)
+    text("SUNKEN SUMMIT",15,5,cream,2)
+    I.star(175,12,gold)
+
     I.sprite("intro",640,190,108,25)
     badge(108)
     rect(11,10,14,5,muted)
@@ -125,6 +130,13 @@ function Menu.paint()
     line(64,7,69,7,gold,2)
     line(69,7,69,12,gold,2)
     text("JUMP",76,9,cream)
+    I.sprite("hold",640,464,76,25)
+    badge(76)
+    cap("B",13,11)
+    text("HOLD",26,9,cream)
+    line(55,17,67,5,gold,2)
+    rect(60,5,8,2,gold)
+    rect(67,5,2,8,gold)
     I.sprite("again",754,190,82,25)
     badge(82)
     cap("B",15,11)
@@ -207,6 +219,7 @@ function Menu.draw(a,draw)
         return
     end
     draw("dim",0,0,false,.68)
+    draw("title",68,4)
     draw("panel",56,32)
     if webLetter then
         Menu.letter(draw,"A",90,163)

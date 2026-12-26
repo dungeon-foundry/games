@@ -26,7 +26,7 @@ local function check(archive)
   assert(label~='LEFT' and label~='RIGHT' and label~='TOP' and label~='BOTTOM')
   if g.pause and y<100 and label:match('^[ABXY]$') then face[label]={x=x,y=y} end
   if label=='A' or label=='B' then button=label
-  elseif label=='HIT' or label=='OK' or label=='USE' or label=='GO' then
+  elseif label=='HIT' or label=='OK' or label=='USE' or label=='PLAY AGAIN' then
    assert(button==(g.swap==0 and 'B' or 'A'),label)
   elseif label=='DASH' or label=='BACK' then
    assert(button==(g.swap==0 and 'A' or 'B'),label)
@@ -63,7 +63,7 @@ local function check(archive)
   seen={}
   for route=1,24 do
    for room=0,6 do
-    save.read=function() return {route=route,room=room,clears=route-1,pick=route} end
+    save.read=function() return {route=route,room=room,clears=room==6 and 24 or route-1,pick=route} end
     g=game.new(function() error('rendering played a sound') end)
     g.portable=true g.mute=hidden g.swap=route%2
     render()
@@ -72,8 +72,9 @@ local function check(archive)
      g.pause=1 render()
      assert(face.Y.x<face.X.x and face.X.x==face.B.x and face.B.x<face.A.x)
      assert(face.X.y<face.Y.y and face.Y.y==face.A.y and face.A.y<face.B.y)
-     for _,name in ipairs{'restart','camp','exit'} do g.confirm=name render() end
+     for _,name in ipairs{'restart','replay','exit'} do g.confirm=name render() end
     elseif room==1 then
+     if route>1 then g.mode='rescue' g.show=150 render() end
      g.mode='weapon' g.offers={1,2} g.choice=1 render()
      g.offers={3,4} render()
     elseif room==5 then
@@ -90,7 +91,7 @@ local function check(archive)
    end
    love.event.pump()
   end
-  for _,id in ipairs{'vines','chest','lock','heart','boot','glove','fang','retry','camp','save','exit','check','back'} do
+  for _,id in ipairs{'vines','chest','lock','heart','boot','glove','fang','retry','beacon','save','exit','check','back'} do
    assert(seen[id],id..' missing')
   end
   print('PASS 24 routes, 36 warning variants, both button layouts, text hidden',hidden,

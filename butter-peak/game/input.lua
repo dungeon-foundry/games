@@ -8,7 +8,7 @@ Input.keys = {space="B", ["return"]="A", x="X", y="Y", escape="start", m="select
 if webLetter then Input.keys.z,Input.keys.c="B","A" end
 
 function Input.new()
-    return setmetatable({held={}, tap={}, x=0, y=0, stick=0}, Input)
+    return setmetatable({held={}, sources={}, tap={}, x=0, y=0, stick=0}, Input)
 end
 
 local engage,release=.52,.32
@@ -38,8 +38,12 @@ local function direction(self)
     end
 end
 
-function Input:button(key, down)
+function Input:button(key, down, source)
     if not key then return end
+    local sources=self.sources[key] or {}
+    self.sources[key]=sources
+    sources[source or Input.pad]=down or nil
+    down=next(sources)~=nil
     if down and not self.held[key] then self.tap[key]=true end
     self.held[key]=down
     if directions[key] then direction(self) end

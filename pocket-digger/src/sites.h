@@ -1,142 +1,182 @@
-// Each row of the atlas is a choice of three branches. The Sky Crown opens the migration.
-typedef struct {
-    const char *name,*region,*clue;
-    Col top,base,rock,light; char icon;
-} Region;
-static const Region regions[]={
- {"HONEY HILL","DAYBREAK","FOLLOW THE SPARK BELOW THE CABIN",0xad5a3c,0x522d49,0x424158,0xffcb50,'G'},
- {"MOSS BELLS","ROOTS","A GREEN SEED UNWINDS EVERY VINE",0x49745b,0x25384a,0x33404b,0x98f292,'v'},
- {"SUNDRIFT","FROST","TAKE SUN TO ICE. WATER DOUSES IT",0x5287aa,0x303d72,0x364064,0xffbd56,'s'},
- {"COPPER KILN","CINDERS","BURST THE RED FUSE TO SPLIT SHALE",0xac5241,0x582639,0x472934,0xff9262,'b'},
- {"HUSH REEF","TIDELINE","RING BELLS IN ORDER  1  2  3",0x267886,0x24315a,0x253850,0x7ef1ea,'1'},
- {"INK GARDEN","NIGHT","STEP IN A VIOLET RING TO WARP",0x684977,0x342646,0x3c294f,0xe89dff,'o'},
- {"WIND ORGAN","HEIGHTS","PIERCE AN ARROW IN ITS DIRECTION",0x927057,0x4c3b53,0x474758,0xffdd85,'>'},
- {"HONEYCOMB","AMBER","LEVER SWAPS PLUS AND RING DOORS",0xba7534,0x6a3645,0x4e3344,0xffd141,'t'},
- {"MOTH WOOD","DUSK","FIND BOTH FIREFLIES TO LIGHT A NEST",0x4c5369,0x302744,0x2b2b44,0xdafb7e,'k'},
- {"TUSK BEDS","IVORY","A RESCUE OPENS PAW PRINT DOORS",0x95745f,0x493444,0x483545,0xffdaa4,'p'},
- {"GLASS LAKE","MIRROR","FIND A DRY PATH FROM SUN TO ICE",0x377c8d,0x25355d,0x233d52,0xa7fbff,'s'},
- {"CLOCK ROOT","GEARS","PLAN THE LEVERS AROUND THE BELLS",0x836047,0x473448,0x413442,0x88f7c0,'3'},
- {"STAR WELL","ORBIT","READ THE RINGS AND THE ARROWS",0x554997,0x28234a,0x312c59,0xffaff0,'o'},
- {"SKY NEST","AFTERGLOW","WINGS SLIP THROUGH LILAC MESH",0x884677,0x3c2a57,0x472f54,0xffda73,'H'},
- {"RAIN ORCHARD","SPRING","CARRY RAIN TO EACH DRY BUD",0x397674,0x203050,0x234454,0xa8f989,'r'},
- {"TIDAL ARCH","TIDE","LEVERS SWAP RING AND PLUS BRIDGES",0x367db4,0x36326a,0x243b63,0x82faff,'t'},
- {"MOON QUARRY","MOON","MIRRORS SWAP WINGS AND PICK",0x625094,0x272649,0x393664,0xffcbfe,'m'},
- {"FLOCK ISLES","NEST","BRING EACH CHICK TO A NEST",0xb36549,0x633453,0x664052,0xffcc88,'u'},
- {"LAMP SEA","LIGHT","CARRY SUN TO EACH LAMP TO LIGHT IT",0x3c5965,0x212037,0x303047,0xffac55,'i'},
- {"DAWN RIDGE","SUNRISE","GATHER THE FLOCK AND BRING BACK DAWN",0xaf5662,0x432a57,0x522f4b,0xffec93,'G'}
+// H mother, M mole, b kit, - tunnel, # stone, C connected carrot, * wildflower.
+static const char caves[][13*8+1]={
+    "............."
+    "..##......#.."
+    ".#.........#."
+    "..-HM..-b-..."
+    "..---.....#.."
+    "...#....##..."
+    ".....*......."
+    ".............",
+
+    "............."
+    "....#..-b-..."
+    "..###...-..#."
+    ".....###..##."
+    "..#..#......."
+    "..-HM.....#.."
+    "...--..#..*.."
+    ".............",
+
+    "......#......"
+    "...b--#--b..."
+    "..###...###.."
+    "....#...#...."
+    ".*....M....*."
+    "..##.-H-.##.."
+    ".....---....."
+    ".............",
+
+    "............."
+    "..#..-b-..#.."
+    "..##..C..##.."
+    "......C......"
+    ".*.#..C..#..."
+    "..-HM.C......"
+    "..---...#...."
+    ".............",
+
+    "............."
+    "..b--#C#--b.."
+    ".##.C.C.C.##."
+    "...#CCCCC#..."
+    "...#..C..#..."
+    ".*....M....#."
+    "..##.-H-.##.."
+    ".............",
+
+    "...#....#...."
+    ".b.#.CC.#..*."
+    ".-.##.C.##..."
+    ".-....C....#."
+    "####..C.##.#."
+    "...#..C.#..b."
+    ".HM.....#..-."
+    "....#........",
+
+    "......#......"
+    "..b-..#..-b.."
+    "..##..#..##.."
+    "...#.-H-.#..."
+    ".#...-M-...#."
+    "...#.###.#..."
+    ".*.#.....#.*."
+    "......#......",
+
+    "..#......#..."
+    ".b#..C...#-b."
+    ".-#.CCC..#-.."
+    ".-..#C#....#."
+    ".##.#C#.####."
+    "....#CCC...*."
+    ".HM...#..#-b."
+    "......#......",
+
+    "............."
+    "..#..-b-..#.."
+    ".###..-..###."
+    "...#..#..#..."
+    ".HM...#...-b."
+    "...#..#..#..."
+    ".*.#.....#.*."
+    "...#######...",
+
+    ".#....#....#."
+    "...b..#..b..."
+    ".#.-..#..-.#."
+    ".#.CC...CC.#."
+    ".#..C.#.C..#."
+    "..#.C.#.C.#.."
+    ".*..C.M.C..*."
+    ".....-H-.....",
+
+    ".......#....."
+    ".HM.#..#...b."
+    "..#.#..###.-."
+    ".##.#........"
+    "....####.###."
+    ".##...C..#..."
+    ".b-CCC#..#.*."
+    "......#......",
+
+    ".....-b-....."
+    "..##..-..##.."
+    "..#..CCC..#.."
+    "....CC.CC...."
+    ".b-#C.*.C#-b."
+    "..##C.#.C##.."
+    "......M......"
+    ".##..-H-..##.",
+
+    "..#.......#.."
+    ".b-..#.#..-b."
+    ".###.#.#.###."
+    "...#..M..#..."
+    ".*...-H-...*."
+    ".###.#.#.###."
+    ".b-..#.#..-b."
+    "..#.......#..",
+
+    "......#....b."
+    ".###..#.##.-."
+    ".b.#..C.#..-."
+    ".-.#.CCC#.#.."
+    "....##C...#.."
+    ".##...C.###.."
+    ".*..#...#..b."
+    "..HM#......-.",
+
+    ".....#..b...."
+    ".b...#..-..#."
+    ".-.C.#.CC..#."
+    ".#.C...#C#..."
+    ".#.CC#.#C#-b."
+    "..##.#......."
+    ".*...###.##.."
+    "...#..HM..#..",
+
+    "...#.....#..."
+    ".b.#.-b-.#.b."
+    ".-.#..#..#.-."
+    ".-...CCC...-."
+    ".###..C..###."
+    "...#..C..#..."
+    ".*...-M-...*."
+    "...#.-H-.#...",
+
+    "............."
+    ".HM.###...-b."
+    "..#..*..#..#."
+    ".##.#####..#."
+    "..#....C...#."
+    "..####.C.###."
+    ".b-....C..-b."
+    "....##...#...",
+
+    ".b-..#.#..-b."
+    ".##..#.#..##."
+    "...C.#.#.C..."
+    ".##CCC.CCC##."
+    ".*..#...#..*."
+    ".##.#.M.#.##."
+    ".b-..-H-..-b."
+    "...#.....#...",
+
+    "..-b..#..-b.."
+    ".###..#..###."
+    ".....CCC....."
+    ".#.#..C..#.#."
+    ".#.##.C.##.#."
+    ".b..#...#..b."
+    "..#...#...#.."
+    ".*..HM#....*.",
+
+    "............."
+    ".b-..-b-..-b."
+    ".#-...C...-#."
+    "..CCCCCCCCC.."
+    ".###..C..###."
+    ".*..#.C.#..*."
+    ".b-.#.M.#...."
+    ".....-H-.....",
 };
-// Waypoints 0..E form a five-by-three lattice. Each token gives a tile,
-// its waypoint, and optionally the material enclosing it. No random quests.
-typedef struct {const char *name,*plan; int form;} Site;
-static const Site sites[]={
- {"HONEY GEODE","",0},
- {"DEW PEARL","@2 v5 GEV p4 fA",1},
- {"FERN FAN","@0 v9 GAV p2 fD>",2},
- {"ACORN HEART","@A v4 p0V GDP f6",3},
- {"MOSS AGATE","@7 vA pEV f2 G0P o1 oD",4},
- {"ICE LILY","@2 s5 GES p4 fA",5},
- {"GLACIER FIN","@4 sB G0S pE f8<",6},
- {"SUNSTONE","@E p5 s3P GAS f0",7},
- {"SNOW LENS","@7 s4 pAS f0 GEP o5 o9",8},
- {"COAL ROSE","@2 b9 GAB p0 fE",9},
- {"FOX EMBER","@A b3 GEB p0B f6",10},
- {"SPARK TOOTH","@0 bE pAB G4P f7^",11},
- {"LAVA PEARL","@7 b0 pEB f4B GAP o1 oD",12},
- {"BELL SHELL","@2 10 2B 39 GEC p4 fA",13},
- {"TIDE FAN","@4 1E 27 3A G0C p5 f9<",14},
- {"PEARL HARP","@0 1A 24 3D p5C GEP f2",15},
- {"CONCH HORN","@E 12 2A 39 v5C G0V p4 fC o1 oD",16},
- {"INK CAP","@2 o0 oE v4 GAV p5 f9",3},
- {"LILAC SPORE","@5 oA o4 b0 pEB G2P f8",14},
- {"MIRROR POD","@A o5 o9 s2 GES p0 f4_",7},
- {"PORTAL OPAL","@0 o1 oD 1E 25 34 GAC p7 f2C",10},
- {"WIND SPIRE","@C G4> p0^ fE<",6},
- {"SKY WHORL","@0 vE< GAV p2_ f9",11},
- {"DUST KITE","@4 bA> p0B GEP f7^",8},
- {"AMBER VANE","@7 10_ 2E 34< GAC p5 f9> o2 oC",1},
- {"WAX CROWN","@2 tA GED p0A f4 t9",12},
- {"HIVE RUBY","@A t4 v0D GEV p7 fCA t5",15},
- {"ROYAL JELLY","@4 tE p0D bAP G2B f9A t6",2},
- {"QUEEN SCALE","@0 t5 s4D GAS pEA f2 tC o1 o9",13},
- {"MOTH WING","@A k4 k0 GEK p2 f9",16},
- {"GLOW PIP","@4 kE k5> pAK G0P f7",9},
- {"MOON LEAF","@2 b9 kAB k4 G0K pEB f5",4},
- {"NIGHT BLOOM","@E v0 k4V kC pAK G5P f2 o1 oD",5},
- {"MAMMOTH TUFT","@0 pE G4P fAP v2",8},
- {"SABRE TUSK","@E s0 p4S GAP f6>",2},
- {"BONE FLUTE","@7 10 2E 35 p4C GAP f2_ o6 oD",11},
- {"IVORY COIL","@A t2 k0D kE p4K G5P f9A tC",14},
- {"SILVER RAIN","@E vA s4V G0S pC f7> o1 oD",10},
- {"MIRROR SHARD","@0 b4 sAB GES p2B f5_",5},
- {"GLASS ORCHID","@4 k5 kE s0K p9S GAP f7 o1 oD",13},
- {"FROZEN TEAR","@7 1A 24 30 sEC G2S p5 f9<",3},
- {"COPPER COG","@0 t9 1E 2AD 34 G2C p5A fC t6",15},
- {"MINUTE HAND","@2 tA b4D v0B GEV p8A f5> tC",6},
- {"TICK SEED","@A 14 2E 35 t2C p0D G9P f6A tBC",12},
- {"CLOCK HEART","@4 t5 10 2ED 37 kAC k2 G9K pBA f6 tD",1},
- {"COMET TAIL","@5 o0 oE k4< kA> v2K G9V pC f6",14},
- {"STAR SAND","@E o4 oA 10 2C 39^ b2C G5B p8 f1_",4},
- {"NEBULA EYE","@2 o5 o9 vE sAV p4S G0P f7>",9},
- {"AURORA EGG","@7 o2 oC 10 2E 34 kAC k9< p5K G3P fD",16},
- {"CLOUD PLUME","@A GEH p2 f7",7},
- {"SUNNY SCALE","@2 o0 oE s4H GAS p5H f9_",12},
- {"CRADLE STAR","@4 1AH 2E 30 k5C k9H G2K pC f7^",8},
- {"SKY CROWN","@7 o1 oD k0H kEH vAK p4V G2P f9H",15},
- // Optional night digs. Three star fragments light a constellation.
- {"BLOOM SIGN","@2 vA z4V p0V zEP f7> z5 G9Z",2},
- {"SNOW SIGN","@C s0 zES z4< pAS f7_ z9P G5Z",7},
- {"SPARK SIGN","@0 bE zAB p4B z5P v9 z2V GDZ f1^",11},
- {"WAVE SIGN","@A 14 25 3E z0C z9< p2C zBP G8Z fD",14},
- {"SPORE SIGN","@7 o1 oD vE z0V k4 kA z2K p9V z5P GCZ f8",3},
- {"GALE SIGN","@2 zA> b4^ z5B pE< f0B z9P GBZ",9},
- {"HIVE SIGN","@0 tE zAD v4D z5V p9A z2P GCZ f6D tB",15},
- {"MOTH SIGN","@C k0 kE z4K bA z9B p5K zDP G1Z f8<",6},
- {"FANG SIGN","@9 1A 24 30 pEC z5P v2P zDV f1_ z6C G8Z",10},
- {"LAKE SIGN","@4 bA sEB z0S p9B z5P k2 kC z1K GDZ f7>",13},
- {"CLOCK SIGN","@A t4 10D 2E 35 z9C p2A zDP v6 z8V GBZ f3D tC",8},
- {"VOID SIGN","@7 o5 o9 10 2E 34 zAC k2 kB z8K p1C zDP GCZ f6<",12},
- // The migration. Each island restores one part of the sunrise trail.
- {"THIRSTY PEAS","@2 rA w4 wE G0W p9 f7",17},
- {"LILY RAFT","@4 r0 rE wA w9 w2 G5W pB fD",18},
- {"APPLE ARCH","@A b4 r0B wE w7 wC p2W G9P f6",19},
- {"PETAL FALL","@E r2 wA> w4< w9 p0W GCP f1 o5 oD",20},
- {"HONEY RAIN","@0 1E 24 3A r7C w5 w9 G2W pD f6",21},
- {"CLOUD TREE","@7 kA k4 r0K wE w2 wB p9W G5P f8",22},
- {"TIDE POOL","@0 tE v4D pAV G9P f2A tB",23},
- {"SHELL FERRY","@E t0 1AD 24 35A G2C p7 f9 tC",24},
- {"CRAB CLAW","@A t9 k0D kEA v4K pCV G5P f7 t1",25},
- {"SPLIT WAVE","@4 tA b0D sEB p5S G9P f7A t2",26},
- {"SALT ROSE","@2 tE r0D w4A wA w7 G9W p1 f6 tB",27},
- {"HIGH WATER","@0 t4 1ED 2A 39A k5C k2D pCK G7P f8 t6",28},
- {"MOON CHIP","@4 mA v0M pEV G2P f7",29},
- {"TWIN MINES","@A m4 m5 k0M kEH G9K p2 fC",30},
- {"LUNAR SEED","@0 m9 r4M wAH wEM w2 p5W GCP f7",31},
- {"SILK VEIL","@2 mE 10M 24H 3AM p9C G5P fD m7",32},
- {"MIRROR TIDE","@E m0 tA v4D k5V k9M pCK G2P f8 t6",33},
- {"ECLIPSE","@7 m4 mB 1AM 20H 3EM s2C p9S G5P f6",34},
- {"FIRST CHIRP","@A u0 nE u4 G5U p2 fC",35},
- {"TWO HOMES","@0 uE u4 u9 nA n2 G5U pD f7",36},
- {"CAVE SWIFT","@E v0 u4V uA u2 n9 p5U GCP f7",37},
- {"TIDAL TERN","@2 tA u0D uEA u4 n7 G5U p9 f1 tD",38},
- {"ROCK WREN","@7 m0 u4M uAH u9 nE n5 p2U GBP f6",39},
- {"BIRD PARADE","@4 1A 20 3E u2C u5 uC n9 pDU G7P f1",40},
- {"WICK ISLE","@2 sA i4 iE i0 G9I p7 f5",41},
- {"FIRE TRAIL","@E s0 iA i4 i7 i9 G2I p5 fC",42},
- {"GLOW CASTLE","@4 kA k0 sEK i5 i9 i2 pCI GBP f7",43},
- {"BEACON BUOY","@0 tE s4D iAA i2 i9 G5I pC f7 tB",44},
- {"MOON TORCH","@A m4 s0M iEH i2M i9 i5 pCI GBP f7 m8",45},
- {"FIRST LIGHT","@7 u0 u4 nA sEU i2 i5 i9 pCI G1P f6",46},
- {"DAYBREAK","@E r0 w4 wA w2 s9W i5 iC i1 G7I pD f8",47},
- {"WAKE THE SEA","@0 tA u4D uEA n7 12U 29 35 GBC p6 f8 tD",48},
- {"WAKE THE SKY","@4 mA r0M wEH w2 w5 u9W uC nB G7U p1 f8",49},
- {"SUN CHORUS","@2 1E 20 3A s4C i5 i9 iC k1I kD p7K GBP f8",50},
- {"LAST SHADOW","@7 mE t0 uAM u4H n9 s5U i2D iC i6 GBI t1 p3 f8",51},
- {"SUNRISE","@A r4 w0 wE u2W u5 n9 sCU i1 iD i7 pBI G8P f6",52}
-};
-#define COUNT ((int)(sizeof sites/sizeof sites[0]))
-enum {SKY=13, ORCHARD, TIDE, MOON, FLOCK, LAMPS, DAWN, MIGRATION=65};
-static int night(int n){return n>=53&&n<MIGRATION;}
-static int branch(int n){return n>=MIGRATION?ORCHARD+(n-MIGRATION)/6:night(n)?n-52:(n+3)/4;}
-static int first(int b){return b>=ORCHARD?MIGRATION+(b-ORCHARD)*6:b?b*4-3:0;}
-static int siteAt(int b,int k){return k==4&&b<SKY?52+b:first(b)+k;}
-static int slots(int b){return b>=ORCHARD?6:b==SKY?4:5;}

@@ -1,22 +1,26 @@
-# Butter Peak
+<a id="butter-peak"></a>
 
-Carry a pat of butter up a mountain of fresh bread and make the giant waffle smile.
+# Sunken Summit
 
-![A blue mouse leaps from a roll toward a steaming waffle above the bakery roofs.](screenshots/gameplay.png)
+Carry the butter through 60 screens of sunken ruins to wake the sleeping sun.
+
+![The mouse jumps between waterfalls beside the old water wheel.](screenshots/gameplay.png)
 
 ## First climb
 
-Start on the picnic blanket. Move right and tap **B** for the baguette. Run along it, tap **B** to hop to the round roll, then **hold B** on a running jump toward the slice of toast. Steer in the air. Aim for the bright top crusts.
+Run right and tap **B** twice, once from the shore and again from the first stone. Then **hold B** to reach the tall pillar. Aim for the gold edges. You can jump through them from underneath.
 
 | First hop | A second chance |
 |:---:|:---:|
-| ![The picnic blanket, movement arrows and physical B jump hint.](screenshots/intro.png) | ![A B kick hint appears as the mouse slides down the left crust of a slice of toast.](screenshots/wall.png) |
+| ![Koi swim by the shore behind the direction arrows and B jump hint.](screenshots/intro.png) | ![The mouse slides down a pillar. The B arrow points away from the wall.](screenshots/wall.png) |
 
-Missed it? Turn back onto a thin breadstick, or press toward a toast wall to slide. Tap **B** there to kick away, then steer back over the edge. You can climb all four screens with ordinary jumps. Look for one shortcut on each screen and four strawberries for the waffle. Every lower landing stays in place, all the way to the blanket.
+Missed it? Steer back toward a lower stone. Press toward a pillar to slide and tap **B** to kick away. You can climb the whole way with ordinary jumps. You can also fall the entire way back to shore. Pause freezes the action even in midair.
+
+The little sun counts screens as you climb. Pass the stone guardians, look for the bells in the drowned gate and follow the waterfalls to the hanging gardens. Above the flowers, look for red flags at the sun temple. Try jumping over a low pair of leaves in one go. Take a side path to find a berry. All 12 are optional.
 
 ## Buttons
 
-These are the letters printed on the RG40XX H. The game starts in play. When the waffle smiles, **B** starts a fresh climb immediately.
+These are the letters printed on the RG40XX H. The game starts in play. When the sun smiles, **B** starts a fresh climb immediately.
 
 | Handheld | Keyboard | Action |
 |---|---|---|
@@ -35,7 +39,7 @@ These are the letters printed on the RG40XX H. The game starts in play. When the
 <details>
 <summary>At the summit</summary>
 
-![The butter has melted into a smile and four collected strawberries sit on the waffle.](screenshots/smile.png)
+![The mouse wears a crown. The butter has melted into a smile on the sun, surrounded by twelve berries.](screenshots/smile.png)
 
 </details>
 
@@ -53,24 +57,27 @@ The [builder](packaging/portmaster/build.sh) prints the local output folder. The
 Butter Peak.entry.xml
 ports/
   Butter Peak.sh
-  butterpeak/ButterPeak-0.1.0.love
+  butterpeak/ButterPeak-0.2.0.love
   images/butterpeak-gameplay-<16 hex digits>.png
 ```
 
-- **KNULLI** — Follow the [sync and backup guide](../SYNC.md). Preview with `./sync-knulli.sh butterpeak` and check the destination. Use `./sync-knulli.sh --apply butterpeak` to build and install this game, picture and menu entry. The standalone XML is a sample. Keep the shared gamelist. Refresh the list and open **Ports → Butter Peak**.
-- **PortMaster** supplies the aarch64 LÖVE 11.5 runtime. The [launcher](packaging/portmaster/Butter%20Peak.sh) reads its `runtimes/love_11.5/love.txt`, keeps supplied SDL mappings, then tries KNULLI's generated database and finally a process-local RG40XX H mapping. See the [runtime notes](../ANBERNIC.md#tiny-dungeon-runtime-details). If launch fails, check `butterpeak/log.txt` for the runtime error or the latest `Butter Peak graphics` line.
+- **KNULLI** — Follow the [sync and backup guide](../SYNC.md). Preview with `./sync-knulli.sh butterpeak` and check the destination. Use `./sync-knulli.sh --apply butterpeak` to build and install this game, picture and menu entry. The standalone XML is a sample. Keep the shared gamelist. Refresh the list and open **Ports → Sunken Summit**.
+- **PortMaster** supplies the aarch64 LÖVE 11.5 runtime. The [launcher](packaging/portmaster/Butter%20Peak.sh) reads its `runtimes/love_11.5/love.txt`, keeps supplied SDL mappings, then tries KNULLI's generated database and finally a process-local RG40XX H mapping. See the [runtime notes](../ANBERNIC.md#tiny-dungeon-runtime-details). If launch fails, check `butterpeak/log.txt` for the runtime error or the latest `Sunken Summit graphics` line.
+- **Web** — Open Sunken Summit in the [local arcade](../web/). Use arrows and Space. The browser also accepts Z to jump and C to choose. Keep the same site and port to resume.
 - **Desktop** with a trusted LÖVE 11.5 installation can open the archive or run `love butter-peak/game`. The development checks below use an offscreen SDL2 host.
 
 One player, offline, 640×480, 60 simulation updates per second. The game uses one nearest-filtered sprite sheet painted at startup and eight short synthesized effects. The Lua source, lettering, illustrations and effects are original to this game. No music, external art, fonts or runtime binaries ship in the archive.
 
 ## Saves and recovery
 
-Save and exit remembers the last safe footing, berries and sound setting. Leaving during a jump restores the takeoff ledge. Leaving after reaching the waffle restores its smile. Replay starts with no berries and keeps the sound setting.
+Save and exit remembers the last safe footing, berries and sound setting. Leaving during a jump restores the takeoff ledge. Leaving after reaching the temple restores the smiling sun. Replay starts with no berries and keeps the sound setting.
 
 | Platform | Back up the entire folder |
 |---|---|
 | KNULLI | `roms/ports/butterpeak/conf/love/butter-peak/climb/` |
 | macOS LÖVE | `~/Library/Application Support/LOVE/butter-peak/climb/` |
+
+Back up both files before upgrading from 0.1.0. The game checks the old landing and finds the closest point at the same fraction of the new climb. A finished climb stays finished. Each of the four original berry spots keeps its credit in the first four spots of the new twelve-berry ring. The eight extra spots start empty. The sound setting carries over. The next save writes the new format to the alternate slot. Keep your backup for downgrades. The browser uses the same records in site storage and saves automatically on safe ground, pickups and sound changes.
 
 The game alternates `pat0.dat` and `pat1.dat`. A damaged record can fall back to the last good one. Unknown formats, unreadable files or a damaged pair block writes. On a save error choose the circular arrow to retry, **B** to go back, or the crossed door to quit without saving. Check free space and storage access. Reopen after restoring access.
 

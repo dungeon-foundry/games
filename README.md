@@ -2,27 +2,23 @@
 
 **[Anbernic RG40XX H setup](ANBERNIC.md)** · KNULLI with PortMaster · **[Sync games and screenshots](SYNC.md)** · **[New game checklist](NEW-GAME-CHECKLIST.md)**
 
-Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden and Duck & Cover. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to save and quit. Handheld support is experimental and untested on the device.
+Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden, Duck & Cover and Sprout Spout. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to save and quit. Handheld support is experimental and untested on the device.
 
 | [Pocket Digger](pocket-digger/) | [Monster Garden](monster-garden/) |
 |:---:|:---:|
 | ![A miner uncovers a blue gem above a buried bunny beside a log cabin.](pocket-digger/screenshots/gameplay.png)<br>Dig for gems and rescue buried friends. | ![The gardener jumps between flower platforms to face the crowned Sun Squash.](monster-garden/screenshots/gameplay.png)<br>Bank shots off walls to hit shielded monsters. |
 | **[Tiny Dungeon](tiny-dungeon/)** | **[Boom Caves](boom-caves/)** |
 | ![A hooded hero dodges red blast circles beneath the shielded Eclipse Moth.](tiny-dungeon/screenshots/gameplay.png)<br>Dash between seals to break a boss’s shield. | ![A chain reaction shatters blue ice beside purple puffs trapped in orange blocks.](boom-caves/screenshots/gameplay.png)<br>Bounce bombs off walls to free the puffs. |
-
-<p align="center">
-  <a href="duck-and-cover/"><strong>Duck &amp; Cover</strong></a><br>
-  <img src="duck-and-cover/screenshots/gameplay.png" width="48%" alt="A yellow duck in a teapot hat quacks to shield itself from an egg blast."><br>
-  Pop baskets and lead the ducklings home.
-</p>
+| **[Duck & Cover](duck-and-cover/)** | **[Sprout Spout](sprout-spout/)** |
+| ![A yellow duck in a teapot hat quacks to shield itself from an egg blast.](duck-and-cover/screenshots/gameplay.png)<br>Pop baskets and lead the ducklings home. | ![An otter watches a glowing droplet follow a bend toward two stars and a sleeping sprout.](sprout-spout/screenshots/gameplay.png)<br>Join the pipes and wake silly flowers. |
 
 ## Sync to KNULLI
 
-From the project root on a Mac, run `./sync-knulli.sh` to build all five games and preview changes on `smb://knulli/share`. After [checking prerequisites and backing up](SYNC.md), run `./sync-knulli.sh --apply`. Either command builds from source, even on a fresh checkout. Append a game ID such as `tinydungeon` to build and sync just that game.
+From the project root on a Mac, run `./sync-knulli.sh` to build all six games and preview changes on `smb://knulli/share`. After [checking prerequisites and backing up](SYNC.md), run `./sync-knulli.sh --apply`. Either command builds from source, even on a fresh checkout. Append a game ID such as `tinydungeon` to build and sync just that game.
 
 ## Play on Mac
 
-[Duck & Cover](duck-and-cover/#build-and-play) runs in LÖVE 11.5. Open its `.love` file or run `love duck-and-cover/game` from the repository root.
+[Duck & Cover](duck-and-cover/#build-and-play) and [Sprout Spout](sprout-spout/#build-and-play) run in LÖVE 11.5. Open the game's `.love` file or run `love duck-and-cover/game` or `love sprout-spout/game` from the repository root.
 
 The four standalone Mac apps require **Apple silicon and macOS 26.0 or later**.
 
@@ -46,6 +42,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Tiny Dungeon](tiny-dungeon/README.md) | Hold Z to cut vines. Walk through the arch with the arrows. | Esc → Save and Exit |
 | [Boom Caves](boom-caves/README.md) | Press Space to toss. Adjust aim and power with the arrows. | Esc pauses. Q saves and quits. |
 | [Duck & Cover](duck-and-cover/README.md) | Z starts and lays an egg. Turn a corner with the arrows. X kicks and C shields. | Esc → ↑ → Z for Save + Exit |
+| [Sprout Spout](sprout-spout/README.md) | A fits the bend. Y sends water. Move with arrows, turn with X and undo with B. | Esc → ↑ → A to save and quit |
 
 ## Saves and removal
 
@@ -56,12 +53,13 @@ Quit first. Copy each complete save folder separately and keep the original file
 - **Tiny Dungeon** — If saves are locked, quit and restore read access before reopening. If both files are damaged, [restore a backup](tiny-dungeon/README.md#saves-and-removal) before playing further.
 - **Boom Caves** — Keep [both checkpoints](boom-caves/README.md#checkpoints) together. The game loads the highest valid checkpoint number across 1.0 and 1.1 saves.
 - **Duck & Cover** — Keep both checkpoints together in [the pond folder](duck-and-cover/#saves-and-recovery). Save and exit restarts Adventure at the selected stage with full health.
+- **Sprout Spout** — Keep both [bed checkpoints](sprout-spout/#saves-and-recovery) together. The game restores your pipes, tray, cursor, best stars and sound.
 
 To remove a shortcut, trash only its entry in **Play**. To uninstall, quit and trash the app and any downloaded ZIP. Keep all save folders to preserve progress.
 
 ## Build from source
 
-Duck & Cover uses built-in Mac tools to build `build/knulli/ports/duckandcover/DuckAndCover-1.0.0.love`.
+Duck & Cover and Sprout Spout use built-in Mac tools to build `duckandcover/DuckAndCover-1.0.0.love` and `sproutspout/SproutSpout-1.0.0.love` under `build/knulli/ports/`.
 
 For the four standalone apps, install Apple developer tools and the dependencies in the linked build guide. Those apps use SDL3. Tiny Dungeon also needs LuaJIT and sdl2-compat.
 
@@ -74,3 +72,4 @@ Run the command for your game in Terminal from the repository root. For a standa
 | [Tiny Dungeon](tiny-dungeon/README.md#from-source) | `sh tiny-dungeon/build.sh` |
 | [Boom Caves](boom-caves/README.md#source-build-on-macos) | `sh boom-caves/scripts/package.sh` |
 | [Duck & Cover](duck-and-cover/#build-and-play) | `./duck-and-cover/packaging/portmaster/build.sh` |
+| [Sprout Spout](sprout-spout/#build-and-play) | `./sprout-spout/packaging/portmaster/build.sh` |

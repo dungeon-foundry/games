@@ -13,6 +13,7 @@ my %games = (
     'Monster Garden' => ['Shooter', 'Jump between flowers and bounce seeds off walls to beat shielded monsters.'],
     'Boom Caves'     => ['Puzzle-Game', 'Aim a bouncing bomb and set off a chain of blasts to free the purple puffs.'],
     'Duck & Cover'   => ['Action', 'Lay popping eggs, dodge the blasts and lead little ducklings home in a silly hat.'],
+    'Sprout Spout'   => ['Puzzle-Game', 'Help an otter join the pipes, water sleepy sprouts and grow silly flowers.'],
     'Tiny Dungeon'   => ['Action', 'Cut through vines, dodge monsters and rescue your friends in a tiny dungeon.'],
 );
 
@@ -24,7 +25,7 @@ while (@ARGV) {
     push @launchers, $launcher;
     $wanted{$launcher} = {
         path => "./$launcher", name => $title, desc => $desc, genre => $genre,
-        players => '1', developer => $title eq 'Duck & Cover' ? undef : "$title contributors",
+        players => '1', developer => ($title eq 'Duck & Cover' || $title eq 'Sprout Spout') ? undef : "$title contributors",
         image => "./$image",
     };
 }

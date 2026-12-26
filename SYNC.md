@@ -1,13 +1,13 @@
 # Sync games to KNULLI from a Mac
 
-From the project root, **`./sync-knulli.sh --apply` builds and syncs all five games**, even on a fresh checkout. Omit `--apply` to preview. Both commands build the selected games in a fresh temporary folder, verify the files and 640×480 gameplay PNGs, then refresh `build/knulli/ports/` before looking for the share. A failed or incomplete build stops sync and leaves the previous export intact. Use `./sync-knulli.sh --help` to see the syntax without building or connecting.
+From the project root, **`./sync-knulli.sh --apply` builds and syncs all six games**, even on a fresh checkout. Omit `--apply` to preview. Both commands build the selected games in a fresh temporary folder, verify the files and 640×480 gameplay PNGs, then refresh `build/knulli/ports/` before looking for the share. A failed or incomplete build stops sync and leaves the previous export intact. Use `./sync-knulli.sh --help` to see the syntax without building or connecting.
 
-Sync uses macOS tools including zsh, `shasum`, `xmllint` and the system Perl with `XML::Parser` and `Digest::SHA`. The [native games](handheld/native/NATIVE.md) also need Apple Clang, Clang++ and `ld.lld` on `PATH`. The first native build downloads about 11 MiB of pinned Debian packages. Later builds recheck and reuse those downloads. Selecting [Tiny Dungeon](ANBERNIC.md#prepare-tiny-dungeon-on-the-mac) or [Duck & Cover](ANBERNIC.md#duck--cover) alone needs only built-in Mac tools. Both use [PortMaster's LÖVE runtime](ANBERNIC.md#tiny-dungeon-runtime-details) on the handheld.
+Sync uses macOS tools including zsh, `shasum`, `xmllint` and the system Perl with `XML::Parser` and `Digest::SHA`. The [native games](handheld/native/NATIVE.md) also need Apple Clang, Clang++ and `ld.lld` on `PATH`. The first native build downloads about 11 MiB of pinned Debian packages. Later builds recheck and reuse those downloads. Selecting [Tiny Dungeon](ANBERNIC.md#prepare-tiny-dungeon-on-the-mac), [Duck & Cover](ANBERNIC.md#duck--cover) or [Sprout Spout](ANBERNIC.md#sprout-spout) alone needs only built-in Mac tools. All three use [PortMaster's LÖVE runtime](ANBERNIC.md#tiny-dungeon-runtime-details) on the handheld.
 
 ## Build and transfer
 
 1. Save and quit. Let scraping finish. On the handheld, use **Start → Game Settings → Update Gamelists** to save pending edits. Leave the menu idle. Playing, changing favorites, scraping or restarting during sync can overwrite external changes.
-2. **Preview** with `./sync-knulli.sh`. After building locally, it finds **`smb://knulli/share`** or asks macOS to connect. Sign in if prompted. Preview never writes to the share. An empty Ports folder shows 19 additions for all five games (13 program files including launchers and notices, five PNGs and one `gamelist.xml`). An unchanged install reports `Already up to date.`
+2. **Preview** with `./sync-knulli.sh`. After building locally, it finds **`smb://knulli/share`** or asks macOS to connect. Sign in if prompted. Preview never writes to the share. An empty Ports folder shows 22 additions for all six games (15 program files including launchers and notices, six PNGs and one `gamelist.xml`). An unchanged install reports `Already up to date.`
 3. Check the printed destination. [Back up saves](ANBERNIC.md#backups-and-removal), `roms/ports/gamelist.xml` and any custom artwork. **Apply** only if the list looks right.
 
    ```sh
@@ -16,13 +16,15 @@ Sync uses macOS tools including zsh, `shasum`, `xmllint` and the system Perl wit
 
 4. Eject the share in Finder. **Update Gamelists again before playing.** In **Ports**, check each title, description and screenshot. Launch, save, quit and relaunch. Check favorites and artwork after the next normal restart. With Art Book Next, select **Image** under **User Interface Settings → Theme Configuration → Game Artwork** if needed.
 
-**One game** — Append `pocketdigger`, `monstergarden`, `boomcaves`, `tinydungeon` or `duckandcover` to build and sync only that game. For Duck & Cover, preview with `./sync-knulli.sh duckandcover`, then use `./sync-knulli.sh --apply duckandcover` after checking the destination. The source folder is `duck-and-cover/`. The filename is literally `Duck & Cover.sh` and the XML path is `./Duck &amp; Cover.sh`.
+**One game** — Append `pocketdigger`, `monstergarden`, `boomcaves`, `tinydungeon`, `duckandcover` or `sproutspout` to build and sync only that game. For Duck & Cover, preview with `./sync-knulli.sh duckandcover`, then use `./sync-knulli.sh --apply duckandcover` after checking the destination. The source folder is `duck-and-cover/`. The filename is literally `Duck & Cover.sh` and the XML path is `./Duck &amp; Cover.sh`.
+
+For Sprout Spout, preview with `./sync-knulli.sh sproutspout`. After checking the backup and destination, `./sync-knulli.sh --apply sproutspout` installs `Sprout Spout.sh`, `sproutspout/SproutSpout-1.0.0.love` and the gameplay image. It updates the entry for `./Sprout Spout.sh` and leaves `sproutspout/conf/` alone.
 
 **Multiple mounts** — Give the exact mounted root before the optional game, for example `./sync-knulli.sh "/Volumes/share-1" tinydungeon`. Use the same path with `--apply`. Sync verifies the SMB host, share and existing `roms/ports/` directory. A folder name alone never qualifies. If the connection fails, use Finder → ⌘K with the address above and preview again.
 
 ## What changes
 
-Sync verifies transfers before installing game files, screenshots and then launchers. It merges `roms/ports/gamelist.xml` last, matching the launcher path (for example `./Tiny Dungeon.sh`). It fills missing fields with the title, description, genre and one player. It retains the contributor credits for the original four titles and omits the unknown developer for Duck & Cover.
+Sync verifies transfers before installing game files, screenshots and then launchers. It merges `roms/ports/gamelist.xml` last, matching the launcher path (for example `./Tiny Dungeon.sh`). It fills missing fields with the title, description, genre and one player. It retains the contributor credits for the original four titles and omits unknown developer credits for Duck & Cover and Sprout Spout.
 
 KNULLI uses `<image>` for the gameplay PNG under `./images/`. Sync leaves any existing `<screenshot>` field untouched. It updates a reference to an older sync PNG for the same game if the file is missing or still matches the 16-character SHA-256 prefix in its filename. Custom paths and replacement pictures stay selected. Sync keeps earlier files and stops on symlinks (even dangling ones) or access errors.
 

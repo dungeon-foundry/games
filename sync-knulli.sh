@@ -5,7 +5,7 @@ build_path=$PATH
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C COPYFILE_DISABLE=1
 
 fail() { print -ru2 -- "sync-knulli: $*"; exit 1; }
-usage='Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon|duckandcover]'
+usage='Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon|duckandcover|sproutspout]'
 if [[ $# == 1 && ( $1 == -h || $1 == --help ) ]]; then
     print -r -- "$usage"
     print 'Build locally and preview changes. Use --apply to write to the share.'
@@ -34,7 +34,8 @@ done
 typeset -A programs folders
 launchers=()
 required=()
-for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover'; do
+need_native=0
+for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout'; do
     stem=${${title:l}//&/and}
     game=${stem// /}
     [[ $# == 0 || $1 == "$game" ]] || continue
@@ -46,7 +47,10 @@ for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck 
         programs[$launcher]=$game/TinyDungeon-1.1.1-provisional.love
     elif [[ $game == duckandcover ]]; then
         programs[$launcher]=$game/DuckAndCover-1.0.0.love
+    elif [[ $game == sproutspout ]]; then
+        programs[$launcher]=$game/SproutSpout-1.0.0.love
     else
+        need_native=1
         programs[$launcher]=$game/$game.aarch64
         required+=("$game/SDL3-LICENSE.txt")
     fi
@@ -78,15 +82,14 @@ build() {
 }
 titles=${(j:, :)${launchers[@]:r}}
 print -r -- "Building $titles..."
-if [[ ${1-} != tinydungeon && ${1-} != duckandcover ]]; then
+if (( need_native )); then
     PATH=$PATH:$build_path build handheld/native/build.sh "$@"
 fi
-if [[ $# == 0 || $1 == tinydungeon ]]; then
-    build tiny-dungeon/packaging/portmaster/build.sh
-fi
-if [[ $# == 0 || $1 == duckandcover ]]; then
-    build duck-and-cover/packaging/portmaster/build.sh
-fi
+for launcher in "${launchers[@]}"; do
+    if [[ $programs[$launcher] == *.love ]]; then
+        build "$folders[$launcher]/packaging/portmaster/build.sh"
+    fi
+done
 
 missing=()
 for f in "${required[@]}"; do
@@ -144,6 +147,8 @@ for launcher in "${launchers[@]}"; do
             lua=("$dir"/game/{actors,art}.lua "$dir/packaging/love/conf.lua"
                  "$dir"/game/{game,ink}.lua "$dir/packaging/love/main.lua"
                  "$dir"/game/{routes,save,sound,view}.lua)
+        elif [[ $launcher == 'Sprout Spout.sh' ]]; then
+            lua=("$dir"/game/{beds,board,conf,friends,game,gardens,hose,input,main,menu,pixel,save,scenery,sound,ui,view}.lua)
         else
             lua=("$dir"/game/{app,art,brain,conf,draw,game,icons,ink,input,main,menu,save,sound,worlds}.lua)
         fi

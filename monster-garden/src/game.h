@@ -34,6 +34,7 @@ typedef struct {
     int nbed,n,shots,kills,banks,jumps,damage;
     int dirty,error,exitPrompt,recovered,menu,via,goal,echo,pace,orb,flies,pad,toast;
     int offers[3],rainX,ward;
+    struct {int x,y,life;} bloom[ECHO+1];
     float x,y,vx,vy;
     Bed bed[8];
     Veg veg[N];

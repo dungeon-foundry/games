@@ -68,6 +68,7 @@ static void wave(Game *g){
     g->tick=g->pace=g->cleared=g->buffer=g->held=g->queued=g->echo=g->cd=0;
     g->orb=g->wave%g->nbed;
     g->ward=power(g,SHELL);
+    memset(g->bloom,0,sizeof g->bloom);
     g->inv=72;
     memset(g->arrow,0,sizeof g->arrow);memset(g->danger,0,sizeof g->danger);
     g->target=0;
@@ -203,6 +204,10 @@ static void reward(Game *g,int condition){
         g->toast=110;g->fx|=WIN;
     }
 }
+// One short visual per equipped seed, even when a shot hits a whole bed.
+static void bloom(Game *g,int seed,int x,int y){
+    g->bloom[seed].x=x;g->bloom[seed].y=y;g->bloom[seed].life=24;
+}
 static void hit(Game *g,Veg *v,int dmg){
     if(v->guard&&v->type>=GIANTVEG&&v->hp>v->max/2&&v->hp-dmg<=v->max/2)
         v->guard=1+(v->guard+1)%4;
@@ -221,7 +226,10 @@ static void hit(Game *g,Veg *v,int dmg){
         }
     }
     else{spray(g,v->x,v->y,2,7);g->fx|=PICK;}
-    if(power(g,FROST)&&v->type<GIANTVEG)v->stun=95;
+    if(power(g,FROST)&&v->type<GIANTVEG){
+        v->stun=95;
+        if(!v->hp)bloom(g,FROST,v->x,v->y); // Living plants wear the snowflake.
+    }
 }
 int canHit(Game *g,const Veg *v,const Shot *a){
     return !v->guard||g->relax||a->wall==v->guard;
@@ -229,7 +237,10 @@ int canHit(Game *g,const Veg *v,const Shot *a){
 static void fly(Game *g,Shot *a){
     if(advance(a)){
         spray(g,a->x,a->y,2,5);
-        if(a->life){g->fx|=BOING;g->banks++;}
+        if(a->life){
+            g->fx|=BOING;g->banks++;
+            if(power(g,SPRING))bloom(g,SPRING,a->x,a->y);
+        }
     }
     if(!a->life)return;
     int before=g->n;
@@ -240,20 +251,28 @@ static void fly(Game *g,Shot *a){
         a->mask|=1<<i;
         a->hits++;
         if(a->hits>=g->combo||g->comboTime<10){g->combo=a->hits;g->comboTime=48;}
-        if(a->hits==2&&power(g,HONEY)&&g->hearts<5)g->hearts++;
+        if(a->hits==2&&power(g,HONEY)&&g->hearts<5){
+            g->hearts++;bloom(g,HONEY,g->x,g->y);
+        }
         int conditions[]={a->hits==2,a->air&&a->banks,a->banks>0,a->hits==3,0,
                           a->banks&&a->vy>0,a->banks&&a->life<160,a->air};
         reward(g,conditions[goalType(g)]);
         hit(g,v,1+(a->banks>0)*(1+power(g,SPRING)));
-        if(power(g,BLAST))for(int j=0;j<before;j++){
-            Veg *o=g->veg+j;
-            if(i!=j&&o->hp&&canHit(g,o,a)&&hypotf(v->x-o->x,v->y-o->y)<42)hit(g,o,1);
+        if(power(g,BLAST)){
+            bloom(g,BLAST,v->x,v->y);
+            for(int j=0;j<before;j++){
+                Veg *o=g->veg+j;
+                if(i!=j&&o->hp&&canHit(g,o,a)&&hypotf(v->x-o->x,v->y-o->y)<42)hit(g,o,1);
+            }
         }
     }
 }
 static void fire(Game *g,int echo){
     Shot a=aim(g);
     int fork=power(g,FORK)&&!echo;
+    if(fork)bloom(g,FORK,g->x,g->y);
+    if(echo)bloom(g,ECHO,g->x,g->y);
+    if(power(g,GIANT))bloom(g,GIANT,g->x,g->y);
     for(int j=-fork;j<=fork;j++){
         // Fork + Echo in slow motion can fill the pool. Reuse the oldest
         // trail so a fresh release always launches its aimed seed.
@@ -307,7 +326,7 @@ static void move(Game *g,int key,int edge){
 }
 static void hurt(Game *g){
     if(g->inv||g->cleared)return;
-    if(g->ward){g->ward=0;g->fx|=BOING;g->inv=100;return;}
+    if(g->ward){g->ward=0;g->fx|=BOING;g->inv=100;bloom(g,SHELL,g->x,g->y);return;}
     g->damage++;g->inv=g->relax?165:103;
     if(!g->relax||g->hearts>1)g->hearts--;
     g->fx|=HURT;spray(g,g->x,g->y-10,1,16);
@@ -429,6 +448,7 @@ void step(Game *g,int key){
     if(g->mode!=PLAY){menu(g,edge);return;}
     if(edge&(START|BACK)){pauseGame(g);return;}
     g->clock++;g->tick++;
+    for(int k=FORK;k<=ECHO;k++)if(g->bloom[k].life)g->bloom[k].life--;
     if(g->cd)g->cd--;
     if(g->comboTime)g->comboTime--;
     if(g->inv)g->inv--;

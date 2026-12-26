@@ -73,6 +73,13 @@ static void inputs(void){
     Shot aimed=aim(&g);
     fire(&g,0);
     assert(g.arrow[1].vx==aimed.vx&&g.arrow[1].vy==aimed.vy&&g.echo==15);
+    assert(g.bloom[FORK].life&&!g.bloom[ECHO].life);
+    fire(&g,1);
+    int life=g.bloom[ECHO].life;
+    assert(life);
+    pauseGame(&g);step(&g,0);assert(g.bloom[ECHO].life==life);
+    step(&g,START);step(&g,0);assert(g.bloom[ECHO].life==life-1);
+    step(&g,RESET);assert(!g.bloom[FORK].life&&!g.bloom[ECHO].life);
     puts("PASS one queued release, no stale shot after pause, retry or wave, bank retained");
 }
 static void guards(void){

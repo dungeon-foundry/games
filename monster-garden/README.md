@@ -2,13 +2,13 @@
 
 **Apple Silicon, macOS 26.0 or later.** Extract the ZIP and open Monster Garden.app. SDL3 travels inside the app. No setup, accounts, controller or connection needed. This is a local ad-hoc signed build. A downloaded copy may trigger macOS Gatekeeper.
 
-**First shot** — Tap Z. Follow the dots to the wall and watch the radish burst. Every seed can pierce several targets. A bounce doubles its damage. Ammo never runs out. The thin yellow line shows the reload. Release early to queue one shot. The line turns mint until it fires.
+**First shot** — Tap A on RG40XX H or Z on Mac. Follow the dots to the wall and watch the radish burst. Every seed can pierce several targets. A bounce doubles its damage. Ammo never runs out. The thin yellow line shows the reload. Release early to queue one shot. The line turns mint until it fires.
 
-| Action | Keyboard | Gamepad positions |
+| Action | Keyboard | RG40XX H |
 | --- | --- | --- |
 | Run / pick target | Left and right / up and down | D-pad or left stick |
-| Jump / drop through | X / down + X | South (B) / down + B |
-| Focus, release to fire | Hold Z or Space | Hold east (A) |
+| Jump / drop through | X / down + X | B / down + B |
+| Focus, release to fire | Hold Z or Space | Hold A |
 | Cycle West, East, Sky, Low, Line | Tap left or right while focused | Tap D-pad or tilt left stick |
 | Guide, pause or resume | Return or P | Start |
 | Select / back | Z / X | A / B |
@@ -17,15 +17,15 @@
 
 Use either control for menus, the map and seed choices. Center the stick between choices or aim changes. You can run and change targets diagonally. On the RG40XX H hold **A** (right) to focus and release to shoot.
 
-**When you see a shield** — Follow the arrow on the monster. The first bounce must be off that wall. Hold Z and tap the direction shown at the bottom until the arrow turns mint and the strip says MATCH. Release. Switch targets to line up two matching shields or stop a flashing enemy. Your bank stays selected across waves and retries in the same plot. A new plot or cold start resets aim. Pause or losing focus cancels pending shots.
+**When you see a shield** — Follow the arrow on the monster. The first bounce must be off that wall. Hold A (Mac Z) and tap the direction shown at the bottom until a check mark appears beside the arrow. Release. Switch targets to line up two matching shields or stop a monster with a warning triangle. Your bank stays selected across waves and retries in the same plot. A new plot or cold start resets aim. Pause or losing focus cancels pending shots.
 
-**When you see BUGS** — Jump to the winged bugs above the beds. Each clears flying projectiles. Clear the monsters and collect every bug, in either order. The moving red thorns still hurt during combat. Watch for dotted lanes. After the last monster you can finish jumping safely.
+**When you see winged bugs** — Jump to the winged bugs above the beds. Each clears flying projectiles. Clear the monsters and collect every bug, in either order. The moving red thorns still hurt during combat. Watch for dotted lanes. After the last monster you can finish jumping safely.
 
 **Take it easy** — Pause and choose Relaxed to slow hazards, protect the last heart, ignore shields and make bugs optional. Retry restores five hearts at the current wave. Choose a seed between plots. Your previous pick stays for one more plot.
 
 **Save and quit** — Pause, go up once, then select Save + Quit. Your wave, seeds, settings, map and earned flowers save automatically. Relaunch restarts the wave with full hearts or restores your seed choice. The map restarts an unlocked plot and replaces the current checkpoint.
 
-**Save trouble** — A failed write retries automatically. When quitting fails, Z / A retries the save and exits on success. X / B cancels. Escape / Select opens a separate discard prompt. Only confirm with Z / A if you want to lose unsaved progress. Closing the window or pressing Command-Q also respects these prompts.
+**Save trouble** — A failed write retries automatically. When quitting fails, A (Mac Z) retries the save and exits on success. B (Mac X) cancels. Select (Mac Escape) opens a separate discard prompt. Only confirm with A (Mac Z) if you want to lose unsaved progress. Closing the window or pressing Command-Q also respects these prompts.
 
 If you see **SAVING OFF**, a file or folder could not be checked or read. The game uses any accessible checkpoint, which may be older, or starts a temporary garden. Both slots stay protected for this session. Quit, restore read access and reopen the game before continuing. A damaged but readable record falls back to the backup. If both records are damaged the game starts fresh.
 

@@ -10,15 +10,19 @@ static void inject(int mask,int controller){
         SDL_GAMEPAD_BUTTON_SOUTH,SDL_GAMEPAD_BUTTON_START,-1,-1,SDL_GAMEPAD_BUTTON_BACK};
     if(source!=controller&&sent)inject(0,source);
     for(int i=0;i<10;i++)if((mask^sent)&(1<<i)){
+        int down=(mask>>i)&1,button=controller&&btn[i]>=0;
+        if(button)padEvents++;else keyEvents++;
+        if(button&&pad){
+            assert(SDL_SetJoystickVirtualButton(SDL_GetGamepadJoystick(pad),btn[i],down));
+            continue;
+        }
         SDL_Event e={0};
-        if(controller&&btn[i]>=0){
-            e.gbutton.down=(mask>>i)&1;e.gbutton.button=btn[i];
-            e.type=e.gbutton.down?SDL_EVENT_GAMEPAD_BUTTON_DOWN:SDL_EVENT_GAMEPAD_BUTTON_UP;
-            padEvents++;
+        if(button){
+            e.gbutton.down=down;e.gbutton.button=btn[i];
+            e.type=down?SDL_EVENT_GAMEPAD_BUTTON_DOWN:SDL_EVENT_GAMEPAD_BUTTON_UP;
         }else{
-            e.key.down=(mask>>i)&1;e.key.key=code[i];
-            e.type=e.key.down?SDL_EVENT_KEY_DOWN:SDL_EVENT_KEY_UP;
-            keyEvents++;
+            e.key.down=down;e.key.key=code[i];
+            e.type=down?SDL_EVENT_KEY_DOWN:SDL_EVENT_KEY_UP;
         }
         assert(SDL_PushEvent(&e));
     }
@@ -40,9 +44,56 @@ static void frame(Game *g,int mask,int pad){
 }
 static void press(Game *g,int mask,int pad){frame(g,mask,pad);frame(g,0,pad);}
 static void axis(Game *g,int axis,int value){
-    SDL_Event e={.type=SDL_EVENT_GAMEPAD_AXIS_MOTION};
-    e.gaxis.axis=axis;e.gaxis.value=value;
-    assert(SDL_PushEvent(&e));display(g);
+    if(pad)assert(SDL_SetJoystickVirtualAxis(SDL_GetGamepadJoystick(pad),axis,value));
+    else{
+        SDL_Event e={.type=SDL_EVENT_GAMEPAD_AXIS_MOTION};
+        e.gaxis.axis=axis;e.gaxis.value=value;
+        assert(SDL_PushEvent(&e));
+    }
+    display(g);
+}
+static void reconnect(Game *g){
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI,"0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_IOKIT,"0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_MFI,"0");
+    assert(SDL_InitSubSystem(SDL_INIT_GAMEPAD));
+    SDL_VirtualJoystickDesc desc;SDL_INIT_INTERFACE(&desc);
+    desc.type=SDL_JOYSTICK_TYPE_GAMEPAD;desc.naxes=SDL_GAMEPAD_AXIS_COUNT;desc.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;
+    SDL_JoystickID first=SDL_AttachVirtualJoystick(&desc);frame(g,0,1);
+    assert(first&&pad&&g->pad&&SDL_GetGamepadID(pad)==first);
+    // Removing a pad sends a release. It must not fire the held shot.
+    int shots=g->shots;
+    axis(g,SDL_GAMEPAD_AXIS_LEFTX,24000);
+    assert(SDL_SetJoystickVirtualButton(SDL_GetGamepadJoystick(pad),SDL_GAMEPAD_BUTTON_EAST,true));
+    frame(g,0,1);assert(g->held&&stick==R);
+    assert(SDL_DetachVirtualJoystick(first));frame(g,0,1);
+    assert(!pad&&!g->pad&&!g->held&&!buttons&&!axes&&!stick&&!g->prev&&g->mode==PAUSE&&g->shots==shots);
+    SDL_JoystickID next=SDL_AttachVirtualJoystick(&desc);frame(g,0,1);
+    assert(next&&next!=first&&pad&&g->pad&&SDL_GetGamepadID(pad)==next);
+    assert(!g->menu&&!g->prev&&!g->held&&g->mode==PAUSE);
+    axis(g,SDL_GAMEPAD_AXIS_LEFTY,22000);assert(g->menu==1);
+    axis(g,SDL_GAMEPAD_AXIS_LEFTY,0);
+    press(g,START,1);assert(g->mode==PLAY&&!g->prev&&g->shots==shots);
+}
+// Read the actual ink on the two gold buttons in the gameplay strip.
+static void checkLetter(int x,int y,const int rows[7]){
+    for(int j=0;j<7;j++){
+        int row=0;
+        for(int i=0;i<5;i++)row=2*row+(pixels[y+j-3][x+i-2]==pixels[0][0]);
+        assert(row==rows[j]);
+    }
+}
+static void comboTest(void){
+    Game g={0};
+    resume(&g,(Progress){.stage=17,.unlocked=17,.wave=4}); // 3-2, upper bug at (160,31)
+    assert(g.flies);
+    draw(&g);
+    uint32_t bug[W],title[W];
+    memcpy(bug,pixels[31],sizeof bug);
+    memcpy(title,pixels[6],sizeof title);
+    g.combo=2;g.comboTime=48;draw(&g);
+    assert(!memcmp(bug,pixels[31],sizeof bug));
+    assert(memcmp(title,pixels[6],sizeof title));
 }
 static void stickTest(Game *g){
     int x=SDL_GAMEPAD_AXIS_LEFTX,y=SDL_GAMEPAD_AXIS_LEFTY;
@@ -51,6 +102,9 @@ static void stickTest(Game *g){
     float start=g->x;
     axis(g,x,24000);axis(g,y,-22000);
     assert(g->x>start&&g->prev==(R|U));
+    assert(buttoncode(SDL_GAMEPAD_BUTTON_EAST)==A&&buttoncode(SDL_GAMEPAD_BUTTON_SOUTH)==B);
+    checkLetter(157,229,(int[]){14,17,17,31,17,17,17}); // A shoots
+    checkLetter(77,234,(int[]){30,17,17,30,17,17,30}); // B jumps
     inject(R,1);axis(g,x,0);axis(g,y,0);assert(g->prev==R);
     axis(g,x,24000);inject(0,1);axis(g,x,12000);assert(g->prev==R);
     axis(g,x,4000);assert(!g->prev);
@@ -64,15 +118,11 @@ static void stickTest(Game *g){
     axis(g,y,0);axis(g,x,0);
     for(int i=0;i<2;i++){axis(g,y,25000);axis(g,y,0);}
     press(g,A,1);assert(g->mode==PLAY&&!g->shots);
-    axis(g,x,25000);
-    SDL_Event unplug={.type=SDL_EVENT_GAMEPAD_REMOVED};
-    assert(SDL_PushEvent(&unplug));display(g);
-    assert(!g->pad&&g->mode==PAUSE&&!g->prev);
-    press(g,START,0);assert(g->mode==PLAY&&!g->prev);
+    reconnect(g);
     axis(g,x,24000);assert(g->pad&&g->prev==R);
     axis(g,x,0);press(g,START,1);axis(g,y,-23000);assert(g->menu==5);
     press(g,A,1);assert(g->quit&&!g->error);
-    puts("PASS left stick, D-pad overlap, drift, run, focus aim, pause, retry, unplug and exit.");
+    puts("PASS left stick, D-pad overlap, drift, run, focus aim, pause, retry, virtual reopen and exit.");
 }
 static void saveFixture(Game *g){
     assert(!serial);
@@ -197,6 +247,7 @@ static void readFailures(Game *g){
     puts("PASS one/both unreadable or inaccessible directory, restored before/after quit, both slots byte-identical");
 }
 static void exercise(Game *g){
+    comboTest();
     assert(g->stage==0&&g->wave==0&&serial==0);
     frame(g,0,0);snap("evidence/opening.png");
     press(g,A,0);
@@ -226,23 +277,7 @@ static void exercise(Game *g){
     for(int t=0;t<32;t++)frame(g,0,1);
     assert(g->shots==shots+1&&!SDL_GetAudioStreamQueued(audio)&&before==sounds);
     puts("PASS muted 640x480, focus loss while aiming and queued, clean resume");
-    // Removing a pad sends a release. It must not fire the held shot.
-    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI,"0");
-    SDL_SetHint(SDL_HINT_JOYSTICK_IOKIT,"0");
-    SDL_SetHint(SDL_HINT_JOYSTICK_MFI,"0");
-    assert(SDL_InitSubSystem(SDL_INIT_GAMEPAD));
-    SDL_VirtualJoystickDesc desc;
-    SDL_INIT_INTERFACE(&desc);
-    desc.type=SDL_JOYSTICK_TYPE_GAMEPAD;
-    desc.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;
-    SDL_JoystickID id=SDL_AttachVirtualJoystick(&desc);
-    assert(id);frame(g,0,1);
-    assert(pad&&g->pad&&SDL_GetGamepadID(pad)==id);
-    assert(SDL_SetJoystickVirtualButton(SDL_GetGamepadJoystick(pad),SDL_GAMEPAD_BUTTON_EAST,true));
-    frame(g,0,1);assert(g->held);
-    assert(SDL_DetachVirtualJoystick(id));frame(g,0,1);
-    assert(!pad&&!g->pad&&!g->held&&!buttons&&g->mode==PAUSE&&g->shots==shots+1);
-    press(g,START,1);assert(g->mode==PLAY);
+    reconnect(g);
     press(g,RESET,0);assert(g->wave==1&&g->x==65);
     press(g,MUTE,0);
     loadGame(g);assert(!g->muted&&g->relax&&g->wave==1);

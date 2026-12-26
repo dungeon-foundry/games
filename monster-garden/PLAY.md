@@ -8,15 +8,17 @@ There are 64 plots and 366 waves. Play at your own pace. The guide uses rounded 
 
 If **SAVING OFF** appears, stop playing. The newest save might be hidden. Both files stay untouched until you quit, restore file access and reopen the game. Progress made with saving off will be lost on exit.
 
-If a write fails, the game keeps trying. On exit, press Z / A to retry or X / B to cancel. Escape / Select asks whether to discard unsaved progress. Press X / B to go back or Z / A to confirm. See the [save instructions](README.md) for file locations.
+If a write fails, the game keeps trying. On exit, press A (Mac Z) to retry or B (Mac X) to cancel. Select (Mac Escape) asks whether to discard unsaved progress. Press B to go back or A to confirm. See the [save instructions](README.md) for file locations.
 
 ## Read the shot
 
-Tap Z for a quick shot. Hold it to slow the action. The yellow triangle picks your target. Tap up or down to switch. While aiming, tap left or right to cycle routes. West and East use the side walls, Sky uses the ceiling, Low uses the floor and Line aims straight ahead. Release to shoot. You can jump while aiming.
+On RG40XX H, the gold letter matches the printed button. **A** shoots and **B** jumps. The two short bars stand for Select on the left and Start on the right. Press Start for a picture guide. Move with the left stick or D-pad. Return to center between taps.
 
-From Dewdrop on, a shield arrow shows the wall to hit first. If the strip says RIGHT X2, keep holding Z and tap right twice. When MATCH appears, release. A shot can pass through a shield on its way to the wall and hit on the return. Check the badges again when the boss drops to half health.
+Tap A (Mac Z) for a quick shot. Hold it to slow the action. The yellow triangle picks your target. Tap up or down to switch. While aiming, tap left or right to cycle routes. West and East use the side walls, Sky uses the ceiling, Low uses the floor and Line aims straight ahead. Release to shoot. You can jump while aiming.
 
-Choose between firing into a pair and switching to a monster about to shoot. Look for its red exclamation point. During a rescue you can also jump to a winged bug to clear incoming shots. Collect all the bugs and clear the monsters. Relaxed makes both shield matching and bug collection optional.
+From Dewdrop on, a shield arrow shows the wall to hit first. The bottom strip draws that bounce. Two gold arrows pointing right mean hold A (keyboard Z) and tap right twice. Release when the shield gets a check mark. A shot can pass through a shield on its way to the wall and hit on the return. Check the badges again when the boss drops to half health.
+
+Choose between firing into a pair and switching to a monster about to shoot. Look for its warning triangle. During a rescue you can also jump to a winged bug to clear incoming shots. Collect all the bugs and clear the monsters. Relaxed makes both shield matching and bug collection optional.
 
 | Active minutes | Garden and idea to try |
 | --- | --- |
@@ -25,13 +27,13 @@ Choose between firing into a pair and switching to a monster about to shoot. Loo
 | 4–8½ | **Honey Hill**. In wave two get level with twins sharing a wall. In wave three pick which twin to hit first as their shields point different ways. Find the clear columns in Queen Cob's rain. |
 | 8½–13 | **Firelight**. Jump through the upper beds and fire on descent. Move sideways before Hot Pepper's aimed spray. |
 | 13–17½ | **Moon Lake**. Try a side bank through a cluster. Let Luna Bulb's ring pass before changing levels. |
-| 17½–22½ | **Snow Pear**. Drop with Down + X. Run through gaps between Ice Turnip's rows. |
+| 17½–22½ | **Snow Pear**. Drop with Down + B (Mac Down + X). Run through gaps between Ice Turnip's rows. |
 | 22½–27 | **Wildrose**. Save a nearby bug for the next volley. Go for a triple on the forked beds. Thorn Beet's shots bounce back. |
 | 27–32½ | **Starfall**. Dodge Sun Squash's spokes, watch the shield change, then use the garden map to revisit unfinished gold flowers. |
 
 ## Pick a seed
 
-Each pick lasts two plots. The next seed joins the previous one.
+Each pick lasts two plots. Move the gold frame to see what the seed does. Press A (Mac Z) to plant it alongside your last seed. Their pictures appear beside your hearts and during play. Look for the snowflake on frozen monsters, for example.
 
 | Seed | What to try |
 | --- | --- |

@@ -1,0 +1,15 @@
+/build/
+/dist/
+/evidence/
+/work/
+/runtime/
+Tiny Dungeon Save/
+trail[01].dat
+*.tmp
+*.log
+*.ppm
+*.dylib
+*.app/
+*.love
+*.zip
+.DS_Store

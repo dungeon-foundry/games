@@ -1,0 +1,51 @@
+# Tiny Dungeon 1.1.1
+
+**Play on Apple silicon with macOS 26 or later.** Open `dist/Tiny Dungeon 1.1.1.app` or unzip `dist/TinyDungeon-1.1.1-mac-arm64.zip` first. The app includes its runtimes and runs offline. It is locally ad hoc signed. A quarantined copy may need additional signing.
+
+**Hold Z to cut the vines.** Walk into the glowing arch, then the gold chest. Choose Moon Disc for return hits or Sun Blade for wide, quick cuts. Hold attack to auto-aim and repeat. Watch your feet when red stripes flash. Dashing through a hit avoids damage and immediately refills the mint dash meter.
+
+| Action | Keyboard | SDL gamepad |
+|---|---|---|
+| Move or select | Arrows or WASD | D-pad |
+| Attack or confirm | Z or Space | A |
+| Dash or cancel | X or left Shift | B |
+| Pause or resume | Enter or Esc | Start |
+| Toggle sound | M | Back |
+
+Keyboard A always moves left. Swap the two gamepad actions in pause. Losing all hearts restarts the room with extra help. **Restart Room** restores full health and ends the current no-hit attempt. **Return to Camp** gives up the expedition checkpoint. Both ask first with Cancel selected. Press X to back out.
+
+Rescue 12 friends, then light 12 beacons and bring the sun back to Star Harbor. The [field guide](FIELD.md) covers the day rescue, night finale, optional challenges and provisional handheld checks.
+
+## Saves and removal
+
+**Older apps share the same save folder and can overwrite newer progress.** Use one version at a time and back up your saves before switching. Version 1.1.1 reads existing TD1 saves from `~/Library/Application Support/Tiny Dungeon/`.
+
+**Save and Exit** and window close both try to save. Reloading starts the room over with the hearts you had at entry, including the one-time charm bonus. Damage still counts against a flawless run. Shrine healing is temporary until you clear the room. A spent shield stays spent. Room one includes the weapon choice again. Older checkpoints use the health recorded at the time.
+
+If either file cannot be read, the game protects both files for that session. Restore read access and reopen the game to recover the latest checkpoint. Any progress made while saves are locked will be lost on exit. For ordinary write failures, cancel and retry or explicitly exit without saving.
+
+Quit before backing up the whole folder. The game loads the newest valid one of two alternating files. If both are damaged it starts fresh. Restore a backup before playing further. Move the folder aside to reset. Delete the app to uninstall and remove the save folder separately to erase progress.
+
+## From source
+
+Use this folder alone. Bring `game/`, `packaging/`, `tests/`, `build.sh` and the guides. Generated `dist/`, `build/` and `evidence/` are ignored.
+
+Build on arm64 macOS 26 with Apple developer tools and the system commands clang, install_name_tool, vtool, lipo, plutil, codesign, perl, iconutil, sips, zip and unzip. The tested runtime set is **LuaJIT 2.1.1795877850, sdl2-compat 2.32.76 and SDL3 3.4.22**. All three native dependencies target macOS 26.0. The build checks LuaJIT and both SDL package version files. Notices correspond to those versions.
+
+The build looks under the prefix inferred from LuaJIT on PATH. Export `PREFIX` for another matching layout with `bin/luajit`, `lib/libSDL2.dylib`, `lib/libSDL3.dylib` and the two `lib/pkgconfig/` files. It expects the tested SDL compatibility library's relative search path. No network, package manager or install step runs.
+
+```sh
+./build.sh
+./tests/check.sh full
+```
+
+The build produces the app, Mac ZIP and provisional LÖVE payload. Checks extract the ZIP, use isolated saves, verify signatures and library loading, compare notices and game files, and exercise both normal play and saving failures. Omit `full` to skip the accelerated campaign. See [source and license notes](SOURCES.md).
+
+For real-time automated play, allow about 33 minutes. The driver uses dummy audio and video. Its log, 640×480 captures and isolated saves stay under the printed run folder. Use a fresh directory for each run. Change `real` to `alternate` for an accelerated run with different equipment and less precise dodges.
+
+```sh
+run="$(mktemp -d "$PWD/build/realtime.XXXXXX")"
+echo "$run"
+./tests/run real "$run" > "$run/run.log"
+tail -22 "$run/run.log"
+```

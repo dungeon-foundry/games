@@ -1,0 +1,7 @@
+/build/
+/dist/
+/evidence/
+*.sav
+.plant-*
+*.log
+.DS_Store

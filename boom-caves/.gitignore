@@ -1,0 +1,6 @@
+/build/
+/dist/
+/evidence/
+*.sav
+grotto.tmp
+.DS_Store

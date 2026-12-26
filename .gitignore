@@ -1,0 +1,14 @@
+.DS_Store
+/Play/
+build/
+dist/
+evidence/
+work/
+*.o
+*.dSYM/
+*.log
+*.sav
+*.tmp
+*.dylib
+/tiny-dungeon/runtime/luajit
+/tiny-dungeon/Tiny Dungeon Save/

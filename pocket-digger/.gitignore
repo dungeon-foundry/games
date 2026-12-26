@@ -1,0 +1,9 @@
+/build/
+/dist/
+/evidence/
+Pocket Digger Saves/
+*.sav
+draft.tmp
+.pocket-write-check
+*.log
+.DS_Store

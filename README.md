@@ -1,1 +1,59 @@
-# games
+# Games
+
+**[Anbernic RG40XX H setup](ANBERNIC.md)** · KNULLI with PortMaster · **[Sync games](SYNC.md)**
+
+Use the D-pad to move or aim. Confirm with the **bottom** face button in Pocket Digger, Tiny Dungeon and Boom Caves, or the **right** face button in Monster Garden. From play, press **Start**, tap **↑** once and confirm to save and quit. Handheld support is experimental and untested on the device.
+
+| [Pocket Digger](pocket-digger/) | [Monster Garden](monster-garden/) |
+|:---:|:---:|
+| ![A miner uncovers a blue gem above a buried bunny beside a log cabin.](pocket-digger/screenshots/gameplay.png)<br>Dig for gems and rescue buried friends. | ![The gardener jumps between flower platforms to face the crowned Sun Squash.](monster-garden/screenshots/gameplay.png)<br>Bank shots off walls to hit shielded monsters. |
+| **[Tiny Dungeon](tiny-dungeon/)** | **[Boom Caves](boom-caves/)** |
+| ![A hooded hero dodges red blast circles beneath the shielded Eclipse Moth.](tiny-dungeon/screenshots/gameplay.png)<br>Dash between seals to break a boss’s shield. | ![A chain reaction shatters blue ice beside purple puffs trapped in orange blocks.](boom-caves/screenshots/gameplay.png)<br>Bounce bombs off walls to free the puffs. |
+
+## Play on Mac
+
+All four Mac apps require **Apple silicon and macOS 26.0 or later**.
+
+**Before upgrading**, quit and [back up your saves](#saves-and-removal). Never run two copies at once or open shared saves with an older build.
+
+**Fresh clone** — [Build a game from source](#build-from-source) first. Git excludes the Mac apps and local `Play/` shortcuts.
+
+**Prebuilt games** — Open **Play** in Finder and double-click a game. Keep **Play** beside the four game folders so the shortcuts work.
+
+If a shortcut is missing or outdated, find the highest-version Mac ZIP in the game’s `dist/` folder.
+
+- **App** — Select the app and press ⌘I (Get Info). Double-click it if its version matches the ZIP. If several builds share that version, use the ZIP.
+- **ZIP** — Copy the ZIP to an empty folder, double-click it to extract it, then open the extracted app.
+
+## Mac keyboard controls
+
+| Game and guide | First moves | Pause and quit |
+|---|---|---|
+| [Pocket Digger](pocket-digger/PLAY.md) | Press Space to swing. Dig left and down with the arrows. | Esc → Save and Exit |
+| [Monster Garden](monster-garden/PLAY.md) | Tap Z to shoot. Run with ←/→ and jump with X. | Return → ↑ → Z for Save + Quit |
+| [Tiny Dungeon](tiny-dungeon/README.md) | Hold Z to cut vines. Walk through the arch with the arrows. | Esc → Save and Exit |
+| [Boom Caves](boom-caves/README.md) | Press Space to toss. Adjust aim and power with the arrows. | Esc pauses. Q saves and quits. |
+
+## Saves and removal
+
+Quit first. Copy each complete save folder separately and keep the original files together.
+
+- **Pocket Digger** — Back up the game’s folder in Application Support and any `Pocket Digger Saves` folder beside the app. If upgrading from 1.0, [follow the import steps](pocket-digger/PLAY.md#saves-and-removal) before first launch. A valid `flight-*.sav` in either location takes priority over newer `dawn.sav` or `dusk.sav` files. Within a folder, the highest valid checkpoint number wins. Ties go to the more recently modified file, then the first slot.
+- **Monster Garden** — If the only post-upgrade checkpoint is damaged, back up the entire [save folder](monster-garden/README.md) with the game closed. To restore older progress, rename the original folder, recreate `Monster Garden/` and copy in only known-good `bed0.sav` or `bed1.sav` files. Reopen the current app.
+- **Tiny Dungeon** — If saves are locked, quit and restore read access before reopening. If both files are damaged, [restore a backup](tiny-dungeon/README.md#saves-and-removal) before playing further.
+- **Boom Caves** — Keep [both checkpoints](boom-caves/README.md#checkpoints) together. The game loads the highest valid checkpoint number across 1.0 and 1.1 saves.
+
+To remove a shortcut, trash only its entry in **Play**. To uninstall, quit and trash the app and any downloaded ZIP. Keep all save folders to preserve progress.
+
+## Build from source
+
+Install Apple developer tools and the dependencies in the linked build guide. All four games use SDL3. Tiny Dungeon also needs LuaJIT and sdl2-compat.
+
+Run the command for your game in Terminal from the repository root. In Finder, open that game’s `dist/` folder and double-click the new app. Packaging does not create `Play/` shortcuts.
+
+| Build guide | Command |
+|---|---|
+| [Pocket Digger](pocket-digger/README.md#standalone-build) | `sh pocket-digger/package.sh` |
+| [Monster Garden](monster-garden/README.md#source-and-verification) | `sh monster-garden/package.sh` |
+| [Tiny Dungeon](tiny-dungeon/README.md#from-source) | `sh tiny-dungeon/build.sh` |
+| [Boom Caves](boom-caves/README.md#source-build-on-macos) | `sh boom-caves/scripts/package.sh` |

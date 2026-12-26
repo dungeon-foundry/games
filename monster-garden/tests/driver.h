@@ -1,0 +1,347 @@
+#include <assert.h>
+#include <time.h>
+// This driver can read the playfield but controls it only with SDL events.
+static int sent,source;
+static int padEvents,keyEvents;
+static void inject(int mask,int controller){
+    const SDL_Keycode code[]={SDLK_LEFT,SDLK_RIGHT,SDLK_UP,SDLK_DOWN,SDLK_Z,SDLK_X,SDLK_RETURN,SDLK_R,SDLK_M,SDLK_ESCAPE};
+    const int btn[]={SDL_GAMEPAD_BUTTON_DPAD_LEFT,SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
+        SDL_GAMEPAD_BUTTON_DPAD_UP,SDL_GAMEPAD_BUTTON_DPAD_DOWN,SDL_GAMEPAD_BUTTON_EAST,
+        SDL_GAMEPAD_BUTTON_SOUTH,SDL_GAMEPAD_BUTTON_START,-1,-1,SDL_GAMEPAD_BUTTON_BACK};
+    if(source!=controller&&sent)inject(0,source);
+    for(int i=0;i<10;i++)if((mask^sent)&(1<<i)){
+        SDL_Event e={0};
+        if(controller&&btn[i]>=0){
+            e.gbutton.down=(mask>>i)&1;e.gbutton.button=btn[i];
+            e.type=e.gbutton.down?SDL_EVENT_GAMEPAD_BUTTON_DOWN:SDL_EVENT_GAMEPAD_BUTTON_UP;
+            padEvents++;
+        }else{
+            e.key.down=(mask>>i)&1;e.key.key=code[i];
+            e.type=e.key.down?SDL_EVENT_KEY_DOWN:SDL_EVENT_KEY_UP;
+            keyEvents++;
+        }
+        assert(SDL_PushEvent(&e));
+    }
+    source=controller;sent=mask;
+}
+static void snap(const char *name){
+    SDL_Surface *s=SDL_RenderReadPixels(renderer,NULL);
+    assert(s&&s->w==640&&s->h==480);
+    if(!SDL_SavePNG(s,name)){fprintf(stderr,"%s\n",SDL_GetError());exit(1);}
+    SDL_DestroySurface(s);
+}
+static void frame(Game *g,int mask,int pad){
+    inject(mask,pad);display(g);
+    assert(!g->error);
+    assert(g->stage>=0&&g->stage<STAGES);
+    assert(g->x>=10&&g->x<310&&g->y<=FLOOR);
+    assert(g->n>0&&g->n<=N);
+    for(int i=0;i<g->n;i++)assert(g->veg[i].y>=TOP&&g->veg[i].y<=FLOOR);
+}
+static void press(Game *g,int mask,int pad){frame(g,mask,pad);frame(g,0,pad);}
+static void saveFixture(Game *g){
+    assert(!serial);
+    press(g,A,0);
+    for(int t=0;t<200&&!g->wave;t++)frame(g,0,0);
+    assert(g->wave==1&&serial);
+    loadGame(g);assert(g->wave==1);
+    for(int i=1;i<=5;i++){
+        frame(g,0,0);
+        char file[80];snprintf(file,sizeof file,"evidence/expected%d.bmp",i);
+        SDL_Surface *s=SDL_RenderReadPixels(renderer,NULL);assert(s);
+        SDL_Surface *rgb=SDL_ConvertSurface(s,SDL_PIXELFORMAT_BGR24);
+        assert(rgb&&SDL_SaveBMP(rgb,file));
+        SDL_DestroySurface(rgb);SDL_DestroySurface(s);
+    }
+    SDL_Event e={.type=SDL_EVENT_QUIT};assert(SDL_PushEvent(&e));frame(g,0,0);assert(g->quit);
+}
+static void rawFrame(Game *g,int key){
+    inject(key,0);display(g);
+}
+static void rawPress(Game *g,int key){rawFrame(g,key);rawFrame(g,0);}
+static void requestQuit(Game *g,Uint32 type){
+    SDL_Event e={.type=type};
+    if(type==SDL_EVENT_KEY_DOWN){
+        e.key.key=SDLK_Q;e.key.mod=SDL_KMOD_GUI;e.key.down=true;
+    }
+    assert(SDL_PushEvent(&e));rawFrame(g,0);
+    assert(!g->quit&&g->exitPrompt&&g->dirty);
+}
+static void saveFailures(Game *g){
+    // Put a directory in the replacement slot. Even a privileged process
+    // can't atomically rename a regular file over it.
+    uint32_t before=serial;
+    const char *path=slots[(serial+1)%2];
+    assert(remove(path)==0&&SDL_CreateDirectory(path));
+    rawPress(g,MUTE);
+    assert(g->dirty&&g->error&&serial==before);
+    assert(rmdir(path)==0);
+    for(int t=0;t<125&&g->dirty;t++)rawFrame(g,0);
+    assert(!g->dirty&&!g->error&&serial==before+1);
+    loadGame(g);assert(g->muted&&g->wave==1);
+
+    path=slots[(serial+1)%2];
+    assert(remove(path)==0&&SDL_CreateDirectory(path));
+    rawPress(g,MUTE);
+    requestQuit(g,SDL_EVENT_WINDOW_CLOSE_REQUESTED);
+    requestQuit(g,SDL_EVENT_QUIT);
+    snap("evidence/blocked.png");
+    rawPress(g,B);assert(!g->exitPrompt&&g->mode==PAUSE);
+    rawPress(g,U);rawPress(g,A);
+    assert(!g->quit&&g->exitPrompt);
+    rawPress(g,A);assert(g->exitPrompt==EXIT_FAILED&&g->dirty);
+    rawPress(g,BACK);assert(!g->quit&&g->exitPrompt==EXIT_CONFIRM);
+    snap("evidence/discard.png");
+    rawPress(g,B);assert(!g->quit&&!g->exitPrompt&&g->dirty);
+    requestQuit(g,SDL_EVENT_KEY_DOWN);
+    rawPress(g,BACK);rawPress(g,A);
+    assert(g->quit==2&&g->dirty);
+    assert(rmdir(path)==0);
+    loadGame(g);assert(g->muted&&!g->error);
+
+    assert(SDL_CreateDirectory(path));
+    rawPress(g,MUTE);
+    requestQuit(g,SDL_EVENT_KEY_DOWN);
+    assert(rmdir(path)==0);
+    rawPress(g,A);
+    assert(g->quit==1&&!g->dirty&&!g->error&&!g->muted);
+    puts("PASS automatic retry, close, quit and Cmd-Q, cancel, discard confirmation and successful retry");
+}
+static void checkBytes(const char *path,const Record *expected){
+    size_t n;
+    void *bytes=SDL_LoadFile(path,&n);
+    assert(bytes&&n==sizeof *expected&&!memcmp(bytes,expected,n));
+    SDL_free(bytes);
+}
+static void readFailures(Game *g){
+    assert(serial&&g->wave==1&&!g->muted&&g->relax&&!g->recovered);
+    puts("PASS retry + quit preserved new settings on cold launch");
+    for(int i=0;i<2;i++)assert(SDL_SaveFile(slots[i],"bad",3));
+    loadGame(g);assert(g->recovered==2&&!serial&&!g->stage&&!g->wave);
+    for(int i=0;i<2;i++)assert(remove(slots[i])==0);
+    char path[4150];snprintf(path,sizeof path,"%s/bed0.sav",root);
+    Record r={1,2,{.stage=15,.wave=4,.unlocked=16,.complete=2},0};
+    r.check=checksum(&r);
+    assert(SDL_SaveFile(path,&r,sizeof r));
+    loadGame(g);assert(g->stage==15&&g->wave==5&&g->mode==REST);
+    press(g,MUTE,0);checkBytes(path,&r);
+    r.serial=100;r.check=checksum(&r);
+    assert(SDL_SaveFile(path,&r,sizeof r));
+    loadGame(g);assert(serial==3&&g->muted);
+    puts("PASS both corrupt, legacy migration and independent new saves");
+
+    Record pair[2];
+    for(int i=0;i<2;i++){
+        pair[i]=(Record){2,10+i,{.stage=17+4*i,.wave=4,.unlocked=21,.muted=1},0};
+        pair[i].check=checksum(&pair[i]);
+        assert(SDL_SaveFile(slots[i],pair+i,sizeof(Record)));
+    }
+    // Hide the older slot, the newer slot, both slots, then directory metadata.
+    for(int mask=1;mask<=4;mask++){
+        assert(access(root,W_OK)==0);
+        for(int i=0;i<2;i++)if(mask&(1<<i))assert(chmod(slots[i],0000)==0);
+        if(mask==4)assert(chmod(root,0000)==0);
+        loadGame(g);
+        assert(g->error==SAVE_LOCKED&&serial==(mask==1?11:mask==2?10:0));
+        rawPress(g,MUTE);
+        if(mask==4)assert(chmod(root,0700)==0);
+        if(mask==2)snap("evidence/locked.png");
+        if(mask!=3)for(int i=0;i<2;i++)assert(chmod(slots[i],0600)==0);
+        rawPress(g,RESET);
+        for(int i=0;i<125;i++)rawFrame(g,0);
+        assert(g->dirty&&g->error==SAVE_LOCKED);
+        requestQuit(g,SDL_EVENT_QUIT);
+        assert(g->exitPrompt==EXIT_CONFIRM);
+        rawPress(g,B);assert(!g->exitPrompt&&!g->quit);
+        requestQuit(g,SDL_EVENT_WINDOW_CLOSE_REQUESTED);
+        rawPress(g,A);assert(g->quit==2);
+        if(mask==3)for(int i=0;i<2;i++)assert(chmod(slots[i],0600)==0);
+        for(int i=0;i<2;i++)checkBytes(slots[i],pair+i);
+        loadGame(g);assert(!g->error&&serial==11&&g->stage==21&&g->wave==4&&g->muted);
+    }
+    puts("PASS one/both unreadable or inaccessible directory, restored before/after quit, both slots byte-identical");
+}
+static void exercise(Game *g){
+    assert(g->stage==0&&g->wave==0&&serial==0);
+    frame(g,0,0);snap("evidence/opening.png");
+    press(g,A,0);
+    for(int i=0;i<100&&!g->cleared;i++)frame(g,0,0);
+    assert(g->kills==1&&g->banks==1);
+    for(int i=0;i<8;i++)frame(g,0,0);
+    snap("evidence/petals.png");
+    while(!g->wave)frame(g,0,0);
+    press(g,START,1);assert(g->mode==PAUSE);
+    snap("evidence/guide.png");
+    int tick=g->tick;
+    for(int i=0;i<12;i++)frame(g,0,1);
+    assert(g->tick==tick);
+    press(g,D,1);press(g,A,1);assert(g->relax);
+    press(g,START,1);
+    press(g,MUTE,0);assert(g->muted);
+    int before=sounds,shots=g->shots;
+    for(int i=0;i<30;i++)frame(g,R|B,1);
+    assert(g->x>100&&g->y<180&&before==sounds);
+    snap("evidence/muted.png");
+    press(g,A,0);press(g,A,0);assert(g->queued);
+    frame(g,A|R,1);assert(g->held);
+    SDL_Event e={.type=SDL_EVENT_WINDOW_FOCUS_LOST};
+    assert(SDL_PushEvent(&e));frame(g,A|R,1);
+    assert(!g->queued&&!g->held&&!keys&&!buttons&&!tapped&&g->mode==PAUSE);
+    press(g,START,1);
+    for(int t=0;t<32;t++)frame(g,0,1);
+    assert(g->shots==shots+1&&!SDL_GetAudioStreamQueued(audio)&&before==sounds);
+    puts("PASS muted 640x480, focus loss while aiming and queued, clean resume");
+    // Removing a pad sends a release. It must not fire the held shot.
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI,"0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_IOKIT,"0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_MFI,"0");
+    assert(SDL_InitSubSystem(SDL_INIT_GAMEPAD));
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type=SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;
+    SDL_JoystickID id=SDL_AttachVirtualJoystick(&desc);
+    assert(id);frame(g,0,1);
+    assert(pad&&g->pad&&SDL_GetGamepadID(pad)==id);
+    assert(SDL_SetJoystickVirtualButton(SDL_GetGamepadJoystick(pad),SDL_GAMEPAD_BUTTON_EAST,true));
+    frame(g,0,1);assert(g->held);
+    assert(SDL_DetachVirtualJoystick(id));frame(g,0,1);
+    assert(!pad&&!g->pad&&!g->held&&!buttons&&g->mode==PAUSE&&g->shots==shots+1);
+    press(g,START,1);assert(g->mode==PLAY);
+    press(g,RESET,0);assert(g->wave==1&&g->x==65);
+    press(g,MUTE,0);
+    loadGame(g);assert(!g->muted&&g->relax&&g->wave==1);
+    FILE *f=fopen(slots[serial%2],"wb");assert(f);fputs("truncated",f);fclose(f);
+    loadGame(g);assert(g->recovered==1&&g->muted&&g->wave==1);
+    press(g,MUTE,0);
+    loadGame(g);assert(!g->recovered&&!g->muted);
+    press(g,START,1);press(g,U,1);press(g,A,1);assert(g->quit);
+    assert(sounds>0&&padEvents&&keyEvents);
+    loadGame(g);saveFailures(g);
+    printf("PASS first bank, petals, pause freeze, relaxed, jump, mute, retry, resume, damaged latest > backup > repair, menu exit, %d sound buffers\n",sounds);
+}
+#include "play.h"
+static unsigned hist[10001];
+static double percentile(unsigned n,double q){
+    unsigned seen=0;
+    for(int i=0;i<=10000;i++){seen+=hist[i];if(seen>=n*q)return i/100.0;}
+    return 100;
+}
+static void drive(Game *g){
+    const char *run=getenv("RUN");
+    int real=run&&!strcmp(run,"real");
+    if(run&&!strcmp(run,"fixture")){saveFixture(g);return;}
+    if(run&&!strcmp(run,"cold")){readFailures(g);return;}
+    if(run&&!strcmp(run,"restored")){
+        assert(serial==11&&!g->error&&g->stage==21&&g->wave==4&&g->muted);
+        press(g,A,0);
+        for(int i=0;i<36;i++)frame(g,0,0);
+        assert(g->flies&&g->shots==1&&!sounds&&!SDL_GetAudioStreamQueued(audio));
+        snap("evidence/rescue-muted.png");
+        puts("PASS cold launch recovered newer plot 22 wave 5, muted rescue at 640x480");
+        return;
+    }
+    if(!run||!strcmp(run,"check")){exercise(g);return;}
+    int fast=!strcmp(run,"fast");
+    assert((fast||real||!strcmp(run,"full"))&&!serial&&audio);
+    Uint64 start=SDL_GetTicksNS(),deadline=start;
+    int active=0,frames=0,pauses=0,clears=0,retries=0,shots=0,jumps=0,kills=0,hits=0,banks=0;
+    int last=-1,visits[STAGES][6]={{0}},boss=0,seedMask=0,damage=0,seen[8]={0},late=0;
+    int medalCount=0,idle=0,repeats=0,attempt=0,attemptIdle=0,picked=0,turns=0,targets=0;
+    int repeatedInput=0,aimTicks=0,longAim=0;
+    int peakFrame=0,peakStage=0,peakWave=0,peakTick=0,peakSave=0;
+    int saves=0,saveFrame=0,saveStage=0,saveWave=0,longest=0,longStage=0,longWave=0;
+    Uint64 total=0,max=0,maxSave=0;
+    printf("SDL %s, %s video / %s audio, 640x480, %s\n",SDL_GetRevision(),SDL_GetCurrentVideoDriver(),SDL_GetCurrentAudioDriver(),real?"paced 60 Hz":"accelerated");
+    for(;;){
+        int playing=g->mode==PLAY&&!g->cleared;
+        int s=g->stage,w=g->wave,m=g->mode;
+        if(playing&&last!=s*6+w){
+            last=s*6+w;visits[s][w]++;
+            if(w==waveCount(s)-1&&s%8==7)boss++;
+            if(!w)printf("plot %02d at %.2fs / %.2fs wall, seeds %d+%d, retries %d\n",s+1,active/60.,(SDL_GetTicksNS()-start)/1e9,g->save.seed,g->save.old,retries);
+            seedMask|=1<<g->save.seed;
+            fflush(stdout);
+        }
+        int k=bot(g,retries,fast?BANK:PLAYTHROUGH);
+        int flies=g->flies,route=g->route,target=g->target;
+        uint32_t saved=serial;
+        int sh=g->shots,j=g->jumps,p=g->kills,b=g->banks,h=g->damage;
+        Uint64 now=SDL_GetTicksNS();
+        frame(g,k,s%2);
+        Uint64 dt=SDL_GetTicksNS()-now;
+        if(dt>max){
+            max=dt;peakFrame=frames+1;peakStage=g->stage+1;peakWave=g->wave+1;peakTick=g->tick;peakSave=saved!=serial;
+        }
+        if(saved!=serial){
+            saves++;
+            if(saveNS>maxSave){maxSave=saveNS;saveFrame=frames+1;saveStage=g->stage+1;saveWave=g->wave+1;}
+        }
+        total+=dt;hist[dt>100000000?10000:dt/10000]++;
+        late+=dt>16666667;
+        frames++;
+        if(playing){
+            attempt++;attemptIdle+=!k;
+            aimTicks+=g->held>0;
+            if(g->held>longAim)longAim=g->held;
+            picked+=__builtin_popcount(flies&~g->flies);turns+=g->route!=route;
+            targets+=!!(k&U)&&g->target!=target;
+            shots+=g->shots-sh;jumps+=g->jumps-j;kills+=g->kills-p;banks+=g->banks-b;damage+=g->damage-h;
+            if(g->comboTime==48&&g->combo>=2)hits++;
+            if(g->mode==DOWN){printf("retry at plot %d wave %d\n",s+1,w+1);retries++;last=-1;repeats+=attempt;attempt=attemptIdle=0;}
+            if(g->cleared){
+                if(attempt>longest){longest=attempt;longStage=s+1;longWave=w+1;}
+                clears++;
+                if(visits[s][w]>1)repeatedInput+=attempt-attemptIdle;
+                else active+=attempt-attemptIdle;
+                idle+=attemptIdle;attempt=attemptIdle=0;
+            }
+            if(s==0&&w==0&&g->cleared)assert(g->banks>=1&&g->kills==1);
+            if(g->tick>60*95){fprintf(stderr,"stall plot %d wave %d\n",s,w);abort();}
+        }else pauses++;
+        if(!real&&!fast){
+            if(g->mode==REST&&s==2&&m==PLAY){
+                snap("evidence/seed.png");
+                Game again;
+                loadGame(&again);
+                assert(again.mode==REST&&again.stage==2&&!memcmp(g->offers,again.offers,sizeof g->offers));
+            }
+            if(g->mode==PLAY&&s%8==7&&w==waveCount(s)-1&&g->tick==95&&!seen[s/8]){
+                char file[80];snprintf(file,sizeof file,"evidence/boss%d.png",s/8+1);snap(file);seen[s/8]++;
+            }
+            if(s==8&&w==0&&g->tick==1)snap("evidence/shield.png");
+            if(s==54&&w==4&&g->tick==12)snap("evidence/rescue.png");
+            if(s==35&&w==1&&g->tick==84)snap("evidence/moon.png");
+            if(s==9&&w==3&&g->tick==177)snap("evidence/pods.png");
+            if(s==12&&w==2&&g->tick==48)snap("evidence/dew.png");
+        }
+        if(real){
+            deadline+=16666667;
+            Uint64 end=SDL_GetTicksNS();
+            if(end<deadline)SDL_DelayNS(deadline-end);
+            else if(end-deadline>100000000)deadline=end;
+        }
+        if(g->mode==FINISH)break;
+        assert(frames<400000);
+    }
+    double wall=(SDL_GetTicksNS()-start)/1e9;
+    int distinct=0,repeated=0;
+    for(int i=0;i<STAGES;i++)for(int j=0;j<6;j++)if(visits[i][j]){distinct++;repeated+=visits[i][j]-1;}
+    for(int i=0;i<STAGES;i++)medalCount+=medal(g,i);
+    printf("%d focus ticks, longest hold %d ticks, excluded %d retry input frames\n",aimTicks,longAim,repeatedInput);
+    printf("%d medals, %d rescues, %d route changes, %d threat switches, %.3fs clear time, excluded %d no-input and %d failed frames\n",medalCount,picked,turns,targets,(active+idle+repeatedInput)/60.,idle,repeats);
+    printf("peak frame %d plot %d wave %d tick %d save %d, slowest of %d saves %.3f ms frame %d plot %d wave %d, longest clear %.2fs plot %d wave %d\n",peakFrame,peakStage,peakWave,peakTick,peakSave,saves,maxSave/1e6,saveFrame,saveStage,saveWave,longest/60.,longStage,longWave);
+    printf("active %.3fs, all ticks %.3fs, wall %.3fs, %d frames, %d menu/transition frames excluded\n",active/60.,frames/60.,wall,frames,pauses);
+    printf("plot %d, wave %d, finish %d, unique waves %d, clears %d, repeated %d, downs %d, bosses entered %d, seed mask %x\n",g->stage+1,g->wave+1,g->mode==FINISH,distinct,clears,repeated,retries,boss,seedMask);
+    printf("%d shots incl echo, %d banks, %d multi, %d jumps, %d pops, %d damage, %d key / %d pad events, %d dummy sound buffers\n",shots,banks,hits,jumps,kills,damage,keyEvents,padEvents,sounds);
+    printf("update + software present ms mean %.3f p50 %.2f p95 %.2f p99 %.2f max %.3f over 16.67ms %d\n",total/1e6/frames,percentile(frames,.5),percentile(frames,.95),percentile(frames,.99),max/1e6,late);
+    assert(active+idle+repeatedInput+repeats+pauses==frames);
+    assert(distinct==366&&clears==distinct&&seedMask==511&&boss>=8&&picked>=301);
+    if(real)assert(active>=108000&&wall>=1800);
+    if(!real&&!fast)snap("evidence/finish.png");
+    loadGame(g);assert(g->mode==FINISH);
+    press(g,A,1);assert(g->mode==MAP);
+    if(!real&&!fast)snap("evidence/map.png");
+    press(g,B,1);press(g,START,1);
+    assert(g->quit);puts("clean exit");
+}

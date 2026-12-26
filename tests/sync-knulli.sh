@@ -10,14 +10,18 @@ work=$(mktemp -d "$repo/build/sync-tests.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 export TMPDIR=$work
 cd "$work"
-share="$work/Finder share 1"
+share="$work/Finder share-1"
 ports=$share/roms/ports
 src=build/knulli/ports
 game=tinydungeon
 launcher='Tiny Dungeon.sh'
 archive=$game/TinyDungeon-1.1.1-provisional.love
-mkdir -p "$ports" "$src/$game" tiny-dungeon/{game,packaging/{portmaster,love}}
-mkdir pocket-digger
+tiny_shot=tiny-dungeon/screenshots/gameplay.png
+boom_shot=boom-caves/screenshots/gameplay.png
+mkdir -p "$ports" "$src/$game" tiny-dungeon/{game,packaging/{portmaster,love},screenshots}
+mkdir pocket-digger handheld
+cp -X "$repo/handheld/gamelist.pl" handheld/
+cp -X "$repo/$tiny_shot" "$tiny_shot"
 cp -X "$repo/pocket-digger/SDL3-LICENSE.txt" pocket-digger/
 cp -X "$repo"/tiny-dungeon/game/*.lua tiny-dungeon/game/
 cp -X "$repo"/tiny-dungeon/packaging/love/*.lua tiny-dungeon/packaging/love/
@@ -25,30 +29,67 @@ cp -X "$repo"/tiny-dungeon/packaging/portmaster/*.sh tiny-dungeon/packaging/port
 cp -X "$repo/$src/$archive" "$src/$game/"
 cp -X "$repo/$src/$launcher" "$src/"
 
-# Simulate mount output and transfer faults only in this disposable copy.
+# Stub both macOS mount commands. Only the disposable copy can see these fixtures.
 cat > simulate <<'ZSH'
+read_mounts() { cat "$root/mounts"; }
+connect_share() {
+    print -r -- "$@" >> "$root/requests"
+    print -u2 'private authentication output'
+    [[ -f $root/connected ]] || return 1
+    /bin/cp "$root/connected" "$root/mounts"
+}
 cp() {
     /bin/cp "$@" || return 1
     case ${fault-} in
         "stage:${argv[-1]#*/}") chmod a-x "$argv[-1]" ;;
         "stop-copy:${argv[-1]#*/}") kill -TERM $$ ;;
+        "change:${argv[-1]#*/}") print '<!-- frontend edit -->' >> gamelist.xml ;;
+        "corrupt:${argv[-1]#*/}") print damaged >> "$argv[-1]" ;;
     esac
 }
 mv() {
     /bin/mv "$@" || return 1
     local dest=$argv[-1]
     print -r -- "$dest" >> "$root/moves"
+    if [[ $dest == gamelist.xml.*.bak ]]; then
+        case ${fault-} in
+            stop-backup) kill -TERM $$ ;;
+            edit-backup) print '<!-- late edit -->' >> gamelist.xml ;;
+            replace-art:*) print 'late edit' > "${fault#replace-art:}" ;;
+            damage-backup) print damaged >> "$dest" ;;
+        esac
+    fi
     case ${fault-} in
         "stop:$dest") kill -TERM $$ ;;
+        "create-list:$dest") print '<gameList source="frontend"/>' > gamelist.xml ;;
         "installed:$dest") chmod a-x "$dest" ;;
         "installed:$dest/$dest.aarch64") chmod a-x "$dest/$dest.aarch64" ;;
     esac
 }
 ZSH
-sed 's|/sbin/mount|cat "$root/mounts"|' "$repo/sync-knulli.sh" >> simulate
-run_sync() { /bin/zsh -f simulate "$@"; }
+sed -e 's|/sbin/mount|read_mounts|g' -e 's|/usr/bin/osascript|connect_share|g' "$repo/sync-knulli.sh" >> simulate
+if grep -Eq '/sbin/mount|/usr/bin/osascript' simulate; then exit 1; fi
+run_sync() { : > requests; /bin/zsh -f simulate "$@"; }
+requested_once() { [[ $(<requests) == '-e mount volume "smb://knulli/share"' ]]; }
 apply_tiny() { run_sync --apply "$share" "$game"; }
 tiny_ids() { stat -f '%i %m' "$ports/$archive" "$ports/$launcher"; }
+list=$ports/gamelist.xml
+xpath() { xmllint --nonet --xpath "$1" "$list"; }
+check_all() {
+    diff -r -x images -x gamelist.xml "$src" "$ports"
+    [[ $(find "$ports" -type f | wc -l) -eq 16 && $(xpath 'count(/gameList/game)') == 4 &&
+       $(xpath 'count(/gameList/game/screenshot)') == 0 ]]
+    local title node png
+    for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon'; do
+        node="/gameList/game[path='./$title.sh']"
+        [[ $(xpath "count($node)") == 1 && $(xpath "string($node/name)") == "$title" &&
+           $(xpath "string($node/players)") == 1 && -n $(xpath "string($node/developer)") &&
+           -n $(xpath "string($node/genre)") && -n $(xpath "string($node/desc)") ]]
+        png=$(xpath "string($node/image)")
+        [[ $png == ./images/*.png && $(xpath "count($node/image)") == 1 ]]
+        cmp "$ports/$png" "${${title:l}// /-}/screenshots/gameplay.png"
+    done
+}
 reject() {
     local expected=$1
     shift
@@ -60,8 +101,8 @@ reject() {
 }
 mount_line="//guest@KNULLI/share on $share (smbfs, nodev, nosuid)"
 print -r -- "$mount_line" > mounts
-reject 'Usage' run_sync
-reject 'Usage' run_sync --apply
+reject 'Missing or invalid build' run_sync
+reject 'Missing or invalid build' run_sync --apply
 reject 'Usage' run_sync --force "$share"
 reject 'Usage' run_sync --apply relative/path
 reject 'Usage' run_sync "$share" --apply
@@ -72,11 +113,58 @@ grep -q 'Monster Garden.sh' output
 grep -q 'boomcaves/SDL3-LICENSE.txt' output
 reject 'Usage' run_sync --apply "$share" ../tinydungeon
 reject 'mounted root' run_sync --apply "$ports" "$game"
-for wrong in "${mount_line/smbfs/apfs}" "${mount_line/KNULLI/other}" "${mount_line/\/share /\/other }"; do
+for wrong in "${mount_line/smbfs/apfs}" "${mount_line/KNULLI/other}" "${mount_line/KNULLI/knulli.example}" "${mount_line/\/share /\/other }"; do
     print -r -- "$wrong" > mounts
     reject 'mounted root' apply_tiny
+    [[ ! -s requests ]]
 done
+print -r -- "${mount_line/KNULLI/KNULLI.local}" > mounts
+run_sync "$share" "$game" > output
+rm mounts
+reject 'Cannot read mounted volumes' run_sync "$game"
+[[ ! -s requests ]]
+wrong="//other/share on $work/share (smbfs, nodev, nosuid)"
+mkdir -p "$work/share/roms/ports"
+print -r -- "$wrong" > mounts
+reject 'canceled or unavailable' run_sync --apply "$game"
+requested_once
+[[ $(<output) != *'authentication output'* ]]
+print -r -- "$wrong" > connected
+reject 'mounted root' run_sync --apply "$game"
+requested_once
+print -rl -- "$mount_line" "//knulli/SHARE on $work/share (smbfs)" > connected
+reject 'Multiple mounts' run_sync "$game"
+requested_once
+reject 'Multiple mounts' run_sync --apply "$game"
+[[ ! -s requests ]]
+run_sync "$share" "$game" > output
+[[ ! -s requests ]]
+print -r -- "$wrong" > mounts
+print -rl -- "$wrong" "//Guest@KnUlLi/SHARE on $share (smbfs, mounted by test)" > connected
+run_sync "$game" > output
+grep -Fq "Preview $ports" output
+requested_once
+[[ -z $(ls -A "$work/share/roms/ports") && ! -e moves ]]
+rm connected
+run_sync "$game" > output
+[[ ! -s requests ]]
+print 'PASS default URL, mount discovery, explicit override, cancellation and ambiguity'
+
+# The first 64 bytes still look like a 640x480 PNG to file(1).
+: > mounts
+head -c 64 "$repo/$tiny_shot" > "$tiny_shot"
+[[ $(file -b "$tiny_shot") == 'PNG image data, 640 x 480,'* ]]
+reject 'Invalid screenshot' run_sync "$game"
+reject 'Invalid screenshot' run_sync --apply "$game"
+[[ ! -s requests && ! -e moves && -z $(ls -A "$ports") ]]
+cp -X "$repo/$tiny_shot" "$tiny_shot"
+print 'PASS truncated PNG rejected before connecting'
+
 print -r -- "$mount_line" > mounts
+run_sync "$share" "$game" > output
+grep -q 'Add gamelist.xml' output
+grep -q 'Add images/tinydungeon-' output
+[[ -z $(ls -A "$ports") ]]
 mv "$share/roms" real
 reject 'unsafe directory' apply_tiny
 ln -s "$work/real" "$share/roms"
@@ -88,6 +176,9 @@ print 'PASS missing builds and wrong targets'
 # Add the three native builds after testing the missing-build report.
 for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves'; do
     id=${${title:l}// /}
+    dir=${${title:l}// /-}
+    mkdir -p "$dir/screenshots"
+    cp -X "$repo/$dir/screenshots/gameplay.png" "$dir/screenshots/"
     mkdir "$src/$id"
     cp -X "$repo/$src/$title.sh" "$src/"
     cp -X "$repo/$src/$id/"{"$id.aarch64",SDL3-LICENSE.txt} "$src/$id/"
@@ -101,8 +192,10 @@ for bad in /usr/bin/true "$src/Pocket Digger.sh" truncated "$src/boomcaves/boomc
 done
 mv original "$src/$native"
 print 'PASS Mac, placeholder, truncated and swapped executables rejected'
-run_sync "$share" > output
-[[ -z $(ls -A "$ports") && ! -e moves ]]
+run_sync > output
+grep -Fq 'Ports metadata for Pocket Digger, Monster Garden, Boom Caves, Tiny Dungeon' output
+[[ $(grep -c '^  Add ' output) == 16 && $(grep -c '^  Add images/' output) == 4 &&
+   -z $(ls -A "$ports") && ! -e moves ]]
 for f in "$native" "$launcher"; do
     chmod a-x "$src/$f"
     reject 'Missing execute permission' run_sync "$share"
@@ -111,14 +204,20 @@ for f in "$native" "$launcher"; do
     grep -Fq "$f" output
     [[ -z $(ls -A "$ports") && ! -e moves ]]
 done
-run_sync --apply "$share"
-diff -r "$src" "$ports"
-[[ $(find "$ports" -type f | wc -l) -eq 11 ]]
-[[ $(head -n 4 moves | grep -c '^[a-z]*$') == 4 && $(tail -n 4 moves | grep -c '\.sh$') == 4 ]]
+print -r -- "$wrong" > mounts
+print -rl -- "$wrong" "$mount_line" > connected
+run_sync --apply
+requested_once
+[[ -z $(ls -A "$work/share/roms/ports") ]]
+rm connected
+check_all
+[[ $(head -n 5 moves | grep -c '^[a-z]*$') == 5 && $(tail -n 5 moves | grep -c '\.sh$') == 4 &&
+   $(tail -n 1 moves) == gamelist.xml ]]
 : > moves
-run_sync --apply "$share" > output
+before=$(stat -f '%i %m' "$list" "$ports"/images/*.png)
+run_sync --apply > output
 grep -q 'up to date' output
-[[ ! -s moves ]]
+[[ ! -s moves && $before == $(stat -f '%i %m' "$list" "$ports"/images/*.png) ]]
 for f in "$native" "$launcher"; do
     chmod a-x "$ports/$f"
     reject 'Missing execute permission' run_sync "$share"
@@ -135,10 +234,83 @@ fault="stage:$native" reject 'Missing execute permission' run_sync --apply "$sha
 [[ ! -s moves ]]
 run_sync --apply "$share" > output
 [[ $(<moves) == "$native" ]]
-diff -r "$src" "$ports"
+check_all
+rm "$list"
+run_sync "$share" > output
+grep -q 'Add gamelist.xml' output
+[[ ! -e $list ]]
+: > moves
+run_sync --apply "$share" > output
+[[ $(<moves) == gamelist.xml ]]
+check_all
+print 'PASS four real builds, screenshots, XML last, repeat, collision and existing install'
+
+# Upgrade two pictures together. Only the original, unmodified one may advance.
+tiny_image="/gameList/game[name='Tiny Dungeon']/image"
+boom_image="/gameList/game[name='Boom Caves']/image"
+custom=$(xpath "string($tiny_image)")
+managed=$(xpath "string($boom_image)")
+legacy="<screenshot>$managed</screenshot>"
+sed "s|<image>$managed</image>|&$legacy|" "$list" > prior
+cp -X prior "$list"
+cp -X pocket-digger/screenshots/gameplay.png "$ports/$custom"
+cp -X monster-garden/screenshots/gameplay.png "$tiny_shot"
+cp -X pocket-digger/screenshots/gameplay.png "$boom_shot"
+: > moves
+mv "$ports/$managed" original
+ln -s "$work/original" "$ports/$managed"
+reject 'symlink' run_sync --apply
+rm "$ports/$managed"
+mv original "$ports/$managed"
+run_sync > output
+cmp prior "$list"
+[[ ! -s moves && $(grep -c '^  Add images/' output) == 2 ]]
+run_sync --apply > output
+new_png=$(xpath "string($boom_image)")
+[[ $(xpath "string($tiny_image)") == "$custom" && $new_png != "$managed" ]]
+grep -Fq "$legacy" "$list"
+cmp "$ports/$custom" pocket-digger/screenshots/gameplay.png
+cmp "$ports/$managed" "$repo/$boom_shot"
+cmp "$ports/$new_png" "$boom_shot"
+cmp prior "$ports"/gamelist.xml.*.bak
+run_sync --apply > output
+grep -q 'up to date' output
+cp -X "$repo/$tiny_shot" "$tiny_shot"
+cp -X "$repo/$boom_shot" "$boom_shot"
+# A replacement after staging must still keep its display reference.
+fault="replace-art:$new_png" reject 'Artwork changed' run_sync --apply boomcaves
+[[ $(xpath "string($boom_image)") == "$new_png" && $(<"$ports/$new_png") == 'late edit' ]]
+# A dangling link is unsafe. Once the old PNG is gone, repair just the reference.
+rm "$ports/$new_png"
+ln -s "$work/missing" "$ports/$new_png"
+reject 'symlink' run_sync --apply boomcaves
+rm "$ports/$new_png"
+run_sync boomcaves > output
+grep -q 'Update gamelist.xml' output
+[[ $(xpath "string($boom_image)") == "$new_png" ]]
+run_sync --apply boomcaves > output
+[[ $(xpath "string($boom_image)") == "$managed" ]]
+run_sync --apply boomcaves > output
+grep -q 'up to date' output
 mv "$ports" all-installed
 mkdir "$ports"
-print 'PASS 11 real files, launchers last, repeat, collision and one-file update'
+print 'PASS original art upgraded, missing art repaired, custom art and legacy screenshot retained, symlinks refused'
+
+# An external writer can create the first list during a transfer.
+fault="create-list:$launcher" reject 'Target changed: gamelist.xml' run_sync --apply "$game"
+[[ $(<"$list") == '<gameList source="frontend"/>' ]]
+run_sync --apply "$game" > output
+[[ $(xpath 'string(/gameList/@source)') == frontend ]]
+for id in pocketdigger monstergarden boomcaves; do
+    run_sync --apply "$id" > output
+    [[ $(grep -c '  Add .*\.sh$' output) == 1 ]]
+done
+[[ $(xpath 'count(/gameList/game)') == 4 && $(find "$ports/images" -type f | wc -l) -eq 4 ]]
+run_sync > output
+grep -q 'up to date' output
+mv "$ports" selected
+mkdir "$ports"
+print 'PASS concurrent first list creation and all four selectors'
 
 # A failed mode check after renaming a new folder must stop its launcher.
 fault="installed:$native" reject 'Missing execute permission' run_sync --apply "$share" pocketdigger
@@ -167,8 +339,8 @@ done
 run_sync "$share" > output
 [[ $(grep -c '  Add .*\.sh$' output) == 4 && ! -s moves ]]
 run_sync --apply "$share" > output
-[[ $(grep -c '\.sh$' moves) == 4 && $(wc -l < moves) -eq 4 ]]
-diff -r "$src" "$ports"
+[[ $(grep -c '\.sh$' moves) == 4 && $(wc -l < moves) -eq 6 ]]
+check_all
 mv "$ports" recovered
 mkdir "$ports"
 print 'PASS exact first-install retry and partial collisions'
@@ -205,7 +377,10 @@ reject 'Unrecognized install' apply_tiny
 rm "$ports/$launcher"
 : > moves
 apply_tiny > output
-[[ $(<moves) == "$game"$'\n'"$launcher" ]]
+[[ $(<moves) == "$game"$'\nimages\n'"$launcher"$'\ngamelist.xml' ]]
+[[ $(xpath 'count(/gameList/game)') == 1 && $(xpath 'string(/gameList/game/path)') == "./$launcher" ]]
+png=$(xpath 'string(/gameList/game/image)')
+cmp "$ports/$png" "$tiny_shot"
 cmp "$ports/$archive" "$src/$archive"
 cmp "$ports/$launcher" "$src/$launcher"
 [[ $(ls -A "$ports/$game") == ${archive:t} ]]
@@ -251,3 +426,105 @@ cmp "$ports/$launcher" "$src/$launcher"
 [[ $(<"$ports/$game/conf/trail0.dat") == save && $(<"$ports/$game/log.txt") == log &&
    $(<"$ports/$game/runtime") == runtime && $(<"$ports/Other Game.sh") == other ]]
 print 'PASS interruption, update and preservation'
+
+# Refuse ambiguous lists before installing another port or modifying the share.
+: > moves
+for bad in '' '<gameList>' '<other/>' '<gameList>text</gameList>' '<gameList><game/></gameList>' \
+    '<!DOCTYPE gameList [<!ENTITY x "test">]><gameList/>' \
+    '<gameList><game><path xmlns="custom">Tiny Dungeon.sh</path></game></gameList>' \
+    '<gameList><game><path>./Tiny<!-- split --> Dungeon.sh</path></game></gameList>' \
+    '<gameList><game><path>./tiny dungeon.sh</path></game></gameList>' \
+    '<gameList><game><path>./Tiny Dungeon.sh</path><path>other.sh</path></game></gameList>' \
+    '<gameList><game><path>./Tiny Dungeon.sh</path><name>A</name><name>B</name></game></gameList>' \
+    '<gameList><folder><path>Tiny Dungeon.sh</path></folder></gameList>' \
+    '<gameList><game><path>./sub/../Tiny Dungeon.sh</path></game></gameList>' \
+    '<gameList><game><path>Tiny Dungeon.sh</path></game><game><path>././Tiny&#32;Dungeon.sh</path></game></gameList>' \
+    '<gameList><game><path>./Tiny Dungeon.sh</path></game><game><path>/userdata/roms/ports/Tiny Dungeon.sh</path></game></gameList>'; do
+    print -r -- "$bad" > "$list"
+    reject 'gamelist.xml' run_sync "$share" "$game"
+    reject 'gamelist.xml' run_sync --apply "$share"
+    [[ $(<"$list") == "$bad" && ! -s moves && ! -e $ports/pocketdigger ]]
+done
+rm "$list"
+fallback=$share/system/configs/emulationstation/gamelists/ports
+mkdir -p "$fallback"
+print '<gameList/>' > "$fallback/gamelist.xml"
+reject 'fallback' apply_tiny
+rm "$fallback/gamelist.xml"
+ln -s "$work/missing" "$list"
+reject 'symlink' apply_tiny
+rm "$list"
+for f in "$ports/images" "$ports/$png" "${tiny_shot:h}" "$tiny_shot"; do
+    mv "$f" original
+    ln -s "$work/original" "$f"
+    if [[ $f == "$ports/"* ]]; then reject 'image' apply_tiny; else reject 'Invalid screenshot' apply_tiny; fi
+    rm "$f"
+    mv original "$f"
+done
+print 'my own art' > "$ports/$png"
+reject 'Conflicting artwork' apply_tiny
+[[ $(<"$ports/$png") == 'my own art' && ! -s moves && ! -e $list ]]
+rm "$ports/$png"
+print 'PASS malformed XML, ambiguous paths, fallback, symlinks and image collisions'
+
+# A previously played port may have local edits in any order. Keep unrelated
+# entries, attributes and custom data verbatim, even when titles coincide.
+cat > existing <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<?library keep?>
+<gameList version="1">
+  <!-- My games & favorites -->
+  <folder><path>./extra</path><name>More</name></folder>
+  <game><path>./extra/Tiny Dungeon.sh</path><name>Tiny Dungeon</name><desc>Fish &amp; Chips</desc></game>
+  <game><path>./Pocket Digger.sh</path><favorite>true</favorite></game>
+  <game id='7' custom="☀">
+    <name>Keys &amp; Doors &lt;3</name><desc lang="en"/>
+    <path>/userdata/roms/ports/Tiny Dungeon.sh</path>
+    <favorite>true</favorite><playcount>17</playcount><lastplayed>20260501T122355</lastplayed><gametime>300</gametime>
+    <image>./images/A &amp; B.png</image><thumbnail>./custom.png</thumbnail><rating>0.8</rating>
+    <screenshot source='manual'><![CDATA[./images/A & B.png]]></screenshot>
+    <genre><!-- choose later --></genre><extra xmlns="urn:custom">Café</extra>
+    <custom key='a&#38;b'><note><![CDATA[<Hello & goodbye>]]></note></custom>
+  </game>
+</gameList>
+XML
+cp -X existing "$list"
+print 'cover' > "$ports/images/A & B.png"
+run_sync "$share" "$game" > output
+grep -q 'Back up gamelist.xml' output
+cmp existing "$list"
+[[ ! -e $ports/$png && ! -s moves ]]
+fault=corrupt:backup reject 'Target changed' apply_tiny
+cmp existing "$list"
+fault=change:backup reject 'Target changed' apply_tiny
+grep -q 'frontend edit' "$list"
+[[ ! -e $ports/$png && ! -s moves ]]
+cp -X existing "$list"
+fault=stop-backup reject 'Back up gamelist.xml' apply_tiny
+cmp existing "$list"
+cmp existing "$ports"/gamelist.xml.*.bak
+cmp "$ports/$png" "$tiny_shot"
+fault=damage-backup reject 'Cannot verify backup' apply_tiny
+cmp existing "$list"
+fault=edit-backup reject 'Target changed' apply_tiny
+grep -q 'late edit' "$list"
+cp -X "$list" latest
+apply_tiny > output
+cmp latest "$ports/$(awk '/^  Backup /{print $2}' output)"
+[[ $(xpath 'count(/gameList/game)') == 3 && $(xpath "count(/gameList/game[path='./$launcher'])") == 1 &&
+   $(xpath 'string(//game[@id="7"]/name)') == 'Keys & Doors <3' &&
+   $(xpath 'string(//game[@id="7"]/image)') == './images/A & B.png' &&
+   -n $(xpath 'string(//game[@id="7"]/desc[@lang="en"])') ]]
+grep -v -e '<path>/userdata' -e '<desc lang=' existing | while IFS= read -r line; do
+    grep -Fq "$line" "$list"
+done
+[[ $(<"$ports/images/A & B.png") == cover && $(<"$ports/$game/conf/trail0.dat") == save ]]
+: > moves
+apply_tiny > output
+grep -q 'up to date' output
+[[ ! -s moves && -z $(find "$ports" -name '.sync-knulli.*') ]]
+print 'PASS custom XML, stats, other ports, stale writes, backup interruption and retry'
+
+print '<gameList/>' | /usr/bin/perl handheld/gamelist.pl "$launcher" 'images/A & B <1>.png' > escaped.xml
+[[ $(xmllint --nonet --xpath 'string(/gameList/game/image)' escaped.xml) == './images/A & B <1>.png' ]]
+print 'PASS XML escaping'

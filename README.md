@@ -1,6 +1,6 @@
 # Games
 
-**[Anbernic RG40XX H setup](ANBERNIC.md)** · KNULLI with PortMaster · **[Sync games](SYNC.md)**
+**[Anbernic RG40XX H setup](ANBERNIC.md)** · KNULLI with PortMaster · **[Sync games and screenshots](SYNC.md)** · **[New game checklist](NEW-GAME-CHECKLIST.md)**
 
 Use the D-pad to move or aim. Confirm with the **bottom** face button in Pocket Digger, Tiny Dungeon and Boom Caves, or the **right** face button in Monster Garden. From play, press **Start**, tap **↑** once and confirm to save and quit. Handheld support is experimental and untested on the device.
 

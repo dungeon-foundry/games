@@ -5,11 +5,11 @@
 ## Copy and play
 
 1. **On the Mac**, open `build/knulli/ports/` in this project. Look for **`tinydungeon/`** and **`Tiny Dungeon.sh`**. If missing, [prepare them with one command](#prepare-tiny-dungeon-on-the-mac).
-2. **Back up [existing saves](#backups-and-removal)** before replacing anything. In Finder, use **Go → Connect to Server** and enter `smb://KNULLI/share`. Open **roms → ports** on the mounted share. This is [KNULLI's game storage](https://knulli.org/play/quick-start/) at `/userdata/roms/ports/`.
-3. **Follow [SYNC.md](SYNC.md) to copy the files.** Copy game data first and launchers last. Keep the `.love` intact. If updating by hand, replace only the program files. Replacing the whole folder can erase saves.
-4. **Wait for the copy to finish**, eject the share in Finder, then open **Ports → Tiny Dungeon** on the handheld. If it's missing, use [Start → Game Settings → Update Gamelists](https://knulli.org/systems/portmaster/) and check Ports again.
+2. **Save and quit.** Let scraping finish, then use [Start → Game Settings → Update Gamelists](https://knulli.org/systems/portmaster/) to save pending metadata. Leave the menu idle. EmulationStation can overwrite external edits.
+3. **Follow [SYNC.md](SYNC.md)** to connect, [back up](#backups-and-removal), preview and apply with `tinydungeon`. Sync also adds the gameplay screenshot and menu entry under [`/userdata/roms/ports/`](https://knulli.org/play/quick-start/). Replacing a whole game folder can erase saves.
+4. **Eject the share in Finder.** Update Gamelists again before playing. Open **Ports → Tiny Dungeon** and check the description and picture.
 
-The two items should look like this on the share.
+The program files should look like this on the share.
 
 ```text
 roms/ports/
@@ -79,7 +79,7 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 
 If saving fails, cancel any discard prompt, check space and writable storage and retry. A read lock requires reopening after access is restored. Avoid forced exits. Back up before trying sleep and resume.
 
-Verify a recent save in the backup. If the files are missing, check the launcher's actual save path before deleting anything. Restore with the game closed, keeping the previous folder separate. To remove a manual port, remove only its `.sh` and matching game folder after backup. Leave shared runtimes and other ports alone.
+Verify a recent save in the backup. If the files are missing, check the launcher's actual save path before deleting anything. Restore with the game closed, keeping the previous folder separate. To remove a manual port, remove only its `.sh` and matching game folder after backup. Update Gamelists and check Ports. Keep the shared list, runtimes and artwork. See [metadata recovery](SYNC.md#recovery) and the [new game checklist](NEW-GAME-CHECKLIST.md).
 
 If using a card reader instead of the share, shut down fully before removing a card. Decline any prompt to initialize it. Eject in Finder before reinserting with power off.
 

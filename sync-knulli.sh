@@ -1,19 +1,23 @@
 #!/bin/zsh -f
-# Finder owns the mount. Never mount, mirror, or run anything from the share.
+# Let macOS handle authentication. Never mirror or run anything from the share.
 set -eu -o pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C COPYFILE_DISABLE=1
 
 fail() { print -ru2 -- "sync-knulli: $*"; exit 1; }
-usage() { fail "Usage: ./sync-knulli.sh [--apply] /Volumes/share [pocketdigger|monstergarden|boomcaves|tinydungeon]"; }
+usage() { fail "Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon]"; }
 
 mode=Preview
 if [[ ${1-} == --apply ]]; then
     mode=Apply
     shift
 fi
-(( $# == 1 || $# == 2 )) || usage
-share=${1%/}
-[[ $share == /* && $share != *$'\n'* ]] || usage
+share=
+if [[ ${1-} == /* ]]; then
+    share=${1%/}
+    [[ -n $share && $share != *$'\n'* ]] || usage
+    shift
+fi
+(( $# <= 1 )) || usage
 root=${0:A:h}
 src=$root/build/knulli/ports
 
@@ -26,7 +30,7 @@ launchers=()
 missing=()
 for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon'; do
     game=${${title:l}// /}
-    [[ $# == 1 || $2 == "$game" ]] || continue
+    [[ $# == 0 || $1 == "$game" ]] || continue
     [[ ! -L $src/$game ]] || fail "Symlink in build: $game"
     launcher="$title.sh"
     launchers+=("$launcher")
@@ -85,6 +89,9 @@ check_exec() {
     fail "Missing execute permission on $phase file $file. Use a transfer that preserves executable bits. See SYNC.md."
 }
 
+digest() { shasum -a 256 | cut -d ' ' -f 1; }
+typeset -A artwork
+metadata=()
 for launcher in "${launchers[@]}"; do
     program=$programs[$launcher]
     valid_program "$src/$program" "${launcher:r}" || fail "Invalid build: $program"
@@ -102,19 +109,47 @@ for launcher in "${launchers[@]}"; do
         cmp -s "$root/pocket-digger/SDL3-LICENSE.txt" "$src/${program:h}/SDL3-LICENSE.txt" ||
             fail "Invalid SDL notice for $program"
     fi
-done
 
-# Match the kernel's complete mount point, including spaces, before looking inside.
-mounted=no
-while IFS= read -r line; do
-    remote=${line%% on /*}
-    if [[ ${remote:l} =~ '^//([^/]+@)?knulli([.]local)?/share$' &&
-          ${line% \(*} == "$remote on $share" && ${line##* \(} =~ '^smbfs[,)]' ]]; then
-        mounted=yes
-        break
-    fi
-done < <(/sbin/mount)
-[[ $mounted == yes ]] || fail "Expected the mounted root of smb://KNULLI/share (smbfs): $share"
+    dir=$root/${${launcher:r:l}// /-}
+    shot=$dir/screenshots/gameplay.png
+    # file(1) recognizes a truncated header. Require the empty IEND chunk and its CRC.
+    [[ ! -L $dir && ! -L ${shot:h} && ! -L $shot && -f $shot &&
+       $(file -b "$shot") == 'PNG image data, 640 x 480,'* &&
+       $(tail -c 12 "$shot") == $'\0\0\0\0IEND\xae\x42\x60\x82' ]] || fail "Invalid screenshot: $shot"
+    hash=$(digest < "$shot")
+    png=images/${program:h}-gameplay-${hash[1,16]}.png
+    artwork[$png]=$shot
+    metadata+=("$launcher" "$png")
+done
+[[ ! -L $root/handheld && ! -L $root/handheld/gamelist.pl && -f $root/handheld/gamelist.pl ]] ||
+    fail 'Missing or unsafe gamelist helper'
+
+# Match the server, share and filesystem before touching any mount point.
+url=smb://knulli/share
+find_share() {
+    local table line remote point
+    table=$(/sbin/mount 2>/dev/null) || fail 'Cannot read mounted volumes'
+    mounted=
+    while IFS= read -r line; do
+        remote=${line%% on /*}
+        [[ ${line##* \(} =~ '^smbfs[,)]' ]] || continue
+        [[ ${remote:l} =~ '^//([^/@]+@)?knulli/share$' ||
+           ( -n $share && ${remote:l} =~ '^//([^/@]+@)?knulli[.]local/share$' ) ]] || continue
+        point=${line% \(*}
+        point=${point#"$remote on "}
+        [[ $point == /* && ( -z $share || $point == "$share" ) ]] || continue
+        [[ -z $mounted ]] || fail "Multiple mounts of $url. Specify the mounted path."
+        mounted=$point
+    done <<< "$table"
+}
+find_share
+if [[ -z $mounted && -z $share ]]; then
+    /usr/bin/osascript -e "mount volume \"$url\"" >/dev/null 2>&1 ||
+        fail "Connection to $url canceled or unavailable."
+    find_share
+fi
+[[ -n $mounted ]] || fail "Expected the mounted root of $url (smbfs)."
+share=$mounted
 for dir in "$share" "$share/roms" "$share/roms/ports"; do
     [[ ! -L $dir && -d $dir ]] || fail "Missing or unsafe directory: $dir"
 done
@@ -126,6 +161,13 @@ device=$(stat -f %d "$share")
 # Identical bytes can still have lost execute permission on the share.
 payloads=()
 scripts=()
+typeset -A original
+version() {
+    [[ ! -L $1 ]] || fail "Refusing symlink: $1"
+    if [[ ! -e $1 ]]; then print missing; return; fi
+    [[ -f $1 ]] || fail "Unexpected target: $1"
+    digest < "$1"
+}
 plan() {
     local f=$1 validate=$2
     [[ ! -L $f ]] || fail "Refusing symlink: $f"
@@ -137,6 +179,7 @@ plan() {
         else
             (( $? == 1 )) || fail "Cannot compare $f"
         fi
+        original[$f]=$(version "$f")
         "$validate" "$f" "${3-}" || fail "Unrecognized install: $f"
     fi
     if [[ $f == *.sh ]]; then scripts+=("$f"); else payloads+=("$f"); fi
@@ -163,8 +206,47 @@ for launcher in "${launchers[@]}"; do
     plan "$launcher" valid_launcher "$program"
 done
 
+# Use immutable image names. Updating a screenshot never overwrites existing art.
+[[ ! -L images && ( ! -e images || ( -d images && $(stat -f %d images) == "$device" ) ) ]] ||
+    fail 'Missing or unsafe images directory'
+for png in "${(@ok)artwork}"; do
+    [[ ! -L $png ]] || fail "Refusing symlink: $png"
+    if [[ -e $png ]]; then
+        [[ -f $png ]] && cmp -s "$artwork[$png]" "$png" || fail "Conflicting artwork: $png"
+    else
+        payloads+=("$png")
+    fi
+done
+
+xml=gamelist.xml
+original[$xml]=$(version "$xml")
+if [[ $original[$xml] == missing ]]; then
+    # A new local list would shadow EmulationStation's per-system fallback.
+    dir=$share
+    for component in system configs emulationstation gamelists ports gamelist.xml; do
+        dir=$dir/$component
+        [[ ! -L $dir ]] || fail "Unsafe fallback path: $dir"
+        [[ -e $dir ]] || break
+        [[ -d $dir && $component != gamelist.xml ]] || fail "Check fallback gamelist before syncing: $dir"
+    done
+fi
+render_list() {
+    if [[ $original[$xml] == missing ]]; then
+        print -rl -- '<?xml version="1.0" encoding="UTF-8"?>' '<gameList>' '</gameList>'
+    else
+        cat "$1"
+    fi | /usr/bin/perl "$root/handheld/gamelist.pl" "${metadata[@]}"
+}
+planned=$(render_list "$xml" | digest) || fail "Cannot merge $xml. See SYNC.md."
+
 print -r -- "$mode $PWD"
-changes=("${payloads[@]}" "${scripts[@]}")
+files=("${payloads[@]}" "${scripts[@]}")
+changes=("${files[@]}")
+if [[ $planned != "$original[$xml]" ]]; then
+    changes+=("$xml")
+    print -r -- "  Ports metadata for ${(j:, :)${launchers[@]:r}}"
+    if [[ $original[$xml] != missing ]]; then print "  Back up $xml before replacement"; fi
+fi
 if (( ! $#changes )); then
     print 'Already up to date.'
     exit 0
@@ -174,21 +256,63 @@ for f in "${changes[@]}"; do
 done
 [[ $mode == Apply ]] || exit 0
 
+check_target() {
+    local f=$1
+    [[ ! -L ${f:h} && -d ${f:h} && $(version "$f") == "${original[$f]-missing}" ]] ||
+        fail "Target changed: $f. Preview again."
+}
+
 # Finish and verify every transfer before replacing any installed file.
 stage=$(mktemp -d .sync-knulli.XXXXXX)
 trap 'rm -rf -- "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
 typeset -aU moves  # Move each new game folder once, existing files individually.
-for f in "${changes[@]}"; do
-    mkdir -p "$stage/${f:h}"
-    cp -X "$src/$f" "$stage/$f"
-    cmp "$src/$f" "$stage/$f"
-    check_exec "$stage/$f" staged
+for f in "${files[@]}"; do
     if [[ -d ${f:h} ]]; then moves+=("$f"); else moves+=("${f:h}"); fi
+    source_file=${artwork[$f]-$src/$f}
+    mkdir -p "$stage/${f:h}"
+    cp -X "$source_file" "$stage/$f"
+    cmp "$source_file" "$stage/$f"
+    if [[ $f == images/* ]]; then
+        hash=$(digest < "$stage/$f")
+        [[ $f == *-${hash[1,16]}.png ]] || fail "Screenshot changed: $source_file"
+    fi
+    check_exec "$stage/$f" staged
 done
+
+# Render from the verified backup and publish the list only after its files.
+if [[ $planned != "$original[$xml]" ]]; then
+    check_target "$xml"
+    if [[ $original[$xml] != missing ]]; then
+        cp -X "$xml" "$stage/backup"
+        [[ $(digest < "$stage/backup") == "$original[$xml]" ]] || fail "Target changed: $xml"
+    fi
+    render_list "$stage/backup" > "$stage/$xml"
+    [[ $(digest < "$stage/$xml") == "$planned" ]] || fail "Staged $xml differs from preview"
+    xmllint --nonet --noout "$stage/$xml"
+    check_target "$xml"
+    moves+=("$xml")
+fi
+
 for f in "${moves[@]}"; do
-    [[ ! -L ${f:h} && ! -L $f && ! -d $f ]] || fail "Target changed: $f"
-    mv -fh "$stage/$f" "$f"
+    check_target "$f"
+    if [[ $f == "$xml" && $original[$xml] != missing ]]; then
+        backup=$xml.sync-knulli-${stage##*.}.bak
+        [[ ! -e $backup && ! -L $backup ]] || fail "Backup already exists: $backup"
+        mv -nh "$stage/backup" "$backup"
+        [[ ! -e $stage/backup && $(version "$backup") == "$original[$xml]" ]] ||
+            fail "Cannot verify backup: $backup"
+        print -r -- "  Backup $backup"
+        # An old image may have been replaced while the new files were moving.
+        render_list "$backup" | cmp -s - "$stage/$xml" || fail 'Artwork changed. Preview again.'
+        check_target "$xml"
+    fi
+    if [[ ${original[$f]-missing} == missing ]]; then
+        mv -nh "$stage/$f" "$f"
+        [[ ! -e $stage/$f ]] || fail "Target appeared: $f"
+    else
+        mv -fh "$stage/$f" "$f"
+    fi
     check_exec "${folder_program[$f]-$f}" installed
 done
 print "Installed $#changes file(s)."

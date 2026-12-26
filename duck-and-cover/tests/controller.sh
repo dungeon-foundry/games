@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 ./duck-and-cover/packaging/portmaster/build.sh >/dev/null
-export CART="$PWD/build/knulli/ports/duckandcover/DuckAndCover-1.0.0.love"
+export CART="$PWD/build/knulli/ports/duckandcover/DuckAndCover-1.0.1.love"
 export PILOT="$PWD/duck-and-cover/tests/pilot.lua"
 home=$(mktemp -d "$PWD/build/duck-pad.XXXXXX")
 trap 'rm -rf -- "$home"' EXIT

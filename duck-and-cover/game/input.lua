@@ -6,6 +6,7 @@ local keys={up="up",down="down",left="left",right="right",w="up",a="left",s="dow
             escape="pause",["return"]="pause",m="mute"}
 local input={held={},tap={}}
 local devices={}
+local previousStick
 local function source(id)
     if not devices[id] then devices[id]={buttons={},x=0,y=0} end
     return devices[id]
@@ -18,12 +19,27 @@ local function sync(new)
     for _,device in pairs(devices) do
         for _,k in pairs(device.buttons) do if k then down[k]=true end end
     end
-    if not (down.left or down.right or down.up or down.down) then
+    if down.left or down.right or down.up or down.down then
+        -- Don't hand control back to a drifting stick after a D-pad turn.
+        if input.playing then
+            input.tap.stick=nil
+            for _,s in pairs(devices) do if s.dir then s.wait=true end end
+        end
+    else
         for _,device in pairs(devices) do
-            if device.dir and not device.wait then down[device.dir]=true end
+            if device.dir and not device.wait then
+                down[device.dir]=true
+                if input.playing then down.stick=device.dir end
+            end
         end
     end
-    if new and down[new] and not input.held[new] then input.tap[new]=true end
+    if new and down[new] and not input.held[new] then
+        if new==down.stick then
+            -- A quick flick must start from a neutral simulation tick.
+            -- Intermediate zeros during a release don't count as rest.
+            if not previousStick then input.tap.stick=new end
+        else input.tap[new]=true end
+    end
     input.held=down
 end
 
@@ -40,38 +56,67 @@ function love.keyreleased(_,code) button("keyboard",code,nil) end
 function love.gamepadpressed(id,code) button(id,code,pad[code]) end
 function love.gamepadreleased(id,code) button(id,code,nil) end
 
-function love.gamepadaxis(id,axis,value)
-    if axis~="leftx" and axis~="lefty" then return end
-    local s=source(id)
-    if axis=="leftx" then s.x=value else s.y=value end
-    local x,y=math.abs(s.x),math.abs(s.y)
+local function stick(s,x,y)
+    s.x,s.y=x,y
+    x,y=math.abs(x),math.abs(y)
     -- One menu choice per deflection, even if the dominant axis changes.
     -- A held stick must also center after switching screens.
-    if s.dir and (s.wait or not input.playing) and math.max(x,y)>=.35 then return end
-    -- Engage at 55%, release below 35%. Diagonal jitter keeps the current
-    -- axis until the other direction has a definite lead.
+    if math.max(x,y)<.35 then s.wait=false
+    elseif s.wait or (s.dir and not input.playing) then return end
+    -- Release earlier in play. Keep a small lead for diagonal jitter.
     local horizontal=x>=y
     if s.dir and math.abs(x-y)<.12 then
         horizontal=s.dir=="left" or s.dir=="right"
     end
     local dir=horizontal and (s.x>0 and "right" or "left") or (s.y>0 and "down" or "up")
-    if (horizontal and x or y)<(dir==s.dir and .35 or .55) then dir=nil end
+    if (horizontal and x or y)<(dir==s.dir and .45 or .55) then dir=nil end
     if dir==s.dir then return end
     s.dir=dir
-    if not dir then s.wait=false end
     sync(dir)
 end
 
+function love.gamepadaxis(id,axis,value)
+    local s=source(id)
+    if axis=="leftx" then stick(s,value,s.y)
+    elseif axis=="lefty" then stick(s,s.x,value) end
+end
+
+local function sample(id,s)
+    stick(s,id:getGamepadAxis("leftx"),id:getGamepadAxis("lefty"))
+end
+function love.joystickadded(id)
+    if id:isGamepad() then
+        local s=source(id)
+        s.wait=true
+        sample(id,s)
+    end
+end
+function input.poll()
+    -- A missing axis event must not keep walking. Read both axes together.
+    for id,s in pairs(devices) do
+        if id~="keyboard" and id:isGamepad() then sample(id,s) end
+    end
+end
+
+function input.consume()
+    previousStick=input.held.stick
+    local tap=input.tap
+    if next(tap) then input.tap={} end
+    return input.held,tap
+end
+
 function input.transition(screen)
+    previousStick=nil
     input.playing=screen=="play"
     for _,device in pairs(devices) do
         for code in pairs(device.buttons) do device.buttons[code]=false end
-        device.wait=device.dir~=nil
+        device.wait=device.wait or device.dir~=nil
     end
     input.held,input.tap={},{}
 end
 function input.clear()
     devices={}
     input.transition()
+    for _,id in ipairs(love.joystick.getJoysticks()) do love.joystickadded(id) end
 end
 return input

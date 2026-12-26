@@ -1,7 +1,8 @@
 local maps = require "worlds"
 local brain = require "brain"
-local Game = {}
+local Game = {grace=150}
 Game.__index = Game
+local fireTicks=25
 
 -- Cells have a one-tile solid rim. Positions interpolate between two centers.
 local directions = {1, 15, -1, -15}
@@ -18,7 +19,7 @@ end
 
 local function duck(cell, color, hat)
     local p = actor(cell,"duck")
-    p.hp, p.speed, p.range, p.max, p.laid = 4, 12, 2, 1, 0
+    p.hp, p.speed, p.range, p.max, p.laid = 2, 12, 2, 1, 0
     p.shield, p.quack, p.ghost, p.kick = 0, 0, 0, 0
     p.color, p.hat = color, hat
     return p
@@ -44,7 +45,7 @@ function Game.new(mode,level,hat,sound,seed)
     local adventure=mode=="adventure"
     local g=setmetatable({
         mode=mode, level=level, time=0, sound=sound, state="play", seed=seed,
-        tiles={}, items={}, eggs={}, fire={}, sparks={}, enemies={}, nests=0, rescued=0,
+        tiles={}, items={}, eggs={}, fire={}, blasts={}, sparks={}, enemies={}, nests=0, rescued=0,
         effects={}, trail={}, frozen=0, revision=0, stars=0, wave=0, hits=0, chain=0,
     },Game)
     local map=adventure and maps[level] or maps.arenas[g:roll(#maps.arenas)]
@@ -72,10 +73,9 @@ function Game.new(mode,level,hat,sound,seed)
         end
     end
     if mode=="battle" then
-        g.player.hp=3
         for j=1,level do
             local p=duck(starts[4-j],j+1,({9,5,8})[j])
-            p.hp,p.speed,p.face=2,14,-1
+            p.speed,p.face=14,-1
             g.enemies[j]=p
         end
     elseif mode=="survival" then
@@ -125,12 +125,13 @@ function Game.move(p,d,duration)
     end
 end
 
--- Prefer the newest turn at a crossing. Retain even a sub-frame tap until
--- the next tile center, and allow reversal before reaching it.
+-- Buffer button turns until the next center. A stick turn lasts only this
+-- tick, renewed by the live direction. A released flick can start one step.
 local function steer(g,p,held,tap)
+    local stick=held.stick or (not p.to and tap.stick)
     for j,key in ipairs(keys) do
-        if tap[key] then
-            p.turn,p.buffer,p.last=directions[j],p.speed,key
+        if tap[key] or stick==key then
+            p.turn,p.buffer,p.last=directions[j],stick and 1 or p.speed,key
         end
     end
     if p.turn then
@@ -246,15 +247,16 @@ function Game:quack(p)
     end
 end
 
-local function explode(g,egg,broken)
+local function explode(g,egg,broken,blast)
     g.eggs[egg.cell]=nil
     egg.owner.laid=egg.owner.laid-1
     g.chain=g.chain+1
     g:effect(egg.cell,"boom")
     g:blast(egg,function(i,d)
-        g.fire[i]={life=25,dir=d,rainbow=egg.rainbow}
+        blast[i]=true
+        g.fire[i]={life=fireTicks,dir=d,rainbow=egg.rainbow}
         if g.tiles[i]=="+" then broken[i]=true end
-        if g.eggs[i] then explode(g,g.eggs[i],broken) end
+        if g.eggs[i] then explode(g,g.eggs[i],broken,blast) end
     end)
 end
 
@@ -295,7 +297,11 @@ local function fuses(g)
         if egg.fuse<=0 or g.fire[i] then
             broken=broken or {}
             g.chain=0
-            explode(g,egg,broken)
+            -- One plume per tile, but each independent chain can hit the
+            -- player until its own flames expire or the bubble catches it.
+            local blast={}
+            g.blasts[blast]=g.time+fireTicks
+            explode(g,egg,broken,blast)
             if g.chain>1 then g:effect(i,"points",g.chain.." CHAIN!") end
             g.sound(g.chain>1 and "chain" or "pop")
         end
@@ -495,15 +501,24 @@ function Game:tick(held,tap)
     local hurt=foes(self)
     local i=Game.at(p)
     p.safe=math.max(0,p.safe-1)
-    if (hurt or self.fire[i] or self.sparks[i]) and p.safe==0 and p.shield==0 then
-        p.hp,p.safe=p.hp-1,150
+    local danger=hurt or self.sparks[i]
+    for blast,expires in pairs(self.blasts) do
+        if self.time>=expires then self.blasts[blast]=nil
+        elseif blast[i] then
+            danger=true
+            if p.shield>0 then self.blasts[blast]=nil end
+        end
+    end
+    if danger and p.shield>0 then
+        self.blocked=self.time
+    elseif danger and p.safe==0 then
+        p.hp,p.safe=p.hp-1,Game.grace
         -- A bump scatters nearby grumps and buys room to get away.
         for _,foe in ipairs(self.enemies) do
             if foe.kind~="B" and foe.kind~="duck" and Game.distance(i,Game.at(foe))<=2 then foe.stun=80 end
         end
         self.hits=self.hits+1
         self.sound("ouch")
-        self:effect(i,"poof")
         if p.hp==0 then self.state="lost" return end
     end
     collect(self,p)

@@ -65,14 +65,16 @@ For a local build with built-in Mac tools, run `./duck-and-cover/packaging/portm
 
 ```text
 Duck & Cover.sh
-duckandcover/DuckAndCover-1.0.0.love
+duckandcover/DuckAndCover-1.0.1.love
 ```
 
 Select the chick with **A**. Tap A to lay an egg, move two tiles right and turn down. **B** backs out or kicks. **X** shields and stuns. **Y** triggers eggs with the remote. Select toggles sound. From play use **Start → ↑ → A** to save and exit. Relaunch and check the selected stage, hat and sound. See the [picture guide and modes](duck-and-cover/) and [save recovery](duck-and-cover/#saves-and-recovery).
 
 The [launcher](duck-and-cover/packaging/portmaster/Duck%20%26%20Cover.sh) follows the [same runtime setup](#tiny-dungeon-runtime-details). If launch fails, check `duckandcover/log.txt`. It keeps supplied SDL mappings, then tries KNULLI's generated `/tmp/gamecontrollerdb.txt`. If neither is available, it supplies the RG40XX H mapping for this process only. The physical **A / B / X / Y** buttons use raw buttons **3 / 4 / 6 / 5** on that fallback.
 
-The [input map](duck-and-cover/game/input.lua) uses the button table above and SDL `leftx` / `lefty` alongside the D-pad. The stick engages at 55% travel. Return both axes below 35% between menu choices. During play, turn directly without centering.
+The [input map](duck-and-cover/game/input.lua) uses SDL `leftx` / `lefty` events and polls the pair each update. The stick engages at 55% travel. During play, return below 45% to finish the current step, or hold the new direction through a corner. Return both axes below 35% between menu choices, after reconnecting or to switch back from the D-pad.
+
+Check the blue stone below the second square of the first row. The duck's feet should disappear behind its rim. With sound off, stand on a popping egg to see **−1** beside the duck and the hearts. Wait for the protection line to empty, then repeat to reach Retry. Press **A** for two fresh hearts. Try **X** just before a pop to see the shield and check mark instead.
 
 After launching and exiting, look in `roms/ports/duckandcover/log.txt` for the latest `Duck & Cover graphics` line. It lists the graphics API, driver version, vendor and renderer. Look for Mali or Panfrost for GPU rendering. A renderer such as `llvmpipe` or `softpipe` indicates software rendering. The launcher leaves the renderer choice to the runtime. This information stays in the local log.
 

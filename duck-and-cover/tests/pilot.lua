@@ -71,21 +71,23 @@ local function pilot(g)
     local touch=false
     local nearby={}
     local x,y=g.position(p)
+    -- Leave time to clear a waking foe and get around the next corner.
+    local escape=2*p.speed
     for _,e in ipairs(g.enemies) do
         if e.marks then for j in pairs(e.marks) do when[j]=math.min(when[j] or 999,e.tell) end end
         local a,b=g.position(e)
-        if e.kind~="duck" and e.stun==0 and g.frozen==0 then
+        if e.kind~="duck" and e.stun<=escape and g.frozen<=escape then
             if (a-x)^2+(b-y)^2<1.1 then touch=true end
-            if p.quack>0 and p.shield<8 and p.safe<8 then
+            if p.quack>0 and p.shield<=escape and p.safe<=escape then
                 nearby[g.at(e)]=true
                 if e.to then nearby[e.to]=true end
             end
         end
     end
-    if p.quack==0 and p.safe<8 and (touch or (when[i] or 999)<6) then tap.quack=true end
+    if p.quack==0 and p.safe<8 and (touch or (when[i] or 999)<6 or (when[p.to] or 999)<6) then tap.quack=true end
     if p.to then return tap end
     local d,goal=route(g,i,when)
-    for j in pairs(nearby) do if j~=i then when[j]=0 end end
+    for j in pairs(nearby) do when[j]=0 end
     local flee=when[i] and (when[i]<85 or not goal)
     if p.laid<p.max and g:open(i) and not flee then
         local attack=d and g.tiles[i+d]=="+" and not g:open(i+d,p)

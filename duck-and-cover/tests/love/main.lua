@@ -17,7 +17,7 @@ local axes={up={1,-1},down={1,1},left={0,-1},right={0,1}}
 local function pump()
     love.event.pump()
     for name,p,k,v in love.event.poll() do
-        if name=="joystickadded" then assert(p:isGamepad())
+        if name=="joystickadded" then assert(p:isGamepad()) love.joystickadded(p)
         elseif name=="joystickremoved" or name=="gamepadpressed" or name=="gamepadreleased" or name=="gamepadaxis" then
             love[name](p,k,v)
         end
@@ -38,9 +38,13 @@ local function axis(n,v)
     assert(sdl.SDL_JoystickSetVirtualAxis(pad,n,v*32767)==0)
     pump()
 end
+local function button(k,value)
+    assert(sdl.SDL_JoystickSetVirtualButton(pad,buttons[k],value)==0)
+    pump()
+end
 local function set(k,value)
     if stick and axes[k] then axis(axes[k][1],value*axes[k][2])
-    else assert(sdl.SDL_JoystickSetVirtualButton(pad,buttons[k],value)==0) pump() end
+    else button(k,value) end
 end
 local function tick(n)
     for _=1,n or 1 do love.update(1/60) end
@@ -51,6 +55,66 @@ end
 local function pause()
     tap("pause")
     assert(app.screen=="pause" and app.row==1)
+end
+
+local function checkStick()
+    local p=app.game.player
+    local function stopped(cell)
+        assert(p.cell==cell and not p.to and not p.turn,"expected stop at "..cell)
+    end
+    local function silentAxes(x,y)
+        assert(sdl.SDL_JoystickSetVirtualAxis(pad,0,x*32767)==0)
+        assert(sdl.SDL_JoystickSetVirtualAxis(pad,1,y*32767)==0)
+        love.event.pump()
+        love.event.clear() -- lose the events, retain the actual polled state
+    end
+    -- Release exactly at a center. A spring rebound or axis change between
+    -- updates is not a new flick, even when only polling sees the final zero.
+    axis(0,1) tick(12)
+    assert(p.cell==17 and not p.to)
+    axis(0,.32) axis(0,.61) axis(0,0) tick(24)
+    stopped(17)
+    tap("left") tick(11)
+    for _,poll in ipairs{false,true} do
+        axis(0,.80) axis(1,.56) tick(24)
+        assert(p.cell==18 and not p.to)
+        axis(0,.445) axis(1,.555)
+        if poll then silentAxes(0,0) else axis(1,0) axis(0,0) end
+        tick(24)
+        stopped(18)
+        axis(0,-1) tick(24) axis(0,0) tick()
+        stopped(16)
+    end
+    axis(0,1) tick(3)
+    axis(0,.32) axis(0,.61) tick() axis(0,.40) tick(24)
+    stopped(17) -- a rebound must not renew forward motion after release
+    axis(0,0) tap("right") tick(11)
+    stopped(18) -- sub-frame flick from rest
+    axis(0,-1) tick(4) axis(0,1) tick() axis(0,0) tick(16)
+    stopped(18) -- reverse before reaching the next center
+    tap("left") tick(11)
+    axis(0,1) tick(3) axis(1,.82) axis(0,0) axis(1,0) tick(24)
+    stopped(18) -- diagonal roll-off at the open corner to 33
+    axis(0,-1) tick(3) silentAxes(0,0) tick(24)
+    stopped(17)
+    love.focus(true) -- duplicate focus gain must keep gameplay steering
+    silentAxes(1,0) tick(4) silentAxes(.25,.91) tick(10)
+    assert(p.cell==18 and p.to==33,"held corner")
+    silentAxes(.41,.41) tick(25)
+    stopped(33)
+    axis(1,-1) tick(3)
+    love.focus(false) tick(15)
+    assert(app.screen=="pause" and p.to==18)
+    love.focus(true) tap("pause") tick(24)
+    stopped(18)
+    axis(1,0) axis(0,-1) tick(4)
+    button("right",1) tick()
+    button("right",0) tick(24)
+    stopped(18) -- D-pad wins until the stick centers
+    axis(0,0)
+    pause() tap("down") tap("egg")
+    assert(app.game.player.cell==16)
+    print("PASS stick release at center and mid-step, drift, flick, reverse, diagonals, missing events, corner, focus and D-pad")
 end
 -- Compare the actual painted caps with the letter glyphs, including which
 -- side of the diagram is lit. Use a tiny test canvas, never the saved game.
@@ -72,6 +136,70 @@ local function checkLabels()
         end end
     end
     print("PASS printed A egg, B kick, X quack and Y remote in physical positions")
+end
+
+-- Compare actual 640x480 pixels with and without a duck behind the rim.
+local function checkField()
+    local G,draw=love.graphics,require "draw"
+    local canvas=G.newCanvas(640,480)
+    local function round(mode) return require("game").new(mode,1,2,function() end,131) end
+    local g=round("adventure")
+    local p=g.player
+    local function paint()
+        G.push("all")
+        G.origin()
+        G.setCanvas(canvas)
+        draw({screen="play",game=g,time=g.time,data={mute=1}})
+        G.pop()
+    end
+    local function pixels(x,y,w,h)
+        return canvas:newImageData(1,1,2*x,2*y,2*w,2*h):getString()
+    end
+    for _,tile in ipairs{"#","+"} do
+        g.tiles[32],g.revision=tile,g.revision+1
+        p.cell=18
+        paint()
+        local rim,front=pixels(45,53,10,5),pixels(45,66,10,7)
+        p.cell=17
+        for hat=1,10 do
+            p.hat=hat
+            paint()
+            assert(pixels(45,53,10,5)==rim,"feet over "..tile.." with hat "..hat)
+        end
+        p.cell=47
+        paint()
+        assert(pixels(45,66,10,7)~=front,"hat hidden in front of "..tile)
+    end
+    -- The Battle bar is full at two hearts and half full at one.
+    g=round("battle")
+    paint()
+    local function cue() return pixels(55,1,11,11) end
+    local idle=cue()
+    local full,empty=pixels(22,57,6,1),pixels(22,56,6,1)
+    assert(full~=empty and pixels(28,57,6,1)==full)
+    local function pop(shield)
+        g:tick({},{egg=true})
+        for _=1,131 do g:tick({},{quack=shield and g.time==110}) end
+        paint()
+    end
+    pop(false)
+    assert(g.player.hp==1 and pixels(22,57,6,1)==full and pixels(28,57,6,1)==empty)
+    -- Muted loss, recovery and shield have distinct cues. Recovery ends
+    -- when the duck is vulnerable again.
+    local loss,hud=pixels(46,38,24,14),cue()
+    for _=1,45 do g:tick({},{}) end
+    paint()
+    local grace=cue()
+    assert(pixels(46,38,24,14)~=loss and grace~=hud and grace~=idle and hud~=idle)
+    for _=1,105 do g:tick({},{}) end
+    paint()
+    assert(g.player.safe==0 and cue()==idle)
+    g=round("battle")
+    pop(true)
+    local block=cue()
+    assert(g.hits==0 and g.blocked and pixels(46,38,24,14)~=loss)
+    assert(block~=hud and block~=grace and block~=idle)
+    print("PASS stone and crate occlusion, ten hats, Battle bars, loss, shield and recovery pixels")
 end
 
 -- Record the sprites painted by the package with words and audio off.
@@ -158,13 +286,14 @@ local function check(pilot)
     assert(app.data.stage==1)
     tap("egg")
     assert(app.screen=="play")
+    if stick then checkStick() end
     set("right",1) tick()
     assert(app.game.player.to==17)
     if stick then
         axis(1,.91) axis(0,.84) tick()
         assert(input.held.right and not input.held.down)
         axis(0,.45)
-        assert(input.tap.down and input.held.down and not input.held.right)
+        assert(input.held.down and not input.held.right)
     end
     detach()
     assert(app.screen=="pause" and not next(input.held))
@@ -270,7 +399,7 @@ function love.load()
         assert(app.game.player.laid==1 and app.game.player.cell==17)
         key("c") key("x")
         assert(app.game.player.shield>0 and app.game.player.kick>0)
-        love.focus(false) assert(app.screen=="pause")
+        love.focus(false) assert(app.screen=="pause") love.focus(true)
         key("escape") assert(app.screen=="play")
         key("return") key("up") key("z") assert(app.quit)
         print("PASS cold reload, keyboard and focus pause")
@@ -279,6 +408,7 @@ function love.load()
     local pilot=dofile(assert(os.getenv("PILOT")))
     checkLabels()
     checkPictures()
+    checkField()
     attach()
     check(pilot)
     detach()

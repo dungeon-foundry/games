@@ -19,6 +19,12 @@ local function paint(name,fn,...)
     quads[name]=G.newQuad(x,y,32,32,512,512)
     count=count+1
 end
+-- Reuse just the upper rim when a duck passes behind solid cover.
+local function obstacle(name,fn,...)
+    paint(name,fn,...)
+    local x,y=quads[name]:getViewport()
+    quads["rim"..name]=G.newQuad(x,y,32,12,512,512)
+end
 function A.draw(name,x,y,flip,size,tint)
     size=size or 1
     if tint then I.color(tint) else G.setColor(1,1,1) end
@@ -493,10 +499,10 @@ function A.init()
         paint("fringe"..w,fringe,w)
         for v=0,3 do paint("floor"..w..v,ground,w,v) end
         for v=0,1 do
-            paint("crate"..w..v,crate,w,v)
+            obstacle("crate"..w..v,crate,w,v)
             paint("boss"..w..v,boss,w,v)
         end
-        paint("stone"..w,stone,w)
+        obstacle("stone"..w,stone,w)
     end
     for c=1,4 do
         for j=1,5 do paint("duck"..c..j,duck,c,j) end

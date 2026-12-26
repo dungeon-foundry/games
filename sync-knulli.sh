@@ -46,7 +46,7 @@ for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck 
     if [[ $game == tinydungeon ]]; then
         programs[$launcher]=$game/TinyDungeon-1.1.1-provisional.love
     elif [[ $game == duckandcover ]]; then
-        programs[$launcher]=$game/DuckAndCover-1.0.0.love
+        programs[$launcher]=$game/DuckAndCover-1.0.1.love
     elif [[ $game == sproutspout ]]; then
         programs[$launcher]=$game/SproutSpout-1.0.0.love
     elif [[ $game == butterpeak ]]; then
@@ -262,10 +262,20 @@ for launcher in "${launchers[@]}"; do
     game=${program:h}
     folder_program[$game]=$program
     [[ ! -L $game && ! -L $launcher ]] || fail "Symlink at $game or $launcher"
+    installed=$program
+    # A Duck upgrade installs the new archive before switching launchers.
+    # Recognize the old pair even on retry, and leave the old archive intact.
+    if [[ $game == duckandcover && -f $launcher ]] &&
+       grep -Fxq 'payload="$PWD/DuckAndCover-1.0.0.love"' "$launcher"; then
+        installed=$game/DuckAndCover-1.0.0.love
+    fi
     if [[ -e $game || -e $launcher ]]; then
         [[ -d $game && $(stat -f %d "$game") == "$device" &&
-           ! -L $program && -f $program ]] ||
+           ! -L $installed && -f $installed ]] ||
             fail "Unrecognized install: $game and $launcher"
+        if [[ $installed != $program ]]; then
+            valid_program "$installed" "${launcher:r}" || fail "Unrecognized install: $installed"
+        fi
     fi
     before=$#payloads
     plan "$program" valid_program "${launcher:r}"
@@ -274,7 +284,7 @@ for launcher in "${launchers[@]}"; do
     if [[ -d $game && ! -e $launcher && $#payloads != $before ]]; then
         fail "Unrecognized install: $game has no launcher and does not match the build"
     fi
-    plan "$launcher" valid_launcher "$program"
+    plan "$launcher" valid_launcher "$installed"
 done
 
 # Use immutable image names. Updating a screenshot never overwrites existing art.

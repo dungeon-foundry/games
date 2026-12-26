@@ -3,15 +3,21 @@ local Save=require "save"
 local draw=require "draw"
 local app
 local input=require "input"
-local debt=0
-function love.focus(has)
-    if not has and app then
+local debt,focused=0,true
+local function suspend()
+    if app then
         input.clear()
         debt=0
         app:pauseGame()
     end
 end
-function love.joystickremoved() love.focus(false) end
+love.joystickremoved=suspend
+function love.focus(has)
+    if focused==has then return end
+    focused=has
+    if not has then suspend()
+    else input.clear() end
+end
 
 function love.load()
     print("Duck & Cover graphics",love.graphics.getRendererInfo())
@@ -21,9 +27,12 @@ function love.load()
     love.filesystem.createDirectory("pond")
     local data=Save.load(love.filesystem.getSaveDirectory().."/pond")
     app=App.new(data,require("sound")(),os.time())
+    input.clear()
 end
 
 function love.update(dt)
+    if not focused then return end
+    input.poll()
     -- Measure delivered frames before limiting simulation catch-up. Ignore
     -- menu time and keep the worst interval until the meter is reset.
     local m=app.meter
@@ -38,9 +47,8 @@ function love.update(dt)
     debt=math.min(debt+dt,0.1)
     while debt>=1/60 do
         local screen=app.screen
-        app:tick(input.held,input.tap)
-        if screen~=app.screen then input.transition(app.screen)
-        elseif next(input.tap) then input.tap={} end
+        app:tick(input.consume())
+        if screen~=app.screen then input.transition(app.screen) end
         debt=debt-1/60
         if app.quit then love.event.quit() return end
     end
@@ -48,7 +56,7 @@ end
 
 function love.quit()
     if not app or app.quit then return end
-    love.focus(false)
+    suspend()
     app:exit()
     return not app.quit
 end

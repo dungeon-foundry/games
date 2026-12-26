@@ -197,7 +197,7 @@ print 'PASS standalone Monster Garden and Boom Caves builds with their own SDL n
 # Duck alone from a clean output with no native sources or compiler on PATH.
 mv unselected/duck-and-cover .
 mv handheld/native unselected/
-duck=duckandcover/DuckAndCover-1.0.0.love
+duck=duckandcover/DuckAndCover-1.0.1.love
 duck_title='Duck & Cover.sh'
 duck_shot=duck-and-cover/screenshots/gameplay.png
 duck_node="/gameList/game[path='./$duck_title']"
@@ -209,12 +209,25 @@ grep -Fq "Update $duck" output
 cmp "$ports/$duck" "built/$duck"
 pond=$ports/duckandcover/conf/love/duck-and-cover/pond
 mkdir -p "$pond"
+print previous > "$pond/nest0.dat"
 print save > "$pond/nest1.dat"
 print renderer > "$ports/duckandcover/log.txt"
-print '# earlier launcher' >> "$ports/$duck_title"
+# Upgrading a recognized 1.0.0 pair must keep the original archive and
+# switch launchers only after the new payload is in place.
+old_duck=duckandcover/DuckAndCover-1.0.0.love
+sed -i '' 's/DuckAndCover-1\.0\.1\.love/DuckAndCover-1.0.0.love/' "$ports/$duck_title"
+mv "$ports/$duck" "$ports/$old_duck"
+duck_only > output
+grep -Fq "Add $duck" output
+[[ ! -s moves && ! -e $ports/$duck ]]
+mv "$ports/$old_duck" previous-duck
+reject 'Unrecognized install' duck_only --apply
+mv previous-duck "$ports/$old_duck"
 duck_only --apply "$share" > output
-[[ $(<moves) == "$duck"$'\n'"$duck_title" && $(<"$pond/nest1.dat") == save &&
+[[ $(<moves) == "$duck"$'\n'"$duck_title" &&
+   $(<"$pond/nest0.dat") == previous && $(<"$pond/nest1.dat") == save &&
    $(<"$ports/duckandcover/log.txt") == renderer ]]
+cmp "built/$duck" "$ports/$old_duck"
 cmp "$src/$duck" "$ports/$duck"
 cmp "$src/$duck_title" "$ports/$duck_title"
 grep -Fq '<path>./Duck &amp; Cover.sh</path>' "$list"

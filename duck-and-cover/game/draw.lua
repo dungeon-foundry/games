@@ -6,7 +6,14 @@ local rect,box,oval,star=I.rect,I.box,I.oval,I.star
 local dark,white,gold,mint,blue=I.ink,I.white,I.gold,I.mint,I.blue
 local text,center,sprite=I.text,I.center,A.draw
 local floor,sin,cos=math.floor,math.sin,math.cos
-local function xy(i) return i%15*22+6,floor(i/15)*22+15 end
+-- One pixel less between rows leaves headroom for hats at the north edge.
+-- Project actors, their shadows and every tile through the same grid.
+local function project(a,b) return floor(6.5+a*22),floor(24.5+b*21) end
+local function xy(i) return project(i%15,floor(i/15)) end
+local function obstacle(g,i)
+    if g.tiles[i]=="#" then return "stone"..g.world end
+    return "crate"..g.world..(i%2)
+end
 
 -- Reuse the whole island until a crate changes. Animated water, pickups,
 -- hazard previews and actors go on top, all on the same pixel grid.
@@ -29,6 +36,7 @@ local function terrain(g)
             local i=y*15+x
             local a,b=xy(i)
             local v=(x+y)%2+2*((x*y+y+x*3)%7%2)
+            if y==1 then sprite("floor"..w..v,a,b-8) end
             sprite("floor"..w..v,a,b)
             -- Small corner details avoid the center of the movement lanes.
             local f=(i*19+x*y)%17
@@ -55,8 +63,7 @@ local function terrain(g)
         local x,y=xy(i)
         if i%15>0 and i%15<14 and g.tiles[i]~="." then
             rect(x-8,y+7,17,6,pal[5])
-            if g.tiles[i]=="#" then sprite("stone"..w,x,y-1)
-            else sprite("crate"..w..(i%2),x,y-1) end
+            sprite(obstacle(g,i),x,y-3)
         end
     end
 end
@@ -196,7 +203,7 @@ end
 
 local function actor(g,p)
     local a,b=g.position(p)
-    local x,y=floor(6.5+a*22),floor(15.5+b*22)
+    local x,y=project(a,b)
     local t=g.time
     local step=p.to and floor(t/6)%2 or 0
     local bob=p.to and step*2 or floor(sin(t/15+p.cell)+.5)
@@ -207,33 +214,45 @@ local function actor(g,p)
     sprite("shade",x,y+8)
     y=y-bob-1
     if p.kind=="duck" then
-        y=math.max(43,y)
+        local cell=g.at(p)
+        y=math.max(46,y)
         if p.shield>0 or p.ghost>0 then
             sprite(p.shield>0 and "bubble" or "spirit",x,y)
             star(x+9,y-7,white)
         end
         local pose=p.shield>38 and 5 or t%197>189 and 4 or p.to and step+2 or 1
         sprite("duck"..p.color..pose,x,y,flip)
-        sprite("hat"..p.hat,x,y-11+step,flip)
-        if g.eggs[g.at(p)] then
-            local fuse=g.eggs[g.at(p)].fuse
+        sprite("hat"..p.hat,x,math.max(36,y-11+step),flip)
+        local egg=g.eggs[cell]
+        if egg then
             box(x-16,y-8,11,14,dark)
             sprite("egg",x-11,y-2)
-            rect(x-15,y+4,math.ceil(9*fuse/132),1,gold)
+            rect(x-15,y+4,math.ceil(9*egg.fuse/132),1,gold)
         end
-        local tail=flip and x+10 or x-10
-        if p.shield>0 then sprite("shield",tail,y+7)
-        elseif p.ghost>0 then sprite("ghost",tail,y+7) end
-        if p.kick>0 then
+        if p.kick>0 and g.tiles[cell+p.face]=="." then
             local dx=p.face==1 and 1 or p.face==-1 and -1 or 0
             local dy=dx==0 and p.face/15 or 0
             oval(x+11*dx,y+4+10*dy,5,4,dark)
             oval(x+11*dx,y+4+10*dy,4,3,"ff8531")
             star(x+15*dx,y+3+13*dy,white)
         end
+        -- Straddling a column boundary can put a foot behind either rim.
+        local row=floor(cell/15)+1
+        if row<=9 then
+            for col=floor(a),math.ceil(a) do
+                local i=row*15+col
+                if g.tiles[i]~="." and i~=p.to and i~=p.cell then
+                    local u,v=xy(i)
+                    sprite("rim"..obstacle(g,i),u,v-3)
+                end
+            end
+        end
+        local tail=(flip or egg) and x+11 or x-11
+        if p.shield>0 then sprite("shield",tail,y+7)
+        elseif p.ghost>0 then sprite("ghost",tail,y+7) end
     elseif p.kind=="B" then sprite("boss"..g.world..floor(t/13)%2,x,y-2,flip)
     else sprite(p.kind..floor(t/10)%2,x,y,flip) end
-    if p.safe>0 and t%10<6 then star(x-9,y-4,white) star(x+8,y+6,white) end
+    if p.safe>0 then star(x-10,y-4,mint) star(x+9,y+3,mint) end
     if freeze then
         rect(x-10,y-7,21,17,blue,.45)
         sprite("freeze",x,y-9)
@@ -246,7 +265,8 @@ local function actor(g,p)
             local v=math.max(26,y-25)
             for k=0,3 do rect(x-3+k,v+k,7-2*k,1,mint) end
         end
-        rect(x-7,y+10,14,3,dark) rect(x-6,y+11,p.hp*4,1,p==g.player and mint or I.red)
+        local bar=math.min(220,y+10)
+        rect(x-7,bar,14,3,dark) rect(x-6,bar+1,p.hp*6,1,p==g.player and mint or I.red)
     end
 end
 
@@ -334,6 +354,34 @@ local function objectives(g)
     end
 end
 
+local function feedback(g)
+    local p=g.player
+    local lost=p.safe>g.grace-45
+    local blocked=g.blocked and g.time-g.blocked<30
+    if p.safe>0 then rect(6,11,math.ceil(48*p.safe/g.grace),1,mint) end
+    if not lost and not blocked then
+        if p.safe>0 then sprite("time",60,6) end
+        return
+    end
+
+    -- Repeat the same symbol at the hearts and beside the moving duck.
+    -- Keep it off the hat, the HUD and the route directly underfoot.
+    local x,y=project(g.position(p))
+    if y<65 then x=x+(x<160 and 30 or -30)
+    else y=y-31 end
+    box(x-14,y-8,28,16,dark)
+    rect(x-10,y+6,20,1,lost and I.red or blue)
+    if lost then
+        text("-1",x-10,y-4,white)
+        sprite("heart",x+5,y-1)
+        text("-1",56,3,I.red)
+    else
+        sprite("shield",x-6,y-1)
+        sprite("yes",x+6,y-1)
+        sprite("yes",60,6)
+    end
+end
+
 local boosts={"speed","punch","remote","rainbow","ghost","freeze"}
 local function status(g)
     local p=g.player
@@ -360,6 +408,7 @@ local function status(g)
         end
     end
     objectives(g)
+    feedback(g)
 end
 
 local lessons={
@@ -434,7 +483,7 @@ local function prompts(g)
             box(u-2,v-2,5,5,dark)
             rect(u-1,v-1,3,3,floor(n/6)%6==j-1 and white or mint)
         end
-        sprite("yes",x+44,y+22)
+        sprite("yes",xy(33))
     end
 end
 
@@ -453,7 +502,10 @@ local function play(g,meter)
     prompts(g)
     for j=1,g.rescued do
         local pos=g.trail[j*5]
-        if pos then sprite("peep",6+pos[1]*22,15+pos[2]*22+sin(g.time/5+j)) end
+        if pos then
+            local x,y=project(pos[1],pos[2])
+            sprite("peep",x,y+sin(g.time/5+j))
+        end
     end
     for _,p in ipairs(g.enemies) do actor(g,p) end
     actor(g,g.player)

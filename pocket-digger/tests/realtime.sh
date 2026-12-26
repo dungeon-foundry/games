@@ -3,9 +3,9 @@ set -eu
 cd "$(dirname "$0")/.."
 mkdir -p build evidence
 dir=$(mktemp -d "$PWD/build/flight.XXXXXX")
-zip="dist/Pocket-Digger-2.0.0-$(uname -m)-macOS.zip"
+zip="dist/Pocket-Digger-2.1.0-$(uname -m)-macOS.zip"
 unzip -q "$zip" -d "$dir"
-app="Pocket Digger 2.0.0.app"
+app="Pocket Digger 2.1.0.app"
 diff -r "dist/$app" "$dir/$app"
 codesign --verify --deep --strict "$dir/$app"
 echo "profile=build/${dir##*/}/save"

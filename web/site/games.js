@@ -25,11 +25,11 @@ export const games = [
   {
     id: 'pocket-digger', title: 'Pocket Digger', color: '#70ddff',
     goal: 'Help the bunnies run home',
-    tip: 'Dig a tunnel to each bunny. Crunch through carrots to open shortcuts.',
+    tip: 'Reach every bunny before your digs run out. Soil or a whole carrot uses one. Old tunnels are free.',
     saveVersion: 2, slots: ['rescue-v1-1.sav', 'rescue-v1-2.sav', 'rescue-v1-3.sav'],
     move: 'Dig / move', pause: 'Esc', start: ['Pause', 'Resume', 'Back', 'Back'],
     aliases: { KeyZ: 0, Backspace: 1 },
-    actions: [['Space', 0, 'Hint step / pick'], ['X', 1, 'Pause / back'], ['Space', 0, 'Replay at picnic', 'hold']],
+    actions: [['Space', 0, 'Try again / pick'], ['X', 1, 'Pause / back'], ['Space', 0, 'Restart / replay', 'hold']],
   },
   {
     id: 'boom-caves', title: 'Boom Caves', color: '#f5a1df',

@@ -4,7 +4,7 @@ enum {STRIDE=10,HOP=9,HUG=38,CELEBRATE=24,RESTART=48};
 static int mode,menu,running=1,pad,tick,stepCount;
 static SDL_Gamepad *gamepad;
 static int held[KEYS],stick[2],axis=-1,neutral,direction=-1,queued=-1;
-static int cool,faceDir,look=1,bump,idle,notice;
+static int cool,faceDir,look=1,bump,notice;
 static int debris[N],pieces,age,picked,celebration,restart;
 typedef struct {int path[N],length,time;} Run;
 static Run kits[KITS];
@@ -37,6 +37,8 @@ static int allLinked(void){
     for(int i=0;i<count;i++)if(!linked(i))return 0;
     return 1;
 }
+// Every open tunnel joins Mama's, so walking on can't reach another bunny.
+static int stuck(void){return !allLinked()&&!digsLeft();}
 static void connectKits(void){
     int parent[N],queue[N];
     flood(mother,OPEN,parent,queue);
@@ -61,16 +63,6 @@ static void connectKits(void){
         r->time=r->length*HOP-arrival;
     }
 }
-static int hint(void){
-    int parent[N],queue[N],n=flood(save.pos,SOIL,parent,queue);
-    for(int j=1;j<n;j++)for(int i=0;i<count;i++){
-        if(linked(i)||queue[j]!=babies[i])continue;
-        int p=queue[j];
-        while(parent[p]!=save.pos)p=parent[p];
-        for(int d=0;d<4;d++)if(neighbor(save.pos,d)==p)return d;
-    }
-    return -1;
-}
 static void page(int m){
     mode=m;restart=0;direction=queued=-1;neutral=axis>=0;
     // Carry held directions across menus until every source releases.
@@ -79,23 +71,19 @@ static void page(int m){
 static void resumeGame(void){page(save.picnic?PICNIC:FIELD);}
 static void beginBoard(void){
     memset(kits,0,sizeof kits);
-    cool=bump=idle=pieces=0;look=1;
+    cool=bump=pieces=0;look=1;
     connectKits();
     resumeGame();
 }
-static void advanceBoard(void){
-    if(mode==PICNIC)fresh(0);
-    else if(save.site+1==COUNT)save.picnic=1;
-    else fresh(save.site+1);
+static void startBoard(int site){
+    if(site==COUNT)save.picnic=1;
+    else fresh(site);
     beginBoard();dirty=1;checkpoint();sound(CHIRP);
 }
 static void step(int d){
-    if(allLinked())return;
-    if(d==PICK)d=hint();
-    if(d<0)return;
+    if(allLinked()||!digsLeft())return;
     faceDir=d;if(dx[d])look=dx[d];
     int p=neighbor(save.pos,d);
-    idle=0;
     if(p<0||tile(p)=='#'){
         bump=9;direction=-1;sound(THUD);return;
     }
@@ -104,13 +92,14 @@ static void step(int d){
         int parent[N];
         pieces=1;debris[0]=p;age=0;
         if(tile(p)=='C')pieces=flood(p,CARROT,parent,debris);
-        for(int i=0;i<pieces;i++)save.dug[debris[i]]=1;
         picked=flowerAt(p);
-        if(picked)save.flowers[save.site]=1;
+        for(int i=0;i<pieces;i++)save.dug[debris[i]]=1;
         sound(pieces>1?CRUNCH:picked?CHIRP:DIG);
         connectKits();
     }
-    if(allLinked()||stepCount%12==0)checkpoint();
+    if(allLinked())restart=0;
+    if(stuck()){celebration=CELEBRATE;page(FIELD);sound(THUD);}
+    if(allLinked()||!digsLeft()||stepCount%12==0)checkpoint();
 }
 static void saveExit(void){
     checkpoint();
@@ -166,10 +155,11 @@ static void press(int key,int down,int source){
     }
     if(key==START||key==BACK){pauseGame();return;}
     if(mode==PICNIC)return;
-    if(complete()){
-        if(key==PICK&&!celebration)advanceBoard();
+    if(complete()||stuck()){
+        if(key==PICK&&!celebration)startBoard(save.site+complete());
         return;
     }
+    if(key==PICK)return;
     direction=key;
     if(cool)queued=key; // Remember one new press, never repeat a released hold.
     else step(key);
@@ -238,15 +228,15 @@ static void update(void){
     if(mode!=FIELD&&mode!=PICNIC)return;
     tick=(tick+1)%360000;
     if(notice)notice--;
-    if(mode==PICNIC){
-        if(held[PICK]&&++restart==RESTART)advanceBoard();
+    if(held[PICK]&&(mode==PICNIC||!allLinked())&&++restart==RESTART){
+        startBoard(mode==PICNIC?0:save.site);
         return;
     }
+    if(mode==PICNIC)return;
     if(celebration)celebration--;
     if(age<24)age++;
     if(bump)bump--;
     if(cool)cool--;
-    if(idle<600)idle++;
     for(int i=0;i<count;i++){
         Run *r=&kits[i];
         if(!r->length)continue;
@@ -254,8 +244,11 @@ static void update(void){
         if(hug==0)sound(KISS);
         if(hug==HUG){
             save.home|=1<<i;r->length=0;
+            if(complete()){
+                save.flowers[save.site]=hasFlower();
+                celebration=CELEBRATE;page(FIELD);
+            }
             dirty=1;checkpoint();
-            if(complete()){celebration=CELEBRATE;page(FIELD);}
         }
     }
     if(!cool&&!allLinked()){

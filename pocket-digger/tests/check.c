@@ -38,7 +38,7 @@ static void controls(void){
     press(DOWN,1,KEYBOARD);waitSteps(2);press(DOWN,0,KEYBOARD);waitSteps(2);
     assert(save.pos==start+3*W);
     tap(RIGHT);tap(UP);waitSteps(2);assert(save.pos==start+2*W+1);
-    tap(DOWN);waitSteps(1);assert(save.flowers[0]);
+    tap(DOWN);waitSteps(1);assert(hasFlower()&&!save.flowers[0]);
     fresh(0);beginBoard();
     tap(UP);waitSteps(1);tap(LEFT);waitSteps(1);tap(UP);
     assert(bump&&save.pos==start-W-1);
@@ -67,10 +67,89 @@ static void controls(void){
     press(PICK,0,BUTTON);
     printf("PASS taps, holds, turns, hysteresis, neutral, rock, flower, help, disconnect and twins\n");
 }
+static void finishRescue(void){
+    for(int i=0;i<1200&&!complete();i++)update();
+    assert(complete());
+}
+static void limit(void){
+    int start=save.pos;
+    // Confirm never moves, digs or points the way, even after a long wait.
+    for(int i=0;i<900;i++)update();
+    tap(PICK);waitSteps(4);
+    assert(save.pos==start&&!stepCount&&digsLeft()==digs[0]);
+    // Old tunnels are free. Fresh soil and rock cost one and nothing.
+    tap(LEFT);waitSteps(1);tap(DOWN);waitSteps(1);tap(UP);waitSteps(1);tap(RIGHT);waitSteps(1);
+    assert(save.pos==start&&digsLeft()==digs[0]);
+    save.flowers[7]=1;
+    // Hold both buttons through the last dig. Neither can retry or move on.
+    press(PICK,1,BUTTON);
+    for(const char *c="UUULLLL";*c;c++){tap(*c=='U'?UP:LEFT);waitSteps(1);press(PICK,0,BUTTON);press(PICK,1,BUTTON);}
+    assert(digsLeft()==1&&!stuck());
+    press(DOWN,1,BUTTON);assert(stuck()&&!digsLeft());
+    int lost=save.pos;
+    waitSteps(20);assert(stuck()&&save.pos==lost&&!restart);
+    press(PICK,0,BUTTON);press(PICK,1,BUTTON);
+    assert(!stuck()&&save.pos==start&&digsLeft()==digs[0]&&save.flowers[7]);
+    waitSteps(20);assert(save.pos==start&&digsLeft()==digs[0]); // Down and confirm stay held.
+    press(DOWN,0,BUTTON);press(PICK,0,BUTTON);
+    // A new press during the first moments of a loss is ignored.
+    for(const char *c="UUULLLLD";*c;c++){waitSteps(1);tap(*c=='U'?UP:*c=='L'?LEFT:DOWN);}
+    assert(stuck());tap(PICK);assert(stuck());waitSteps(3);tap(PICK);assert(!stuck());
+    // Restart takes one long hold. A tap, a pause or a held button afterwards does nothing.
+    tap(UP);waitSteps(1);
+    press(PICK,1,BUTTON);for(int i=1;i<RESTART;i++)update();
+    press(PICK,0,BUTTON);waitSteps(1);assert(digsLeft()==digs[0]-1);
+    press(PICK,1,BUTTON);waitSteps(4);tap(START);tap(START);waitSteps(6);
+    assert(mode==FIELD&&digsLeft()==digs[0]-1);press(PICK,0,BUTTON);
+    press(PICK,1,BUTTON);for(int i=0;i<RESTART;i++)update();
+    assert(save.pos==start&&digsLeft()==digs[0]&&!restart);
+    uint32_t last=serial;waitSteps(20);assert(serial==last);press(PICK,0,BUTTON);
+    // A flower dug on a lost or restarted try is not kept.
+    tap(DOWN);waitSteps(1);tap(DOWN);waitSteps(1);tap(DOWN);waitSteps(1);tap(RIGHT);waitSteps(1);
+    assert(hasFlower());startBoard(0);assert(!hasFlower());
+    // The very last dig wins, and holding confirm cannot restart the win.
+    fresh(4);beginBoard();
+    for(int i=0;i<5;i++){tap(LEFT);waitSteps(1);}
+    for(int i=0;i<5;i++){tap(RIGHT);waitSteps(1);}
+    for(int i=0;i<2;i++){tap(RIGHT);waitSteps(1);}
+    assert(digsLeft()==1&&!allLinked());
+    for(int i=0;i<2;i++){tap(LEFT);waitSteps(1);}
+    press(PICK,1,BUTTON);press(UP,1,BUTTON);
+    assert(!digsLeft()&&allLinked()&&!stuck());
+    // Keep holding confirm through the hop home, well past the restart time.
+    int ticks=0;
+    for(;!complete();ticks++){assert(allLinked()&&!restart);update();}
+    assert(ticks>2*RESTART);waitSteps(20);
+    assert(complete()&&save.site==4&&save.flowers[4]&&save.flowers[7]);
+    press(PICK,0,BUTTON);press(UP,0,BUTTON);
+    // A hold started before the win, or during the run home, is dropped too.
+    fresh(4);beginBoard();
+    press(PICK,1,BUTTON);for(int i=1;i<RESTART;i++)update();
+    assert(restart==RESTART-1);tap(UP);assert(allLinked()&&!restart);
+    waitSteps(1);press(PICK,0,BUTTON);press(PICK,1,BUTTON);
+    finishRescue();press(PICK,0,BUTTON);
+    press(PICK,1,BUTTON);waitSteps(20);assert(complete()&&save.site==4);
+    press(PICK,0,BUTTON);tap(PICK);assert(save.site==5&&save.flowers[4]);
+    // Older saves can hold more digs than the limit. They retry, not crash.
+    for(int p=0;p<N;p++)save.dug[p]=tile(p)=='.'&&p<3*W;
+    assert(valid(&save));beginBoard();assert(!digsLeft()&&stuck());draw();
+    tap(PICK);assert(!stuck()&&save.site==5&&digsLeft()==digs[5]&&save.flowers[4]&&save.flowers[7]);
+    printf("PASS costs, last dig, loss, held keys, retry, restart, optional flower and no hint\n");
+}
 int main(int argc,char **argv){
     assert(argc==2&&boot());
     const char *test=argv[1];
     if(!strcmp(test,"controls"))controls();
+    else if(!strcmp(test,"limit"))limit();
+    else if(!strcmp(test,"lose")){
+        for(int i=0;i<8;i++){tap(i<3?UP:i<7?LEFT:DOWN);waitSteps(1);}
+        assert(stuck());saveExit();assert(!running);
+    }else if(!strcmp(test,"lost")){
+        assert(stuck()&&save.pos==W&&!save.home);draw();
+        tap(PICK);assert(!stuck()&&save.pos==43&&digsLeft()==digs[0]);
+    }else if(!strcmp(test,"retried")){
+        assert(!stuck()&&save.pos==43&&digsLeft()==digs[0]);
+    }
     else if(!strcmp(test,"write")){
         assert(!serial&&!recovered);
         tap(RIGHT);checkpoint();waitSteps(1);

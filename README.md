@@ -47,7 +47,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 
 | Game and guide | First moves | Pause and quit |
 |---|---|---|
-| [Pocket Digger](pocket-digger/PLAY.md) | Dig with arrows or WASD. Space follows a hint or continues. | Esc → Save and Exit |
+| [Pocket Digger](pocket-digger/PLAY.md) | Dig with arrows or WASD before your digs run out. Space tries again or continues. Hold it to restart. | Esc → Save and Exit |
 | [Monster Garden](monster-garden/PLAY.md) | Use the arrows to run and aim in eight directions. Tap or hold Z to shoot. Jump with X. | Return → ↑ → Z for Save + Quit |
 | [Tiny Dungeon](tiny-dungeon/README.md) | Hold Z to cut vines. Walk through the arch with the arrows. | Esc → Save and Exit |
 | [Boom Caves](boom-caves/README.md) | Press Space to toss. Adjust aim and power with the arrows. | Esc pauses. Q saves and quits. |

@@ -4,7 +4,7 @@ import subprocess
 import sys
 
 root = Path(sys.argv[1])
-app = root / "Pocket Digger 2.0.0.app"
+app = root / "Pocket Digger 2.1.0.app"
 binary = Path("Contents/MacOS/Pocket Digger")
 block = root / "blocked"
 block.touch()
@@ -18,10 +18,10 @@ def tap(frame, scan, pad=0):
     return f"{frame} {pad} {scan} 1\n{frame+4} {pad} {scan} 0\n"
 
 
-# Space, pause, unpause, pause, up to Save and Exit, confirm.
+# Dig right, pause, unpause, pause, up to Save and Exit, confirm.
 with subprocess.Popen([app / binary], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                       text=True, cwd=root) as game:
-    game.stdin.write(tap(1, 44) + tap(16, 41) + tap(26, 41) + tap(36, 41) +
+    game.stdin.write(tap(1, 79) + tap(16, 41) + tap(26, 41) + tap(36, 41) +
                      tap(46, 82) + tap(56, 44))
     game.stdin.flush()
     modes = []

@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 mkdir -p build
 work=$(mktemp -d "$PWD/build/Archive Check.XXXXXX")
-version=2.0.0
+version=2.1.0
 app="Pocket Digger $version.app"
 zip="dist/Pocket-Digger-$version-$(uname -m)-macOS.zip"
 unzip -tq "$zip"

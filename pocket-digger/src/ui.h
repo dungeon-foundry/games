@@ -1,12 +1,4 @@
 #include "prompts.h"
-static void arrow(int x,int y,int d){
-    for(int i=-1;i<=1;i++){
-        int a=x+dx[d]*9,b=y+dy[d]*9;
-        line(a,b,x-dx[d]*6+dy[d]*i*10,y-dy[d]*6+dx[d]*i*10,8,INK);
-    }
-    for(int i=-1;i<=1;i+=2)
-        line(x+dx[d]*9,y+dy[d]*9,x-dx[d]*6+dy[d]*i*10,y-dy[d]*6+dx[d]*i*10,5,GOLD);
-}
 static void field(void){
     static Col background[640*480];
     static Save cache;
@@ -23,15 +15,6 @@ static void field(void){
         if(save.home&(1<<i))bunny(x,28,2,i,0,1);
         else for(int j=-1;j<2;j++)box(x+j*9-2,33,5,4,0xffd77b);
         box(x-17,41,34,6,0xffb54a);box(x-12,44,12,3,0xffde74);
-    }
-    for(int i=0;i<9;i++){
-        int u=(tick/3+hash2(i,41))%640,v=5+(tick/2+hash2(i,43))%59;
-        if(u<125||u>528||(u>193&&u<447))continue;
-        if(save.site/4==3)star(u,v,2+tick/16%3,GOLD);
-        else if(save.site/4)box(u,v,4,4,save.site/4==1?ROSE:MILK);
-    }
-    if(save.flowers[save.site]){
-        oval(190,31,13,13,INK);flower(190,31,MILK);
     }
     if(age<22)for(int i=0;i<pieces;i++){
         int p=debris[i],x=cx(p),y=cy(p);
@@ -74,22 +57,20 @@ static void field(void){
         bunny(u,v,2,i,!r->length,r->length);
         if(hugging)panel(u+(i%2?2:-14),my+10,12,10,0x412039,MILK);
     }
-    if(complete()){
+    int won=complete();
+    if(won){
         for(int j=0;j<12;j++){
             int u=mx+(int)(hash2(j,83)%125)-62,v=my-((tick+j*13)%67);
             if(abs(u-mx)>25)star(u,v,2+j%3,j%2?GOLD:MILK);
         }
-        if(celebration)return;
-        panel(12,10,130,42,INK,0x304353);
-        keycap(55,30,PICK);arrow(110,31,RIGHT);
-    }else if((!save.site||idle>165)&&!cool&&!bump){
-        int d=hint(),distance=35+tick/10%3*3;
-        if(d<0)return;
-        if(neighbor(save.pos,d)==mother){
-            if(dx[d])y+=y>400?-38:38;
-            else x+=x>580?-38:38;
-        }
-        arrow(x+dx[d]*distance,y+dy[d]*distance,d);
+    }
+    if((won||stuck())&&!celebration){
+        panel(140,50,360,42,won?MINT:ROSE,INK);
+        label(158,64,2,MILK,won?"ALL HOME!":"OUT OF DIGS!");
+        keycap(342,71,PICK);label(386,64,2,GOLD,won?"CONTINUE":"TRY AGAIN");
+    }else if(restart){
+        panel(240,50,160,42,GOLD,INK);center(320,58,2,MILK,"RESTART");
+        box(250,79,140*restart/RESTART,5,GOLD);
     }
 }
 static void picnic(void){
@@ -133,10 +114,12 @@ static void overlay(void){
     panel(128,74,384,334,GOLD,INK);
     center(320,101,3,GOLD,mode==GUIDE?"HOW TO PLAY":mode==SAVE_FAIL?"SAVE FAILED":"PAUSED");
     if(mode==GUIDE){
-        crosspad(188,187);mole(254,184,3,1,0);arrow(324,185,RIGHT);bunny(392,188,3,0,1,0);
-        center(320,234,2,MILK,"DIG TO THE LITTLE BUNNIES");
-        center(320,268,2,MILK,"CARROTS OPEN SHORTCUTS");
-        keycap(211,324,PICK);label(265,317,2,MINT,"FOLLOW A HINT");
+        crosspad(188,161);mole(268,158,3,1,0);bunny(392,162,3,0,1,0);
+        center(320,202,2,MILK,"DIG TO EVERY LITTLE BUNNY");
+        center(320,226,2,MILK,"SOIL OR A CARROT USES 1 DIG");
+        center(320,250,2,MILK,"WALKING IN TUNNELS IS FREE");
+        star(162,281,6,GOLD);label(180,274,2,MILK,"HIDES AN OPTIONAL FLOWER");
+        keycap(190,324,PICK);label(235,317,2,MINT,"HOLD TO RESTART CAVE");
     }else{
         const char *names[]={"RESUME","HOW TO PLAY",save.quiet?"SOUND OFF":"SOUND ON","SWAP BUTTONS","SAVE AND EXIT"};
         const char *fail[]={"RETRY SAVE","EXIT WITHOUT SAVE"};
@@ -145,7 +128,7 @@ static void overlay(void){
             if(i==menu)panel(153,y-19,334,38,MINT,0x374463);
             label(225,y-7,2,MILK,mode==SAVE_FAIL?fail[i]:names[i]);
             if(mode==SAVE_FAIL)disk(189,y,i);
-            else if(i==0)arrow(189,y,RIGHT);
+            else if(i==0)mole(189,y,1,1,0);
             else if(i==1)center(189,y-10,3,GOLD,"?");
             else if(i==2)speaker(189,y);
             else if(i==3)face(189,y,PICK);
@@ -159,7 +142,7 @@ static void draw(void){
     if(save.picnic)picnic();else field();
     if(mode!=FIELD&&mode!=PICNIC)overlay();
     if(writeError||notice){
-        panel(136,3,368,45,ROSE,INK);warning(163,25);
-        center(338,18,2,MILK,writeError?"SAVE FAILED":recovered==RESTORED?"BACKUP RESTORED":"SAVES UNREADABLE");
+        panel(208,3,274,45,ROSE,INK);warning(230,25);
+        center(357,18,2,MILK,writeError?"SAVE FAILED":recovered==RESTORED?"BACKUP RESTORED":"SAVES UNREADABLE");
     }
 }

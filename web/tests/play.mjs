@@ -741,6 +741,11 @@ async function desktopChecks(browser) {
   await page.goto(url + '?play=' + digger.id)
   await ready(page)
   const read = () => page.evaluate(k => localStorage.getItem(k), saveKey(digger))
+  // Confirm never digs or points the way.
+  await click(page)
+  assert.equal(await read(), null)
+  await key(page, 'd')
+  assert.equal(latest(digger, await read()).progress, 44)
   await page.locator('canvas').hover()
   await page.mouse.down()
   await page.mouse.down({ button: 'right' })
@@ -751,13 +756,29 @@ async function desktopChecks(browser) {
   await click(page, 'right')
   await paused(page, false)
   assert.equal(latest(digger, await read()).progress, 44)
-  await click(page)
-  // Wait for the next-board button to replace the cave number.
-  await page.waitForFunction(() => {
+  // Hold to restart, then dig away from the bunny until no digs remain.
+  await page.locator('canvas').click({ delay: 1200 })
+  assert.equal(latest(digger, await read()).progress, 43)
+  // The border of the prompt is coral for a loss and mint for a win.
+  const prompt = red => page.waitForFunction(red => {
     const ctx = document.createElement('canvas').getContext('2d')
-    ctx.drawImage(document.querySelector('canvas'), 23, 18, 1, 1, 0, 0, 1, 1)
-    return ctx.getImageData(0, 0, 1, 1).data[0] === 0x30
-  })
+    ctx.drawImage(document.querySelector('canvas'), 320, 51, 1, 1, 0, 0, 1, 1)
+    return ctx.getImageData(0, 0, 1, 1).data[0] === red
+  }, red)
+  for (const code of 'wwwaaaas') await key(page, code)
+  await prompt(0xff)
+  await page.reload()
+  await ready(page)
+  await prompt(0xff)
+  const lost = latest(digger, await read())
+  await key(page, 'd')
+  assert.deepEqual(latest(digger, await read()), lost)
+  await click(page)
+  const again = latest(digger, await read())
+  assert.deepEqual(again, { ...lost, seq: lost.seq + 1, progress: 43 })
+  await key(page, 'd')
+  await key(page, 'd')
+  await prompt(0x79)
   assert.equal(latest(digger, await read()).beds, 1)
   await click(page)
   assert.equal(latest(digger, await read()).board, 1)

@@ -12,6 +12,11 @@ static void sendKey(int code,int down){
 static void tap(int code){
     sendKey(code,1);sendKey(code,0);advance();
 }
+static void walk(char c){
+    const int keys[]={SDL_SCANCODE_UP,SDL_SCANCODE_RIGHT,SDL_SCANCODE_DOWN,SDL_SCANCODE_LEFT};
+    tap(keys[c=='U'?UP:c=='R'?RIGHT:c=='D'?DOWN:LEFT]);
+    for(int j=1;j<STRIDE;j++)advance();
+}
 static void shot(const char *name){
     char path[128];snprintf(path,sizeof path,"evidence/%s.png",name);
     assert(SDL_SavePNG(screen,path));
@@ -22,12 +27,18 @@ int main(void){
     for(int level=0;level<COUNT;level++){
         assert(save.site==level);
         char name[64];snprintf(name,sizeof name,"board-%02d",level+1);shot(name);
-        while(!allLinked()){
-            const int keys[]={SDL_SCANCODE_UP,SDL_SCANCODE_RIGHT,SDL_SCANCODE_DOWN,SDL_SCANCODE_LEFT};
-            int d=hint();assert(d>=0);tap(keys[d]);
-            for(int j=1;j<STRIDE;j++)advance();
-            assert(stepCount<2000);
+        char moves[256];
+        assert(scanf("%*s%255s",moves)==1); // Take the flower route.
+        if(!level){
+            // Dig the first row until stuck, then retry with one press.
+            for(const char *c="UUULLLLD";*c;c++)walk(*c);
+            assert(stuck());
+            for(int j=0;j<CELEBRATE;j++)advance();
+            shot("stuck");
+            tap(SDL_SCANCODE_SPACE);assert(!stuck()&&save.pos==43);
         }
+        for(const char *c=moves;*c;c++){assert(!allLinked());walk(*c);}
+        assert(allLinked());
         for(int j=0;!complete();j++){
             assert(j<1200);advance();
             if(level==0&&j==5)shot("run");
@@ -42,6 +53,8 @@ int main(void){
     assert(mode==PICNIC);shot("picnic");
     printf("PASS %d boards, %d steps\n",(int)COUNT,stepCount);
     tap(SDL_SCANCODE_ESCAPE);shot("pause");
+    tap(SDL_SCANCODE_DOWN);tap(SDL_SCANCODE_SPACE);shot("guide");
+    tap(SDL_SCANCODE_X);tap(SDL_SCANCODE_UP);
     tap(SDL_SCANCODE_UP);tap(SDL_SCANCODE_SPACE);
     assert(!running&&!writeError);
     sendKey(SDL_SCANCODE_SPACE,0); // End marker for the timed replay reader.

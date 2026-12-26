@@ -127,7 +127,7 @@ int main(void){
         if(next>now)SDL_DelayNS(next-now);
         else if(now-next>50000000)next=now;
     }
-    if(off)printf("Pocket Digger 2.0.0 %s/%s frames=%d steps=%d active=%.3f wall=%.3f maxWorkMs=%.3f maxFrameGapMs=%.3f gapsOver33ms=%d\n",
+    if(off)printf("Pocket Digger 2.1.0 %s/%s frames=%d steps=%d active=%.3f wall=%.3f maxWorkMs=%.3f maxFrameGapMs=%.3f gapsOver33ms=%d\n",
         SDL_GetCurrentVideoDriver(),SDL_GetCurrentAudioDriver(),frames,stepCount,active/60.,
         (SDL_GetTicksNS()-begin)/1e9,worst/1e6,longest/1e6,spikes);
     finish();return writeError&&off?2:0;

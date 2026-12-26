@@ -125,7 +125,7 @@ From normal play, press **Start**, tap **↑** once and confirm the highlighted 
 
 | Game | First controller checks | Save and check after relaunch |
 |---|---|---|
-| [Pocket Digger](pocket-digger/src/play.h) | Move to dig. Open a carrot to rescue several rabbits. **B** follows a hint, confirms or continues. **A** pauses or goes back. Pause can swap A/B. | **Save and Exit → B**. Check the tunnel and beds on reload. |
+| [Pocket Digger](pocket-digger/src/play.h) | Move to dig and watch **DIGS** count down. A whole carrot uses one. **B** tries again, confirms or continues. Hold **B** to restart the cave. **A** pauses or goes back. Pause can swap A/B. | **Save and Exit → B**. Check the tunnel, digs left and beds on reload. |
 | [Monster Garden](monster-garden/src/main.c) | Run with ←/→ and aim in eight directions. Center to shoot straight ahead. Tap or hold **A** or **Y** to shoot. **B** or **X** jumps. Hold for height or press ↓ + jump to drop through a bed. **A** confirms and **B** backs out. Retry and sound are in Pause. | **Save + Quit → A**. At seed choice use Select. Check for the same wave with full hearts or the seed choice. |
 | [Boom Caves](boom-caves/src/app.h) | ↑/↓ angle, ←/→ power. **B** tosses, skips flight or chain, and confirms. **A** undoes or backs out. **Y** cycles bounces or stays for stars. **X** restarts. Select toggles sound. | **Save and Quit → B**. Check the settled board. An unfinished toss rewinds. |
 

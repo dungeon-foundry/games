@@ -195,8 +195,11 @@ static void landscape(void){
     int x=cx(mother),y=cy(mother);
     halo(x,y,52,GOLD,90);
     for(int i=-2;i<=2;i++)box(x+i*7-4,y+17-abs(i),9,7,0xe59138);
-    panel(12,10,110,42,INK,0x733945);
-    char str[16];snprintf(str,sizeof str,"%02d/%d",save.site+1,(int)COUNT);
-    center(67,21,3,MILK,str);
+    char str[16];
+    panel(12,10,124,42,GOLD,0x733945);label(22,24,2,MILK,"DIGS");
+    snprintf(str,sizeof str,"%d",digsLeft());center(103,17,4,GOLD,str);
+    panel(140,10,66,42,INK,0x38304a);
+    snprintf(str,sizeof str,"%02d/%d",save.site+1,(int)COUNT);center(173,24,2,MILK,str);
+    panel(486,10,44,42,INK,0x38304a);flower(508,31,hasFlower()?MILK:0x8d7a94);
     panel(538,10,90,42,INK,0x38304a);
 }

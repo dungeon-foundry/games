@@ -1,14 +1,18 @@
 #!/bin/zsh -f
-# Run /bin/zsh tests/sync-knulli.sh after building all four ports.
+# Run /bin/zsh tests/sync-knulli.sh from a checkout with the native build tools.
 set -eu -o pipefail
-export PATH=/usr/bin:/bin:/usr/sbin:/sbin COPYFILE_DISABLE=1
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin:$PATH COPYFILE_DISABLE=1
 repo=${0:A:h:h}
 cd "$repo"
 [[ ! -L build ]] || exit 1
 mkdir -p build
-work=$(mktemp -d "$repo/build/sync-tests.XXXXXX")
+work=$(mktemp -d "$repo/build/sync tests.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 export TMPDIR=$work
+# Copy only the build and sync inputs, never previous outputs.
+tar -cf - sync-knulli.sh handheld/{native,gamelist.pl} */screenshots/gameplay.png \
+    {pocket-digger,monster-garden,boom-caves}/{src,SDL3-LICENSE.txt} \
+    tiny-dungeon/{game,packaging/love,packaging/portmaster} | tar -xf - -C "$work"
 cd "$work"
 share="$work/Finder share-1"
 ports=$share/roms/ports
@@ -16,22 +20,14 @@ src=build/knulli/ports
 game=tinydungeon
 launcher='Tiny Dungeon.sh'
 archive=$game/TinyDungeon-1.1.1-provisional.love
+native=pocketdigger/pocketdigger.aarch64
 tiny_shot=tiny-dungeon/screenshots/gameplay.png
 boom_shot=boom-caves/screenshots/gameplay.png
-mkdir -p "$ports" "$src/$game" tiny-dungeon/{game,packaging/{portmaster,love},screenshots}
-mkdir pocket-digger handheld
-cp -X "$repo/handheld/gamelist.pl" handheld/
-cp -X "$repo/$tiny_shot" "$tiny_shot"
-cp -X "$repo/pocket-digger/SDL3-LICENSE.txt" pocket-digger/
-cp -X "$repo"/tiny-dungeon/game/*.lua tiny-dungeon/game/
-cp -X "$repo"/tiny-dungeon/packaging/love/*.lua tiny-dungeon/packaging/love/
-cp -X "$repo"/tiny-dungeon/packaging/portmaster/*.sh tiny-dungeon/packaging/portmaster/
-cp -X "$repo/$src/$archive" "$src/$game/"
-cp -X "$repo/$src/$launcher" "$src/"
+mkdir -p "$ports"
 
 # Stub both macOS mount commands. Only the disposable copy can see these fixtures.
 cat > simulate <<'ZSH'
-read_mounts() { cat "$root/mounts"; }
+read_mounts() { : > "$root/read-mounts"; cat "$root/mounts"; }
 connect_share() {
     print -r -- "$@" >> "$root/requests"
     print -u2 'private authentication output'
@@ -67,9 +63,9 @@ mv() {
     esac
 }
 ZSH
-sed -e 's|/sbin/mount|read_mounts|g' -e 's|/usr/bin/osascript|connect_share|g' "$repo/sync-knulli.sh" >> simulate
-if grep -Eq '/sbin/mount|/usr/bin/osascript' simulate; then exit 1; fi
-run_sync() { : > requests; /bin/zsh -f simulate "$@"; }
+sed -i '' -e '1r simulate' -e 's|/sbin/mount|read_mounts|g' -e 's|/usr/bin/osascript|connect_share|g' sync-knulli.sh
+if grep -Eq '/sbin/mount|/usr/bin/osascript' sync-knulli.sh; then exit 1; fi
+run_sync() { : > requests; ./sync-knulli.sh "$@"; }
 requested_once() { [[ $(<requests) == '-e mount volume "smb://knulli/share"' ]]; }
 apply_tiny() { run_sync --apply "$share" "$game"; }
 tiny_ids() { stat -f '%i %m' "$ports/$archive" "$ports/$launcher"; }
@@ -100,18 +96,125 @@ reject() {
     fi
 }
 mount_line="//guest@KNULLI/share on $share (smbfs, nodev, nosuid)"
-print -r -- "$mount_line" > mounts
-reject 'Missing or invalid build' run_sync
-reject 'Missing or invalid build' run_sync --apply
+run_sync --help > output
+grep -q 'Usage' output
+run_sync -h > output
 reject 'Usage' run_sync --force "$share"
 reject 'Usage' run_sync --apply relative/path
 reject 'Usage' run_sync "$share" --apply
 reject 'Usage' run_sync --apply "$share" "$game" extra
+reject 'Usage' run_sync --apply "$share" ../tinydungeon
+reject 'Usage' run_sync --apply ''
+reject 'Usage' /bin/bash handheld/native/build.sh tinydungeon
+[[ ! -e build && ! -e read-mounts && ! -s requests ]]
+print 'PASS help and invalid arguments do not build or look for a mount'
+
+# Reuse only pinned download inputs when available. The builder checks every SHA.
+if [[ -d $repo/build/knulli-native/deb ]]; then
+    mkdir -p build/knulli-native
+    cp -R "$repo/build/knulli-native/deb" build/knulli-native/
+fi
+: > mounts
+print -r -- "$mount_line" > connected
+./sync-knulli.sh --apply > output
+requested_once
+rm connected
+check_all
+: > moves
+touch -t 200101010000 tiny-dungeon/game/game.lua
+run_sync --apply > output
+grep -q 'Already up to date' output
+[[ ! -s moves ]]
+check_all
+print 'PASS direct apply from source, four byte-stable rebuilds and no repeat writes'
+
+# A broken build must never reach mount discovery, even with usable old files.
+rm read-mounts
+for id builder in monstergarden handheld/native/build.sh tinydungeon tiny-dungeon/packaging/portmaster/build.sh; do
+    mv "$builder" real-builder
+    print 'exit 0' > "$builder"
+    reject 'Missing or invalid build output' run_sync --apply "$id"
+    reject 'Missing or invalid build output' run_sync "$id"
+    : > "$builder"
+    reject 'Missing or empty builder' run_sync --apply "$id"
+    mv real-builder "$builder"
+    [[ ! -e read-mounts && ! -s requests && ! -s moves ]]
+done
+check_all
+print 'PASS successful no-output builders cannot reuse stale native or Tiny Dungeon files'
+
+mv pocket-digger/src/main.c pocket.c
+reject 'Build failed: handheld/native/build.sh' run_sync --apply
+[[ ! -e read-mounts && ! -s requests && ! -s moves ]]
+cmp "$src/$native" "$ports/$native"
+mv "$src" built
+
+# Give each selector only its own source folder.
+mkdir unselected
+mv pocket-digger monster-garden boom-caves tiny-dungeon unselected/
+for dir in monster-garden boom-caves; do
+    id=${dir//-/}
+    mv "unselected/$dir" .
+    run_sync --apply "$id" > output
+    grep -q 'Already up to date' output
+    [[ ! -s moves && $(find "$src" -type f | wc -l) -eq 3 ]]
+    cmp "$dir/SDL3-LICENSE.txt" "$src/$id/SDL3-LICENSE.txt"
+    cmp "$src/$id/$id.aarch64" "built/$id/$id.aarch64"
+    mv "$src" "$id-only"
+    mv "$dir" unselected/
+done
+print 'PASS standalone Monster Garden and Boom Caves builds with their own SDL notices'
+
+mv unselected/tiny-dungeon .
+print -- '-- updated source' >> tiny-dungeon/game/game.lua
+PATH=/usr/bin:/bin:/usr/sbin:/sbin run_sync --apply "$share" "$game" > output
+[[ $(<moves) == "$archive" && $(find "$src" -type f | wc -l) -eq 2 ]]
+cmp "$src/$archive" "$ports/$archive"
+: > moves
+rm read-mounts
+mv tiny-dungeon/game/game.lua edited.lua
+reject 'Build failed: tiny-dungeon/packaging/portmaster/build.sh' run_sync "$game"
+[[ ! -e read-mounts && ! -s requests && ! -s moves ]]
+cmp "$src/$archive" "$ports/$archive"
+print 'PASS Tiny Dungeon alone and both build failures before mount discovery'
+
+mv tiny-dungeon unselected/
+mv unselected/pocket-digger .
+mv "$src" tiny-only
+sed 's/"Pocket Digger"/"Pocket Digger preview"/' pocket.c > pocket-digger/src/main.c
+run_sync pocketdigger > output
+grep -Fq "Update $native" output
+grep -aFq 'Pocket Digger preview' "$src/$native"
+[[ ! -s moves && $(find "$src" -type f | wc -l) -eq 3 ]]
+cmp "built/$native" "$ports/$native"
+sed 's/"Pocket Digger"/"Pocket Digger applied"/' pocket.c > pocket-digger/src/main.c
+run_sync --apply "$share" pocketdigger > output
+[[ $(<moves) == "$native" ]]
+grep -aFq 'Pocket Digger applied' "$ports/$native"
+cmp "$src/$native" "$ports/$native"
+mv unselected/* .
+print 'PASS one native game, source changes, preview without share writes and explicit apply'
+
+# Freeze the real builds for the fault tests below, including deliberately
+# missing and corrupt output that a normal rebuild would replace.
+mv "$ports" first-install
+mkdir "$ports"
+rm moves
+mv "$src" native-only
+src=fixtures
+mkdir "$src"
+mv "built/$game" "built/$launcher" "$src/"
+cp -X "$repo/tiny-dungeon/game/game.lua" tiny-dungeon/game/
+mv tiny-dungeon/packaging/portmaster/{build.sh,rebuild.sh}
+for builder in handheld/native/build.sh tiny-dungeon/packaging/portmaster/build.sh; do
+    print 'cp -R fixtures/* "$KNULLI_BUILD_PORTS/"' > "$builder"
+done
+reject 'Missing or invalid build' run_sync
+reject 'Missing or invalid build' run_sync --apply
 reject 'Missing or invalid build' run_sync --apply "$share"
 grep -q 'pocketdigger.aarch64' output
 grep -q 'Monster Garden.sh' output
 grep -q 'boomcaves/SDL3-LICENSE.txt' output
-reject 'Usage' run_sync --apply "$share" ../tinydungeon
 reject 'mounted root' run_sync --apply "$ports" "$game"
 for wrong in "${mount_line/smbfs/apfs}" "${mount_line/KNULLI/other}" "${mount_line/KNULLI/knulli.example}" "${mount_line/\/share /\/other }"; do
     print -r -- "$wrong" > mounts
@@ -173,17 +276,8 @@ rm "$share/roms"
 mv real "$share/roms"
 print 'PASS missing builds and wrong targets'
 
-# Add the three native builds after testing the missing-build report.
-for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves'; do
-    id=${${title:l}// /}
-    dir=${${title:l}// /-}
-    mkdir -p "$dir/screenshots"
-    cp -X "$repo/$dir/screenshots/gameplay.png" "$dir/screenshots/"
-    mkdir "$src/$id"
-    cp -X "$repo/$src/$title.sh" "$src/"
-    cp -X "$repo/$src/$id/"{"$id.aarch64",SDL3-LICENSE.txt} "$src/$id/"
-done
-native=pocketdigger/pocketdigger.aarch64
+# Only the native builds remain after moving Tiny Dungeon out of this fixture.
+mv built/* "$src/"
 mv "$src/$native" original
 head -c "$(( $(stat -f %z original) - 1 ))" original > truncated
 for bad in /usr/bin/true "$src/Pocket Digger.sh" truncated "$src/boomcaves/boomcaves.aarch64"; do
@@ -415,11 +509,11 @@ before=$(tiny_ids)
 print -- '-- next build' >> tiny-dungeon/game/game.lua
 reject 'Rebuild Tiny Dungeon' apply_tiny
 print '# next build' >> "tiny-dungeon/packaging/portmaster/$launcher"
-/bin/bash tiny-dungeon/packaging/portmaster/build.sh >/dev/null
+KNULLI_BUILD_PORTS="$work/$src" /bin/bash tiny-dungeon/packaging/portmaster/rebuild.sh >/dev/null
 # Interrupt while the second file is staged. Neither old file should change.
 fault="stop-copy:$launcher" reject "Update $launcher" apply_tiny
 [[ $before == $(tiny_ids) ]]
-[[ -z $(find "$ports" -name '.sync-knulli.*') ]]
+[[ -z $(find "$ports" -name '.sync-knulli.*') && -z $(find build/knulli -name '.sync.*') ]]
 apply_tiny
 cmp "$ports/$archive" "$src/$archive"
 cmp "$ports/$launcher" "$src/$launcher"

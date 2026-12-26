@@ -1,6 +1,6 @@
 # RG40XX H native games on KNULLI
 
-Run from the repository root on the Mac with the three source folders present.
+[Sync](../../SYNC.md) builds the selected games automatically. To build all three native ports locally without connecting, run this from the repository root on the Mac. Append `pocketdigger`, `monstergarden` or `boomcaves` to build just one.
 
 ```sh
 bash handheld/native/build.sh

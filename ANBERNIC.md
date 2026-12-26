@@ -4,9 +4,9 @@
 
 ## Copy and play
 
-1. **On the Mac**, open `build/knulli/ports/` in this project. Look for **`tinydungeon/`** and **`Tiny Dungeon.sh`**. If missing, [prepare them with one command](#prepare-tiny-dungeon-on-the-mac).
-2. **Save and quit.** Let scraping finish, then use [Start → Game Settings → Update Gamelists](https://knulli.org/systems/portmaster/) to save pending metadata. Leave the menu idle. EmulationStation can overwrite external edits.
-3. **Follow [SYNC.md](SYNC.md)** to connect, [back up](#backups-and-removal), preview and apply with `tinydungeon`. Sync also adds the gameplay screenshot and menu entry under [`/userdata/roms/ports/`](https://knulli.org/play/quick-start/). Replacing a whole game folder can erase saves.
+1. **Save and quit.** Let scraping finish, then use [Start → Game Settings → Update Gamelists](https://knulli.org/systems/portmaster/) to save pending metadata. Leave the menu idle. EmulationStation can overwrite external edits.
+2. **On the Mac**, run `./sync-knulli.sh tinydungeon` from the project root. It builds Tiny Dungeon, connects to `smb://knulli/share` and previews changes. [Check the destination](SYNC.md) and [back up](#backups-and-removal) before applying.
+3. **Run `./sync-knulli.sh --apply tinydungeon`.** Sync rebuilds and installs the game, gameplay screenshot and menu entry under [`/userdata/roms/ports/`](https://knulli.org/play/quick-start/). Replacing a whole game folder can erase saves.
 4. **Eject the share in Finder.** Update Gamelists again before playing. Open **Ports → Tiny Dungeon** and check the description and picture.
 
 The program files should look like this on the share.
@@ -30,7 +30,7 @@ Tiny Dungeon needs no keyboard. If the two actions are reversed, check the attac
 
 ## Prepare Tiny Dungeon on the Mac
 
-Paste this command in Terminal at the repository root.
+Sync runs this builder automatically. To prepare just the local files without connecting, run this command at the repository root.
 
 ```sh
 ./tiny-dungeon/packaging/portmaster/build.sh
@@ -48,13 +48,13 @@ The archive contains [main.lua](tiny-dungeon/packaging/love/main.lua), [conf.lua
 
 ## Pocket Digger, Monster Garden and Boom Caves
 
-See the [KNULLI native build guide (NATIVE.md)](handheld/native/NATIVE.md) for the H700 builds using the KNULLI SDL2 adapter. For each game, check that its matching launcher and folder are present in `build/knulli/ports/` before copying. Use [SYNC.md](SYNC.md) to transfer the complete program files, then select the title in **Ports**. Verify controls and saves on your KNULLI version.
+Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.md](SYNC.md) to build and transfer all four games with `./sync-knulli.sh --apply`, or append one selector from the table. Select the title in **Ports** and verify controls and saves on your KNULLI version.
 
-| Game | Launcher | Folder |
+| Game | Launcher | Selector |
 |---|---|---|
-| Pocket Digger | `Pocket Digger.sh` | `pocketdigger/` |
-| Monster Garden | `Monster Garden.sh` | `monstergarden/` |
-| Boom Caves | `Boom Caves.sh` | `boomcaves/` |
+| Pocket Digger | `Pocket Digger.sh` | `pocketdigger` |
+| Monster Garden | `Monster Garden.sh` | `monstergarden` |
+| Boom Caves | `Boom Caves.sh` | `boomcaves` |
 
 The [RG40XX H](https://anbernic.com/products/rg40xx-h) runs 64-bit ARM Linux. Leave `Play/` shortcuts, Mac apps, Mac ZIPs, `.dylib` files and build scripts on the Mac.
 

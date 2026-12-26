@@ -1,10 +1,16 @@
 #!/bin/zsh -f
 # Let macOS handle authentication. Never mirror or run anything from the share.
 set -eu -o pipefail
+build_path=$PATH
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C COPYFILE_DISABLE=1
 
 fail() { print -ru2 -- "sync-knulli: $*"; exit 1; }
-usage() { fail "Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon]"; }
+usage='Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon]'
+if [[ $# == 1 && ( $1 == -h || $1 == --help ) ]]; then
+    print -r -- "$usage"
+    print 'Build locally and preview changes. Use --apply to write to the share.'
+    exit 0
+fi
 
 mode=Preview
 if [[ ${1-} == --apply ]]; then
@@ -14,39 +20,74 @@ fi
 share=
 if [[ ${1-} == /* ]]; then
     share=${1%/}
-    [[ -n $share && $share != *$'\n'* ]] || usage
+    [[ -n $share && $share != *$'\n'* ]] || fail "$usage"
     shift
 fi
-(( $# <= 1 )) || usage
+(( $# <= 1 )) || fail "$usage"
 root=${0:A:h}
-src=$root/build/knulli/ports
+ports=$root/build/knulli/ports
 
 # Only these paths are managed, even if a game has run in the build tree.
-for dir in "$root/build" "$root/build/knulli" "$src"; do
+for dir in "$root/build" "$root/build/knulli" "$ports"; do
     [[ ! -L $dir ]] || fail "Symlink in build: $dir"
 done
 typeset -A programs
 launchers=()
-missing=()
+required=()
 for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon'; do
     game=${${title:l}// /}
     [[ $# == 0 || $1 == "$game" ]] || continue
-    [[ ! -L $src/$game ]] || fail "Symlink in build: $game"
+    [[ ! -L $ports/$game ]] || fail "Symlink in build: $game"
     launcher="$title.sh"
     launchers+=("$launcher")
     if [[ $game == tinydungeon ]]; then
         programs[$launcher]=$game/TinyDungeon-1.1.1-provisional.love
-        required=("$programs[$launcher]" "$launcher")
     else
         programs[$launcher]=$game/$game.aarch64
-        required=("$programs[$launcher]" "$game/SDL3-LICENSE.txt" "$launcher")
+        required+=("$game/SDL3-LICENSE.txt")
     fi
-    for f in "${required[@]}"; do
-        [[ ! -L $src/$f && -f $src/$f && -s $src/$f ]] || missing+=("$f")
-    done
+    required+=("$programs[$launcher]" "$launcher")
 done
-(( $#launchers )) || usage
-(( ! $#missing )) || fail "Missing or invalid build in build/knulli/ports: ${(j:, :)missing}"
+(( $#launchers )) || fail "$usage"
+
+# An empty output directory makes a successful but incomplete build detectable.
+mkdir -p "$root/build/knulli"
+src=$(mktemp -d "$root/build/knulli/.sync.XXXXXX")
+cleanup=("$src")
+trap 'rm -rf -- "${cleanup[@]}"' EXIT
+trap 'exit 1' HUP INT TERM
+
+# Build current sources before even looking for the share. Keep the caller's
+# linker search path local to the native build.
+build() {
+    local script=$1 entry=$root part log
+    shift
+    for part in ${(s:/:)script}; do
+        entry=$entry/$part
+        [[ ! -L $entry ]] || fail "Symlink in builder: $entry"
+    done
+    [[ -f $entry && -s $entry ]] || fail "Missing or empty builder: $script"
+    log=$(KNULLI_BUILD_PORTS="$src" /bin/bash "$entry" "$@") || {
+        print -ru2 -- "$log"
+        fail "Build failed: $script"
+    }
+}
+titles=${(j:, :)${launchers[@]:r}}
+print -r -- "Building $titles..."
+if [[ ${1-} != tinydungeon ]]; then
+    PATH=$PATH:$build_path build handheld/native/build.sh "$@"
+fi
+if [[ $# == 0 || $1 == tinydungeon ]]; then
+    build tiny-dungeon/packaging/portmaster/build.sh
+fi
+
+missing=()
+for f in "${required[@]}"; do
+    [[ ! -L $src/${f:h} ]] || fail "Symlink in build: ${f:h}"
+    [[ ! -L $src/$f && -f $src/$f && -s $src/$f ]] || missing+=("$f")
+    [[ ! -L $ports/$f && ( ! -e $ports/$f || -f $ports/$f ) ]] || fail "Unsafe local output: $ports/$f"
+done
+(( ! $#missing )) || fail "Missing or invalid build output: ${(j:, :)missing}"
 
 tiny=$root/tiny-dungeon
 lua=("$tiny"/game/{actors,art}.lua "$tiny/packaging/love/conf.lua"
@@ -94,6 +135,7 @@ typeset -A artwork
 metadata=()
 for launcher in "${launchers[@]}"; do
     program=$programs[$launcher]
+    dir=$root/${${launcher:r:l}// /-}
     valid_program "$src/$program" "${launcher:r}" || fail "Invalid build: $program"
     valid_launcher "$src/$launcher" "$program" || fail "Invalid build: $launcher"
     check_exec "$src/$launcher" build
@@ -106,11 +148,10 @@ for launcher in "${launchers[@]}"; do
         [[ $sizes == $(stat -f %z "${lua[@]}") ]] &&
             unzip -p "$src/$program" | cmp -s - <(cat "${lua[@]}") || fail "$rebuild"
     else
-        cmp -s "$root/pocket-digger/SDL3-LICENSE.txt" "$src/${program:h}/SDL3-LICENSE.txt" ||
+        cmp -s "$dir/SDL3-LICENSE.txt" "$src/${program:h}/SDL3-LICENSE.txt" ||
             fail "Invalid SDL notice for $program"
     fi
 
-    dir=$root/${${launcher:r:l}// /-}
     shot=$dir/screenshots/gameplay.png
     # file(1) recognizes a truncated header. Require the empty IEND chunk and its CRC.
     [[ ! -L $dir && ! -L ${shot:h} && ! -L $shot && -f $shot &&
@@ -123,6 +164,12 @@ for launcher in "${launchers[@]}"; do
 done
 [[ ! -L $root/handheld && ! -L $root/handheld/gamelist.pl && -f $root/handheld/gamelist.pl ]] ||
     fail 'Missing or unsafe gamelist helper'
+
+# Refresh only managed local files. Sync reads the verified private copies.
+for f in "${required[@]}"; do
+    mkdir -p "$ports/${f:h}"
+    install -C -m "$(stat -f %Lp "$src/$f")" "$src/$f" "$ports/$f"
+done
 
 # Match the server, share and filesystem before touching any mount point.
 url=smb://knulli/share
@@ -244,7 +291,7 @@ files=("${payloads[@]}" "${scripts[@]}")
 changes=("${files[@]}")
 if [[ $planned != "$original[$xml]" ]]; then
     changes+=("$xml")
-    print -r -- "  Ports metadata for ${(j:, :)${launchers[@]:r}}"
+    print -r -- "  Ports metadata for $titles"
     if [[ $original[$xml] != missing ]]; then print "  Back up $xml before replacement"; fi
 fi
 if (( ! $#changes )); then
@@ -264,8 +311,7 @@ check_target() {
 
 # Finish and verify every transfer before replacing any installed file.
 stage=$(mktemp -d .sync-knulli.XXXXXX)
-trap 'rm -rf -- "$stage"' EXIT
-trap 'exit 1' HUP INT TERM
+cleanup+=("$stage")
 typeset -aU moves  # Move each new game folder once, existing files individually.
 for f in "${files[@]}"; do
     if [[ -d ${f:h} ]]; then moves+=("$f"); else moves+=("${f:h}"); fi

@@ -10,6 +10,10 @@ Use the D-pad to move or aim. Confirm with the **bottom** face button in Pocket 
 | **[Tiny Dungeon](tiny-dungeon/)** | **[Boom Caves](boom-caves/)** |
 | ![A hooded hero dodges red blast circles beneath the shielded Eclipse Moth.](tiny-dungeon/screenshots/gameplay.png)<br>Dash between seals to break a boss’s shield. | ![A chain reaction shatters blue ice beside purple puffs trapped in orange blocks.](boom-caves/screenshots/gameplay.png)<br>Bounce bombs off walls to free the puffs. |
 
+## Sync to KNULLI
+
+From the project root on a Mac, run `./sync-knulli.sh` to build all four games and preview changes on `smb://knulli/share`. After [checking prerequisites and backing up](SYNC.md), run `./sync-knulli.sh --apply`. Either command builds from source, even on a fresh checkout. Append a game ID such as `tinydungeon` to build and sync just that game.
+
 ## Play on Mac
 
 All four Mac apps require **Apple silicon and macOS 26.0 or later**.

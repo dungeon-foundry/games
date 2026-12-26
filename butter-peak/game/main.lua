@@ -38,11 +38,11 @@ end
 
 function love.update(dt)
     local g,mute=app.game,app.data.mute
-    local last,x,berries=g.last,g.safeX,g.berries
+    local last,x,berries,passed=g.last,g.safeX,g.berries,g.passed
     app:update(dt)
     if webStatus then
         g=app.game
-        if last~=g.last or x~=g.safeX or berries~=g.berries or mute~=app.data.mute then
+        if last~=g.last or x~=g.safeX or berries~=g.berries or passed~=g.passed or mute~=app.data.mute then
             -- The browser warns on autosave failure. Only Save + Exit can offer to quit.
             require("save").write(app.data,g)
         end

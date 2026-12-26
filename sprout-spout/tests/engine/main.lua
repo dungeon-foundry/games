@@ -19,6 +19,14 @@ local function capture(name)
     lg.present()
 end
 
+-- A tap already advanced one 60 Hz frame. Finish the first half-pipe
+-- and advance in half-pipe steps to match the browser reference frames.
+local function pourFrame(name,steps)
+    love.update(1/16-1/60)
+    for _=2,steps do love.update(1/16) end
+    capture(name)
+end
+
 local function bench(name,count)
     local update,draw,total={},{},{}
     local calls=0
@@ -167,15 +175,20 @@ local function run(args)
         for _=1,30 do tick() end
         assert(g.leak and g.cursor==6 and not g.tiles[6])
         capture('leak')
-        tap('b') assert(g.flow.ready)
-        tap('x') tap('start')
+        tap('b') assert(g.mode=='run')
+        pourFrame('pour',1)
+        tap('start') capture('paused')
         local wet=g.wet
         for _=1,60 do tick() end
         assert(g.mode=='run' and g.wet==wet)
+        capture('still-paused')
         tap('start')
-        for _=1,59 do tick() end
+        pourFrame('resumed',2)
+        for _=1,150 do tick() end
         assert(g.mode=='won' and g.best[1]==1)
         capture('bloom')
+        for _=1,60 do tick() end
+        capture('settled')
         tap('a')
         axis('leftx',.4)
         move(1,0) assert(g.cursor==7)
@@ -198,15 +211,12 @@ local function run(args)
             -- The longest legal route, beyond even the suggested detour.
             path=require('board').route(g.bed,'RRRDDRDLLUULDDDRRRDRRRRULLUUURDRUU')
         end
-        for j,step in ipairs(path) do
-            player.fit(step)
-            if mode=='gold' and j==math.ceil(.72*#path) and (n==9 or n%beds.page==2 or n==96 or n==beds.count) then
-                for _=1,12 do tick() end
-                capture('route-'..n)
-            end
-        end
-        assert(g.flow.ready and #g.flow==#path)
+        for _,step in ipairs(path) do player.fit(step) end
+        assert(g.mode=='run' and g.flow.ready and #g.flow==#path)
+        if mode=='gold' and n==9 then pourFrame('gameplay',15) end
+        if mode=='gold' and n==96 then pourFrame('moon',37) end
         if stress then
+            tap('x') tap('a') -- Skip, then edit the solved bed before timing a replay.
             local filled=0
             for i=1,g.bed.w*g.bed.h do
                 if not g.bed.rocks[i] then
@@ -224,7 +234,6 @@ local function run(args)
             tap('start') move(0,1) tap('b') capture('beds')
             bench('map',360) tap('start')
         else
-            tap('x')
             for _=1,300 do
                 if g.mode=='won' then break end
                 tick()

@@ -26,7 +26,7 @@ function Peak.new(save)
     return {
         x=x, y=y, vx=0, vy=0, face=1, ground=id, last=id, safeX=x,
         camera=clamp(y-146, 0, Peak.scroll), age=0, steps=0, land=0,
-        grace=6, buffer=0, kick=0, wallGrace=0, berries=save.berries,
+        grace=6, buffer=0, kick=0, wallGrace=0, berries=save.berries, passed=save.passed,
         win=id==Peak.top and 96 or nil,
     }
 end
@@ -50,6 +50,7 @@ local function land(g, id, sound)
         sound(g.vy>4.5 and "thump" or "land")
     end
     g.y, g.vy, g.ground, g.last = p.y, 0, id, id
+    g.passed = math.max(g.passed,p.passed)
     g.safeX = clamp(math.floor(g.x+.5), p.x+6, p.x+p.w-6)
     g.grace, g.wallGrace, g.wall = 6, 0, nil
     if id==Peak.top then
@@ -73,7 +74,7 @@ local function jump(g, sound)
 end
 
 -- All tops accept a jump from below. Pillars also have vertical sides. The
--- last few pixels of a corner stay soft so a rising mouse can clear the lip.
+-- last few pixels of a corner stay soft so a rising hunter can clear the lip.
 local function move(g, dir, sound)
     local oldX = g.x
     g.x = clamp(g.x+g.vx, 16, 304)

@@ -1,6 +1,6 @@
 # Sunken Summit verification
 
-Sunken Summit 0.2.0 targets KNULLI with PortMaster on an RG40XX H. The [game checklist](../NEW-GAME-CHECKLIST.md) distinguishes local tests from device verification. All numbers below are from an Apple silicon laptop.
+Sunken Summit 0.3.0 targets KNULLI with PortMaster on an RG40XX H. The [game checklist](../NEW-GAME-CHECKLIST.md) distinguishes local tests from device verification. All numbers below are from an Apple silicon laptop.
 
 ## Reproduce
 
@@ -13,7 +13,27 @@ From the repository root, use LuaJIT and SDL2 with virtual gamepad support. The 
 
 The [check script](tests/check.sh) builds the package twice and runs its extracted Lua sources with JIT disabled. The [SDL2 host](tests/desktop.lua) supplies virtual controller events, a dummy audio queue and a 640×480 software renderer. It runs in a disposable home and never launches a Mac LÖVE bundle. The game archive excludes the test host.
 
-The ordinary check compares the two controls' frames byte for byte and exports PNGs under `butter-peak/build/frames/`, including `room1.png` through `room60.png`. On the main route the test stops on landing 380 to capture `approach.png`. It reads the 640×480 composite and checks the bright top across stones 380–382. Before the draw-order fix this failed on 381. The victory picture shows the sun and berry ring with the approach stones hidden. Use `--capture` to refresh the five source pictures. Removing the redundant waterfall fill left the 4 MiB RGBA sheet and all 70 regenerated PNGs byte-identical.
+The ordinary check compares the two controls' frames byte for byte and exports PNGs under `butter-peak/build/frames/`, including `room1.png` through `room60.png`. On the main route the test stops on landing 380 to capture `approach.png`. It reads the 640×480 composite and checks the bright top across stones 380–382. Before the draw-order fix this failed on 381. The test also checks the hunter’s headlamp in the rendered `apex.png` frame at the top of the final jump. The victory picture shows the sun and berry ring with the approach stones hidden. Use `--capture` to refresh the five source pictures.
+
+## 0.3.0 route checks
+
+The test drives the entire route using only direction and jump input. D-pad and stick both reached the altar via all 370 main jumps without collecting fruit, and via the shortcut route with 12 berries. Both controls allowed an uninterrupted fall from the final stone to shore in 2,593 ticks. The recovery test bypasses berry 1, falls back below it, exits in midair, reloads the miss, collects the berry and rejoins the climb. It checks a mixed tracker on Pause, reloads a 1/12 finish and verifies replay clears the marks.
+
+| Measure | 709ce98 | 0.3.0 |
+|---|---:|---:|
+| Main landings from rest at the preceding center | 370/370 | 355/370 |
+| Berry landings with pickup from rest at the fork center | 12/12 | 0/12 |
+| Mean horizontal distance to a berry stone, logical pixels | 81.6 | 115.2 |
+| Berry stone width, logical pixels | 36 | 16 |
+| Mandatory narrow stones per ten screens | 0 throughout | 0, 1, 2, 3, 4, 5 |
+
+For the comparison above, start at the middle of the launch surface with zero velocity. Jump immediately with the [route driver’s](tests/route.lua) normal hold and airborne steering. Test both branches from the same takeoff. The first three mandatory narrow stones are 24 logical pixels wide. The remaining twelve are 16 pixels wide.
+
+[Physics checks](tests/physics.lua) also compare stationary takeoffs while holding jump and the direction toward each target. From the center, **0/15 narrow stones and 0/12 berry stones** were reached. From the facing edge, **15/15 and 12/12** were reached, including every pickup. Each has at least five successful moving takeoff ticks.
+
+On screen 51, the 121-pixel crossing rises 48 pixels. Starting at the leaf center and holding left, full jumps after **10–17 ticks** landed. At ten ticks the hunter passed 2.575 pixels below the top, then caught the lip on the next tick. A stationary jump from the left edge also landed.
+
+The offscreen endurance run drew 112,095 frames over 31 simulated minutes with six climbs and replays. The busiest frame used 83 quads. Muted Chromium loaded the gallery and game in disposable profiles. In a separate one-off Chromium check, keyboard input recovered a missed berry from an SDL checkpoint and the pickup survived reload. A local upgrade from 709ce98 switched the launcher and Ports art, retained the earlier package and saves and made no changes on repeat. Handheld performance and human difficulty still need playtesting.
 
 ## Historical results before the mixed-input fix
 
@@ -30,7 +50,7 @@ The original four-screen script took 17.38 seconds. The new ordinary climb takes
 
 A jump to the right from the last stone missed the altar. The fall reached the shore after 2,593 active ticks (43.22 s) with no intermediate landing. The test pauses at terminal velocity, checks the frozen state, resumes, checks camera bounds and jumps again on landing. A separate physics test reverses direction after falling about 20 screens and jumps from the recovered ledge.
 
-- **Movement** — The mouse reaches full speed in nine ticks and brakes in five. Short, intermediate and full jumps rose 25.6, 43.6 and 60 logical pixels. Tested late and early presses, releases, air reversal, slide, kick, near misses and direct pickups at all 12 forks.
+- **Movement** — The player reaches full speed in nine ticks and brakes in five. Short, intermediate and full jumps rose 25.6, 43.6 and 60 logical pixels. Tested late and early presses, releases, air reversal, slide, kick, near misses and direct pickups at all 12 forks.
 - **Controls** — Checked the rendered A/B/X/Y positions and glyphs, instant taps, 52% engagement, 32% release, idle and active drift, D-pad takeover, both axis orders during diagonal rolls, focus loss and replacement of a controller while buttons were down. A muted, caption-free test completed the climb, replay and exit. Holding B through victory did not restart.
 - **Saves** — Checked the center and both safe edges of 383 landings, midair exit, relaunch, completed runs, mute, retry, discard, damaged records and unknown versions. The 0.1.0 game from the base revision wrote 84 BP1 records covering the centers and both safe edges of all 28 old landings. The new reader restored each one, including berries, mute and completed climbs. The new BP2 format keeps the original slot names.
 - **Packaging** — Verified identical clean builds, source contents, failed rebuild with stale output, launcher syntax and mapping precedence, log and save retention, XML and matching gameplay image. The disposable sync suite covered a 0.1.0 launcher and module inventory, switching payload before launcher, the exact old description and custom text. Also checked no-op repeats, managed and custom pictures, interrupted installs and XML failures. The local run omitted fixtures that change executable permissions. Separate disposable installs covered a fresh install and upgrades from the original 0.1.0 and pre-rename 0.2.0 packages. Each upgrade kept one entry, both saves, favorites and play counts. The stock title changed to Sunken Summit and custom names survived. Verified repeat sync and restoration from backup.
@@ -65,7 +85,7 @@ No frame exceeded 16.67 ms in this run. The earlier 114.575 ms outlier did not r
 | ButterPeak-0.2.0.love | 23,326 | `2e5d2e03c06c75dddb911c6375d2ef9b978fa7609c75e3ab73727e1e25d80748` |
 | butter-peak.love (web) | 22,105 | `8de7b09746387836b026eb39350f5a29a1baa59a3098429ed43c0514f10b6e38` |
 
-## Current packages after the mixed-input fix
+## Historical 0.2.0 packages after the mixed-input fix
 
 | Cartridge | Bytes | SHA-256 |
 |---|---:|---|

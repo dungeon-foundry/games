@@ -107,21 +107,35 @@ local function height(g,draw)
     draw("glyph0",51,11)
 end
 
+local function tracker(g,draw,x,y)
+    draw("tracker",x,y)
+    draw("berry",x+3,y+2)
+    local count=0
+    for i=1,#Peak.berries do
+        local found=Peak.hasBerry(g,i)
+        if found then count=count+1 end
+        local mark=found and "found" or i<=g.passed and "missed" or "ahead"
+        draw(mark,x+52+(i-1)*9,y+5)
+    end
+    draw("glyph"..floor(count/10),x+20,y+5)
+    draw("glyph"..(count%10),x+26,y+5)
+end
+
 local function platforms(g,draw,cam)
     for id=Peak.near(cam+264),Peak.top-1 do
         local p=Peak.ledges[id]
         local y=p.y-cam
         if y< -60 then break end
         if y<240 then
-            if p.kind=="stone" and id%3~=0 and p.y>240 then
+            if p.kind=="stone" and p.w>=48 and id%3~=0 and p.y>240 then
                 draw("trailing",p.x+4,y+12,id%2==0)
             end
             draw(p.kind=="stone" and "stone"..p.w or p.kind,p.x,y)
         end
         local i=p.berry
         if i and not Peak.hasBerry(g,i) then
-            draw("berry",p.x+11,y-23+round(2*sin(g.age/17+i)))
-            if (g.age+i*12)%98<18 then draw("shine",p.x+22,y-27) end
+            draw("berry",p.x+1,y-23+round(2*sin(g.age/17+i)))
+            if (g.age+i*12)%98<18 then draw("shine",p.x+12,y-27) end
         end
     end
     if g.pick and g.age-g.pickAge<21 then
@@ -152,7 +166,7 @@ return function(a,draw)
         y=y-round(7*sin((g.win-54)%104*math.pi/21))
     end
     draw(pose(g),x-24,y-40,g.face<0)
-    if g.win and g.win>=54 then draw("crown",x-18,y-47) end
+    if g.win and g.win>=54 then draw("crown",x-16,y-56) end
     if not g.win then height(g,draw) end
     if g.win and g.win>=Peak.replayAt then
         draw("again",119,194)
@@ -170,5 +184,16 @@ return function(a,draw)
         draw("intro",7,143)
         if webLetter then Menu.letter(draw,"B",53,154) end
     end
-    Menu.draw(a,draw)
+    -- Once the camera stops, keep the final leap clear until the butter toss.
+    local offset=cam==0 and (g.win or 0)<26 and 176 or 0
+    Menu.draw(a,draw,offset)
+    if a.mode=="play" then
+        tracker(g,draw,129,offset+(webStatus and a.data.locked and 25 or 6))
+    elseif a.mode=="pause" then
+        tracker(g,draw,81,206)
+        draw("legend",81,224)
+        draw("found",88,227)
+        draw("missed",140,227)
+        draw("ahead",196,227)
+    end
 end

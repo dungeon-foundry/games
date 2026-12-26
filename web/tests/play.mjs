@@ -134,11 +134,11 @@ function latest(game, raw) {
     const lines = b.toString().split('\n')
     const line = lines[game.id === 'boom-caves' ? 1 : 0]
     const [format, ...values] = line.split('#')[0].split(' ')
-    if (format === 'BP1' || format === 'BP2') {
+    if (format === 'BP3') {
       return { seq: +values[0], progress: +values[1], x: +values[2], berries: +values[3], mute: +values[4] }
     }
     if (format === 'BOOM2') return { seq: +values[0], progress: +values[5], mute: +values[3], board: lines.at(-2) }
-    if (format === 'SS1') return { seq: +values[0], progress: +values[6], mute: +values[5],
+    if (format === 'SS1' || format === 'SS2') return { seq: +values[0], progress: +values[6], mute: +values[5],
       cursor: +values[9], tile: +values[11][values[9] - 1] }
     const [sound, progress] = { DC1: [5, 9], TD1: [10, 2] }[format]
     return { seq: +values[0], progress: +values[progress], mute: +values[sound] }
@@ -190,9 +190,14 @@ async function play(page, game) {
   }
   if (game.id === 'sprout-spout') {
     const placed = await read()
+    assert.equal(latest(game, placed).progress, 2, 'pour in progress')
+    await page.waitForFunction(([key, old]) => localStorage.getItem(key) !== old, [saveKey(game), placed])
+    assert.equal(latest(game, await read()).progress, 1, 'placement alone should bloom')
+    await key(page, 'b') // Return to the solved bed.
     await click(page, 'right')
-    assert.notEqual(await read(), placed, 'turn the placed pipe')
-    await key(page, 'b') // Undo the turn.
+    assert.equal(latest(game, await read()).tile, 3, 'turn the placed pipe')
+    await letters(page, ['b', 'KeyB'], ['y', 'KeyZ']) // Undo reconnects the pipes. Skip the pour.
+    await key(page, 'b') // Return to editing.
     await letters(page, ['b', 'KeyB'], ['x', 'KeyX']) // Undo placement, then turn the loose pipe.
     const empty = latest(game, await read())
     assert.equal(empty.tile, 0)
@@ -200,8 +205,8 @@ async function play(page, game) {
     await letters(page, ['a', 'KeyQ']) // AZERTY
     assert.equal(latest(game, await read()).cursor, empty.cursor - 1)
     await key(page, 'd')
-    // QWERTZ: place, send water and fast forward to the bloom.
-    await letters(page, ['z', 'KeyY'], ['y', 'KeyZ'], ['y', 'KeyZ'])
+    // QWERTZ: place, then skip the automatic pour.
+    await letters(page, ['z', 'KeyY'], ['y', 'KeyZ'])
   } else if (game.id === 'tiny-dungeon') {
     // After cutting the vines, walk diagonally through the arch.
     await page.keyboard.down('w')
@@ -217,6 +222,20 @@ async function play(page, game) {
     }
   }
   await page.waitForFunction(() => window.audible)
+  if (game.id === 'sprout-spout') {
+    await key(page, 'b')
+    assert.equal(latest(game, await read()).progress, 0, 'Back leaves the solved bed editable')
+    await page.reload()
+    await ready(page)
+    await key(page, 'y')
+    const replay = await read()
+    assert.equal(latest(game, replay).progress, 2, 'manual replay should checkpoint the pour')
+    await page.reload()
+    await ready(page)
+    assert.ok(await read() === replay, 'reload should preserve the pending replay')
+    await page.waitForFunction(([key, old]) => localStorage.getItem(key) !== old, [saveKey(game), replay])
+    assert.equal(latest(game, await read()).progress, 1, 'interrupted replay should bloom on reload')
+  }
   const pauseKey = game.pause === 'Esc' ? 'Escape' : game.pause
   await key(page, pauseKey)
   await paused(page, true)
@@ -482,7 +501,7 @@ async function butterLockedSave(browser) {
     await page.reload()
     await ready(page)
   }
-  // Read the actual SAVE FAILED lettering and the mouse's blue coat.
+  // Read the actual SAVE FAILED lettering and the hunter's ochre jacket.
   const frame = () => page.evaluate(async () => {
     await new Promise(requestAnimationFrame)
     const ctx = document.createElement('canvas').getContext('2d')
@@ -491,13 +510,13 @@ async function butterLockedSave(browser) {
     ctx.imageSmoothingEnabled = false
     ctx.drawImage(document.querySelector('canvas'), 0, 0, 320, 240)
     const pixels = ctx.getImageData(0, 0, 320, 240).data
-    let letters = 0, mouse = -1
+    let letters = 0, hunter = -1
     for (let i = 0; i < pixels.length; i += 4) {
       const color = pixels[i] * 65536 + pixels[i + 1] * 256 + pixels[i + 2]
       if (color === 0xff9e82) letters++
-      if (color === 0x318eeb) mouse = Math.max(mouse, i / 4 % 320)
+      if (color === 0xd59b48) hunter = Math.max(hunter, i / 4 % 320)
     }
-    return { letters, mouse }
+    return { letters, hunter }
   })
 
   await page.goto(url + '?play=' + game.id)
@@ -506,7 +525,7 @@ async function butterLockedSave(browser) {
   assert.equal(await page.locator('#game-title').textContent(), 'Sunken Summit')
   await key(page, 'm') // Keep a valid muted backup from the game itself.
   const good = JSON.parse(await read())
-  const damaged = '{"pat1.dat":"AQ=="}'
+  const damaged = '{"summit1.dat":"AQ=="}'
   await seed(damaged)
   for (let pass = 0; pass < 2; pass++) {
     await reload()
@@ -515,7 +534,7 @@ async function butterLockedSave(browser) {
     await key(page, 'ArrowRight', 330)
     await paused(page, false)
     const moved = await frame()
-    assert.ok(start.mouse >= 0 && moved.mouse > start.mouse + 10)
+    assert.ok(start.hunter >= 0 && moved.hunter > start.hunter + 10)
     assert.equal(moved.letters, start.letters)
     assert.equal(await read(), damaged)
     await key(page, 'Escape')
@@ -525,7 +544,7 @@ async function butterLockedSave(browser) {
     assert.equal((await frame()).letters, start.letters)
     assert.equal(await read(), damaged)
   }
-  await seed(JSON.stringify({ 'pat0.dat': 'AQ==', ...good }))
+  await seed(JSON.stringify({ 'summit0.dat': 'AQ==', ...good }))
   await reload()
   assert.equal((await frame()).letters, 0)
   await key(page, 'm')
@@ -533,19 +552,6 @@ async function butterLockedSave(browser) {
   assert.equal(restored.mute, 0)
   assert.equal(restored.seq, 2)
 
-  // The first save after an upgrade leaves a BP1 backup beside the new BP2 slot.
-  const legacy = Buffer.from('BP1 1 11 58 3 1 21460\n').toString('base64')
-  await seed(JSON.stringify({ 'pat1.dat': legacy }))
-  await reload()
-  await key(page, 'm')
-  const mixed = await read()
-  const slots = JSON.parse(mixed)
-  assert.equal(slots['pat1.dat'], legacy)
-  assert.match(Buffer.from(slots['pat0.dat'], 'base64').toString(), /^BP2 /)
-  const upgraded = latest(game, mixed)
-  assert.equal(upgraded.seq, 2)
-  assert.equal(upgraded.berries, 3)
-  assert.equal(upgraded.mute, 0)
   await page.close()
 }
 

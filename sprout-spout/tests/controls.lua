@@ -56,11 +56,13 @@ for _,stick in ipairs{false,true} do
     tap('y') assert(g.piece==3 and not g.tiles[6])
     tap('a') assert(g.piece==6)
     input.pad('b',true) step(50) input.pad('b',false)
-    assert(g.flow.ready and g.head==2 and #g.history==1)
+    assert(g.mode=='won' and g.head==2 and #g.history==1)
+    tap('a')
     tap('y') assert(g.tiles[6]==3 and not g.flow.ready)
-    tap('a') assert(g.tiles[6]==6 and g.head==2)
+    tap('a') assert(g.mode=='run' and g.tiles[6]==6 and g.head==2)
+    tap('x') tap('a')
     tap('a') assert(g.head==1 and not g.tiles[6])
-    tap('b') tap('x') step(5)
+    tap('b') step(5)
     local wet,time=g.wet,g.time
     tap('start') step(60) tap('x') tap('y')
     assert(g.wet==wet and g.time==time and g.mode=='run')
@@ -69,7 +71,7 @@ for _,stick in ipairs{false,true} do
     tap('a') p.solve(g.bed.long)
     assert(g.best[1]==3)
     tap('b') assert(g.number==2)
-    tap('y') assert(g.flow.ready)
+    tap('y') assert(g.mode=='run' and g.flow.ready)
     tap('start') move(0,1) move(0,1) tap('b')
     assert(g.panel=='retry' and g.choice==1)
     tap('a') tap('start') assert(g.flow.ready)
@@ -79,7 +81,7 @@ for _,stick in ipairs{false,true} do
     assert(g.panel=='map' and g.pick==2)
     move(-1,0) tap('b') assert(g.panel=='change' and g.choice==1)
     move(0,1) tap('b') assert(g.number==1 and not g.panel)
-    tap('b') tap('x') tap('x')
+    tap('b') tap('x')
     assert(g.mode=='won' and g.best[1]==3)
     tap('back') assert(not g.mute and sounds>before)
     tap('start') move(0,-1) tap('b') assert(g.quit)
@@ -179,6 +181,37 @@ do
 end
 print('PASS shallow rolls, pending taps, opposing directions, free turns and failed-save retry')
 
+-- Only a newly connected route starts a pour. Count requests without audio.
+do
+    local starts,blooms=0,0
+    local g=game.new(function(name)
+        if name=='water' then starts=starts+1 end
+        if name=='bloom' then blooms=blooms+1 end
+    end)
+    game.press(g,'rotate') -- Preview only.
+    game.press(g,'put') -- Wrong bend.
+    game.update(g,6)
+    assert(g.mode=='play' and not g.flow.ready and starts==0 and not g.leak)
+    game.press(g,'undo')
+    game.press(g,'undo')
+    game.press(g,'put')
+    assert(g.mode=='run' and g.wet==0 and starts==1)
+    game.update(g,.25)
+    for _,action in ipairs{'put','rotate','undo'} do game.press(g,action) end
+    assert(g.wet==2 and #g.history==1)
+    game.update(g,1)
+    game.press(g,'undo') -- Back from bloom, still connected.
+    game.move(g,0,1)
+    game.press(g,'put') -- Off the route.
+    game.update(g,6)
+    assert(g.mode=='play' and g.flow.ready and starts==1 and blooms==1)
+    game.press(g,'water') -- Optional replay and skip.
+    game.press(g,'water')
+    game.update(g,0)
+    assert(g.mode=='won' and starts==2 and blooms==2)
+end
+print('PASS invalid bend, single automatic pour, ignored edits, off-route edit and manual replay')
+
 -- A slower display should show the same pour, within one frame. Exercise
 -- the keyboard defaults here, independently of SDL's button names.
 for _,hz in ipairs{15,30,60} do
@@ -190,8 +223,7 @@ for _,hz in ipairs{15,30,60} do
         input.update(0)
     end
     key('x') key('b') key('a')
-    assert(g.flow.ready and #g.history==1)
-    key('y')
+    assert(g.flow.ready and #g.history==1 and g.mode=='run' and g.wet==0)
     local frames=0
     while g.mode=='run' and frames<hz do
         game.update(g,1/hz)

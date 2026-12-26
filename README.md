@@ -14,7 +14,7 @@ Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters
 
 <p align="center">
   <a href="butter-peak/"><strong>Sunken Summit</strong></a><br>
-  <img src="butter-peak/screenshots/gameplay.png" width="48%" alt="A blue mouse carries butter past waterfalls and a ruined water wheel."><br>
+  <img src="butter-peak/screenshots/gameplay.png" width="48%" alt="A relic hunter in an ochre jacket carries butter past waterfalls and a ruined water wheel."><br>
   Climb 60 screens of sunken ruins and wake the sleeping sun.
 </p>
 
@@ -52,7 +52,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Tiny Dungeon](tiny-dungeon/README.md) | Hold Z to cut vines. Walk through the arch with the arrows. | Esc → Save and Exit |
 | [Boom Caves](boom-caves/README.md) | Press Space to toss. Adjust aim and power with the arrows. | Esc pauses. Q saves and quits. |
 | [Duck & Cover](duck-and-cover/README.md) | Z starts and lays an egg. Turn a corner with the arrows. X kicks. V pops your eggs with the remote. | Esc → ↑ → Z for Save + Exit |
-| [Sprout Spout](sprout-spout/README.md) | A fits the bend. Y sends water. Move with arrows, turn with X and undo with B. | Esc → ↑ → A to save and quit |
+| [Sprout Spout](sprout-spout/README.md) | A fits the bend and water flows automatically. Arrows move, X turns, B undoes. Y tests, replays or skips the pour. | Esc → ↑ → A to save and quit |
 | [Sunken Summit](butter-peak/README.md) | Run with the arrows. Tap Space to hop or hold it for a high jump. | Esc → ↑ → Return to save and quit |
 
 ## Saves and removal
@@ -65,7 +65,7 @@ Quit first. Copy each complete save folder separately and keep the original file
 - **Boom Caves** — Keep [both checkpoints](boom-caves/README.md#checkpoints) together. The game loads the highest valid checkpoint number across 1.0 and 1.1 saves.
 - **Duck & Cover** — Keep both checkpoints together in [the pond folder](duck-and-cover/#saves-and-recovery). Save and exit restarts Adventure at the selected stage with full health.
 - **Sprout Spout** — Keep both [bed checkpoints](sprout-spout/#saves-and-recovery) together. The game restores your pipes, tray, cursor, best stars and sound.
-- **Sunken Summit** — Keep both [rotating saves](butter-peak/#saves-and-recovery) together. The game restores the last safe landing, berries and sound setting.
+- **Sunken Summit** — Keep both [rotating saves](butter-peak/#saves-and-recovery) together. The game restores the last safe landing, found and missed berries, and sound setting.
 
 To remove a shortcut, trash only its entry in **Play**. To uninstall, quit and trash the app and any downloaded ZIP. Keep all save folders to preserve progress.
 

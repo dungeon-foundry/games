@@ -31,10 +31,13 @@ local view=require 'view'
 view.load()
 local g=game.new(noop)
 game.open(g,72)
-for _,step in ipairs(board.route(g.bed,'RRRDDRDLLUULDDDRRRDRRRRULLUUURDRUU')) do
-    g.tiles[step.i]=step.tile
+local function prepare(route)
+    for _,step in ipairs(route) do g.tiles[step.i]=step.tile end
+    local last=route[#route]
+    g.cursor,g.piece,g.tiles[last.i]=last.i,last.tile,nil
+    g.flow=board.trace(g.bed,g.tiles)
 end
-g.flow=board.trace(g.bed,g.tiles)
+prepare(board.route(g.bed,'RRRDDRDLLUULDDDRRRDRRRRULLUUURDRUU'))
 local function draw(count,active)
     full,partial,tip,glint=0,nil,nil,nil
     view.draw(g)
@@ -43,7 +46,7 @@ local function draw(count,active)
 end
 draw(0,false)
 assert(hose.s==24 and dots>0)
-game.press(g,'water')
+game.press(g,'put')
 -- The full route traverses each straight and bend both ways.
 for i,node in ipairs(g.flow) do
     local x,y=board.xy(g.bed,node.i)
@@ -67,9 +70,8 @@ draw(#g.flow,false)
 
 local function pour(n,frames)
     game.open(g,n)
-    for _,step in ipairs(g.bed.long) do g.tiles[step.i]=step.tile end
-    g.flow=board.trace(g.bed,g.tiles)
-    game.press(g,'water')
+    prepare(g.bed.long)
+    game.press(g,'put')
     for _=1,frames do game.update(g,1/64) end
 end
 

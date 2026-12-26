@@ -1,10 +1,26 @@
-# Sprout Spout 1.0.1 checks
+# Sprout Spout 1.0.2 checks
+
+Checked against `709ce98` with disposable profiles, saves and simulated mounts. Browser output was suppressed at launch. No device, real share or native LÖVE runtime was used.
+
+- The 20 [package checks](tests/check.sh) ran under LuaJIT with a launcher stub. They include both routes on 108 beds and 96 remixes, hints through three stars, automatic placement, rotation and undo, manual tests and skips, pause, retry and save recovery. A connected bed left via Back reopens in edit mode. A pending replay still pours even with a previous score.
+- The [renderer test](tests/flow.lua) inspected draw commands. A separate local LuaJIT sweep checked a missing, misaligned and correct last pipe on all 50,662 routes. Each completed route started and bloomed once. The packaged entry point ran both campaign replays and fresh-process restores with simulated graphics, input and audio.
+- The web build and eight publication checks passed. A local harness ran the Sprout portion of [play.mjs](../web/tests/play.mjs) in Chromium. After Back and reload, a manual replay saved a pending pour and bloomed after a second reload. A separate browser run covered an invalid bend, retry during a pour and Back → save and quit → reopen without another pour. Other browser engines and the full arcade playthrough were not run.
+- All six guide images came from fixed-time Chromium captures with simulated handheld labels. Beds 9 and 96 used temporary connected SS1 saves. The [frame checks](tests/frames.sh) ran on fresh browser captures. They compare prompt and pipe regions, check the tip before and after a frozen pause, and verify settled water twice. Negative fixtures included the old GO footer, missing frames and swapped scenes. A separate draw check found no overlap between the REPLAY highlight and START or the pause icon. The optional [native replay](tests/engine.sh) uses the same checks with ImageMagick 7. Its native captures and hardware timings remain unverified.
+- The [sync suite](../tests/sync-knulli.sh) passed on simulated mounts in round 1. The focused upgrade from `709ce98` ran again in round 2. It preserved both SS1 slots and the old archive, selected the new image and made no changes on repeat. The connected 1.0.1 checkpoint poured and bloomed on load.
+
+| File | SHA-256 |
+|---|---|
+| `SproutSpout-1.0.2.love` | `3d6bd929bfe46394cd6ffcdb36a168c636c9cf15e8113e07563427fb827a51ce` |
+| `web/dist/sprout-spout.love` | `ffb4a54a0ddf0ce25f09a295f6faa3f6a80e0b7fb9017e06fb7f5a1b4cbca785` |
+| `Sprout Spout.sh` | `45f0d57148924ebc9b1c357aef6400a58f2949e2a3067c721e889720153d1c74` |
+
+## Historical checks on 1.0.1
 
 **Desktop prototype on base `1d23f5f`.** The RG40XX H and real SMB shares remain untested. All saves and sync destinations used here were disposable.
 
 **Runtime warning.** The LÖVE 11.5 macOS ZIP used for earlier engine tests had SHA-256 `6795bb3a1656af6a2fdfe741e150787b481886d3a280327a261a3fdded586913`. Apple's offline strict signature check of the extracted bundle, including nested code and all architectures, failed with `errSecCSUnsigned` (−67062). Do not use that copy. The earlier Mac engine results came from that unverified runtime. The game package excludes the Mac runtime and its ZIP.
 
-## Reproducible checks
+### Reproducible checks
 
 Run from the repository root on a Mac. The [game tests](tests/check.sh) use standalone LuaJIT and a shell stub for the launcher. The [sync tests](../tests/sync-knulli.sh) use the [native build tools and pinned packages](../handheld/native/NATIVE.md). Neither suite launches LÖVE.
 

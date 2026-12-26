@@ -48,9 +48,9 @@ for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck 
     elif [[ $game == duckandcover ]]; then
         programs[$launcher]=$game/DuckAndCover-1.0.2.love
     elif [[ $game == sproutspout ]]; then
-        programs[$launcher]=$game/SproutSpout-1.0.1.love
+        programs[$launcher]=$game/SproutSpout-1.0.2.love
     elif [[ $game == butterpeak ]]; then
-        programs[$launcher]=$game/ButterPeak-0.2.0.love
+        programs[$launcher]=$game/ButterPeak-0.3.0.love
     else
         need_native=1
         programs[$launcher]=$game/$game.aarch64
@@ -109,6 +109,8 @@ valid_program() {
         local expected=$love_names[$title.sh]
         if [[ $binary == butterpeak/ButterPeak-0.1.0.love ]]; then
             expected=$(print -rl -- {app,art,bakery,bread,conf,draw,ink,input,main,menu,mouse,peak,save,sound}.lua)
+        elif [[ $binary == butterpeak/ButterPeak-0.2.0.love ]]; then
+            expected=$(print -rl -- {app,art,conf,draw,ink,input,main,menu,mouse,peak,ruins,save,scenery,sound}.lua)
         fi
         [[ $(unzip -Z1 "$binary") == "$expected" ]] && unzip -tqq "$binary"
     else
@@ -157,7 +159,7 @@ for launcher in "${launchers[@]}"; do
         elif [[ $launcher == 'Sprout Spout.sh' ]]; then
             lua=("$dir"/game/{beds,board,conf,friends,game,gardens,hose,input,main,menu,pixel,save,scenery,sound,ui,view}.lua)
         elif [[ $launcher == 'Butter Peak.sh' ]]; then
-            lua=("$dir"/game/{app,art,conf,draw,ink,input,main,menu,mouse,peak,ruins,save,scenery,sound}.lua)
+            lua=("$dir"/game/{app,art,conf,draw,hunter,ink,input,main,menu,peak,ruins,save,scenery,sound}.lua)
         else
             lua=("$dir"/game/{app,art,brain,conf,draw,game,icons,ink,input,main,menu,save,sound,worlds}.lua)
         fi
@@ -277,15 +279,23 @@ for launcher in "${launchers[@]}"; do
                 break
             fi
         done
-    elif [[ $game == sproutspout && -f $launcher ]] &&
-         grep -Fxq 'payload="$PWD/SproutSpout-1.0.0.love"' "$launcher"; then
-        installed=$game/SproutSpout-1.0.0.love
+    elif [[ $game == sproutspout && -f $launcher ]]; then
+        for old in SproutSpout-1.0.0.love SproutSpout-1.0.1.love; do
+            if grep -Fxq 'payload="$PWD/'"$old"'"' "$launcher"; then
+                installed=$game/$old
+                break
+            fi
+        done
     elif [[ $game == tinydungeon && -f $launcher ]] &&
          grep -Fxq 'payload="$PWD/TinyDungeon-1.1.1-provisional.love"' "$launcher"; then
         installed=$game/TinyDungeon-1.1.1-provisional.love
-    elif [[ $game == butterpeak && -f $launcher ]] &&
-         grep -Fxq 'payload="$PWD/ButterPeak-0.1.0.love"' "$launcher"; then
-        installed=$game/ButterPeak-0.1.0.love
+    elif [[ $game == butterpeak && -f $launcher ]]; then
+        for old in ButterPeak-0.1.0.love ButterPeak-0.2.0.love; do
+            if grep -Fxq 'payload="$PWD/'"$old"'"' "$launcher"; then
+                installed=$game/$old
+                break
+            fi
+        done
     fi
     if [[ -e $game || -e $launcher ]]; then
         [[ -d $game && $(stat -f %d "$game") == "$device" &&

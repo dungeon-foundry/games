@@ -2,9 +2,9 @@
 
 # Sunken Summit
 
-Carry the butter through 60 screens of sunken ruins to wake the sleeping sun.
+Guide a relic hunter carrying butter through 60 screens of sunken ruins to wake the sleeping sun.
 
-![The mouse jumps between waterfalls beside the old water wheel.](screenshots/gameplay.png)
+![The relic hunter jumps between waterfalls beside the old water wheel.](screenshots/gameplay.png)
 
 ## First climb
 
@@ -12,11 +12,15 @@ Run right and tap **B** twice, once from the shore and again from the first ston
 
 | First hop | A second chance |
 |:---:|:---:|
-| ![Koi swim by the shore behind the direction arrows and B jump hint.](screenshots/intro.png) | ![The mouse slides down a pillar. The B arrow points away from the wall.](screenshots/wall.png) |
+| ![Koi swim by the shore behind the direction arrows and B jump hint.](screenshots/intro.png) | ![The relic hunter slides down a pillar. The B arrow points away from the wall.](screenshots/wall.png) |
 
 Missed it? Steer back toward a lower stone. Press toward a pillar to slide and tap **B** to kick away. You can climb the whole way with ordinary jumps. You can also fall the entire way back to shore. Pause freezes the action even in midair.
 
-The little sun counts screens as you climb. Pass the stone guardians, look for the bells in the drowned gate and follow the waterfalls to the hanging gardens. Above the flowers, look for red flags at the sun temple. Try jumping over a low pair of leaves in one go. Take a side path to find a berry. All 12 are optional.
+The little sun counts screens as you climb. Pass the stone guardians, look for the bells in the drowned gate and follow the waterfalls to the hanging gardens. Above the flowers, look for red flags at the sun temple. Try jumping over a low pair of leaves in one go. For a narrow stone, stand at the edge facing it, then hold **B** and steer toward the stone. Steer back to brake over the gold lip.
+
+There are **12 optional berries**, one every five screens starting on screen 3. Look to the opposite side of the main path for a small stone with a pink star. Jump from the edge toward the berry, then back toward the next wide platform.
+
+The counter shows berries collected out of 12. Read the marks from shore to summit, left to right. **✓** means collected, **×** means you landed above a berry without picking it up, and **○** means ahead. Pause to see the key. A miss stays marked through falls and reloads. Before reaching the altar, drop back down to try again. The final count stays on the victory screen.
 
 ## Buttons
 
@@ -39,7 +43,7 @@ These are the letters printed on the RG40XX H. The game starts in play. When the
 <details>
 <summary>At the summit</summary>
 
-![The mouse wears a crown. The butter has melted into a smile on the sun, surrounded by twelve berries.](screenshots/smile.png)
+![The relic hunter wears a crown. The butter has melted into a smile on the sun, surrounded by twelve berries.](screenshots/smile.png)
 
 </details>
 
@@ -57,7 +61,7 @@ The [builder](packaging/portmaster/build.sh) prints the local output folder. The
 Butter Peak.entry.xml
 ports/
   Butter Peak.sh
-  butterpeak/ButterPeak-0.2.0.love
+  butterpeak/ButterPeak-0.3.0.love
   images/butterpeak-gameplay-<16 hex digits>.png
 ```
 
@@ -70,16 +74,16 @@ One player, offline, 640×480, 60 simulation updates per second. The game uses o
 
 ## Saves and recovery
 
-Save and exit remembers the last safe footing, berries and sound setting. Leaving during a jump restores the takeoff ledge. Leaving after reaching the temple restores the smiling sun. Replay starts with no berries and keeps the sound setting.
+Save and exit remembers the last safe footing, found and missed berries, and sound setting. Leaving during a jump restores the takeoff ledge. Leaving after reaching the temple restores the smiling sun. Replay clears all berry marks and keeps the sound setting.
 
 | Platform | Back up the entire folder |
 |---|---|
 | KNULLI | `roms/ports/butterpeak/conf/love/butter-peak/climb/` |
 | macOS LÖVE | `~/Library/Application Support/LOVE/butter-peak/climb/` |
 
-Back up both files before upgrading from 0.1.0. The game checks the old landing and finds the closest point at the same fraction of the new climb. A finished climb stays finished. Each of the four original berry spots keeps its credit in the first four spots of the new twelve-berry ring. The eight extra spots start empty. The sound setting carries over. The next save writes the new format to the alternate slot. Keep your backup for downgrades. The browser uses the same records in site storage and saves automatically on safe ground, pickups and sound changes.
+Version 0.3.0 starts a fresh climb because the ledges have moved. The old `pat0.dat` and `pat1.dat` files and the previous browser save stay untouched. Keep them if you plan to go back. The browser saves automatically on safe ground, pickups and sound changes.
 
-The game alternates `pat0.dat` and `pat1.dat`. A damaged record can fall back to the last good one. Unknown formats, unreadable files or a damaged pair block writes. On a save error choose the circular arrow to retry, **B** to go back, or the crossed door to quit without saving. Check free space and storage access. Reopen after restoring access.
+The game alternates `summit0.dat` and `summit1.dat`. A damaged record can fall back to the last good one. Unknown formats, unreadable files or a damaged pair block writes. On a save error choose the circular arrow to retry, **B** to go back, or the crossed door to quit without saving. Check free space and storage access. Reopen after restoring access.
 
 Quit before backing up or restoring. Keep the old folder aside and restore a known-good pair together. Preserve `conf/` on updates. To remove the port after backup, remove only `Butter Peak.sh` and `butterpeak/`. Keep the shared runtime, menu and artwork.
 

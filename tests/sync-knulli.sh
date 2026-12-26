@@ -21,9 +21,9 @@ titles=('Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cov
 game=tinydungeon
 launcher='Tiny Dungeon.sh'
 archive=$game/TinyDungeon-1.2.0-provisional.love
-sprout=sproutspout/SproutSpout-1.0.1.love
+sprout=sproutspout/SproutSpout-1.0.2.love
 sprout_title='Sprout Spout.sh'
-butter=butterpeak/ButterPeak-0.2.0.love
+butter=butterpeak/ButterPeak-0.3.0.love
 butter_title='Butter Peak.sh'
 native=pocketdigger/pocketdigger.aarch64
 tiny_shot=tiny-dungeon/screenshots/gameplay.png
@@ -258,7 +258,7 @@ for dir in sprout-spout butter-peak; do
         slots=("$ports/$id/conf/love/$dir/beds/"bed{0,1}.sav)
     else
         program=$butter title=$butter_title
-        slots=("$ports/$id/conf/love/$dir/climb/"pat{0,1}.dat)
+        slots=("$ports/$id/conf/love/$dir/climb/"summit{0,1}.dat)
     fi
     node="/gameList/game[path='./$title']"
     mv "$ports" before-update
@@ -276,26 +276,36 @@ for dir in sprout-spout butter-peak; do
     print second > "$slots[2]"
     print renderer > "$ports/$id/log.txt"
     if [[ $id == sproutspout ]]; then
-        old_sprout=sproutspout/SproutSpout-1.0.0.love
-        sed -i '' 's/SproutSpout-1\.0\.1\.love/SproutSpout-1.0.0.love/' "$ports/$title"
-        reject 'Unrecognized install' run_sync --apply "$id"
-        mv "$ports/$program" "$ports/$old_sprout"
-        run_sync --apply "$id" > output
-        [[ $(<moves) == "$program"$'\n'"$title" ]]
-        cmp "built/$program" "$ports/$old_sprout"
-        cmp "built/$title" "$ports/$title"
-        : > moves
+        for version in 1.0.0 1.0.1; do
+            old_sprout=sproutspout/SproutSpout-$version.love
+            sed -i '' "s/SproutSpout-1\.0\.2\.love/SproutSpout-$version.love/" "$ports/$title"
+            reject 'Unrecognized install' run_sync --apply "$id"
+            mv "$ports/$program" "$ports/$old_sprout"
+            run_sync --apply "$id" > output
+            [[ $(<moves) == "$program"$'\n'"$title" ]]
+            cmp "built/$program" "$ports/$old_sprout"
+            cmp "built/$title" "$ports/$title"
+            : > moves
+        done
     fi
     if [[ $id == butterpeak ]]; then
         # The old launcher and module inventory must work together on upgrade.
         old=butterpeak/ButterPeak-0.1.0.love
         mkdir bakery
         unzip -q "$ports/$program" -d bakery
+        mv bakery/hunter.lua bakery/mouse.lua
+        previous=butterpeak/ButterPeak-0.2.0.love
+        zip -Xjq "$ports/$previous" bakery/*.lua
+        rm "$ports/$program"
+        sed -i '' 's/ButterPeak-0.3.0/ButterPeak-0.2.0/' "$ports/$title"
+        run_sync --apply "$id" > output
+        [[ -f $ports/$previous && $(<moves) == "$program"$'\n'"$title" ]]
+        : > moves
         mv bakery/ruins.lua bakery/bread.lua
         mv bakery/scenery.lua bakery/bakery.lua
         zip -Xjq "$ports/$old" bakery/*.lua
         rm "$ports/$program"
-        sed -i '' 's/ButterPeak-0.2.0/ButterPeak-0.1.0/' "$ports/$title"
+        sed -i '' 's/ButterPeak-0.3.0/ButterPeak-0.1.0/' "$ports/$title"
         sed -i '' 's/<name>Sunken Summit</<name>Butter Peak</;s/Climb the sunken ruins[^<]*/Carry butter up a mountain of bread and make a giant waffle smile./' "$list"
         run_sync --apply "$id" > output
         [[ -f $ports/$old && $(xpath "count($node)") == 1 && $(xpath "string($node/name)") == "Sunken Summit" &&

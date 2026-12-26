@@ -6,7 +6,7 @@ case ${1:-} in ''|--capture|--endurance) ;; *) echo 'Usage: check.sh [--capture|
 unset KNULLI_BUILD_PORTS
 export COPYFILE_DISABLE=1 LC_ALL=C
 builder=packaging/portmaster/build.sh
-cart=butterpeak/ButterPeak-0.2.0.love
+cart=butterpeak/ButterPeak-0.3.0.love
 launcher='Butter Peak.sh'
 bash -n "$builder"
 [[ ! -L build && ! -L build/frames ]]
@@ -39,7 +39,7 @@ mkdir -p "$runtime"
 printf '%s\n' 'LOVE_BINARY=/bin/bash' 'LOVE_RUN="/bin/bash inspect.sh"' > "$runtime/love.txt"
 cat > "$exportDir/butterpeak/inspect.sh" <<'STUB'
 set -eu
-[[ $# == 1 && $1 == "$PWD/ButterPeak-0.2.0.love" && -r $1 ]]
+[[ $# == 1 && $1 == "$PWD/ButterPeak-0.3.0.love" && -r $1 ]]
 [[ $XDG_DATA_HOME == "$PWD/conf" && -d $XDG_DATA_HOME ]]
 case "$check" in
     inherited) [[ $SDL_GAMECONTROLLERCONFIG == supplied ]] ;;

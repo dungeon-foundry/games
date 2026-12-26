@@ -25,12 +25,12 @@ Sync uses macOS tools including zsh, `shasum`, `xmllint` and the system Perl wit
 | `boomcaves` | `Boom Caves.sh` | `boomcaves/boomcaves.aarch64` |
 | `tinydungeon` | `Tiny Dungeon.sh` | `tinydungeon/TinyDungeon-1.2.0-provisional.love` |
 | `duckandcover` | `Duck & Cover.sh` | `duckandcover/DuckAndCover-1.0.2.love` |
-| `sproutspout` | `Sprout Spout.sh` | `sproutspout/SproutSpout-1.0.1.love` |
-| `butterpeak` | `Butter Peak.sh` | `butterpeak/ButterPeak-0.2.0.love` |
+| `sproutspout` | `Sprout Spout.sh` | `sproutspout/SproutSpout-1.0.2.love` |
+| `butterpeak` | `Butter Peak.sh` | `butterpeak/ButterPeak-0.3.0.love` |
 
 The [Duck & Cover](duck-and-cover/) launcher has a literal ampersand in its filename. Its XML path is `./Duck &amp; Cover.sh`. Preview with `./sync-knulli.sh duckandcover` and apply with `./sync-knulli.sh --apply duckandcover`. For an existing 1.0.0 or 1.0.1 pair, sync verifies the old archive, installs 1.0.2 and updates the launcher. The old archive and the entire `duckandcover/conf/` folder stay in place.
 
-For **Sprout Spout**, `./sync-knulli.sh --apply sproutspout` upgrades a verified 1.0.0 pair to 1.0.1. It keeps the old archive and both saves in `sproutspout/conf/`.
+For **Sprout Spout**, `./sync-knulli.sh --apply sproutspout` upgrades a verified 1.0.0 or 1.0.1 pair to 1.0.2. It keeps the old archive and both saves in `sproutspout/conf/`.
 
 **Multiple mounts** — Give the exact mounted root before the optional game, for example `./sync-knulli.sh "/Volumes/share-1" tinydungeon`. Use the same path with `--apply`. Sync verifies the SMB host, share and existing `roms/ports/` directory. A folder name alone never qualifies. If the connection fails, use Finder → ⌘K with the address above and preview again.
 
@@ -40,7 +40,7 @@ Sync verifies transfers before installing game files, screenshots and then launc
 
 KNULLI uses `<image>` for the gameplay PNG under `./images/`. Sync leaves any existing `<screenshot>` field untouched. It updates a reference to an older sync PNG for the same game if the file is missing or still matches the 16-character SHA-256 prefix in its filename. Custom paths and replacement pictures stay selected. Sync keeps earlier files and stops on symlinks (even dangling ones) or access errors.
 
-Sunken Summit uses the existing `butterpeak` selector and `Butter Peak.sh` launcher. Sync replaces the exact stock name “Butter Peak” and the original bakery description independently. Custom titles and descriptions stay in place. The 0.1.0 archive remains alongside 0.2.0. For rollback, back up the launcher, archive, menu entry and [both saves](butter-peak/#saves-and-recovery) before updating and restore them together with the game closed.
+Sunken Summit uses the existing `butterpeak` selector and `Butter Peak.sh` launcher. Sync replaces the exact stock name “Butter Peak” and the original bakery description independently. Custom titles and descriptions stay in place. Sync recognizes both 0.1.0 and 0.2.0 and installs 0.3.0 before switching the launcher. The revised climb uses fresh saves. The previous archive and saves stay in place. For rollback, back up the launcher, archive, menu entry and [both saves](butter-peak/#saves-and-recovery) before updating and restore them together with the game closed.
 
 For Pocket Digger, sync replaces the exact previous stock description about gems with the rabbit rescue goal. Custom descriptions stay in place. Keep the whole `pocketdigger/conf/` folder for both adventures.
 

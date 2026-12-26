@@ -12,19 +12,21 @@ local function encode(g,seq)
     local best,tiles={},{}
     for i=1,gardens.count do best[i]=g.best[i] or 0 end
     for i=1,g.bed.w*g.bed.h do tiles[i]=g.tiles[i] or 0 end
-    local body=table.concat({'SS1',seq,g.number,g.round,g.streak,g.record,
-        g.mute and 1 or 0,g.mode=='won' and 1 or 0,g.head,g.piece,g.cursor,
+    -- SS2 distinguishes a pending pour from editing a previously bloomed route.
+    local state=g.mode=='won' and 1 or g.mode=='run' and g.flow.ready and 2 or 0
+    local body=table.concat({'SS2',seq,g.number,g.round,g.streak,g.record,
+        g.mute and 1 or 0,state,g.head,g.piece,g.cursor,
         table.concat(best),table.concat(tiles)},' ')
     return body..'#'..checksum(body)..'\n'
 end
 
 local function decode(raw)
-    local body,sum=raw:match('^(SS1 [0-9 ]+)#(%d+)\n$')
+    local body,sum=raw:match('^(SS[12] [0-9 ]+)#(%d+)\n$')
     if not body or checksum(body)~=sum then return end
     local fields={}
     for v in body:sub(5):gmatch('%d+') do fields[#fields+1]=v end
     if #fields~=12 then return end
-    local names={'seq','number','round','streak','record','mute','won','head','piece','cursor'}
+    local names={'seq','number','round','streak','record','mute','state','head','piece','cursor'}
     local data={tiles={},best={}}
     for j,key in ipairs(names) do
         if #fields[j]>10 then return end
@@ -36,8 +38,9 @@ local function decode(raw)
         local n=tonumber(stars:sub(i,i))
         if n>0 then data.best[i]=n end
     end
+    local legacy=body:sub(1,3)=='SS1'
     if data.number<1 or data.number>#data.best+1 or data.round<1
-        or data.mute>1 or data.won>1 or data.streak>data.record then return end
+        or data.mute>1 or data.state>(legacy and 1 or 2) or data.streak>data.record then return end
     local b=gardens.bed(data.number,data.round)
     if #hose~=b.w*b.h or hose:find('[^0-6]') or not b.queue[data.head]
         or not board.edges[data.piece] or data.cursor<1 or data.cursor>#hose then return end
@@ -48,8 +51,9 @@ local function decode(raw)
             data.tiles[i]=tile
         end
     end
-    data.won,data.mute=data.won==1,data.mute==1
-    if data.won and not board.trace(b,data.tiles).ready then return end
+    data.won,data.mute=data.state==1,data.mute==1
+    data.pending=data.state==2 or legacy and not data.won
+    if data.state>0 and not board.trace(b,data.tiles).ready then return end
     return data
 end
 
@@ -65,7 +69,7 @@ function S.new(directory)
                 local raw,err=f:read(1024)
                 f:close()
                 -- Refuse to rotate a newer format or an unreadable slot.
-                if err or (raw and raw:match('^SS%d+ ') and not raw:match('^SS1 ')) then locked=true end
+                if err or (raw and raw:match('^SS%d+ ') and not raw:match('^SS[12] ')) then locked=true end
                 local data=raw and decode(raw)
                 if not data then bad=true
                 elseif not newest or data.seq>seq then newest,current,seq=data,i,data.seq end

@@ -119,6 +119,14 @@ local function labels(name)
         cap("A",93,163,-12,0)
         cap("B",178,166,0,-12)
         if name=="pause" then cap("X",90,182,0,12) cap("Y",175,185,12,0) end
+    elseif name=="apex" then
+        -- The headlamp must survive compositing the HUD at the final apex.
+        local g=Host.app.game
+        local x,y=math.floor(g.x+.5),math.floor(g.y+.5)-35
+        for u=x-10,x+10 do
+            if rgb(u,y)==0x79f6fc then return end
+        end
+        error("hidden hunter at final apex")
     elseif name=="approach" then
         -- The sleeping sun sits behind the last three walkable stones.
         local peak=require "peak"

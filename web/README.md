@@ -27,6 +27,8 @@ Monster Garden or place in Sprout Spout, and **Space** or **Enter** to
 toss in Boom Caves. In Tiny Dungeon, press either **Shift** key or **X**
 to dash or go back.
 
+In Sprout Spout, press **Z** or left-click to fit the first bend. Water flows automatically when the pipes reach the pot. **X** or right-click turns a pipe. **Y** tests a route or skips a pour. After a bloom, **B** returns to editing and **Z** advances. Press **Y** to replay a connected route.
+
 In Tiny Dungeon, walk through each fifth exit to save and advance automatically. After the last beacon, dawn persists until you choose **Play Again → Start Again**. Stars and secrets carry over.
 
 Slide one thumb around the touch

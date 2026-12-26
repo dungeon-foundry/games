@@ -27,7 +27,7 @@ Use the **D-pad or left stick** to move and choose. The letters in these instruc
 | **A** | East · right | `b` | Egg / Pick | Put / Pick | Choose in Pause |
 | **B** | South · bottom | `a` | Kick / Back | Undo / Back | Jump / Back / Replay |
 | **X** | North · top | `y` | — | Turn | Frame meter in Pause |
-| **Y** | West · left | `x` | Pop with remote | Send water | Sound in Pause |
+| **Y** | West · left | `x` | Pop with remote | Test / replay / skip | Sound in Pause |
 
 For all seven games, match the icon and action word to the printed letter. Check gameplay, help, menus, pause, retry and exit with the default controls and any available in-game swaps. Confirm that the displayed letter changes with the action. Arrow prompts indicate movement or selection.
 
@@ -87,10 +87,10 @@ Build locally with `./sprout-spout/packaging/portmaster/build.sh`. For a transfe
 
 ```text
 Sprout Spout.sh
-sproutspout/SproutSpout-1.0.1.love
+sproutspout/SproutSpout-1.0.2.love
 ```
 
-Press **A** to place the first bend and **Y** to wake the sprout. Use **X** to turn a piece and **B** to undo. Try a longer route through both stars. **Start** shows the button diagram and the bed picker. **Select** toggles sound. From play use **Start → ↑ → A** to save and quit. Relaunch and check the pipes, tray, stars and sound. See the [picture guide](sprout-spout/) and [recovery steps](sprout-spout/#saves-and-recovery).
+Press **A** to fit the first bend. Water flows automatically when the pipes reach the pot. **Y** tests an unfinished route, replays a connected route after **B**, or skips a pour. Use **X** to turn a piece and **B** to undo. Try a longer route through both stars. **Start** shows the button diagram and the bed picker. **Select** toggles sound. From play use **Start → ↑ → A** to save and quit. Relaunch and check the pipes, tray, stars and sound. See the [picture guide](sprout-spout/) and [recovery steps](sprout-spout/#saves-and-recovery).
 
 The [launcher](sprout-spout/packaging/portmaster/Sprout%20Spout.sh) uses the [same PortMaster runtime](#tiny-dungeon-runtime-details) and controller fallback as Duck & Cover. Check `sproutspout/log.txt` if launch fails. The [input map](sprout-spout/game/input.lua) uses the printed buttons above. The stick engages at 52% travel and releases at 32%. Center it between menu choices. On the board, hold to repeat and turn freely. Device performance remains untested.
 
@@ -102,10 +102,10 @@ For a local preview run `/bin/bash butter-peak/packaging/portmaster/build.sh`. F
 
 ```text
 Butter Peak.sh
-butterpeak/ButterPeak-0.2.0.love
+butterpeak/ButterPeak-0.3.0.love
 ```
 
-Run right and tap **B** to hop. Hold **B** to reach the first stone pillar. Climb all 60 screens to wake the sun. Steer back to a gold edge during a fall or press toward a pillar and tap **B** to kick off it. **Select** toggles sound. **Start → ↑ → A** saves and exits. Relaunch and check the last safe landing, berries and sound. Once the sun smiles, tap **B** to play again. See the [picture guide](butter-peak/).
+Run right and tap **B** to hop. Hold **B** to reach the first stone pillar. Climb all 60 screens to wake the sun. For narrow stones, jump from the edge facing the target. Pause for the berry key. Steer back to a gold edge during a fall or press toward a pillar and tap **B** to kick off it. **Select** toggles sound. **Start → ↑ → A** saves and exits. Relaunch and check the last safe landing, berries and sound. Once the sun smiles, tap **B** to play again. See the [picture guide](butter-peak/).
 
 The [launcher](butter-peak/packaging/portmaster/Butter%20Peak.sh) uses the [same PortMaster runtime](#tiny-dungeon-runtime-details) and controller fallback as Duck & Cover. Check `butterpeak/log.txt` if launch fails. The stick engages at 52% and releases at 32%. Test D-pad takeover with stick drift. Use **Start → X → Start** to show the frame meter. [Handheld performance](butter-peak/TESTING.md#still-to-verify) remains untested.
 
@@ -138,7 +138,7 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 | [Tiny Dungeon](tiny-dungeon/game/save.lua) | `conf/love/tiny-dungeon/trails/` holds `trail0.dat` and `trail1.dat`. The launcher sets `XDG_DATA_HOME` to `tinydungeon/conf/`. |
 | [Duck & Cover](duck-and-cover/game/save.lua) | `conf/love/duck-and-cover/pond/` holds `nest0.dat` and `nest1.dat`. Keep both together. |
 | [Sprout Spout](sprout-spout/game/save.lua) | `conf/love/sprout-spout/beds/` holds `bed0.sav` and `bed1.sav`. Keep both together. |
-| [Sunken Summit](butter-peak/game/save.lua) | `conf/love/butter-peak/climb/` holds `pat0.dat` and `pat1.dat`. Keep both together. See [save recovery](butter-peak/#saves-and-recovery). |
+| [Sunken Summit](butter-peak/game/save.lua) | `conf/love/butter-peak/climb/` holds `summit0.dat` and `summit1.dat`. Keep both together. See [save recovery](butter-peak/#saves-and-recovery). |
 | [Pocket Digger](pocket-digger/src/storage.h) | Keep the port’s entire `conf/` folder. Version 2 uses `rescue-v1-1.sav` through `rescue-v1-3.sav` and leaves `flight-*.sav`, `dawn.sav` and `dusk.sav` alone. |
 | [Monster Garden](monster-garden/src/local.h) | With the game process's `HOME` set to the port's `conf/`, look in `conf/Library/Application Support/Monster Garden/` for `sprout0.sav` and `sprout1.sav`. This game always uses the Mac-style suffix, even on Linux. |
 | [Boom Caves](boom-caves/src/save.h) | With `BOOM_CAVES_SAVE` set to the port's `conf/`, keep `grotto-a.sav` and `grotto-b.sav`. Otherwise it uses SDL preferences. |

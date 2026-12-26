@@ -3,7 +3,7 @@ local Save=require "save"
 local App=require "app"
 local function silent() end
 local function start(id,x)
-    return Peak.new({id=id,x=x,berries=0})
+    return Peak.new({id=id,x=x,berries=0,passed=Peak.ledges[id].passed})
 end
 local function step(g,dir,press,hold)
     Peak.tick(g,dir,press,hold,silent)
@@ -95,6 +95,44 @@ for id,p in ipairs(Peak.ledges) do
 end
 print("PASS near misses and direct pickups at all 12 forks")
 
+-- Compare the same full jump from rest at the center and facing edge.
+-- Keep simulating past the platform height so a late lip catch counts.
+local narrow,bonus=0,0
+for id,p in ipairs(Peak.ledges) do
+    if p.w<=24 then
+        local from=id-(p.berry and 2 or 1)
+        local t=Peak.ledges[from]
+        local x=t.x+t.w/2
+        local dir=p.x+p.w/2>x and 1 or -1
+        local function lands(state)
+            for i=1,50 do
+                step(state,dir,i==1,true)
+                if state.ground then break end
+            end
+            return state.ground==id and (not p.berry or Peak.hasBerry(state,p.berry))
+        end
+        assert(not lands(start(from,x)),"center jump reached "..id)
+        assert(lands(start(from,x+dir*t.w/2)),"edge jump missed "..id)
+        local hits=0
+        for delay=1,20 do
+            local state=start(from,x)
+            for _=1,delay do step(state,dir) end
+            if not state.ground then break end
+            local hit=lands(state)
+            if id==325 then assert(hit==(delay>=10 and delay<=17),"screen 51 lip catch") end
+            if hit then hits=hits+1 end
+        end
+        assert(hits>=5,"tight takeoff at "..id)
+        if p.berry then bonus=bonus+1
+        else
+            narrow=narrow+1
+            assert(t.y-Peak.ledges[id+1].y>high,"skippable stone "..id)
+        end
+    end
+end
+assert(narrow==15 and bonus==#Peak.berries)
+print("PASS 15 narrow and 12 berry jumps from rest: center misses, edge lands, 5+ moving takeoffs")
+
 -- Bound work independently of the length of the climb.
 local function busiest(span)
     local max=0
@@ -143,22 +181,22 @@ assert(Save.write(data,g))
 step(g,1,true,true)
 local reread=Save.load(dir)
 assert(reread.mute and reread.berries==3 and reread.id==11 and reread.x==163)
-assert(Save.write(data,start(17,62)))
+assert(Save.write(data,start(17,30)))
 assert(Save.load(dir).id==17)
 local function damage(slot,s)
-    local f=assert(io.open(dir.."/pat"..slot..".dat","wb"))
+    local f=assert(io.open(dir.."/summit"..slot..".dat","wb"))
     assert(f:write(s))
     assert(f:close())
 end
-damage(data.seq%2,"BP1 2 17 260 0 1 11\n")
+damage(data.seq%2,"BP3 2 17 260 0 1 11\n")
 reread=Save.load(dir)
 assert(reread.id==11 and not reread.locked)
 assert(Save.write(reread,start(14,80)))
-damage((reread.seq+1)%2,"BP3 3 21 245 0 1 0\n")
+damage((reread.seq+1)%2,"BP4 3 21 245 0 1 0\n")
 reread=Save.load(dir)
 assert(reread.id==14 and reread.locked and not Save.write(reread,g))
 damage(0,"")
-damage(1,"BP1 3")
+damage(1,"BP3 3")
 reread=Save.load(dir)
 assert(reread.locked and not Save.write(reread,g))
 local app=App.new(dir,silent)
@@ -171,25 +209,4 @@ for _,key in ipairs{"up","A"} do
     app:tick()
 end
 assert(app.quit)
-print("PASS fresh, upgrade, older slot recovery, damaged pair, unknown version, explicit unsaved exit")
-
--- Original records, including a side ledge and a completed climb.
-damage(1,"BP1 1 1 27 0 1 2296\n")
-reread=Save.load(dir)
-assert(not reread.locked and reread.mute and reread.berries==0)
-assert(reread.id==1 and reread.x==27)
-damage(1,"BP1 1 11 58 3 1 21460\n")
-reread=Save.load(dir)
-assert(not reread.locked and reread.mute and reread.berries==3)
-assert(math.abs(Peak.ledges[reread.id].y-8709)<30)
-damage(1,"BP1 1 25 203 1 1 6882\n")
-reread=Save.load(dir)
-assert(not reread.locked and reread.mute and reread.berries==1)
-assert(reread.id>1 and reread.id<15)
-damage(1,"BP1 1 24 88 15 1 55324\n")
-reread=Save.load(dir)
-assert(not reread.locked and reread.mute and reread.berries==15)
-assert(reread.id==Peak.top)
-assert(Save.write(reread,Peak.new(reread)))
-assert(Save.load(dir).id==Peak.top)
-print("PASS BP1 shore, mid-climb, side landing, summit and BP2 upgrade")
+print("PASS fresh, older slot recovery, damaged pair, unknown version, explicit unsaved exit")

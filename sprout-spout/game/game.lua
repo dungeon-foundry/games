@@ -12,6 +12,11 @@ local function refresh(g)
     g.leak,g.idle=nil,0
 end
 
+local function water(g)
+    g.mode,g.wet,g.leak='run',0,nil
+    g.sound('water')
+end
+
 local function firstGap(g,route)
     for j,step in ipairs(route) do
         if g.tiles[step.i]~=step.tile then return j,step end
@@ -51,7 +56,9 @@ function G.new(sound,save)
         G.open(g,data.number)
         g.tiles,g.head,g.piece,g.cursor=data.tiles,data.head,data.piece,data.cursor
         refresh(g)
-        if data.won then g.mode,g.bloom='won',2 end
+        if data.won then g.mode,g.bloom='won',2
+        elseif g.flow.ready and data.pending then water(g)
+        elseif g.flow.ready then g.chasing=g.flow.stars<3 end
         g.resumed=true
     else G.open(g,1) end
     return g
@@ -113,9 +120,11 @@ local function edit(g,action)
             g.piece=board.turn[g.piece]
         end
     end
+    local ready=g.flow.ready
     refresh(g)
     g.dirty,g.pop=true,0
     g.sound(action)
+    if g.flow.ready and not ready then water(g) end
 end
 
 function G.pause(g)
@@ -181,11 +190,11 @@ function G.press(g,action)
     elseif g.panel then menu(g,action)
     elseif g.mode=='won' then
         if action=='put' then nextBed(g)
-        elseif action=='undo' then g.mode,g.idle,g.chasing='play',0,g.flow.stars<3 end
+        elseif action=='undo' then g.mode,g.idle,g.chasing,g.dirty='play',0,g.flow.stars<3,true end
     elseif g.mode=='play' then
         if action=='water' then
-            g.mode,g.wet,g.leak='run',0,nil
-            g.sound('water')
+            if g.flow.ready then g.dirty=true end
+            water(g)
         else edit(g,action) end
     elseif action=='water' then g.wet=#g.flow+1 end
 end

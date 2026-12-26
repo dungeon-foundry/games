@@ -104,7 +104,6 @@ local function controls()
     love.focus(false)
     assert(a.mode=="pause")
     love.focus(true)
-    H.capture("pause")
 
     -- A sweep of either control across a diagonal gives just one choice.
     if H.stick then
@@ -200,11 +199,14 @@ local function routes()
     local function climbFrame(dir,jump)
         frame(dir,jump)
         assert(g.kick==0 and g.y-g.camera>40 and g.y-g.camera<210)
+        if g.last==Peak.top-1 and not g.ground and math.abs(g.vy)<.1 then
+            H.capture("apex")
+        end
         local screen=math.floor((14400-g.y)/240)
         if screen>=screens and not g.ground and math.abs(g.vy)<.28 then
             screens=screens+1
-            H.capture("room"..screens)
-            if screens==24 then H.capture("gameplay") end
+            if g.berries==0 then H.capture("room"..screens)
+            elseif screens==24 then H.capture("gameplay") end
         end
     end
     Route.climb(a,climbFrame,false,Peak.top-3)
@@ -221,7 +223,8 @@ local function routes()
     assert(a.data.mute)
     g=a.game
     start=g.age
-    Route.climb(a,frame,true)
+    screens=0
+    Route.climb(a,climbFrame,true)
     local shortcut=g.age-start
     assert(g.win==0 and shortcut<ordinary)
     print(("PASS %s shore to sun, ordinary %d ticks (%.2f s), shortcuts %d ticks (%.2f s)"):format(
@@ -273,10 +276,15 @@ end
 
 local function exit()
     replay()
-    Route.climb(a,frame,false,11)
+    -- Pass the first berry, then fall back below it and exit in midair.
+    Route.climb(a,frame,false,18)
+    repeat frame(1,false) until not a.game.ground
+    repeat frame(-1,false) until a.game.ground
+    assert(a.game.ground==15 and a.game.passed==1 and a.game.berries==0)
+    H.capture("missed")
     frame(0,true)
     set("B",false)
-    assert(a.game.last==11 and not a.game.ground)
+    assert(a.game.last==15 and not a.game.ground)
     local dir=a.data.dir
     a.data.dir=dir.."/unavailable"
     tap("start") tap("up") tap("A")
@@ -291,7 +299,7 @@ local function exit()
     tap("B")
     assert(a.mode=="pause" and a.row==3)
     resume("B")
-    assert(a.game.last==11 and not a.game.ground and a.game.berries==0 and a.data.mute)
+    assert(a.game.last==15 and not a.game.ground and a.game.berries==0 and a.data.mute)
     tap("start") tap("up")
     tap("A")
     assert(a.mode=="failed")
@@ -314,16 +322,25 @@ if phase=="pictures" then
     assert(H.quit)
     print("PASS captions hidden, sound off, physical glyphs and positions, climb, replay, exit")
 elseif phase=="resume" then
-    assert(a.game.ground==11 and a.data.mute and a.game.berries==0)
+    local g=a.game
+    assert(g.ground==15 and a.data.mute and g.berries==0 and g.passed==1)
+    H.capture("reloaded")
+    Route.climb(a,frame,true,18)
+    assert(g.berries==1 and g.passed==1)
+    H.capture("recovered")
+    Route.climb(a,frame,false,49)
+    assert(g.berries==1 and g.passed==2)
+    tap("start") H.capture("pause") resume("B")
     Route.climb(a,frame,false)
     ticks(68)
     assert(a.game.win==68 and not love.quit() and a.quit)
     print("PASS "..control.." saved landing, berries, mute, completion after relaunch and host exit")
 elseif phase=="won" then
     ticks(60)
-    assert(a.game.win and a.data.mute)
+    assert(a.game.win and a.data.mute and a.game.berries==1 and a.game.passed==12)
+    H.capture("partial")
     tap("B")
-    assert(a.game.ground==1 and a.game.berries==0)
+    assert(a.game.ground==1 and a.game.berries==0 and a.game.passed==0)
     print("PASS "..control.." reloaded smile and replay")
 else
     controls()

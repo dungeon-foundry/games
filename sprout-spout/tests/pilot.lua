@@ -42,6 +42,8 @@ function P.new(g,host,stick)
         for _=1,#g.bed.queue+4 do
             local current=g.tiles[i]
             if current==tile then return end
+            -- A tray piece may complete a shorter route before the detour.
+            if g.mode=='run' then self.pad('x') self.pad('a') end
             self.pad(current and (current<3)==(tile<3) and 'y' or 'b')
             self.edits=self.edits+1
         end
@@ -50,7 +52,6 @@ function P.new(g,host,stick)
     function self.solve(route)
         for _,step in ipairs(route) do self.fit(step) end
         assert(g.flow.ready and #g.flow==#route)
-        self.pad('x')
         assert(g.mode=='run')
         for _=1,400 do
             if g.mode=='won' then return end

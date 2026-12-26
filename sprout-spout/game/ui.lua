@@ -111,19 +111,24 @@ function U.header(g)
     hose.draw(299,19,game.next(g,2),1,18)
 end
 
-local play={{'A','put','PUT'},{'X','rotate','TURN'},{'B','undo','BACK'},{'Y','water','GO'}}
+local play={{'A','put','PUT'},{'X','rotate','TURN'},{'B','undo','BACK'},{'Y','water','TEST'}}
+local pouring={{'Y','next','SKIP'}}
 local endBed={{'A','next','NEXT'},{'B','undo','BACK'}}
 function U.footer(g,key)
     U.frame(6,208,308,27)
-    local won=g.mode=='won'
-    local hot=key or (g.mode=='run' and 'Y' or 'A')
-    for i,item in ipairs(won and endBed or play) do
-        local x=21+(i-1)*(won and 120 or 63)+(won and 20 or 0)
+    local items=g.mode=='run' and pouring or g.mode=='won' and endBed or play
+    local compact=g.mode~='play'
+    local hot=key or items[1][1]
+    for i,item in ipairs(items) do
+        local x=compact and 41+(i-1)*120 or 21+(i-1)*63
+        if g.mode=='run' then x=101 end
         local k,id,label=unpack(item)
-        if k==hot then box(x-10,211,won and 72 or 60,20,3,0x366362) end
+        local replay=id=='water' and g.flow.ready
+        if replay then label='REPLAY' end
+        if k==hot then box(x-10,211,replay and 73 or compact and 72 or 60,20,3,0x366362) end
         U.button(x,221,k)
         U.icon(id,x+19,221,paper)
-        text(label,x+(won and 46 or 39),221,k==hot and p.gold or paper)
+        text(label,x+(replay and 44 or compact and 46 or 39),221,k==hot and p.gold or paper)
     end
     box(276,213,24,10,4,0x788797)
     rect(284,215,3,6,paper)

@@ -7,8 +7,8 @@ export COPYFILE_DISABLE=1 LC_ALL=C TZ=UTC
 ports=${KNULLI_BUILD_PORTS:-"$PWD/build/knulli/ports"}
 launcher='Butter Peak.sh'
 script="packaging/portmaster/$launcher"
-cart=ButterPeak-0.2.0.love
-sources=(game/{app,art,conf,draw,ink,input,main,menu,mouse,peak,ruins,save,scenery,sound}.lua)
+cart=ButterPeak-0.3.0.love
+sources=(game/{app,art,conf,draw,hunter,ink,input,main,menu,peak,ruins,save,scenery,sound}.lua)
 for path in build build/knulli "$ports" "$ports/butterpeak" "$ports/$launcher" "$ports/butterpeak/$cart" \
             game "${sources[@]}" "$script"; do
     if [[ -L $path ]]; then

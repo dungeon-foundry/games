@@ -117,6 +117,25 @@ function Menu.paint()
     text("SUNKEN SUMMIT",15,5,cream,2)
     I.star(175,12,gold)
 
+    I.sprite("tracker",640,530,162,18)
+    round(0,0,162,18,6,ink)
+    line(32,11,35,5,0x65efbb)
+    text("12",37,5,cream)
+    I.sprite("found",804,530,7,7)
+    line(0,3,2,5,0x65efbb,2)
+    line(2,5,5,0,0x65efbb,2)
+    I.sprite("missed",814,530,7,7)
+    line(0,0,5,5,0xff876a,2)
+    line(0,5,5,0,0xff876a,2)
+    I.sprite("ahead",824,530,7,7)
+    oval(3,3,2,2,0xb4bad6)
+    oval(3,3,1,1,ink)
+    I.sprite("legend",640,550,158,14)
+    round(0,0,158,14,5,ink)
+    text("FOUND",17,3,cream)
+    text("MISSED",69,3,cream)
+    text("AHEAD",125,3,cream)
+
     I.sprite("intro",640,190,108,25)
     badge(108)
     rect(11,10,14,5,muted)
@@ -199,15 +218,15 @@ function Menu.letter(draw,k,x,y)
     if c~=" " then draw("key"..c,x+caps[k][1]/2-2,y+caps[k][2]/2-3) end
 end
 
-function Menu.draw(a,draw)
+function Menu.draw(a,draw,offset)
     if a.mode=="play" then
         if webStatus and a.data.locked then
             -- A locked record never reaches the browser's save hook.
-            draw("meter",76,1)
-            draw("meter",76,6)
-            draw("failed",76,2)
+            draw("meter",76,1+offset)
+            draw("meter",76,6+offset)
+            draw("failed",76,2+offset)
         end
-        if a.toast>0 then draw(a.data.mute and "off" or "on",291,7) end
+        if a.toast>0 then draw(a.data.mute and "off" or "on",291,7+offset) end
         if a.meter and a.meter.label then
             draw("meter",76,224)
             local label=a.meter.label

@@ -97,6 +97,7 @@ local function new(stick)
     local control=input.new(g)
     local host={axis=control.axis,button=control.pad,tick=function()
         control.update(1/60)
+        assert(g.mode~='run' or g.flow.ready,'unexpected pour on a partial route')
         game.update(g,1/60)
     end}
     return g,pilot.new(g,host,stick)
@@ -111,8 +112,8 @@ for _,route in ipairs{'short','long'} do
         player.pad('b')
     end
     assert(g.panel=='finish' and game.unlocked(g)==gardens.remix)
-    print(('PASS %s campaign: %d cursor steps, %d edits, %d sends, %d stars'):format(
-        route,player.steps,player.edits,gardens.count,stars*gardens.count))
+    print(('PASS %s campaign: %d cursor steps, %d edits, %d stars'):format(
+        route,player.steps,player.edits,stars*gardens.count))
     player.pad('b')
     for round=1,rounds do
         assert(g.number==gardens.remix and g.round==round)
@@ -130,17 +131,18 @@ print('PASS both complete remix cycles, personal best survives a broken streak')
 -- then back to the optional detour. Protect the fast path against hint loops.
 local g,player=new(false)
 for n=1,gardens.count do
-    for goal=1,3,2 do
-        if goal==3 then player.pad('a') end
-        for _=1,500 do
-            local i,k=game.hint(g)
-            if k=='Y' then break end
-            player.go(i)
-            player.pad(k=='A' and 'b' or 'y')
+    for _=1,500 do
+        if g.mode=='run' then
+            player.pad('x') -- Skip only after the pour has started.
+            if g.flow.stars==3 then break end
+            player.pad('a') -- Back to chase the detour.
         end
-        assert(g.flow.ready and g.flow.stars>=goal,'hint loop '..n)
-        player.pad('x') player.pad('x')
+        local i,k=game.hint(g)
+        assert(i and (k=='A' or k=='X'))
+        player.go(i)
+        player.pad(k=='A' and 'b' or 'y')
     end
+    assert(g.mode=='won' and g.best[n]==3,'hint loop '..n)
     player.pad('b')
 end
-print('PASS icon prompts to both blooms in all '..gardens.count..' beds')
+print('PASS icon prompts through three stars in all '..gardens.count..' beds')

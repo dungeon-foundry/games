@@ -14,9 +14,19 @@ static void axis(int which,int value){
     e.gaxis.axis=which;e.gaxis.value=value;
     check(SDL_PushEvent(&e),"push stick");run(1);
 }
+static SDL_JoystickID attachPad(const SDL_VirtualJoystickDesc *desc){
+    SDL_JoystickID id=SDL_AttachVirtualJoystick(desc);run(1);
+    check(id&&gamepad&&pad&&SDL_GetGamepadID(gamepad)==id,"opened virtual pad");
+    return id;
+}
+static void padAxis(int which,int value){
+    check(SDL_SetJoystickVirtualAxis(SDL_GetGamepadJoystick(gamepad),which,value),"virtual axis");
+    run(1);
+}
 static void stickTest(void){
     int x=SDL_GAMEPAD_AXIS_LEFTX,y=SDL_GAMEPAD_AXIS_LEFTY;
     controller=1;
+    check(!strcmp(faceLabel(PICK),"B")&&!strcmp(faceLabel(LIFT),"A"),"RG40XX H face labels");
     axis(SDL_GAMEPAD_AXIS_RIGHTX,32000);axis(x,12000);axis(y,-9000);
     check(!stepCount&&!pad,"ignore drift and right stick");
     axis(x,21000);axis(x,14000);axis(y,20000);
@@ -36,14 +46,29 @@ static void stickTest(void){
     check(menu==1,"one menu edge per diagonal and overlapping press");
     axis(y,26000);axis(y,0);axis(y,26000);axis(y,0);tap(PICK);
     check(mode==RESET,"retry chosen");tap(PICK);
-    axis(x,24000);SDL_Event unplug={.type=SDL_EVENT_GAMEPAD_REMOVED};
-    check(SDL_PushEvent(&unplug),"unplug stick");run(1);
-    check(mode==PAUSE&&!pad&&!held[RIGHT],"paused and released on unplug");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI,"0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_IOKIT,"0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_MFI,"0");
+    check(SDL_InitSubSystem(SDL_INIT_GAMEPAD),"gamepad subsystem");
+    SDL_VirtualJoystickDesc desc;SDL_INIT_INTERFACE(&desc);
+    desc.type=SDL_JOYSTICK_TYPE_GAMEPAD;desc.naxes=SDL_GAMEPAD_AXIS_COUNT;desc.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;
+    SDL_JoystickID first=attachPad(&desc);
+    padAxis(x,24000);check(held[RIGHT]&&g.x==20,"held before unplug");
+    check(SDL_DetachVirtualJoystick(first),"unplug stick");run(1);
+    check(mode==PAUSE&&!gamepad&&!pad&&!held[RIGHT]&&stick[0]<0,"paused and released on unplug");
+    check(attachPad(&desc)!=first&&mode==PAUSE&&!menu&&!held[RIGHT],"new pad neutral");
+    controller=0; // Keyboard can still resume while a pad is connected.
     tap(START);run(30);check(g.x==20,"no movement on resume");
-    axis(x,25000);check(g.x==21,"fresh tilt after reconnect");
-    tap(START);axis(x,0);axis(y,-25000);check(menu==7,"save selected");
-    tap(PICK);check(!running&&!writeError,"stick exit");
-    puts("PASS left stick, D-pad overlap, drift, dig, pickup, pause, restart, unplug and exit.");
+    padAxis(x,25000);check(g.x==21,"fresh tilt after reconnect");
+    tap(START);padAxis(x,0);padAxis(y,-25000);check(menu==7,"save selected");
+    check(SDL_SetJoystickVirtualButton(SDL_GetGamepadJoystick(gamepad),SDL_GAMEPAD_BUTTON_SOUTH,true),"confirm");
+    run(1);check(!running&&!writeError,"stick exit");
+    puts("PASS left stick, D-pad overlap, drift, dig, pickup, pause, restart, virtual reopen and exit.");
+}
+static int mapArrow(char spot){
+    // The gold arrow shaft covers this pixel at both animation heights.
+    int p=point(spot),x=86+12*placeX(p)+6,y=67+12*placeY(p)-13;
+    return (pixels[y*pitch+x]&0xffffff)==GOLD;
 }
 static void verifySaves(const char *arg){
     if(!strcmp(arg,"stick"))stickTest();
@@ -80,6 +105,7 @@ static void verifySaves(const char *arg){
         tap(START);check(mode==FIELD&&pad,"controller resume after unplug");
         run(cool);pauseAt(6);
         check(save.swapped&&!held[PICK]&&!held[LIFT],"swap releases old mapping");
+        check(!strcmp(faceLabel(PICK),"A")&&!strcmp(faceLabel(LIFT),"B"),"swap moves both printed labels");
         tap(LIFT);check(!save.swapped,"new confirm works immediately");
         tap(PICK);check(save.swapped,"swap back with South");
         tap(START);tap(LIFT);
@@ -156,17 +182,48 @@ static void verifySaves(const char *arg){
         // Start from the generated room plans. A melted door leaves three
         // unused ice tiles around a rescued friend.
         save.site=8;
-        check(strstr(mapHint(8),"SUN")!=NULL,"ice needs sun");
+        check(mapHint(8).tile=='s'&&strstr(mapHint(8).text,"SUN"),"ice needs sun");
         g.tile[19][3]=' ';g.tile[18][3]=' ';g.loot=PET;
-        check(contains(&g,'S')&&!strcmp(mapHint(8),"FOLLOW G TO THE GEM"),"spent ice clue");
+        check(contains(&g,'S')&&mapHint(8).tile=='G',"spent ice clue");
         save.site=89;
-        check(strstr(mapHint(89),"SUN")!=NULL,"lamps need sun");
-        g.sun=1;check(strstr(mapHint(89),"LAMP")!=NULL,"carrying fire");
+        check(mapHint(89).tile=='s',"lamps need sun");
+        g.sun=1;check(mapHint(89).tile=='i'&&strstr(mapHint(89).text,"LAMP"),"carrying fire");
         g.sun=0;
         for(int y=1;y<H-1;y++)for(int x=1;x<W-1;x++)
             if(g.tile[y][x]=='i')g.tile[y][x]='s';
-        check(!strcmp(mapHint(89),"FOLLOW G TO THE GEM"),"last lamp clue");
-        printf("PASS clues move past the last lamp and spent ice.\n");
+        check(mapHint(89).tile=='G',"last lamp clue");
+        save.site=65;check(mapHint(65).tile=='r',"seek rain");
+        g.cargo='r';check(mapHint(65).tile=='w',"water a bud");
+        enter(79);
+        check(mapHint(79).tile=='m',"Lunar Seed needs the mirror before the miner-only rain");
+        travel(0,0,'m');
+        for(int i=0;i<3;i++){
+            check(!save.bird&&mapHint(79).tile=='r',"miner can reach rain");
+            travel(0,0,'r');
+            if(i==2){
+                check(mapHint(79).tile=='m',"only the wing-locked bud remains");
+                travel(0,0,'m');check(save.bird,"switch to wings");
+            }
+            check(g.cargo=='r'&&mapHint(79).tile=='w',"water a reachable bud");
+            travel(0,0,'w');
+        }
+        check(mapHint(79).tile=='p',"all buds watered, seek the pal");
+        for(int d=0;d<4;d++){
+            box(0,0,48,24,INK);
+            pair(12,12,arrows[d]);pointer(36,12,d,GOLD);
+            for(int y=0;y<24;y++)check(!memcmp(pixels+y*pitch,pixels+y*pitch+24,24*sizeof *pixels),"warning matches gate direction");
+        }
+        save.site=83;check(mapHint(83).tile=='u',"seek chick");
+        g.cargo='u';check(mapHint(83).tile=='n',"return to nest");
+        enter(96);travel(0,0,'t');tap(LIFT);tap(PICK);
+        check(g.lever&&mapArrow('4')&&!mapArrow('E'),"Wake the Sea points only to the plus chick");
+        tap(LIFT);travel(0,0,'u');travel(0,0,'n');
+        check(mapHint(96).tile=='t',"switch before the ring chick");
+        travel(0,0,'t');tap(LIFT);
+        check(!g.lever&&!mapArrow('4')&&mapArrow('E'),"Wake the Sea points to the ring chick");
+        enter(78);travel(0,0,'m');tap(LIFT);
+        check(mapArrow('0')&&!mapArrow('E'),"Twin Mines hides the wing-locked firefly");
+        puts("PASS spent ice and lamps, gated rain, chick and firefly arrows, four arrow warnings.");
     }else if(!strcmp(arg,"choice")){
         tap(PICK);lift();visit(1);
         check(contains(&g,'?')&&buried(3,11),"discovery");

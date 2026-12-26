@@ -4,28 +4,28 @@ Unzip the archive on an Apple silicon Mac running **macOS 26.0 or later**. Doubl
 
 ## Your first trip
 
-Dig left and down to meet the bunny. Follow F for a fossil hat. Hold X for half a second to go home. Press Space for the atlas, choose a branch, then press Space twice to start its first dig. X from the shelf returns to your last tunnel.
+Press B on the RG40XX H (Mac Space) to dig up the gem. Dig left and down to meet the bunny. Follow the spiral fossil for a hat. Hold A (Mac X) for half a second to go home. Press B for the atlas, choose a branch, then press B twice to start its first dig. A from the shelf returns to your last tunnel.
 
-| Action | Keyboard | Controller |
+| Action | Keyboard | RG40XX H default |
 | --- | --- | --- |
 | Move, dig or choose | Arrows or physical WASD positions | D-pad or left stick |
-| Swing or select | Space or physical Z | A |
-| Map or back | Tap physical X or Backspace | Tap B |
-| Reveal or hide clues on the map | Space | A |
-| Ride home from the field | Hold X or Backspace | Hold B |
+| Swing or select | Space or physical Z | B |
+| Map or back | Tap physical X or Backspace | Tap A |
+| Reveal or hide clues on the map | Space | B |
+| Ride home from the field | Hold X or Backspace | Hold A |
 | Pause and field guide | Esc or Return | Start |
 
-Hold a direction to keep going. Hold Space to drill straight. A quick turn during a swing is remembered. Release and press again after a find. Vertical moves rig ladders for the miner. The safety line prevents falls. A starts on the bottom button and B on the right. Swap them in Pause.
+Hold a direction to keep going. Hold B (Mac Space) to drill straight. A quick turn during a swing is remembered. Release and press again after a find. Vertical moves rig ladders for the miner. The safety line prevents falls. Swap the two face buttons in Pause. The gold letter and its position change together. With the swap on, A digs or picks and B opens the map or rides home.
 
 Digging stays on one axis at a time. Center the stick between menu choices and after a find. On the RG40XX H, **B** (bottom) swings or selects and **A** (right) opens the map or rides home by default.
 
 ## Reading the tunnels
 
-Glints turn into discoveries as you dig nearby. For help, open the map and press Space. This also turns on pointers in the mine. The marker with the white dot is you. G marks the gem, P a pal, and F a fossil. **Need P** means a rescue opens a required paw door. Fossils change your pals' hats. A night gem adds a crown.
+Glints turn into discoveries as you dig nearby. Dim pictures beside the pick show which finds remain. For help, open the map and press the button beside the eye (B by default, Mac Space). A gold arrow points to your next goal. This also turns on pointers in the mine. The white dot is you. Look for a diamond, a bunny and a spiral fossil. Fossils change your pals' hats. A night gem adds a crown.
 
-- A boxed symbol marks a lock. A check mark shows an open gate or shortcut. Bump a lock for a clue. Pick upgrades open numbered seams.
-- A pair of question marks gives you a choice. Cutting one tunnel seals the other crack. **Restart This Dig** restores the choice and resets the puzzles. All finds stay yours.
-- T switches between ring and plus doors. Step off and back on to reverse it. Enter arrows in their direction. A spiral (@) takes you to its twin. Water puts out a flame. Return to S for another.
+- A boxed picture shows what opens the gate. Find its round match or rescue a pal for bunny doors. A check mark means you can pass. The dots on bells show their order. The dots under a pick show the upgrade needed.
+- A pair of zigzag cracks gives you a choice. Cutting one tunnel seals the other crack. **Restart This Dig** restores the choice and resets the puzzles. All finds stay yours.
+- A lever switches between ring and plus doors. Step off and back on to reverse it. Enter arrows in their direction. Purple rings take you to their twins. Water puts out a flame. Return to a sun for another.
 
 ## Follow the flock
 
@@ -35,18 +35,18 @@ Fly through mesh in Sky Nest. Win the Sky Crown and go down from Sky Nest on the
 
 | Place | What to try |
 | --- | --- |
-| Rain Orchard | Carry one drop from R to each W. Watch the buds bloom. |
-| Tidal Arch | Flip T to change bridges as well as doors. |
-| Moon Quarry | Step on mirror M to swap forms. The miner fits X doors and the bird fits H mesh. Elsewhere you can swap in Pause after hatching. |
-| Flock Isles | Take one chick U at a time to any nest N. |
-| Lamp Sea | Carry fire from S to I. Step back onto a lit lamp for a fresh flame. |
+| Rain Orchard | Carry one drop to each bud. Watch the flowers bloom. |
+| Tidal Arch | Flip the lever to change bridges as well as doors. |
+| Moon Quarry | Step on a mirror to swap forms. The miner fits pick doors and the bird fits wing doors. Elsewhere you can swap in Pause after hatching. |
+| Flock Isles | Take one chick at a time to any nest. |
+| Lamp Sea | Carry fire from a sun to a lamp. Step back onto a lit lamp for a fresh flame. |
 | Dawn Ridge | Combine your skills. Ride home from Sunrise for the celebration. |
 
 After the finale you can revisit any dig. A complete collection holds 101 gems, 101 friends and 101 prints.
 
 ## Saves and removal
 
-Finds, travel and regular checkpoints save automatically. Use **Esc → Save and Exit** or close the window. If saving fails, check disk space and folder access, then retry. Esc returns to play. **Exit Without Saving** loses any progress since the last successful save.
+Finds, travel and regular checkpoints save automatically. Use **Start → Save and Exit** (Mac Esc) or close the window. If saving fails, check disk space and folder access, then retry. Start (Mac Esc) returns to Pause. **Exit Without Saving** loses any progress since the last successful save.
 
 Saves live in **~/Library/Application Support/Pocket Digger/Pocket Digger/**. In Finder, use Go → Go to Folder and paste that location. Quit before copying the whole folder for a backup. Moving the app keeps the same profile.
 

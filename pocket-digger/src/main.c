@@ -27,7 +27,7 @@ static int boot(void){
     if(audio)SDL_ResumeAudioStreamDevice(audio);
     loadGame();region=destination();
     if(save.atCabin)page(CABIN);
-    if(recovered)note(serial?"BACKUP RESTORED":"NEW TRAIL  /  SAVES UNREADABLE",240);
+    if(recovered)note('!',serial?"BACKUP RESTORED":"NEW TRAIL  /  SAVES UNREADABLE",240);
     return 1;
 }
 static void finish(void){

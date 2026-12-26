@@ -167,16 +167,16 @@ static const char *blocked(char c){
     case 'S':return "ICE   /   CARRY SUN HERE DRY";
     case 'B':return "SHALE   /   FIND THE RED FUSE";
     case 'C':return "BELLS   /   RING 1 THEN 2 THEN 3";
-    case 'A':return "RING SHUT  /  STEP ON LEVER T";
-    case 'D':return "PLUS SHUT  /  STEP ON LEVER T";
+    case 'A':return "RING SHUT  /  STEP ON THE LEVER";
+    case 'D':return "PLUS SHUT  /  STEP ON THE LEVER";
     case 'P':return "PAW LOCK   /   RESCUE A FRIEND";
     case 'K':return "NEST   /   FIND BOTH FIREFLIES";
     case 'Z':return "CONSTELLATION   /   FIND THREE STARS";
     case 'M':return "PICK DOOR  /  USE THE MIRROR AS A BIRD";
-    case 'W':return "RAIN R TO EACH BUD W";
-    case 'I':return "LIGHT EACH I WITH SUN S";
-    case 'U':return "CARRY EACH CHICK U TO A NEST N";
-    case 'H':return contains(&g,'m')?"MESH  /  USE MIRROR M TO GET WINGS":"MESH   /   ONLY WINGS FIT";
+    case 'W':return "CARRY RAIN TO EACH BUD";
+    case 'I':return "LIGHT EACH LAMP WITH SUN";
+    case 'U':return "CARRY EACH CHICK TO A NEST";
+    case 'H':return contains(&g,'m')?"MESH  /  USE A MIRROR TO GET WINGS":"MESH   /   ONLY WINGS FIT";
     default:return "DIG IN THE ARROW DIRECTION";
     }
 }

@@ -69,12 +69,14 @@ struct Flight {
     }
 };
 // Positive radius for circles, zero for rows, negative for columns.
-struct Wave { V p; int r,banks=0; };
-inline Wave predict(const Board& b, Aim a, vector<V>* arc=nullptr){
+struct Wave { V p; int r,banks=0; char source=0; };
+inline Wave predict(const Board& b, Aim a, vector<V>* arc=nullptr,vector<V>* banks=nullptr){
     Flight f(a);
     while(!f.stopped){
         if(arc)arc->push_back(f.pos);
+        int before=f.bounce;
         f.step(b);
+        if(banks)for(int i=f.bounce;i<before;i++)banks->push_back(f.pos);
     }
     return {f.pos,radius,a.b-f.bounce};
 }
@@ -88,11 +90,11 @@ template<class Hit> void explode(Board& b, Wave w,char group,vector<Wave>& next,
         if(locked)continue;
         if(puffTile(c))b.rescued++;
         if(c=='*')b.stars++;
-        if(c=='f')next.push_back({obj.pos,48,w.banks});
-        if(c=='z'||c=='v')next.push_back({obj.pos,c=='z'?0:-1,w.banks});
+        if(c=='f')next.push_back({obj.pos,48,w.banks,c});
+        if(c=='z'||c=='v')next.push_back({obj.pos,c=='z'?0:-1,w.banks,c});
         if(c=='p'){
             for(auto& pearl:b.tiles)if(pearl.id=='p'){
-                next.push_back({pearl.pos,48,w.banks});
+                next.push_back({pearl.pos,48,w.banks,c});
                 pearl.id='.';
             }
         }

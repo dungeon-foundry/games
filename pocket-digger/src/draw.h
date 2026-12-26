@@ -150,17 +150,7 @@ static void specimen(int x,int y,int n){
     }
     star(x+9,y-9,3+((tick/15+n)%4),MILK);
 }
-static char gateMark(char c){
-    switch(c){
-    case 'A':return 'O';
-    case 'D':return '+';
-    case 'a':return '1';
-    case 'd':return '2';
-    case 'e':return '3';
-    case 'M':return 'X';
-    default:return c;
-    }
-}
+#include "marks.h"
 static void icon(int x,int y,char c){
     Col a=symbol(c);int w=(int)(2*sin(.08*tick));
     if(c=='G'){
@@ -182,7 +172,7 @@ static void icon(int x,int y,char c){
         if(c=='?'){
             halo(x,y,28,MILK,65);
             line(x-4,y-21,x+5,y-7,5,INK);line(x+5,y-7,x-5,y+5,5,INK);line(x-5,y+5,x+4,y+21,5,INK);
-            oval(x,y,11,11,INK);center(x,y-7,2,MILK,"?");
+            oval(x,y,13,13,INK);mark(x,y,'?',2);
         }else{
             line(x,y+17,x+w,y-8,4,MINT);
             for(int i=0;i<6;i++)oval(x+w+9*cos(i*1.05),y-6+8*sin(i*1.05),5,5,ROSE);
@@ -191,20 +181,11 @@ static void icon(int x,int y,char c){
         return;
     }
     if(strchr(tools,c)){
-        halo(x,y,35,a,74);oval(x,y,17,17,INK);oval(x,y,15,15,a);oval(x,y,12,12,INK);
-        if(c=='r'){for(int i=0;i<9;i++)box(x-i,y-9+i,2*i+1,2,a);oval(x,y+2,8,7,a);box(x-4,y,3,4,MILK);}
-        if(c=='w'){box(x-1,y-2,3,12,MINT);oval(x,y-4,6,6,ROSE);oval(x+4,y+3,4,2,a);}
-        if(c=='m'){oval(x,y,7,10,a);oval(x,y,5,8,0x6454ba);line(x-3,y+3,x+3,y-4,2,MILK);}
-        if(c=='u'){oval(x,y+w,8,8,GOLD);box(x+2,y-3+w,3,4,INK);box(x+6,y+w,5,4,ROSE);}
-        if(c=='n'){oval(x,y-2,5,7,MILK);for(int i=0;i<3;i++)box(x-10+i*2,y+2+i*3,21-4*i,2,0xdf895b);}
-        if(c=='i'){panel(x-7,y-7,15,16,a,0x492c3a);box(x-2,y-11,5,4,a);box(x-1,y,3,6,MILK);}
-        if(c=='s'){oval(x,y,6,6,GOLD);for(int i=0;i<8;i++)box(x-1+9*cos(i*.785),y-1+9*sin(i*.785),3,3,MILK);}
-        if(c=='z')star(x,y,9+w,0xff9ad5);
-        if(c=='v'){line(x,y+8,x,y-3,3,a);oval(x-5,y-6,5,3,MINT);oval(x+4,y-1,5,4,a);}
-        if(c=='k'){oval(x-5,y-3-w,5,4,MILK);oval(x+5,y-3-w,5,4,MILK);oval(x,y+3-w,4,6,a);}
-        if(c=='t'){box(x-7,y+6,15,3,MILK);line(x,y+5,x+(g.lever?6:-6),y-6,4,MILK);oval(x+(g.lever?6:-6),y-6,5,5,g.lever?GOLD:0x59c0ff);}
-        if(c=='b'){box(x-6,y-5,13,14,a);box(x-6,y,13,4,MILK);star(x+3,y-8,4+w,GOLD);}
-        if(c>='1'&&c<='3'){char s[]={c,0};center(x,y-7,2,g.bell>=c-'0'?MINT:MILK,s);}
+        halo(x,y,35,a,74);oval(x,y,17,17,INK);oval(x,y,15,15,a);oval(x,y,13,13,INK);
+        mark(x,y,c,2);
+        if(c>='1'&&c<='3'&&g.bell>=c-'0'){
+            oval(x+12,y-11,9,9,INK);tickMark(x+12,y-11);
+        }
         return;
     }
     if(c=='~'){
@@ -220,28 +201,19 @@ static void icon(int x,int y,char c){
     }
     if(c==' '||c==':'||c=='.'||c==','||c=='#')return;
     if(strchr(arrows,c)){
-        int k=(int)(strchr(arrows,c)-arrows);
-        oval(x,y,16,16,INK);
-        for(int i=-1;i<=1;i+=2)line(x+9*dx[k],y+9*dy[k],x-2*dx[k]+i*9*dy[k],y-2*dy[k]+i*9*dx[k],4,MILK);
-        line(x-10*dx[k],y-10*dy[k],x+8*dx[k],y+8*dy[k],4,GOLD);return;
+        oval(x,y,16,16,INK);pointer(x,y,(int)(strchr(arrows,c)-arrows),GOLD);return;
     }
     int open=pass(&g,c,0,rank(),save.bird);
     panel(x-21,y-21,42,42,open?0x4d635c:a,open?0x2d3542:0x252033);
     if(open){
-        char mark[]={gateMark(c),0};center(x,y-11,2,MILK,mark);
-        line(x-10,y+8,x-3,y+14,3,MINT);line(x-3,y+14,x+11,y+5,3,MINT);return;
-    }
-    if(c=='V'){
-        for(int i=-12;i<=12;i+=12){line(x+i,y-16,x-i,y+16,4,0x459655);oval(x+i,y+i/2,6,4,a);}
-    }else if(c=='S'||c=='B'||c=='H'){
-        for(int i=-12;i<=12;i+=12){
-            line(x+i-5,y-16,x+i+5,y+16,4,c=='S'?0xa9e6ff:a);
-            line(x+i+5,y-16,x+i-5,y+16,2,a);
-        }
+        mark(x,y-6,c,2);tickMark(x,y+11);
     }else{
-        box(x-13,y-12,4,25,a);box(x+10,y-12,4,25,a);
-        char name[]={gateMark(c),0};
-        center(x,y-7,2,a,name);
+        for(int i=-1;i<=1;i+=2){
+            int u=x+15*i;
+            box(u-1,y-14,3,29,c=='S'?0xa9e6ff:a);
+            if(c=='S')for(int j=-1;j<=1;j+=2)line(u-i*4,y+12*j,u,y+16*j,3,MILK);
+        }
+        mark(x,y,c,2);
     }
 }
 static void flora(int x,int y,int b,unsigned n){

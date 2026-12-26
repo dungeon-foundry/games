@@ -6,7 +6,7 @@ enum {KEYBOARD=1,ALT_KEY=2,BUTTON=4,STICK=8};
 static int held[KEYS],tick,cool,lifting,swing,fx,fy,walkX,walkY,look=1;
 static int toastTime,burst,pop,blockedTime,crumb,heldDir=-1,queued=-1;
 static int badge,stepCount,ending,hints;
-static char toast[80];
+static char toast[80],toastTile;
 static SDL_AudioStream *audio;
 static int sounds;
 static void sound(int kind){
@@ -24,7 +24,7 @@ static void sound(int kind){
     if(SDL_GetAudioStreamQueued(audio)>18000)SDL_ClearAudioStream(audio);
     if(SDL_PutAudioStreamData(audio,a,kind==0?10000:sizeof a))sounds++;
 }
-static void note(const char *s,int t){snprintf(toast,sizeof toast,"%s",s);toastTime=t;}
+static void note(char tile,const char *s,int t){toastTile=tile;snprintf(toast,sizeof toast,"%s",s);toastTime=t;}
 static void page(int m){
     mode=m;heldDir=queued=-1;lifting=0;memset(held,0,sizeof held);
 }
@@ -34,7 +34,7 @@ static void enter(int n){
     region=branch(n);choice=night(n)?4:n-first(region);
     walkX=walkY=toastTime=pop=swing=cool=burst=blockedTime=0;
     page(FIELD);
-    if(n)note(night(n)?"NIGHT DIG  /  LINK THE THREE PINK STARS":regions[region].clue,200);
+    if(n)note(0,night(n)?"NIGHT DIG  /  LINK THE THREE PINK STARS":regions[region].clue,200);
     dirty=1;checkpoint();
 }
 static int destination(void){
@@ -58,7 +58,7 @@ static void step(int d){
     int x=g.x+dx[d],y=g.y+dy[d]; char c=g.tile[y][x];
     int before=rank();
     if(!pass(&g,c,d,before,save.bird)){
-        if(!blockedTime&&!pop){note(blocked(c),92);sound(5);}
+        if(!blockedTime&&!pop){note(c,blocked(c),92);sound(5);}
         cool=10;blockedTime=16;return;
     }
     blockedTime=0;
@@ -74,14 +74,14 @@ static void step(int d){
     }
     if(c=='G'||c=='p'||c=='f'){
         g.loot|=c=='G'?GEM:c=='p'?PET:BONE;
-        if(c=='p')note(paw(save.site)?"PAW DOORS OPEN!":"RESCUED!  A NEW TRAIL FRIEND",140);
-        if(c=='f')note("FOSSIL HAT  /  LOOK AT YOUR PALS!",140);
+        if(c=='p')note(c,paw(save.site)?"PAW DOORS OPEN!":"RESCUED!  A NEW TRAIL FRIEND",140);
+        if(c=='f')note(c,"FOSSIL HAT  /  LOOK AT YOUR PALS!",140);
         if(c=='G'){
             const char *title=sites[save.site].name;
             if(night(save.site))title="STAR CROWN FOR YOUR PALS!";
             if(save.site==52)title="SKY CROWN!  FLY TO RAIN ORCHARD";
             if(save.site==COUNT-1)title="SUNRISE!  LIFT HOME TO LEAD THE FLOCK";
-            note(title,140);
+            note(c,title,140);
         }
         // Stop a held drill on a find so the player can see it.
         for(int k=0;k<=PICK;k++)held[k]=0;
@@ -90,37 +90,37 @@ static void step(int d){
     }else if(c=='?'){
         for(int j=1;j<H-1;j++)for(int i=1;i<W-1;i++)
             if(g.tile[j][i]=='?')g.tile[j][i]='#';
-        note("NEW TUNNEL!  OTHER CRACK SEALED",110);sound(3);
+        note(c,"NEW TUNNEL!  OTHER CRACK SEALED",110);sound(3);
     }else if(c=='m'){
-        g.miner^=1;save.bird=!g.miner;note(save.bird?"WINGS SLIP THROUGH MESH":"PICK CUTS THROUGH STONE DOORS",100);sound(2);
+        g.miner^=1;save.bird=!g.miner;note(c,save.bird?"WINGS SLIP THROUGH MESH":"PICK CUTS THROUGH STONE DOORS",100);sound(2);
     }else if(c=='r'){
-        if(!g.cargo&&contains(&g,'w')){g.cargo='r';note("RAIN DROP!  WATER A BUD W",100);sound(2);}
+        if(!g.cargo&&contains(&g,'w')){g.cargo='r';note(c,"RAIN DROP!  WATER A BUD",100);sound(2);}
     }else if(c=='w'){
         if(g.cargo=='r'){*at='y';g.cargo=0;sound(4);
-            note(contains(&g,'w')?"BLOOM!  FETCH ANOTHER DROP":"GARDEN GROWN!  BUD DOORS OPEN",100);}
-        else note("BRING RAIN FROM R",100);
+            note(c,contains(&g,'w')?"BLOOM!  FETCH ANOTHER DROP":"GARDEN GROWN!  BUD DOORS OPEN",100);}
+        else note(c,"BRING A DROP OF RAIN",100);
     }else if(c=='u'){
-        if(!g.cargo){*at=' ';g.cargo='u';sound(4);note("A CHICK!  CARRY IT TO N",100);}
-        else note("ONE AT A TIME  /  FIND N",100);
+        if(!g.cargo){*at=' ';g.cargo='u';sound(4);note(c,"A CHICK!  CARRY IT TO A NEST",100);}
+        else note(c,"ONE AT A TIME  /  FIND A NEST",100);
     }else if(c=='n'&&g.cargo=='u'){
-        g.cargo=0;sound(4);note(contains(&g,'u')?"HOME SAFE!  FIND ANOTHER CHICK":"FLOCK HOME!  NEST DOORS OPEN",100);
+        g.cargo=0;sound(4);note(c,contains(&g,'u')?"HOME SAFE!  FIND ANOTHER CHICK":"FLOCK HOME!  NEST DOORS OPEN",100);
     }else if(c=='i'){
         if(g.sun){*at='s';g.sun=0;sound(1);
-            note(contains(&g,'i')?"BEACON LIT!  REVISIT FOR SUN":"ALL LIT!  LAMP DOORS OPEN",100);}
-        else note("BRING A DRY FLAME FROM S",100);
-    }else if(c=='~'&&g.sun){g.sun=0;note("SPLASH!  RELIGHT AT THE SUN",95);sound(3);}
-    else if(c=='s'){g.sun=1;note("LANTERN LIT  /  AVOID WATER",95);sound(1);}
-    else if(c=='v'){g.seed=1;note("SEED PLANTED  /  VINES UNFURL",100);sound(2);}
-    else if(c=='b'){g.blast=1;note("FUSE POP!  SHALE IS CRACKED",100);sound(3);}
+            note(c,contains(&g,'i')?"BEACON LIT!  REVISIT FOR SUN":"ALL LIT!  LAMP DOORS OPEN",100);}
+        else note(c,"BRING A DRY FLAME FROM THE SUN",100);
+    }else if(c=='~'&&g.sun){g.sun=0;note(c,"SPLASH!  RELIGHT AT THE SUN",95);sound(3);}
+    else if(c=='s'){g.sun=1;note(c,"LANTERN LIT  /  AVOID WATER",95);sound(1);}
+    else if(c=='v'){g.seed=1;note(c,"SEED PLANTED  /  VINES UNFURL",100);sound(2);}
+    else if(c=='b'){g.blast=1;note(c,"FUSE POP!  SHALE IS CRACKED",100);sound(3);}
     else if(c=='z'){
-        g.stars++;note(g.stars==3?"CONSTELLATION COMPLETE!":g.stars==2?"TWO STARS  /  ONE TO GO":"FIRST STAR  /  TWO TO GO",105);sound(1);
+        g.stars++;note(c,g.stars==3?"CONSTELLATION COMPLETE!":g.stars==2?"TWO STARS  /  ONE TO GO":"FIRST STAR  /  TWO TO GO",105);sound(1);
     }else if(c=='k'){
-        g.lights++;note(g.lights==2?"TWO FIREFLIES  /  NEST LIT":"ONE FIREFLY  /  SEEK ITS TWIN",95);sound(4);
-    }else if(c=='t'){g.lever^=1;note(g.lever?"PLUS OPEN  /  RING CLOSED":"RING OPEN  /  PLUS CLOSED",100);sound(5);}
+        g.lights++;note(c,g.lights==2?"TWO FIREFLIES  /  NEST LIT":"ONE FIREFLY  /  SEEK ITS TWIN",95);sound(4);
+    }else if(c=='t'){g.lever^=1;note(c,g.lever?"PLUS OPEN  /  RING CLOSED":"RING OPEN  /  PLUS CLOSED",100);sound(5);}
     else if(c>='1'&&c<='3'){
-        if(g.bell==c-'1'){g.bell++;note(g.bell==3?"ECHO GATES OPEN":g.bell==2?"RING BELL 3":"RING BELL 2",92);sound(1);}
-        else if(g.bell<c-'1')note(g.bell?"RING BELL 2 FIRST":"RING BELL 1 FIRST",92);
-    }else if(c=='o'){portal(&g,&x,&y);walkX=walkY=0;note("WARP!  STEP BACK TO RETURN",70);sound(2);}
+        if(g.bell==c-'1'){g.bell++;note(c,g.bell==3?"ECHO GATES OPEN":g.bell==2?"RING BELL 3":"RING BELL 2",92);sound(1);}
+        else if(g.bell<c-'1')note(c,g.bell?"RING BELL 2 FIRST":"RING BELL 1 FIRST",92);
+    }else if(c=='o'){portal(&g,&x,&y);walkX=walkY=0;note(c,"WARP!  STEP BACK TO RETURN",70);sound(2);}
     else if(dig)sound(0);
     g.x=x;g.y=y;
     if(c=='?'||strchr(relics,c)||strchr(tools,c)||stepCount%16==0)checkpoint();
@@ -221,6 +221,9 @@ static void tilt(int axis,int value){
     if(other<0)press(d,1,STICK);
     else if(mode==FIELD&&(held[other]&STICK))held[d]|=STICK;
 }
+static int faceButton(int key){
+    return (key==PICK)^save.swapped?SDL_GAMEPAD_BUTTON_SOUTH:SDL_GAMEPAD_BUTTON_EAST;
+}
 static void event(SDL_Event *e){
     if(e->type==SDL_EVENT_QUIT||e->type==SDL_EVENT_WINDOW_CLOSE_REQUESTED){
         prev=save.atCabin?CABIN:FIELD;saveExit();
@@ -241,8 +244,7 @@ static void event(SDL_Event *e){
         if(gamepad&&SDL_GetGamepadID(gamepad)!=e->gbutton.which)return;
         const int keys[]={SDL_GAMEPAD_BUTTON_DPAD_UP,SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
             SDL_GAMEPAD_BUTTON_DPAD_DOWN,SDL_GAMEPAD_BUTTON_DPAD_LEFT,
-            save.swapped?SDL_GAMEPAD_BUTTON_EAST:SDL_GAMEPAD_BUTTON_SOUTH,
-            save.swapped?SDL_GAMEPAD_BUTTON_SOUTH:SDL_GAMEPAD_BUTTON_EAST,SDL_GAMEPAD_BUTTON_START};
+            faceButton(PICK),faceButton(LIFT),SDL_GAMEPAD_BUTTON_START};
         for(int i=0;i<KEYS;i++)if(e->gbutton.button==keys[i]){pad=1;press(i,e->gbutton.down,BUTTON);break;}
     }
     if(e->type==SDL_EVENT_GAMEPAD_ADDED&&!gamepad){

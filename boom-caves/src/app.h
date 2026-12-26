@@ -191,7 +191,7 @@ struct App {
         if(g.dirty)saves.write(g);
     }
     void render(const char* path=nullptr){
-        paint.draw(g);
+        paint.draw(g,SDL_MAJOR_VERSION==2||g.gamepad);
         SDL_UpdateTexture(texture,nullptr,paint.pix,sizeof(paint.pix[0]));
         SDL_RenderClear(renderer);
         SDL_RenderTexture(renderer,texture,nullptr,nullptr);

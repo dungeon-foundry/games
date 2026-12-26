@@ -13,6 +13,25 @@ static void verifyAudio(Play& p){
     assert(p.g.muted&&before==p.app.audio.samples);
     p.tap(Silent);p.step(10);assert(p.app.audio.samples>before);
 }
+static void mutedAim(){
+    Game g;Paint paint{};
+    g.b.aim={15,0,0}; // 75 degrees, power 1 in Hello Hollow
+    V hit=predict(g.b,g.b.aim).p;
+    auto checkSpark=[&]{
+        paint.draw(g,true);
+        assert(paint.pix[int(hit.y)][int(hit.x)]==(paper|0xff000000));
+        if(g.saveError||g.recovered)assert(paint.pix[205][11]==(gold|0xff000000)); // warning under launcher
+    };
+    g.key(Silent);assert(g.muted&&g.notice);
+    for(int ticks=g.notice;ticks>=0;ticks--){
+        checkSpark();
+        g.tick();
+    }
+    assert(!g.notice);
+    for(auto error:{ReadFailed,WriteFailed}){g.saveError=error;checkSpark();}
+    g.saveError=NoError;
+    for(auto recovery:{BackupLoaded,NoValidSave}){g.recovered=recovery;checkSpark();}
+}
 static void press(App& app,Key key,bool pad=false){
     event(key,pad,true);app.input();
     if(!app.g.quit){event(key,pad,false);app.input();}
@@ -37,6 +56,10 @@ static void unplug(App& app,Panel panel){
     assert(!app.g.quit&&!app.g.discard);
 }
 static void stickTest(){
+    assert(string(Paint::faceLabel(pad(SDL_GAMEPAD_BUTTON_EAST)))=="A");
+    assert(string(Paint::faceLabel(pad(SDL_GAMEPAD_BUTTON_SOUTH)))=="B");
+    assert(string(Paint::faceLabel(pad(SDL_GAMEPAD_BUTTON_NORTH)))=="X");
+    assert(string(Paint::faceLabel(pad(SDL_GAMEPAD_BUTTON_WEST)))=="Y");
     App app;assert(app.init());auto& g=app.g;
     app.saves.directory/="stick";
     assert(fs::create_directory(app.saves.directory));
@@ -61,15 +84,37 @@ static void stickTest(){
     press(app,Go,true);assert(!g.paused&&g.b.aim.p==7);
     g.unlocked=16;press(app,Start,true);
     for(int i=0;i<2;i++){axis(y,24000);axis(y,0);}
-    press(app,Go,true);axis(y,24000);axis(x,23000);
-    assert(g.panel==Map&&g.cursor==12);
-    unplug(app,Map);press(app,Start,false);
+    press(app,Go,true);
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI,"0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_IOKIT,"0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_MFI,"0");
+    assert(SDL_InitSubSystem(SDL_INIT_GAMEPAD));
+    auto attach=[&](){
+        SDL_VirtualJoystickDesc desc;SDL_INIT_INTERFACE(&desc);
+        desc.type=SDL_JOYSTICK_TYPE_GAMEPAD;desc.naxes=SDL_GAMEPAD_AXIS_COUNT;desc.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;
+        SDL_JoystickID id=SDL_AttachVirtualJoystick(&desc);app.input();
+        assert(id&&app.controller&&g.gamepad&&SDL_GetGamepadID(app.controller)==id);
+        return id;
+    };
+    auto padAxis=[&](int axis,int value){
+        assert(SDL_SetJoystickVirtualAxis(SDL_GetGamepadJoystick(app.controller),axis,value));app.input();
+    };
+    auto first=attach();
+    padAxis(y,24000);padAxis(x,23000);
+    assert(g.panel==Map&&g.cursor==12&&app.held[Down]);
+    assert(SDL_DetachVirtualJoystick(first));app.input();
+    assert(!app.controller&&!g.gamepad&&g.paused&&g.panel==Map);
+    assert(attach()!=first&&g.cursor==12&&app.stick[0]==None&&app.stick[1]==None);
+    for(int i=0;i<4;i++)assert(!app.held[i]&&!app.sources[i]);
+    padAxis(y,-24000);assert(g.cursor==0);padAxis(y,0);
+    press(app,Start,false);
     for(int i=0;i<20;i++)app.update();
     assert(!g.paused&&g.b.aim.p==7&&g.b.aim.a==9);
-    axis(y,24000);assert(g.b.aim.a==8);
-    press(app,Start,true);axis(y,0);axis(y,-26000);assert(g.menu==6);
-    press(app,Go,true);assert(g.quit&&!g.saveError);
-    cout<<"Left stick, D-pad overlap, drift, diagonal aim, repeat, pause, atlas, retry, unplug and exit OK\n";
+    padAxis(y,24000);assert(g.b.aim.a==8);
+    press(app,Start,false);padAxis(y,0);padAxis(y,-26000);assert(g.menu==6);
+    assert(SDL_SetJoystickVirtualButton(SDL_GetGamepadJoystick(app.controller),SDL_GAMEPAD_BUTTON_SOUTH,true));
+    app.input();assert(g.quit&&!g.saveError);
+    cout<<"Left stick, D-pad overlap, drift, diagonal aim, repeat, pause, atlas, retry, virtual reopen and exit OK\n";
 }
 static void prompt(App& app,const string& name){
     int w,h;assert(SDL_GetRenderOutputSize(app.renderer,&w,&h)&&w==640&&h==480);
@@ -111,6 +156,7 @@ static void nestedSaveTests(){
     fs::path dir=getenv("BOOM_CAVES_SAVE");
     assert(fs::canonical(dir).parent_path()==fs::canonical("build")&&fs::is_empty(dir));
     stickTest();
+    mutedAim();
     {
         Play p(false);auto& g=p.g;
         assert(!g.assist);
@@ -332,6 +378,12 @@ static void huntAndRestart(){
     cout<<"End Hunt from 1-3, resume, cancel mid-flight, restart undo, BOOM1 6-3 and old finale OK\n";
 }
 static void chainRules(){
+    for(char id:string("fzvp")){
+        Board relay;relay.put(6,7,id);
+        vector<Wave> next;
+        explode(relay,{{104,120},34,2},'1',next,[](Tile,bool){});
+        assert(next.size()==1&&next[0].source==id&&next[0].banks==2);
+    }
     Board b;b.put(7,6,'1');b.put(8,6,'2');b.put(9,6,'3');
     resolve(b,{{120,104},48});assert(b.rescued==1);
     b.put(8,7,'v');b.put(8,8,'z');b.put(9,8,'v');
@@ -391,6 +443,9 @@ int main(){
                 f.step(board);assert(f.t<=224&&f.bounce>=0&&!f.solid(board,f.pos));
             }
             flightMax=max(flightMax,f.t);
+            vector<V> banks;
+            auto preview=predict(board,{a,p,b},nullptr,&banks);
+            assert((preview.p-f.pos).sq()==0&&int(banks.size())==b-f.bounce);
             int count=resolve(trial,{f.pos,radius,b-f.bounce});
             assert(count<=1+triggers);
             chainMax=max(chainMax,count);

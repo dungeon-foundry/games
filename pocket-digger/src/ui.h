@@ -1,12 +1,43 @@
 #define PANE 0x272339
 #define FADE 0xb9adc0
-static void hint(const char *kb,const char *gp){
-    char line[96];
-    if(pad&&gp){
-        snprintf(line,sizeof line,gp,save.swapped?"RIGHT":"BOTTOM",save.swapped?"BOTTOM":"RIGHT");
-        kb=line;
+#include "prompts.h"
+
+static void picture(int x,int y,char c){
+    if(c=='G')specimen(x,y,save.site);
+    else if(c=='p')pet(x,y+3,MINT);
+    else if(c=='f')fossil(x,y,0xffbc8b);
+    else if(c=='#')chart(x,y);
+    else if(c=='!')warning(x,y);
+    else if(c=='@')house(x,y);
+    else if(strchr(arrows,c))pointer(x,y,(int)(strchr(arrows,c)-arrows),GOLD);
+    else if(c=='~'){
+        for(int i=-1;i<=1;i++)for(int j=0;j<20;j++)
+            box(x-10+j,y+6*i+(j%8<4?0:-2),2,3,0x52baff);
+        line(x-11,y+10,x+11,y-10,3,ROSE);
+    }else mark(x,y,c,2);
+}
+// Read left to right, for example rain -> bud or mirror -> wings.
+static void pair(int x,int y,char c){
+    char a=c,b=0;
+    switch(c){
+    case 'G':if(g.loot&GEM)b='@';break;
+    case 'r':case 'w':case 'W':a='r';b='w';break;
+    case 'u':case 'n':case 'U':a='u';b='n';break;
+    case 's':case 'S':case '~':a='s';b=c=='s'&&contains(&g,'i')?'i':'~';break;
+    case 'I':case 'i':a='s';b='i';break;
+    case 't':b=g.lever?'D':'A';break;
+    case 'A':case 'D':a='t';b=c;break;
+    case 'H':case 'M':if(contains(&g,'m')){a='m';b=c;}break;
+    case 'm':b=save.bird?'H':'M';break;
+    case 'o':b='o';break;
+    case 'C':case '1':case '2':case '3':a='1'+low(2,g.bell);break;
+    case 'K':case 'k':a=b='k';break;
+    case 'Z':case 'z':
+        for(int i=-1;i<=1;i++)mark(x+28*i,y,'z',2);
+        return;
     }
-    panel(9,431,622,41,0x87644d,INK);center(320,444,2,MILK,kb);
+    if(!b){picture(x,y,a);return;}
+    picture(x-30,y,a);pointer(x,y,RIGHT,MINT);picture(x+30,y,b);
 }
 static void heading(const char *s){
     center(320,26,4,GOLD,s);box(90,72,460,2,0x925452);
@@ -26,7 +57,11 @@ static void counts(int x,int y,int n){
             if(k==0)specimen(x+39*k,y,n);
             if(k==1)pet(x+39*k,y+2,MINT);
             if(k==2)fossil(x+39*k,y,0xffbc8b);
-        }else{oval(x+39*k,y,9,9,0x17132a);box(x+39*k-3,y-1,7,3,0x7d6275);}
+        }else{
+            int u=x+39*k;
+            oval(u,y,15,15,0x665772);oval(u,y,13,13,INK);
+            stamp(u,y,relics[k],2,1);
+        }
     }
 }
 static void compass(int px,int py){
@@ -34,13 +69,13 @@ static void compass(int px,int py){
         for(int j=1;j<H-1;j++){
             char *p=memchr(g.tile[j],relics[k],W);if(!p)continue;
             int x=px+((int)(p-g.tile[j])-g.x)*T,y=py+(j-g.y)*T;
-            if(x<12||x>628||y<62||y>416){
+            if(x<16||x>624||y<68||y>412){
                 int u=clip(x,24,616),v=clip(y,82,401);
                 if(k&&x!=u)v=clip(v+(k==1?-32:32),82,401);
-                oval(u,v,14,14,INK);
-                if(!k)star(u,v,9,GOLD);
-                if(k==1){oval(u-5,v-5,3,5,MINT);oval(u+5,v-5,3,5,MINT);oval(u,v+3,8,6,MINT);}
-                if(k==2)center(u,v-7,2,ROSE,"F");
+                oval(u,v,16,16,INK);mark(u,v,relics[k],2);
+            }else if(!save.site&&(g.loot&((1<<k)-1))==((1<<k)-1)){
+                int u=x-33+(tick/16%2)*3;
+                oval(u,y,11,11,INK);pointer(u,y,RIGHT,GOLD);
             }
         }
     }
@@ -60,9 +95,7 @@ static void field(void){
     }
     if(pop){
         int y=py-55+(pop>55?pop-55:0);
-        if(badge=='G')specimen(px,y,save.site);
-        if(badge=='f')fossil(px,y,MILK);
-        if(badge=='p')center(px,y,3,ROSE,"<3");
+        picture(px,y,badge);
         for(int i=0;i<9;i++)star(px+45*cos(i*.7+pop*.03),y+23*sin(i*.7+pop*.03),3,GOLD);
     }
     if(g.cargo)icon(px+look*42,py-24,g.cargo);
@@ -76,81 +109,106 @@ static void field(void){
     panel(304,9,327,43,INK,PANE);
     snprintf(str,sizeof str,"%02d M",save.site?(branch(save.site)-1)*30+30+g.y:g.y-2);
     label(317,24,2,MILK,str);counts(422,31,save.site);
-    if(paw(save.site)&&!(g.loot&PET))strcpy(str,"NEED P");
-    else snprintf(str,sizeof str,"PICK %d",low(3,rank()));
-    label(542,24,2,MINT,str);
+    if(paw(save.site)&&!(g.loot&PET)){
+        mark(555,31,'p',2);pointer(581,31,RIGHT,MINT);padlock(607,31);
+    }else{
+        mark(552,31,save.bird?'H':'M',2);
+        for(int i=0;i<3;i++)box(577+i*15,27,10,9,i<rank()?MINT:0x665772);
+    }
     if(night(save.site)){
         panel(478,59,151,35,0xdb72a6,INK);
-        for(int i=0;i<3;i++)star(505+i*45,76,10,i<g.stars?0xff95d4:0x68435e);
+        for(int i=0;i<3;i++){
+            if(i<g.stars)mark(505+i*45,76,'z',2);
+            else oval(505+i*45,76,7,7,0x68435e);
+        }
     }
-    if(g.sun||g.bell||g.lights||g.seed||g.blast){
-        int x=19;
-        if(g.sun){icon(x+14,81,'s');x+=42;}
-        if(g.bell){icon(x+14,81,'0'+g.bell);x+=42;}
-        if(g.lights){for(int i=0;i<g.lights;i++){icon(x+14,81,'k');x+=42;}}
-        if(g.seed){icon(x+14,81,'v');x+=42;}
-        if(g.blast)icon(x+14,81,'b');
-    }
+    int x=33;
+    if(g.sun){icon(x,81,'s');x+=42;}
+    if(g.bell){icon(x,81,'0'+g.bell);x+=42;}
+    for(int i=0;i<g.lights;i++){icon(x,81,'k');x+=42;}
+    if(g.seed){icon(x,81,'v');x+=42;}
+    if(g.blast){icon(x,81,'b');x+=42;}
+    if(contains(&g,'t')){icon(x,81,'t');icon(x+42,81,g.lever?'D':'A');}
     if(burst){
         panel(130,58,380,43,GOLD,INK);
-        center(320,72,2,GOLD,rank()==4?"THE EGG STIRS!  LIFT HOME":"PICK UPGRADED!  NEW ROUTES");
+        mark(158,79,rank()==4?'H':'M',2);pointer(181,79,UP,MINT);
+        center(348,72,2,GOLD,rank()==4?"THE EGG STIRS!  LIFT HOME":"PICK UPGRADED!  NEW ROUTES");
     }
-    if(toastTime){panel(30,382,580,39,0x896151,INK);center(320,395,2,MILK,toast);}
-    if(lifting){
-        hint("LIFT CALLED  /  ALL FINDS STAY WITH YOU",NULL);
-        box(25,462,590*lifting/34,4,MINT);
-    }else if(save.site==COUNT-1&&finished())hint("HOLD X TO LEAD THE FLOCK HOME","%s DRILL   HOLD %s TO LEAD THE FLOCK HOME");
-    else if(!save.site&&!(g.loot&GEM))hint("SPACE SWING   ARROWS DIG   ESC GUIDE","%s SWING   D-PAD DIG   START PAUSE");
-    else if(!save.site&&!(g.loot&PET))hint("ARROWS DIG TO BUNNY    X MAP    HOLD X HOME","DIG TO BUNNY  %s DRILL  %s MAP/HOLD HOME");
-    else if(g.loot&GEM)hint("HOLD X HOME + TRAVEL    X MAP    ESC PAUSE","%s DRILL  %s MAP/HOLD HOME  START PAUSE");
-    else hint("ARROWS DIG   X MAP   HOLD X HOME   ESC PAUSE","D-PAD DIG   %s DRILL   %s MAP / HOLD HOME");
+    if(toastTime){
+        int width=low(608,120+12*(int)strlen(toast));
+        panel(320-width/2,382,width,39,0x896151,INK);
+        pair(375-width/2,401,toastTile?toastTile:night(save.site)?'z':regions[region].icon);
+        center(373,395,2,MILK,toast);
+    }
+    fieldStrip();
 }
 // Follow the same prerequisite order as the authored rooms. Clues are
 // optional and never choose a particular bud, lamp, chick or shortcut.
-static const char *mapHint(int n){
-    if(g.loot&GEM)return "GEM FOUND!  HOLD LIFT IN THE MINE TO TRAVEL";
-    if(g.cargo=='u')return "BRING THE CHICK TO N";
-    if(g.cargo=='r')return "CARRY THE DROP TO A BUD W";
-    char sunLock=0;
+typedef struct {char tile;const char *text;} Clue;
+static Clue gateHint(char lock){
+    if(lock=='D'&&!g.lever)return (Clue){'t',"FLIP THE LEVER TO OPEN PLUS DOORS"};
+    if(lock=='A'&&g.lever)return (Clue){'t',"FLIP THE LEVER TO OPEN RING DOORS"};
+    if(lock=='M'&&save.bird)return (Clue){'m',"USE A MIRROR FOR THE PICK DOORS"};
+    if(lock=='H'&&!save.bird)return contains(&g,'m')?
+        (Clue){'m',"USE A MIRROR FOR WINGS"}:(Clue){'H',"SWAP TO WINGS IN PAUSE"};
+    return (Clue){0};
+}
+static int targetOpen(int x,int y){
+    for(int d=0;d<4;d++)
+        if(pass(&g,g.tile[y-dy[d]][x-dx[d]],d,rank(),save.bird))return 1;
+    return 0;
+}
+static Clue mapHint(int n){
+    if(g.loot&GEM)return (Clue){'@',"GEM FOUND!  HOLD LIFT IN THE MINE TO TRAVEL"};
+    if(g.cargo=='u')return (Clue){'n',"BRING THE CHICK TO A NEST"};
+    char sunLock=0,rainLock=0;
+    Clue budGate={0};
     for(const char *s=sites[n].plan;*s;){
         char c=*s++;int p=point(*s++);
         char lock=*s&&*s!=' '?*s++:0;
         if(*s)s++;
-        if(g.tile[placeY(p)][placeX(p)]!=c||strchr("@otmnrf",c))continue;
+        if(g.tile[placeY(p)][placeX(p)]!=c||strchr("@otmnf",c))continue;
         if(c=='p'&&!paw(n))continue;
-        // A sun stays on the map after delivery. Hint at it only for
-        // a remaining lamp or an unopened ice enclosure.
+        // Prefer a bud we can water now. Switch only if all remaining buds need it.
+        if(g.cargo=='r'){
+            if(c!='w')continue;
+            if(targetOpen(placeX(p),placeY(p)))return (Clue){'w',"CARRY THE DROP TO A BUD"};
+            budGate=gateHint(lock);
+            continue;
+        }
+        // Sources stay on the map. Check their gates only while a delivery is needed.
+        if(c=='r'){rainLock=lock;continue;}
         if(c=='s'){sunLock=lock;continue;}
+        if(c=='w'){c='r';lock=rainLock;}
         if(lock=='S')for(int d=0;d<4;d++)
             if(g.tile[placeY(p)+dy[d]][placeX(p)+dx[d]]!='S')lock=0;
         if(!g.sun&&(c=='i'||lock=='S')){c='s';lock=sunLock;}
         if(c>='1'&&c<='3'&&g.bell>=c-'0')continue;
-        if(lock=='D'&&!g.lever)return "TRY T TO OPEN PLUS DOORS";
-        if(lock=='A'&&g.lever)return "TRY T TO OPEN RING DOORS";
-        if(lock=='M'&&save.bird)return "STEP ON M FOR THE PICK TO FIT X";
-        if(lock=='H'&&!save.bird)return contains(&g,'m')?"STEP ON M FOR WINGS TO FIT H":"SWAP TO WINGS IN PAUSE";
+        Clue gate=gateHint(lock);
+        if(gate.tile)return gate;
         switch(c){
-        case 'u':return "CARRY ONE CHICK U AT A TIME TO N";
-        case 'w':return "FIND RAIN R AND WATER EACH BUD W";
-        case 'i':return "STAY DRY AND LIGHT A LAMP I";
-        case '1':return "RING BELL 1";
-        case '2':return "RING BELL 2";
-        case '3':return "RING BELL 3";
-        case 'k':return "FIND BOTH FIREFLIES K";
-        case 's':return "CARRY SUN S AROUND THE WATER";
-        case 'v':return "DIG TO V TO GROW A SEED";
-        case 'b':return "DIG TO B TO BURST THE FUSE";
-        case 'z':return "GATHER THE STARS Z";
-        case 'p':return "RESCUE P TO OPEN PAW DOORS";
+        case 'u':return (Clue){c,"CARRY ONE CHICK AT A TIME TO A NEST"};
+        case 'r':return (Clue){c,"FIND RAIN AND WATER EACH BUD"};
+        case 'i':return (Clue){c,"STAY DRY AND LIGHT A LAMP"};
+        case '1':return (Clue){c,"RING BELL 1"};
+        case '2':return (Clue){c,"RING BELL 2"};
+        case '3':return (Clue){c,"RING BELL 3"};
+        case 'k':return (Clue){c,"FIND BOTH FIREFLIES"};
+        case 's':return (Clue){c,"CARRY SUN AROUND THE WATER"};
+        case 'v':return (Clue){c,"DIG TO THE SEED TO GROW VINES"};
+        case 'b':return (Clue){c,"DIG TO THE FUSE TO BURST SHALE"};
+        case 'z':return (Clue){c,"GATHER THE STARS"};
+        case 'p':return (Clue){c,"RESCUE A PAL TO OPEN PAW DOORS"};
         }
     }
-    return "FOLLOW G TO THE GEM";
+    return budGate.tile?budGate:(Clue){'G',"FOLLOW THE SPARK TO THE GEM"};
 }
 static void mapView(void){
     int n=save.site;
     center(320,10,3,GOLD,regions[branch(n)].name);
-    const char *clue=hints?mapHint(n):night(n)?"FIND THREE STARS Z TO OPEN THE STAR GATE":regions[branch(n)].clue;
-    center(320,41,2,MILK,clue);
+    Clue clue=hints?mapHint(n):night(n)?(Clue){'z',"FIND THREE STARS TO OPEN THE STAR GATE"}:
+        (Clue){regions[branch(n)].icon,regions[branch(n)].clue};
+    center(320,41,2,MILK,clue.text);
     int sx=86,sy=67;
     panel(sx-6,sy-6,W*12+12,H*12+12,0x785350,0x141627);
     for(int j=0;j<H;j++)for(int i=0;i<W;i++){
@@ -167,31 +225,38 @@ static void mapView(void){
         }else if(strchr(relics,c)||strchr(tools,c)||c=='?'){
             box(x,y,12,12,INK);
             if(buried(i,j)){star(x+6,y+6,3,MILK);continue;}
-            char s[]={c=='o'?'@':c>='a'&&c<='z'?c-32:c,0};
-            center(x+6,y-1,2,a,s);
+            mark(x+5,y+5,c,1);
+        }else if(pass(&g,c,0,rank(),save.bird)){
+            box(x,y,12,12,0x64536b);
+            line(x+1,y+6,x+4,y+9,2,MINT);line(x+4,y+9,x+10,y+3,2,MINT);
         }else{
-            int open=pass(&g,c,0,rank(),save.bird);
-            if(open){
-                box(x,y,12,12,0x64536b);
-                line(x+1,y+6,x+4,y+9,2,MINT);line(x+4,y+9,x+10,y+3,2,MINT);
-            }else{
-                char s[]={gateMark(c),0};
-                box(x+1,y+1,10,10,INK);center(x+6,y+2,1,MILK,s);
-            }
+            box(x,y,12,12,INK);box(x+3,y+1,6,6,a);box(x+4,y+2,4,4,INK);
+            box(x+1,y+5,10,6,a);box(x+5,y+7,2,3,INK);
         }
+    }
+    if(hints&&clue.tile!='H')for(int j=1;j<H-1;j++)for(int i=1;i<W-1;i++){
+        if(g.tile[j][i]!=clue.tile||!targetOpen(i,j))continue;
+        int x=sx+i*12+6,y=sy+j*12-13-tick/18%2*3;
+        oval(x,y,9,9,INK);pointer(x,y,DOWN,GOLD);
     }
     int x=sx+g.x*12+6,y=sy+g.y*12+6;
     oval(x,y,8,8,INK);oval(x,y,4+tick/16%2,4+tick/16%2,MILK);
-    center(320,356,2,MILK,paw(n)&&!(g.loot&PET)?"DOT YOU   G GEM   P REQUIRED   F HAT":"DOT YOU   G GEM   P PAL   F HAT   @ WARP");
-    char key[100]="";
-    const char *tags[]={"V SEED  ","S SUN  ","B FUSE  ","123 BELLS  ","","","T SWITCH  ","","K BUG  ","Z STAR  ",
-        "R RAIN  ","W BUD  ","M SWAP  ","U CHICK  ","N NEST  ","I LAMP  "};
-    for(int k=0;tools[k];k++)if(contains(&g,tools[k]))strcat(key,tags[k]);
-    center(320,379,2,MINT,*key?key:"CHECK MARKS SHOW OPEN SHORTCUTS");
-    center(320,403,2,GOLD,contains(&g,'t')?(g.lever?"PLUS OPEN   O SHUT   T TO SWAP":"O OPEN   PLUS SHUT   T TO SWAP"):
-        contains(&g,'m')?"X PICK ONLY    H WINGS ONLY    M SWAPS":"? CUT ONE CRACK    BOX LOCKED    CHECK OPEN");
-    if(hints)hint("SPACE HIDE CLUES    X BACK","%s HIDE CLUES    %s BACK");
-    else hint("SPACE REVEAL CLUES    X BACK","%s REVEAL CLUES    %s BACK");
+    if(hints){
+        if(clue.tile=='@')keycap(281,367,LIFT);
+        else if(clue.tile=='H')keycap(281,367,START);
+        else pointer(299,367,DOWN,GOLD);
+        picture(338,367,clue.tile);
+    }else pair(320,367,clue.tile);
+    const char *names[]={"YOU","GEM","PAL","HAT","LOCK","OPEN"};
+    for(int i=0;i<6;i++){
+        int u=46+99*i;
+        if(!i){oval(u,405,9,9,INK);oval(u,405,5,5,MILK);}
+        else if(i<4)mark(u,405,relics[i-1],2);
+        else if(i==4)padlock(u,405);
+        else tickMark(u,405);
+        label(u+20,398,2,MILK,names[i]);
+    }
+    strip();prompt(106,PICK,eye,hints?"HIDE CLUES":"SHOW CLUES");prompt(412,LIFT,backArrow,"BACK");
 }
 static void homeView(void){
     int b=branch(save.site),m=rank();
@@ -240,14 +305,16 @@ static void homeView(void){
     if(next!=b)strcpy(s,events[next-ORCHARD]);
     else snprintf(s,sizeof s,"LAST DIG   %s   /   %s",regions[b].name,g.loot&GEM?sites[save.site].name:"IN PROGRESS");
     center(320,396,2,MINT,s);
-    hint("SPACE ATLAS    X RETURN TO DIG    ESC MENU","%s ATLAS   %s RETURN TO DIG   START MENU");
+    strip();prompt(57,PICK,chart,"ATLAS");prompt(262,LIFT,backArrow,"DIG");prompt(455,START,pauseIcon,"MENU");
 }
 static void migration(void){
     heading("SUNRISE TRAIL");
     for(int b=ORCHARD;b<=DAWN;b++){
         int y=88+(b-ORCHARD)*47,ok=available(first(b));
         panel(56,y,528,43,b==region?GOLD:0x705669,b==region?0x583549:INK);
-        label(76,y+11,3,ok?regions[b].light:FADE,regions[b].name);
+        if(b==region)pointer(36,y+22,RIGHT,GOLD);
+        if(ok)mark(82,y+21,regions[b].icon,2);else padlock(82,y+21);
+        label(109,y+11,3,ok?regions[b].light:FADE,regions[b].name);
         for(int i=0;i<6;i++){
             int n=first(b)+i,x=356+i*38;
             if(save.room[n].loot&GEM)specimen(x,y+21,n);
@@ -258,7 +325,7 @@ static void migration(void){
     center(320,381,2,MILK,available(first(region))?regions[region].clue:
         region==ORCHARD?"WIN THE SKY CROWN IN SKY NEST":"FINISH THE SIX DIGS ABOVE FIRST");
     center(320,407,2,MINT,"UP FROM RAIN ORCHARD RETURNS TO SKY NEST");
-    hint("ARROWS CHOOSE    SPACE VISIT    X SHELF","D-PAD CHOOSE   %s VISIT   %s SHELF");
+    chooseStrip(0);
 }
 static void sunrise(void){
     int dawn=low(200,ending+40);
@@ -282,24 +349,31 @@ static void sunrise(void){
     center(320,369,3,GOLD,"YOU LED THE FLOCK HOME!");
     char s[80];snprintf(s,sizeof s,"%d FRIENDS   %d PRINTS   %d CONSTELLATIONS",total(PET),total(BONE),hats());
     center(320,404,2,MINT,s);
-    hint("SPACE SHELF    FLY AGAIN ANY TIME","%s SHELF    FLY AGAIN ANY TIME");
+    strip();prompt(206,PICK,house,"SHELF");
 }
 static void atlas(void){
     if(region>=ORCHARD){migration();return;}
     center(320,18,4,GOLD,"LIFT ROUTES");
-    center(320,61,2,MILK,save.hatched?"DOWN FROM SKY NEST TO THE SUNRISE TRAIL":"FINISH ANY TWO BRANCHES TO OPEN THE NEXT ROW");
+    if(save.hatched){
+        pointer(65,68,DOWN,GOLD);center(335,61,2,MILK,"DOWN FROM SKY NEST TO THE SUNRISE TRAIL");
+    }else{
+        tickMark(84,67);tickMark(107,67);pointer(136,67,DOWN,GOLD);
+        center(369,61,2,MILK,"FINISH TWO BRANCHES TO OPEN A ROW");
+    }
     for(int b=0;b<=13;b++){
         int x=b==0||b==13?219:14+206*((b-1)%3),y=b==0?92:b==13?352:144+((b-1)/3)*52;
         int ok=available(first(b));
         panel(x,y,200,45,b==region?GOLD:0x67445a,b==region?0x64404a:INK);
-        center(x+100,y+9,2,ok?regions[b].light:0x96899d,regions[b].name);
+        if(ok)picture(x+23,y+22,regions[b].icon);else padlock(x+23,y+22);
+        center(x+116,y+9,2,ok?regions[b].light:0x96899d,regions[b].name);
         if(ok)for(int k=0;k<(b?4:1);k++){
             int a=x+(b?45:85)+k*28;
             box(a,y+31,24,5,save.room[first(b)+k].loot&GEM?GOLD:0x735561);
         }else box(x+58,y+31,84,3,0x47374f);
+        if(b==region)pointer(x+179,y+32,LEFT,GOLD);
     }
     center(320,407,2,MINT,available(first(region))?regions[region].clue:done(0)?"COMPLETE TWO BRANCHES IN THE ROW ABOVE":"GET THE HONEY GEODE FIRST");
-    hint("ARROWS CHOOSE    SPACE VISIT    X SHELF","D-PAD CHOOSE   %s VISIT   %s SHELF");
+    chooseStrip(0);
 }
 static void listView(void){
     heading(regions[region].name);
@@ -308,12 +382,16 @@ static void listView(void){
         int n=siteAt(region,k),y=113+k*46;
         panel(40,y,560,43,k==choice?GOLD:0x72526a,k==choice?0x593848:INK);
         char s[48];snprintf(s,sizeof s,"%c  %s",night(n)?'*':'1'+k,available(n)?sites[n].name:night(n)?"NIGHT DIG":"LOCKED");
-        label(60,y+11,3,night(n)?0xff99dd:available(n)?MILK:FADE,s);counts(476,y+22,n);
-        if(paw(n)&&!(save.room[n].loot&PET))label(373,y+15,2,MINT,"NEED P");
+        if(k==choice)pointer(23,y+21,RIGHT,GOLD);
+        if(!available(n))padlock(66,y+21);
+        else if(night(n))mark(66,y+21,'z',2);
+        else specimen(66,y+21,n);
+        label(91,y+11,3,night(n)?0xff99dd:available(n)?MILK:FADE,s);counts(476,y+22,n);
+        if(paw(n)&&!(save.room[n].loot&PET)){mark(403,y+21,'p',2);padlock(430,y+21);}
     }
     center(320,398,2,MINT,night(siteAt(region,choice))?"OPTIONAL STARS  /  WIN A CROWN FOR YOUR PALS":
-        paw(siteAt(region,choice))?"RESCUE P TO OPEN THE PAW DOORS":"A GEM OPENS THE NEXT DIG. FOSSILS GIVE HATS.");
-    hint("ARROWS CHOOSE    SPACE DIG    X ROUTES","D-PAD CHOOSE   %s DIG   %s ROUTES");
+        paw(siteAt(region,choice))?"RESCUE A PAL TO OPEN THE PAW DOORS":"A GEM OPENS THE NEXT DIG. FOSSILS GIVE HATS.");
+    chooseStrip(1);
 }
 static void draw(void){
     if(mode==FIELD)field();
@@ -323,12 +401,15 @@ static void draw(void){
         if(mode==FINALE)sunrise();
         if(mode==SAVE_FAIL){
             heading("SAVE FAILED");
+            warning(284,97);disk(320,97,1);warning(356,97);
             center(320,122,2,MILK,"YOUR LATEST FINDS ARE STILL IN THE GAME.");
             center(320,158,2,MILK,"CHECK DISK SPACE AND TRY AGAIN.");
             panel(93,220+menu*65,454,50,GOLD,0x573847);
-            center(320,235,3,MINT,"RETRY SAVE AND EXIT");
-            center(320,300,3,ROSE,"EXIT WITHOUT SAVING");
-            hint("ARROWS CHOOSE   SPACE CONFIRM   ESC BACK","D-PAD CHOOSE   %s CONFIRM   START BACK");
+            pointer(72,245+menu*65,RIGHT,GOLD);
+            for(int i=0;i<2;i++){disk(121,245+65*i,i);door(153,245+65*i);}
+            center(358,235,3,MINT,"RETRY SAVE AND EXIT");
+            center(358,300,3,ROSE,"EXIT WITHOUT SAVING");
+            menuStrip();
         }
         if(mode==CABIN)homeView();
         if(mode==ATLAS)atlas();
@@ -337,30 +418,45 @@ static void draw(void){
             heading("TAKE A BREATHER");
             const char *options[]={"RESUME","FIELD GUIDE","LIFT TO CABIN","RESTART THIS DIG",
                 !save.hatched?"EGG ASLEEP":contains(&g,'m')&&prev==FIELD?"USE THE MIRROR":save.bird?"PLAY AS MINER":"PLAY AS HATCHLING",
-                save.quiet?"SOUND OFF":"SOUND ON",save.swapped?"RIGHT SWINGS":"BOTTOM SWINGS","SAVE AND EXIT"};
+                save.quiet?"SOUND OFF":"SOUND ON","SWAP A AND B","SAVE AND EXIT"};
             for(int i=0;i<8;i++){
                 int y=87+i*42;
-                if(i==menu)panel(108,y,424,39,GOLD,0x573847);
-                center(320,y+10,3,i==menu?GOLD:MILK,options[i]);
+                if(i==menu){panel(86,y,468,39,GOLD,0x573847);pointer(109,y+19,RIGHT,GOLD);}
+                menuIcon(147,y+19,i);label(206,y+10,3,i==menu?GOLD:MILK,options[i]);
+                if(i==6)mark(185,y+19,'M',2);
             }
-            hint("ARROWS MOVE   SPACE SELECT   ESC RETURN","D-PAD MOVE   %s SELECT   START RETURN");
+            menuStrip();
         }
         if(mode==GUIDE){
             heading("FIELD GUIDE");
-            const char *guide[]={"ARROWS / D-PAD  WALK AND DIG IN FOUR WAYS","ON MAP USE SWING TO REVEAL CLUES.",
-               save.swapped?"SPACE / RIGHT  SWING. HOLD TO DRILL.":"SPACE / BOTTOM  SWING. HOLD TO DRILL.",
-               save.swapped?"X / BOTTOM  TAP FOR MAP. HOLD TO RIDE HOME.":"X / RIGHT  TAP FOR MAP. HOLD TO RIDE HOME.",
-               "ESC / START  PAUSE, RESTART OR EXIT.","GOLD SPARKS OPEN THE NEXT DIG.",
-               "PAW DOOR? RESCUE P FIRST. FOSSILS GIVE HATS.","FINISH 2 OF 3 BRANCHES IN EACH ROW.",
-               "CUT ONE ? SHORTCUT. THE OTHER CLOSES.","CHECK MARKS SHOW USABLE GATES AND SEAMS."};
-            for(int i=0;i<10;i++)center(320,94+32*i,2,i%2?MILK:MINT,guide[i]);
-            hint("SPACE BACK","%s BACK");
+            const char *guide[]={"WALK AND DIG IN FOUR WAYS","SWING. HOLD TO DRILL.","TAP FOR MAP","HOLD TO RIDE HOME",
+                "ON THE MAP TOGGLE CLUES","PAUSE, RESTART OR EXIT","GEMS OPEN THE NEXT DIG","RESCUE A PAL FOR PAW DOORS"};
+            const int keys[]={0,PICK,LIFT,LIFT,PICK,START};
+            for(int i=0;i<8;i++){
+                int y=103+i*41;
+                if(!i)crosspad(94,y);
+                else if(i<6)keycap(94,y,keys[i]);
+                else picture(94,y,i==6?'G':'p');
+                if(i==3)for(int j=0;j<3;j++)box(128+j*10,y,6,4,GOLD);
+                else pointer(141,y,RIGHT,GOLD);
+                if(i<2)mark(183,y,'M',2);
+                if(i==2)chart(183,y);
+                if(i==3)house(183,y);
+                if(i==4)eye(183,y);
+                if(i==5)pauseIcon(183,y);
+                if(i==6)tickMark(183,y);
+                if(i==7){padlock(183,y);tickMark(198,y+4);}
+                label(228,y-7,2,i%2?MILK:MINT,guide[i]);
+            }
+            strip();prompt(225,LIFT,backArrow,"BACK");
         }
         if(mode==RESET){
             heading("RESTART THIS DIG?");
+            retryIcon(295,125);warning(345,125);
             center(320,175,2,MILK,"REBUILD TUNNELS AND RESET SWITCHES.");
             center(320,225,2,MINT,"KEEP EVERY FIND AND PICK UPGRADE.");
-            hint("SPACE RESTART     X CANCEL","%s RESTART     %s CANCEL");
+            counts(281,277,save.site);
+            strip();prompt(113,PICK,retryIcon,"RESTART");prompt(413,LIFT,backArrow,"CANCEL");
         }
         if(mode==HATCH){
             heading("A CRACK OF LIGHT");
@@ -370,9 +466,12 @@ static void draw(void){
             center(320,305,3,GOLD,"YOU HAVE WINGS!");
             center(320,352,2,MILK,"FIND THE SKY CROWN. THE FLOCK NEEDS YOU!");
             center(320,386,2,MINT,"LEAD THEM HOME ALONG THE SUNRISE TRAIL.");
-            hint("SPACE MEET THE SKY NEST","%s MEET THE SKY NEST");
+            strip();prompt(202,PICK,house,"SKY NEST");
         }
     }
-    if(save.quiet&&mode==FIELD){panel(539,107,91,31,FADE,INK);center(584,116,2,MILK,"MUTED");}
-    if(writeError&&mode!=SAVE_FAIL){panel(78,57,484,35,ROSE,INK);center(320,68,2,ROSE,"SAVE FAILED  /  CHECK WRITABLE SPACE");}
+    if(save.quiet&&mode==FIELD){panel(593,107,37,31,FADE,INK);speaker(611,122);}
+    if(writeError&&mode!=SAVE_FAIL){
+        panel(58,57,524,35,ROSE,INK);warning(83,74);disk(116,74,1);
+        center(353,68,2,ROSE,"SAVE FAILED  /  CHECK WRITABLE SPACE");
+    }
 }

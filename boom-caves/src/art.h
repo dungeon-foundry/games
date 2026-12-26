@@ -5,6 +5,7 @@ constexpr C ink=0x110e29,paper=0xfff1cc,gold=0xffc442,mint=0x75ffca,pink=0xff719
 struct Paint {
     C pix[240][320];
     int dx=0,dy=0,t=0;
+    bool padLabels=false;
     void dot(int x,int y,C c){
         x+=dx;y+=dy;
         if(unsigned(x)<320&&unsigned(y)<240)pix[y][x]=c|0xff000000;
@@ -200,6 +201,22 @@ struct Paint {
         disk(x,y,6,ink);disk(x,y,5,0x584672);disk(x+1,y+1,4,0x241733);
         box(x-3,y-3,2,2,paper);box(x-2,y,1,2,paper);box(x+2,y,1,2,paper);
     }
+    void chevrons(int x,int y,int n){
+        if(!n){box(x-5,y,11,2,gold);return;}
+        for(int i=0;i<n;i++){
+            int u=x+8*i-4*(n-1);
+            for(int d:{-1,1})for(int j=0;j<=1;j++)line(u,y-2+j,u+d*3,y+1+j,gold);
+        }
+    }
+    void groupDots(int x,int y,char group,bool next){
+        int n=group-'0';
+        box(x-8,y-4,17,9,ink);
+        if(next){
+            box(x-7,y-3,15,7,mint);
+            for(int i=0;i<3;i++)box(x-2+i,y+4+i,5-i*2,1,mint);
+        }
+        for(int i=0;i<n;i++)box(x+5*i-(n-1)*5/2-1,y-1,3,3,next?ink:paper);
+    }
     void tile(Tile tile,char group='1'){
         int x=tile.pos.x,y=tile.pos.y;
         char c=tile.id;
@@ -207,14 +224,9 @@ struct Paint {
         if(puffTile(c)){
             disk(x,y,11,ink);disk(x,y,10,0x3d87bb);rim(x,y,10,blue);
             critter(x,y,x);box(x-6,y-7,4,1,paper);
-            if(numbered(c)){
-                box(x-5,y-12,11,11,ink);
-                box(x-4,y-11,9,9,c==group?mint:0x544d79);
-                text(x-2,y-10,string(1,c),c==group?ink:paper);
-            }
+            if(numbered(c))groupDots(x,y-10,c,c==group);
             if(c=='b'||c=='B'){
-                box(x-7,y-12,15,7,ink);
-                text(x-(c=='b'?2:5),y-11,c=='b'?"^":"^^",gold,1,true);
+                box(x-8,y-12,17,7,ink);chevrons(x,y-9,c=='b'?1:2);
             }
             return;
         }
@@ -254,14 +266,22 @@ struct Paint {
         box(x-6,y-6,11,10,a);box(x-5,y-7,9,2,l);box(x-7,y-4,2,6,a);
         box(x-5,y-5,3,2,l);box(x+5,y-4,2,6,a);
         if(c=='#'){box(x-3,y-3,6,6,d);box(x-2,y-2,4,4,a);}
-        else if(c=='H'){box(x-3,y-3,6,6,d);box(x-1,y-4,2,6,l);}
+        else if(c=='H'){
+            disk(x,y,6,0x235895);box(x,y-5,1,11,paper);
+            for(int i:{-1,1})for(int j:{-1,1}){
+                line(x,y,x+4*i,y+3*j,l);line(x,y+4*j,x+2*i,y+3*j,paper);
+                line(x+3*i,y+2*j,x+4*i,y+j,paper);
+            }
+            disk(x,y,1,paper);
+        }
         else{
             int s=(x*y/64+x/16)%3-1;
             line(x+3*s,y-6,x-2,y,d);line(x-2,y,x+2,y-1,d);line(x+2,y-1,x+s,y+5,d);
             dot(x-4,y+3,l);box(x+3,y+2,2,2,d);
         }
     }
-    void draw(Game& g){
+    void draw(Game& g,bool pad){
+        padLabels=pad;
         if(g.shake)box(0,0,320,240,ink);
         t=g.time;dx=g.shake?int(sin(3*t)*2):0;dy=g.shake?int(cos(2*t)*2):0;
         world=g.room/12;cave();
@@ -271,7 +291,7 @@ struct Paint {
         for(auto ob:b.tiles)if(puffTile(ob.id)||ob.id=='f')tile(ob,group);
         hero(24,178,g.kick);
         if(g.mode==Aiming){
-            vector<V> arc;Wave w=predict(b,b.aim,&arc);
+            vector<V> arc,banks;Wave w=predict(b,b.aim,&arc,&banks);
             if(g.assist){
                 Board preview=b;
                 resolve(preview,w);
@@ -286,6 +306,12 @@ struct Paint {
             }
             for(int i=0;i<int(arc.size());i+=4){
                 V p=arc[i];disk(p.x,p.y,2,ink);disk(p.x,p.y,1,i%20==t/4%5*4?gold:paper);
+            }
+            for(size_t i=0;i<banks.size();i++){
+                V p=banks[i];
+                bool twice=i+1<banks.size()&&(banks[i+1]-p).sq()<64;
+                if(twice)i++;
+                disk(p.x,p.y,twice?8:5,ink);chevrons(p.x,p.y,twice?2:1);
             }
             if(g.assist||g.room<3){
                 rim(w.p.x,w.p.y,w.r,ink,2);rim(w.p.x,w.p.y,w.r-1,gold,2);
@@ -314,6 +340,8 @@ struct Paint {
             else if(f.kind=='!')star(x,y,min(3,f.life/3),cols[f.color]);
             else {disk(x,y,2,ink);box(x-1,y-1,3,3,cols[f.color]);dot(x-1,y-1,paper);}
         }
+        // Keep the initiating relay visible through the sparks of its wave.
+        for(auto w:g.rings)if(w.source)tile({w.p,w.source});
         dx=dy=0;
         box(0,0,320,23,ink);box(0,216,320,24,ink);
         hud(g);

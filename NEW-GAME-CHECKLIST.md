@@ -22,6 +22,7 @@ Start with the [Anbernic RG40XX H](ANBERNIC.md). Use one copy of this list per g
 - [ ] Build from clean sources and run the game tests. Check the ARM executable or archive contents, launcher syntax and licenses. Test the Mac build separately if provided.
 - [ ] Register the title, selector, exact program path, launcher and required files in the builder and [sync script](sync-knulli.sh). Include the game in the default build and support building it alone. Match the source folder, such as `tiny-dungeon`, to the title. Keep saves, logs and runtimes out of the transfer.
 - [ ] Capture actual gameplay at 640×480 as `screenshots/gameplay.png` in the game folder. Add a short, child-friendly description and accurate genre to [the gamelist helper](handheld/gamelist.pl). Verify the title, player count and credit. Omit unknown details.
+- [ ] Give each game one slot in the root README gallery using only `screenshots/gameplay.png`. Keep extra screenshots in the game’s own README.
 - [ ] Update the [README](README.md), game guide, [controls and backups](ANBERNIC.md) and [sync guide](SYNC.md) with commands, screenshots and removal steps.
 
 ## Check new installs and updates

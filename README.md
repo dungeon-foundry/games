@@ -9,8 +9,12 @@ Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters
 | ![A miner uncovers a blue gem above a buried bunny beside a log cabin.](pocket-digger/screenshots/gameplay.png)<br>Dig for gems and rescue buried friends. | ![The gardener jumps between flower platforms to face the crowned Sun Squash.](monster-garden/screenshots/gameplay.png)<br>Bank shots off walls to hit shielded monsters. |
 | **[Tiny Dungeon](tiny-dungeon/)** | **[Boom Caves](boom-caves/)** |
 | ![A hooded hero dodges red blast circles beneath the shielded Eclipse Moth.](tiny-dungeon/screenshots/gameplay.png)<br>Dash between seals to break a boss’s shield. | ![A chain reaction shatters blue ice beside purple puffs trapped in orange blocks.](boom-caves/screenshots/gameplay.png)<br>Bounce bombs off walls to free the puffs. |
-| **[Duck & Cover](duck-and-cover/)** | **[Duck & Cover · Chaos](duck-and-cover/#pick-a-game)** |
-| ![A yellow duck in a teapot hat quacks to shield itself from an egg blast.](duck-and-cover/screenshots/gameplay.png)<br>Pop baskets and lead the ducklings home. | ![A crowned ghost duck sets off three rainbow eggs in a mushroom forest.](duck-and-cover/screenshots/rainbow.png)<br>Race for stars as your powers change. |
+
+<p align="center">
+  <a href="duck-and-cover/"><strong>Duck &amp; Cover</strong></a><br>
+  <img src="duck-and-cover/screenshots/gameplay.png" width="48%" alt="A yellow duck in a teapot hat quacks to shield itself from an egg blast."><br>
+  Pop baskets and lead the ducklings home.
+</p>
 
 ## Sync to KNULLI
 

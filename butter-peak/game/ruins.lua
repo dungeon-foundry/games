@@ -145,12 +145,12 @@ local function build(level)
             if harder and level==3 and p.kind=="stone" and j~=row.crack and
                 ((n==1 and j==6) or (n>3 and p.w>=32 and j==2) or (n>30 and j==4 and p.w==32)) then
                 p.kind="tilt"
-                p.delay=n<10 and 60 or n<30 and 42 or 30
+                p.delay=n<10 and 30 or n<30 and 21 or 15
             elseif harder and p.kind=="stone" and j~=row.crack and
                 ((n==1 and j==2) or (n>3 and p.w>=32 and (n+j)%(level==2 and 5 or 3)==0)) then
                 p.kind="ice"
             end
-            if j==row.crack then ledges[#ledges].crack=n==10 and 150 or 90 end
+            if j==row.crack then ledges[#ledges].crack=n==10 and 75 or 45 end
             if row.fork and j==row.fork[1] then
                 local cx=row.fork[2]
                 local by=y-row.fork[3]

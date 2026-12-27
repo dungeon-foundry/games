@@ -144,8 +144,53 @@ local function retry(id,b,long)
     assert(g.berries==2^b.berry-1)
 end
 
+-- Jump from the previous center. Release on touchdown or up to 100 ms early.
+local function crossing(id,wait,flight,early)
+    local p=ledges[id]
+    local dir=p.x>ledges[id-1].x and 1 or -1
+    local center=p.x+p.w/2
+    local function jump()
+        local g=start(id-1)
+        for i=1,flight do
+            local steer=i>wait and i<=flight-early
+            Peak.tick(g,steer and dir or 0,i==1,true,silent)
+            if g.ground then assert(i==flight) end
+        end
+        assert(g.ground==id and math.abs(g.x-center)<2 and g.vx*dir>1.65)
+        return g
+    end
+    local g=jump()
+    local x=g.x
+    for i=1,45 do
+        Peak.tick(g,0,false,false,silent)
+        if not g.ground or g.vx==0 then break end
+    end
+    if level==1 then
+        assert(g.ground==id and g.age-flight==5 and math.abs(g.x-x-5.2)<.01)
+        return
+    end
+    assert(not g.ground and (g.x-x)*dir>p.w/2)
+    for i=1,50 do
+        Peak.tick(g,Route.steer(g,center),i==1,false,silent)
+        if g.ground then break end
+    end
+    assert(g.ground==id)
+    g=jump()
+    for i=1,45 do Peak.tick(g,g.vx*dir>0 and -dir or 0,false,false,silent) end
+    assert(g.ground==id and g.vx==0 and math.abs(g.x-x)<6)
+end
+
 for i=1,3 do
     level,ledges=i,Peak.routes[i].ledges
+    if level==1 then crossing(3,9,42,0) end
+    for early=0,6,3 do
+        if level==2 then
+            crossing(3,9,42,early)
+            crossing(33,9,38,early)
+        elseif level==3 then
+            crossing(29,7,39,early)
+        end
+    end
     local total=0
     for id,b in ipairs(ledges) do
         if b.berry then
@@ -160,22 +205,7 @@ for i=1,3 do
 end
 
 level,ledges=1,Peak.routes[1].ledges
-
--- Compare the same run on the tutorial slab, with and without ice.
-local function coast(i,reverse)
-    local g=Peak.new{level=i,id=3,x=128,passed=0,berries=0}
-    for _=1,9 do Peak.tick(g,1,false,false,silent) end
-    local x=g.x
-    for n=1,40 do
-        Peak.tick(g,reverse and -1 or 0,false,false,silent)
-        assert(g.ground==3)
-        if g.vx<=0 then return n,g.x-x end
-    end
-end
-local normal,stone=coast(1)
-local ice,glide=coast(2)
-assert(normal==5 and ice==30 and glide>stone*6 and coast(3,true)==5)
-print(("PASS release %.2f stone, %.2f ice, 5 ticks to reverse"):format(stone,glide))
+print("PASS stone stop, ice slide-off, jump recovery and braking on both climbs")
 
 local function weather(direction)
     local p=Peak.routes[2].ledges[25]
@@ -195,9 +225,14 @@ end
 weather(1) weather(-1)
 
 local tilt=Peak.new{level=3,id=7,x=158,berries=0,passed=0}
-for i=1,59 do Peak.tick(tilt,0,false,false,silent) end
-assert(tilt.tilt==3 and tilt.x==158 and sprites(tilt).pivot)
-for i=1,100 do
+for i=1,29 do
+    Peak.tick(tilt,0,false,false,silent)
+    if i==8 then assert(tilt.tilt==1 and sprites(tilt).pivot) end
+end
+assert(tilt.tilt==3 and tilt.x==158)
+Peak.tick(tilt,0,false,false,silent)
+assert(tilt.tilt==4 and tilt.x>158)
+for i=1,30 do
     Peak.tick(tilt,0,false,false,silent)
     if not tilt.ground then break end
 end
@@ -256,7 +291,7 @@ for id,p in ipairs(ledges) do
         assert(sprites(g).crack==1)
         climb(g,id)
         assert(g.last==id-1 and Peak.crackAge(g,p)==0)
-        local duration=count==1 and 150 or 90
+        local duration=count==1 and 75 or 45
         for _=1,duration-20 do Peak.tick(g,0,false,false,silent) end
         assert(sprites(g).crack>=3)
         climb(g,id+1)

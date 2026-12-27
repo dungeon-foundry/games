@@ -23,9 +23,23 @@ The [SDL sessions](tests/session.lua) start in the chooser. Each control drives 
 |---|---:|---:|---:|
 | Sunken Ruins | 15,986 | 14,728 | 8 |
 | Frost Ridge | 24,072 | 23,050 | 7 |
-| Ember Chasm | 16,472 | 15,537 | 6 |
+| Ember Chasm | 16,486 | 15,524 | 6 |
 
-The [ledge checks](tests/ledges.lua) vary the run from rest at the preceding center before holding toward the narrow target at y=3661. From full speed, releasing on stone stops in 5 ticks over 5.2 pixels. Ice takes 30 ticks and 37.7 pixels. Countersteering reverses in 5 ticks. Snow warns for 60 ticks before each 60-tick gust. The first pivot gives 60 ticks before slipping, later ones give 42 and 30. Tests check both gust directions, waiting, tilt, slip, recovery and reset.
+The [ledge checks](tests/ledges.lua) vary the run from rest at the preceding center before holding toward the narrow target at y=3661. Snow warns for 60 ticks before each 60-tick gust. The first plank visibly tips at tick 8 instead of 15 and moves the hunter downhill at tick 30 instead of 60. Later planks start sliding at 21 and 15 ticks. Cracked stones break after 75 ticks on screen 10 and 45 ticks thereafter, then rebuild in 120 ticks.
+
+### Ice landings
+
+Jump from the center of landing 2, hold jump and start steering right on tick 10. Release on landing 3 (tick 42, 1.53 artwork pixels right of center). Stone stops in 5 ticks over 5.2 pixels. Previously the first ice stopped in 30 ticks over 37.7 pixels. Now the hunter slips off in 18 ticks over 43.43 pixels. The regression also tries releasing 3 and 6 ticks early, braking and jumping back at the lip on Frost 3 and 33 and Ember 29.
+
+A separate full-jump sweep started at the preceding center for every ice ledge. Run toward the target for 1–10 ticks before jumping or delay steering by 0–22 ticks after takeoff. Keep landings within 4 pixels of center with speed at least 1.65 pixels per tick. The counts include repeated trajectories.
+
+| Release | Slipped off before | Slipped off now | Stayed after 5 ticks of countersteering |
+|---|---:|---:|---:|
+| On landing | 173/199 | 199/199 | 199/199 |
+| 3 ticks early | 89/197 | 197/197 | 197/197 |
+| 6 ticks early | 0/203 | 203/203 | 203/203 |
+
+### Berry recovery
 
 For the lantern fork, collect the first two berries, bypass the third, walk left off 82 and turn back to 79. From rest at x=169.56, steer a full jump toward x=259. Previously landing at x=247.735 canceled the four-frame check. Even at x=258.995 the counter stayed at 02/12. The same landing now gives 03/12 immediately. The SDL sessions also reload the miss before jumping, then check the award after switching and relaunching. The arcade tests exercise the same fork from an old BP3 checkpoint with keyboard and virtual D-pad.
 

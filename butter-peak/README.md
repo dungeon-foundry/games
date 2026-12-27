@@ -11,8 +11,8 @@ Guide a relic hunter carrying butter up three 60-screen climbs to wake the sleep
 Move left or right and press **A** (Return) to start or resume. More peaks mean tighter jumps. Each picture shows your berry count and saved screen, or **Summit** after victory. **Start → Climbs → A** saves your footing and returns here.
 
 - **Sunken Ruins** is the original climb. Start here to practice the controls.
-- **Frost Ridge** has narrower landings and blue ice with hanging icicles. Release to glide or press the opposite direction to brake. Watch the snow and arrow. Three flakes count down to a gust, then two arrows mean the wind pushes you in the air. Wait on a solid stone for calm.
-- **Ember Chasm** has the tightest jumps. Ice survives in patches. Striped planks tip toward the side where you land. Jump before you slide off. Each plank levels out when you leave.
+- **Frost Ridge** has narrower landings and blue ice with hanging icicles. Even from the middle, a running landing can carry you off the far edge. Steer back early to brake or jump as you slide. Watch the snow and arrow. Three flakes count down to a gust, then two arrows mean the wind pushes you in the air. Wait on a solid stone for calm.
+- **Ember Chasm** has the tightest jumps. Ice survives in patches. Striped planks tip toward the side where you land. The first plank starts sliding you downhill after half a second. Jump sooner on higher planks. Each plank levels out when you leave.
 
 ## First climb
 
@@ -30,7 +30,7 @@ There are **12 optional berries**, one every five screens starting on screen 3. 
 
 On the two harder climbs, a missed jump out toward a berry drops you onto a wide bank. Climb back one step on Frost Ridge or three in Ember Chasm. You keep your berries. Take the other fork to skip the detour.
 
-Watch for **six cracked stones**. The first is above a safe catch on screen 10. Its cracks spread for 2½ seconds after landing. The next five give you 1½ seconds. Take your jump before the stone falls apart. Dust gathers just before it returns after two seconds of play. Pause stops the clock. Your checkpoint stays on permanent ground.
+Watch for **six cracked stones**. The first is above a safe catch on screen 10. Its cracks spread for 1¼ seconds after landing. The next five give you ¾ of a second. Take your jump before the stone falls apart. Dust gathers just before it returns after two seconds of play. Pause stops the clock. Your checkpoint stays on permanent ground.
 
 The counter shows berries collected out of 12. Read the marks from shore to summit, left to right. **✓** means collected, **×** means you landed above a berry without picking it up, and **○** means ahead. Pause to see the key. A miss stays marked through falls and reloads. Before reaching the altar, drop back down to try again. The final count stays on the victory screen.
 

@@ -186,7 +186,7 @@ function Peak.tick(g, dir, pressed, held, sound)
         if dir~=0 then g.face=dir end
         local accel
         if dir==0 then
-            accel = not p and .16 or p.kind=="ice" and .09 or .54
+            accel = not p and .16 or p.kind=="ice" and .025 or .54
         elseif dir*g.vx<0 then accel = g.ground and .55 or .37
         else accel = g.ground and .30 or .265 end
         g.vx = g.vx + clamp(dir*2.65-g.vx, -accel, accel)

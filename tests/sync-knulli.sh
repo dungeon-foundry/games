@@ -647,24 +647,39 @@ for dir in sprout-spout sunken-summit crate-quay bellforge; do
 done
 # The launcher points to one immutable pack. A retry can finish an interrupted update.
 mv unselected/quiver-deep .
-git -C "$repo" archive 0705378f16f7a8cd122ab0651ca03ec18180a55b \
-    quiver-deep/{game,packaging/portmaster} | tar -xf - -C base
-KNULLI_BUILD_PORTS="$work/base/ports" /bin/bash base/quiver-deep/packaging/portmaster/build.sh > output
-rm "$ports"/quiverdeep/*.pck
-cp -X "base/ports/$quiver_title" "$ports/$quiver_title"
-cp -X base/ports/quiverdeep/*.pck "$ports/quiverdeep/"
 quiver_desc="string(/gameList/game[path='./$quiver_title']/desc)"
-sed -i '' '/<name>Quiver Deep<\/name>/,/<\/game>/s|<desc>.*</desc>|<desc>Explore a dungeon with your bow. Dodge monsters and find the way down.</desc>|' "$list"
-[[ $(xpath "$quiver_desc") == 'Explore a dungeon'* ]]
-print '# custom' >> "$ports/$quiver_title"
-reject 'Unrecognized install' run_sync --apply quiverdeep
-cp -X "base/ports/$quiver_title" "$ports/$quiver_title"
-run_sync --apply quiverdeep > output
-cmp "built/$quiver_title" "$ports/$quiver_title"
-[[ $(xpath "$quiver_desc") == *'B to dodge'* ]]
+quiver_saves="$ports/quiverdeep/conf/godot/app_userdata/Quiver Deep"
+mkdir -p "$quiver_saves"
+print previous > "$quiver_saves/quiver-1.sav"
+print current > "$quiver_saves/quiver-2.sav"
+for revision description in \
+    0705378f16f7a8cd122ab0651ca03ec18180a55b 'Explore a dungeon with your bow. Dodge monsters and find the way down.' \
+    bb40d296a308a491446cc2273aa5c57df09f46e4 'Tap A to shoot the ringed foe and B to dodge. Find a new bow and reach the glowing arch.'; do
+    mkdir "$revision"
+    git -C "$repo" archive "$revision" quiver-deep/{game,packaging/portmaster} | tar -xf - -C "$revision"
+    old_ports="$work/$revision/ports"
+    KNULLI_BUILD_PORTS="$old_ports" /bin/bash "$revision/quiver-deep/packaging/portmaster/build.sh" > output
+    rm "$ports"/quiverdeep/*.pck
+    cp -X "$old_ports/$quiver_title" "$ports/$quiver_title"
+    cp -X "$old_ports"/quiverdeep/*.pck "$ports/quiverdeep/"
+    sed -i '' "/<name>Quiver Deep<\/name>/,/<\/game>/s|<desc>.*</desc>|<desc>$description</desc>|" "$list"
+    [[ $(xpath "$quiver_desc") == "$description" ]]
+    print '# custom' >> "$ports/$quiver_title"
+    reject 'Unrecognized install' run_sync --apply quiverdeep
+    cp -X "$old_ports/$quiver_title" "$ports/$quiver_title"
+    run_sync --apply quiverdeep > output
+    cmp "built/$quiver_title" "$ports/$quiver_title"
+    for pack in "$old_ports"/quiverdeep/*.pck; do cmp "$pack" "$ports/quiverdeep/${pack:t}"; done
+    [[ $(xpath "$quiver_desc") == *'three bosses'* ]]
+    [[ $(<"$quiver_saves/quiver-1.sav") == previous && $(<"$quiver_saves/quiver-2.sav") == current ]]
+done
+grep -Fxq 'export XDG_DATA_HOME="$PWD/conf"' "$ports/$quiver_title"
 [[ $(grep -E '^(a|b|x|y|start) = ' "$ports/$quiver_title") == $'b = c\na = z\nstart = enter' ]]
+sed -i '' '/<name>Quiver Deep<\/name>/,/<\/game>/s|<desc>.*</desc>|<desc>My bow</desc>|' "$list"
 : > moves
-print 'PASS Quiver Deep released launcher upgrade, custom edit rejection, buttons and description'
+run_sync --apply quiverdeep > output
+[[ ! -s moves && $(xpath "$quiver_desc") == 'My bow' ]]
+print 'PASS both Quiver Deep releases, custom launcher and description protection, buttons and saves'
 cp -X quiver-deep/game/main.gd pristine.gd
 packs=(built/quiverdeep/*.pck)
 quiver=${packs[1]#built/}

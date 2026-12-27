@@ -1,8 +1,8 @@
 # Quiver Deep
 
-Tap to shoot the ringed foe, dodge across attack lines and walk through the glowing arch to reach a new dungeon. The gold dot on the map is you. The mint dot marks the arch. The map shifts to the bottom right when it would cover the targeting ring. Each floor restores five hearts and rolls a new island. Kite across the meadows, circle flooded ruins for cover and use the bends in the cliffs to break sightlines. Losing all hearts ends the run. Play is offline and session-only.
+Hunt the Ash Dragon across nine stages. Tap **A** to shoot the ringed foe. Wait for the warning to lock, then dodge with **B**. Each region has two open fights on newly generated islands and a boss in its own arena. Retry starts the same stage with your bow.
 
-![The archer fires at the ringed knight near flooded ruins, with a wolf and skeleton archer nearby](screenshots/gameplay.png)
+![The archer dashes out of the Thorn Stag’s charge lane in Mosswood](screenshots/gameplay.png)
 
 ## Play
 
@@ -15,7 +15,7 @@ From the repository root, run `godot --audio-driver Dummy --path quiver-deep/gam
 | Move or choose | D-pad or left stick | Arrows or WASD |
 | Shoot once or confirm | A (east) | C or left click |
 | Dodge or back out of pause | B (south) | Z |
-| Retry after defeat | ← or → then A | ← or → then C |
+| Retry or play again | Release A, then tap A | Release C, then tap C |
 | Pause or resume | Start | Escape or Enter |
 | Exit | Start → ↑ → A | Escape → ↑ → C |
 
@@ -25,59 +25,58 @@ In the [browser](../web/#play-and-saves), **Space** also shoots and confirms. Ri
 
 **Dodge.** Tap **B** to dash up to 48 pixels in the direction you’re moving or last moved. The mint trail follows a 0.16-second dash. Protection lasts 0.24 seconds from the tap. Watch the meter above the action. The speed icon returns after 0.75 seconds.
 
-## Meet the enemies
+## Nine stages
 
-Each of the first five floors starts with one new foe alone in a clearing. Farther out, you’ll meet combinations of the enemies introduced so far. The pink bar above each one shows its remaining health.
+In the open fights, defeat enough enemies to light the arch, then walk through. Summoned slimes don’t count. The gold dot on the map is you. The mint marker shows the exit and an orange square marks a chest.
 
-| Floor | First foe | What to try |
-| --- | --- | --- |
-| 1 | Slime | Back away and shoot as it follows. |
-| 2 | Wolf | When it crouches, cross the warning line before the charge. |
-| 3 | Shield knight | Circle the gold shield while the knight marches straight ahead. Shoot from the side or behind. |
-| 4 | Skeleton archer | Step out of the marked path or put a wall between you and the arrow. |
-| 5 | Summoner | Watch for circling sparks. Defeat it before it calls up to two extra slimes. |
+| Region | First fight | Second fight | Boss arena |
+| --- | --- | --- | --- |
+| Mosswood | **1** · Defeat 3 slimes. Back away as you shoot. | **2** · Defeat 5 foes. Sidestep when a wolf crouches. | **3** · Thorn Stag |
+| Frost Keep | **4** · Defeat 7 foes. Circle the knight’s shield as it advances. | **5** · Defeat 9. Use a wall to stop an archer’s shot. | **6** · Frost Warden |
+| Ember Rift | **7** · Defeat 11. Stop the summoner before it calls more slimes. | **8** · Defeat 14. Draw the mixed patrols apart. | **9** · Ash Dragon |
+
+**Thorn Stag.** Watch the antlers and the charge line. Step sideways once the line locks. When the stag hits the wall, turn the opening into several shots. In the second phase, back away from its stamp.
+
+**Frost Warden.** Find the break in the ice barrier and line up with it. If you’re too far away, dodge straight through the moving ice. Watch for a change of direction in the second phase.
+
+**Ash Dragon.** Leave the marked circles before they erupt. When the ring spreads, take the wide opening or dodge toward the dragon through the ring. In the second phase the circles grow and the ring moves faster.
+
+Follow the nine stops at the top of the screen. Each crest marks a boss. Avoid the attack without losing a heart to expose the boss. Shoot while the stars circle its head. The pattern changes at half health. Defeating the dragon ends the campaign. Release **A** during the celebration. When the replay prompt appears, tap **A** for a fresh run from Mosswood with the starting bow.
 
 ## Choose a bow
 
-Stand still and tap **A** twice to defeat the first slime. The first kill on a chest floor reveals a sparkling chest at the orange square on the map. Summoned slimes don’t count. Walk 160 pixels from the start in that direction, off the route to the arch. Step within 14 pixels to open it. If it appears underfoot, step out and back in.
+Look for chests only on stages **1, 3, 5, 6 and 8**. Two taps defeat the first slime. Find two more red dots on the map and defeat those slimes to reveal the first chest. Follow the orange square back toward the starting meadow. Later chests appear near the exit after you clear the fight. You can skip any chest.
 
-Every chest is optional. Bypass it and the next floor can offer one. Take any card, including the checked bow, and the next floor has no chest. There is at most one per floor.
-
-![Frost highlighted on the left with Echo and Needle offered alongside](screenshots/bows.png)
+![Echo highlighted between the checked Frost bow and Ember](screenshots/bows.png)
 
 Combat stops with no card selected. Release movement and fire. Tap **←** or **→** or tilt the stick to move the triangle. Watch the practice dummy below the cards. Press **A** on the handheld or **C** on the keyboard to take the highlighted bow. Release before firing again.
 
-The checkmark on the left marks your current bow. Pick it to keep it. The two other bows always differ from each other and yours. Each chest gives one choice. Your bow travels between floors. A new run starts with Frost.
+The checked card keeps your bow. The other two offer different effects. Compare the stars for tier, arrows for impact, chevrons for speed and the bottom row for the effect. A heavier shot can cost you firing speed. The five chests offer bows with 1, 2, 2, 3 and 3 stars respectively. Only the last chest offers three pips in a stat.
 
-Read each card from top to bottom. The three rows share six icons. Stars show the bow’s tier. Add the stars and arrows, then double that total for impact damage. One offer always has three arrows.
+- **Frost** slows an ordinary foe on the first hit. Against a boss it extends a recovery window.
+- **Needle** pierces extra enemies. Line them up along a path.
+- **Echo** turns once toward you. Step sideways to catch another foe on the way back. A second hit on the same enemy deals reduced damage.
+- **Ember** burns three times at 0.4-second intervals. Hitting again refreshes the burn without stacking it. Give the fire time to work while you dodge.
 
-| Row | One | Two | Three |
-| --- | ---: | ---: | ---: |
-| Arrows · tier 1 impact | 4 | 6 | 8 |
-| Chevrons · seconds between shots | 0.44 | 0.32 | 0.22 |
-| Frost · seconds slowed | 0.6 | 1.2 | 1.8 |
-| Needle · extra enemies pierced | 1 | 2 | 3 |
-| Echo · targets on return | 1 | 2 | 3 |
-| Ember · damage per tick | 1 | 2 | 3 |
+**Comparing damage.** Add stars and arrows, then double the sum for impact. One, two or three chevrons mean 0.44, 0.32 or 0.25 seconds between shots. For example, a one-star Ember with one arrow, two chevrons and one flame deals 4 on impact. With every shot landing as soon as it reloads, that’s about 12.5 damage per second plus 2.5 from the ongoing burn. A single shot followed by a dodge can still deal all 7 damage if the fire runs its course.
 
-Your bow keeps its tier until you replace it. New bows and foes reach the final tier on floor 5. A three-arrow bow at the current tier drops a slime in one direct hit.
+## Saves and recovery
 
-| Floor | Stars on offers | Impact by arrow count | Slime HP | Wolf HP | Knight HP | Archer HP | Summoner HP |
-| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| 1–2 | 1 | 4 / 6 / 8 | 8 | 12 | — | — | — |
-| 3–4 | 2 | 6 / 8 / 10 | 10 | 14 | 18 | 12 | — |
-| 5+ | 3 | 8 / 10 / 12 | 12 | 16 | 20 | 14 | 18 |
+Resume at the start of your stage with your chosen bow. The map stays the same. Enemies and hearts reset, and a chest you already claimed stays spent.
 
-The bottom row shows one effect.
+Godot keeps two checkpoints in `user://`, named `quiver-1.sav` and `quiver-2.sav`. Quit before copying both to a backup. The temporary file `quiver.tmp` is never a checkpoint.
 
-- **Frost** slows movement and attacks to 40% speed on the first Frost hit per enemy. Further hits cannot extend it.
-- **Needle** hits each enemy once, then continues through the next targets.
-- **Echo** hits one enemy going out. After 0.8 seconds or at a wall, it turns once toward your position. Sidestep before the turn to line up another group, or stand still to hit the same enemy again. It can hit each enemy once per leg. Walls stop the return.
-- **Ember** burns three times at 0.4-second intervals. Another hit refreshes the three ticks without stacking damage or delaying the next tick.
+- On [KNULLI](../ANBERNIC.md#backups-and-removal), back up `roms/ports/quiverdeep/conf/`.
+- On macOS, back up `~/Library/Application Support/Godot/app_userdata/Quiver Deep/`.
+- In the [browser](../web/#play-and-saves), use one tab and quit to the gallery before closing it. Saves stay in that browser on that site. If storage is blocked, play lasts for the session.
+
+A crossed-out disk means the checkpoint didn’t save. Choosing Quit retries the write. Confirm Quit anyway only if you’re willing to lose unsaved progress.
+
+If one slot is damaged, the game can read the other and protects both from further writes. Quit, keep a copy of the damaged folder and restore a known-good pair before continuing.
 
 ## Historical browser sample
 
-The previous release’s benchmark ran in muted headless Chromium 161 on macOS with a 640×480 canvas. These numbers describe that older build.
+An earlier benchmark ran in muted headless Chromium 161 on macOS with a 640×480 canvas. These numbers describe that older build.
 
 | Enemies | Mean FPS | P95 ms | Over 33.3 ms |
 | ---: | ---: | ---: | ---: |
@@ -94,10 +93,12 @@ From the repository root with Godot 4.1.3 on PATH, run the following in order.
 
 ```sh
 cd quiver-deep/game
-godot --audio-driver Dummy --headless --script ../tests/maps.gd
-godot --audio-driver Dummy --headless --script ../tests/combat.gd
-godot --audio-driver Dummy --headless --script ../tests/bows.gd
-godot --audio-driver Dummy --headless --fixed-fps 60 --script ../tests/render.gd
+godot --headless --audio-driver Dummy --script ../tests/maps.gd
+godot --headless --audio-driver Dummy --script ../tests/combat.gd
+godot --headless --audio-driver Dummy --script ../tests/bows.gd
+godot --headless --audio-driver Dummy --script ../tests/campaign.gd
+godot --headless --audio-driver Dummy --script ../tests/save.gd
+godot --headless --audio-driver Dummy --fixed-fps 60 --script ../tests/render.gd
 ```
 
-The checks cover map routes, targeting, enemy behavior, dodging, bow progression and keyboard and controller input. For browser controls and touch tests, see the [arcade checks](../web/README.md).
+The checks cover map routes, targeting, enemy behavior, dodging, bow progression, boss fights, checkpoints and keyboard and controller input. For browser controls and touch tests, see the [arcade checks](../web/README.md).

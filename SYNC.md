@@ -39,7 +39,7 @@ Preview, other selectors and ready installs make no runtime requests. Apply chec
 
 If a prerequisite fails inspection or a download fails, a full sync warns and skips Quiver Deep, its artwork and its menu entry. An explicit `quiverdeep` request stops before writing to the share. A transfer failure stops sync before publishing the game. Preview and retry to complete any partial pair. Earlier game installs stay in place.
 
-The Mac uses system Perl to pack the text sources without launching Godot. Sync recognizes the first released launcher by its exact template and verifies the installed pack against the hash in that launcher. It adds the new pack before switching to the tap-to-shoot controls and keeps the previous pack. A damaged pack or modified launcher stops the upgrade. Sync updates the original menu description and preserves custom text. Quiver Deep is session-only.
+The Mac uses system Perl to pack the text sources without launching Godot. Sync recognizes both earlier Quiver Deep releases by their exact launcher templates and verifies each installed pack against its launcher hash. It adds the campaign pack before switching launchers and keeps the old pack. A damaged pack or modified launcher stops the upgrade. Sync updates either stock menu description and preserves custom text. Back up [both stage checkpoints](ANBERNIC.md#backups-and-removal) together. Sync leaves `quiverdeep/conf/` alone.
 
 ### Other games and mounts
 

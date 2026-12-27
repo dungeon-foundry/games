@@ -36,13 +36,13 @@ func aiming():
 	var shot := run.shots[0]
 	check(shot.velocity.is_equal_approx(aim * 240) and run.hero.x > start.x, "retreat and shoot behind")
 	far.pos = run.hero + Vector2(0, -80)
-	for i in 15:
+	for i in 21:
 		run.tick(STEP, Vector2.DOWN, i == 2)
 	check(run.shots.size() == 2 and run.shots.back().velocity.y < 0, "queued tap reacquires")
 	check(shot.velocity.is_equal_approx(aim * 240), "no homing")
 	run.enemies.clear()
-	for i in 16:
-		run.tick(STEP, Vector2.LEFT, i == 15)
+	for i in 21:
+		run.tick(STEP, Vector2.LEFT, i == 20)
 	check(run.shots.back().velocity == Vector2.LEFT * 240, "fallback to free movement")
 
 func point_blank():
@@ -101,6 +101,8 @@ func dodge():
 	run.cooldown = 0
 	run.tick(STEP, Vector2.RIGHT, true, true)
 	check(run.offers and not run.pending_shot and run.dodge_time <= 0, "chest cancels both actions")
+	run.equip(0)
+	run.remaining = 0
 	run.facing = Vector2.LEFT
 	var next = run.next_floor(8)
 	start = next.hero
@@ -108,8 +110,8 @@ func dodge():
 	check(next.hero.x < start.x, "resting dodge follows last heading across floors")
 
 func introductions(seed_number: int):
-	var run := Run.new(seed_number)
 	for kind in 5:
+		var run := Run.new(seed_number, [1, 2, 4, 5, 7][kind])
 		var e := run.enemies[0]
 		check(e.kind == kind and run.target() == e, "one new target at entrance")
 		var kinds := {}
@@ -169,12 +171,13 @@ func introductions(seed_number: int):
 						if foe.summoned:
 							check(foe.kind == Run.SLIME and run.map.walkable(foe.pos), "valid summon")
 							foe.hp = 0
-				check(e.summons == 2 and run.chest == Run.HIDDEN, "finite reinforcements, no farming")
+				check(e.summons == 2 and run.remaining == run.goal, "finite reinforcements, no farming")
 				e.hp = 0
 				run.tick(STEP, Vector2.ZERO, false)
-				check(run.chest == Run.READY, "summoner earns reward")
-		run = run.next_floor(seed_number)
-	check(run.depth == 6 and run.health == 5, "progress past introductions")
+				check(run.remaining == run.goal - 1, "summoner counts once")
+	var mixed := Run.new(seed_number, 8)
+	for kind in 5:
+		check(mixed.enemies.any(func(e): return e.kind == kind), "mixed patrols")
 
 func _init():
 	aiming()

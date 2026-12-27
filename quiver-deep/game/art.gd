@@ -10,13 +10,16 @@ const PALETTE = {
 }
 
 static func sprite(rows: Array) -> Texture2D:
+	return ImageTexture.create_from_image(pixels(rows, PALETTE))
+
+static func pixels(rows: Array, palette: Dictionary) -> Image:
 	var img := Image.create(rows[0].length(), rows.size(), false, Image.FORMAT_RGBA8)
 	for y in rows.size():
 		for x in rows[y].length():
 			var c: String = rows[y][x]
-			if PALETTE.has(c):
-				img.set_pixel(x, y, Color(PALETTE[c]))
-	return ImageTexture.create_from_image(img)
+			if palette.has(c):
+				img.set_pixel(x, y, Color(palette[c]))
+	return img
 
 var menu_icons := [
 	sprite([".t.......",".ttt.....",".ttttt...",".ttttttt.",".ttttt...",".ttt.....",".t......."]),
@@ -193,30 +196,80 @@ var ground: Texture2D
 var chart: Texture2D
 var flags: Array[Vector2] = []
 
-# Bake the meadow, cliffs and ruined shrines once. Only the gameplay layer moves.
-func bake(map: Dungeon):
+const MOSS = 0
+const FROST = 1
+const REGIONS = ["Mosswood", "Frost Keep", "Ember Rift"]
+const WATER = [Color("102539"), Color("152240"), Color("7c2431")]
+const RIM = [Color("69a96a"), Color("ace1ff"), Color("dc7451")]
+const ROCK = [Color("28564a"), Color("426489"), Color("59394c")]
+const FOAM = [Color("3b8388"), Color("66aeef"), Color("ffac4f")]
+const GLINT = [Color("17374d"), Color("233c64"), Color("c44433")]
+var region := MOSS
+var crests := [
+	sprite(["g..g...g..g","t..g...g..t","gtgg...ggtg","..gt...tg..","...ggggg...","..gygggyg..","...ggggg...","....gtg....",".....g....."]),
+	sprite([".....w.....","....tlw....","t...ltl...t","lt.ltttl.tl","lltltwtltll",".llttvttll.",".vltttttlv.",".vvvvvvvvv.",".wwwwwwwww."]),
+	sprite(["......a....",".....aa....","..e.aya..r.",".reaaya..e.",".eaywyyaae.",".aywwwyyye.",".eaywwyaer.","..eaayaer..","...reeer..."]),
+]
+var lock := sprite(["..aaaaa..",".aw...aa.",".aa...aa.","yyyyyyyyy","yaaa#aaay","yaa###aay","yaa###aay","yaaaaaaay","eeeeeeeee"])
+var disk := sprite(["wwwwwwww.","w#www##ww","w#www##ww","w######ww","wwwwwwwww","ww#####ww","ww#####ww","ww#####ww","wwwwwwwww"])
+
+# Shoreline silhouettes sit entirely over impassable cells, even in the arenas.
+const GROVE = [
+	"......hh.......","....hhllhh.....","..hhllllllh....",".hllldlldllh...",
+	".hllddddddlhh..","hlldddbddddlhh.","hddddbbddbdddh.","bdhdbbbbdddldb.",
+	".bddbbtbbdddb..","..bbbtttbbbb...",".....btbb......","....btttbb.....",
+	"...bttttttb....","..bbtbbbbtbb..."]
+const SPIRE = [
+	".......h.......","......hhl......","......hll......",".....hhlld.....",
+	".....hllld..h..","..h.hhlldd.hd..","..hlhlllddhld..","..hlllldddldd..",
+	"..bhlllddbldd..","...hlllddbdd...","...bhlldddd....","....bhlldb.....",
+	"...ddbbbbbdd...","..bbbbbbbbbbb.."]
+const VENT = [
+	"........l......","....l..........",".........h.....",".......hl......",
+	"....d..hl.d....","...db.lhl.b....","...dbllhl.db...","..dbblhhldbbd..",
+	"..dbblllldbbb..",".ddbbblldbbbbd.",".dbbdbldbbbdbb.",".dbbbblbbddbbb.",
+	"dbbdbblldbbbbbb","bbbbbbblbbbbbbb"]
+const SCENERY = [GROVE, SPIRE, VENT]
+const SHADES = [
+	{"h":"80b748", "l":"4b9147", "d":"28624b", "b":"15283a", "t":"815143"},
+	{"h":"c4f6ff", "l":"75cdee", "d":"41669c", "b":"22264e"},
+	{"h":"ffde74", "l":"f47c39", "d":"70394a", "b":"311f3b"},
+]
+
+var scenery: Image
+
+func bake(map: Dungeon, stage: int):
+	region = (stage - 1) / 3
+	scenery = pixels(SCENERY[region], SHADES[region])
 	var size := Dungeon.SIZE * Dungeon.CELL
 	var img := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map.rng.seed
 	torches.clear()
 	flags.clear()
-	img.fill(Color("102539"))
+	img.fill(WATER[region])
 	var heading := Vector2(map.exit - map.entrance).normalized()
 	var phase := rng.randf_range(0, TAU)
+	var arena := map.arena.has_area()
 	for y in Dungeon.SIZE.y:
 		for x in Dungeon.SIZE.x:
 			var tile := Vector2i(x, y)
 			var p := tile * Dungeon.CELL
-			if map.open(tile):
-				var v := Vector2(tile - map.entrance)
-				var u := v.dot(heading)
-				var w := v.cross(heading)
-				var road := minf(absf(w - sin(u * 0.26) * 2.4), absf(u - 15 - sin(w * 0.23 + phase) * 4))
-				meadow(img, p, rng, road, sin(x * 0.34 + phase) + sin(y * 0.5 + x * 0.13))
-			else:
+			if not map.open(tile):
 				sea(img, p, rng, map, tile)
-	# Paint grass lips and shadows after the ground so they cross tile seams.
+				continue
+			var v := Vector2(tile - map.entrance)
+			var u := v.dot(heading)
+			var w := v.cross(heading)
+			var road := minf(absf(w - sin(u * 0.26) * 2.4), absf(u - 15 - sin(w * 0.23 + phase) * 4))
+			if arena:
+				road = absf(map.arena.get_center().distance_to(map.pixel(tile)) / 16 - 4.0) + 1.6
+			var shade := sin(x * 0.34 + phase) + sin(y * 0.5 + x * 0.13)
+			if region == MOSS:
+				meadow(img, p, rng, road, shade)
+			else:
+				paving(img, p, rng, road, shade)
+	# Paint lips after the ground so they cross tile seams.
 	for y in Dungeon.SIZE.y:
 		for x in Dungeon.SIZE.x:
 			var tile := Vector2i(x, y)
@@ -234,7 +287,7 @@ func bake(map: Dungeon):
 	for y in mini.get_height():
 		for x in mini.get_width():
 			if map.open(Vector2i(x * 2, y * 2)):
-				mini.set_pixel(x, y, Color("59887a"))
+				mini.set_pixel(x, y, ROCK[region].lightened(0.17))
 	chart = ImageTexture.create_from_image(mini)
 	ground = ImageTexture.create_from_image(img)
 
@@ -259,11 +312,11 @@ func shore(img: Image, map: Dungeon, tile: Vector2i, out: Vector2i):
 			var offset := turn * i
 			for j in absi(offset):
 				if turn < 0:
-					img.set_pixelv(p - out * j, Color("15374a"))
+					img.set_pixelv(p - out * j, WATER[region])
 				else:
-					img.set_pixelv(p + out * j, Color("28564a"))
-			img.set_pixelv(p + out * offset, Color("69a96a"))
-			img.set_pixelv(p + out * (offset - 1), Color("69a96a"))
+					img.set_pixelv(p + out * j, ROCK[region])
+			img.set_pixelv(p + out * offset, RIM[region])
+			img.set_pixelv(p + out * (offset - 1), RIM[region])
 
 func meadow(img: Image, p: Vector2i, rng: RandomNumberGenerator, road: float, shade: float):
 	var base := Color("20504b").lerp(Color("386448"), clampf(0.5 + shade * 0.32, 0, 1))
@@ -291,6 +344,37 @@ func meadow(img: Image, p: Vector2i, rng: RandomNumberGenerator, road: float, sh
 			if flowers and i % 2 == 0:
 				stone(img, stem + Vector2i(0, -1), 2, 2, Color("ffcd68") if shade > 0 else Color("c3a5ed"))
 
+# Frost masonry and fractured basalt share a worn path to the gate.
+func paving(img: Image, p: Vector2i, rng: RandomNumberGenerator, road: float, shade: float):
+	var ice := region == FROST
+	var base := Color("365480") if ice else Color("42314b")
+	var path := Color("718faf") if ice else Color("854846")
+	base = base.lerp(path, clampf((2.8 - road) * 0.45, 0, 0.84))
+	base = base.lightened(maxf(0, shade * 0.04 + rng.randf_range(-0.02, 0.04)))
+	stone(img, p, 16, 16, base.darkened(0.23))
+	stone(img, p + Vector2i(0, 1), 15, 14, base)
+	stone(img, p, 14, 1, base.lightened(0.09))
+	if ice:
+		var q := p + Vector2i(rng.randi_range(0, 7), rng.randi_range(1, 8))
+		for i in rng.randi_range(2, 6):
+			stone(img, q + Vector2i(-i, i), 8, 1, base.lightened(0.08))
+		if rng.randf() < 0.16:
+			stone(img, q + Vector2i(-2, 0), 5, 1, Color("94badb"))
+			stone(img, q + Vector2i(0, -2), 1, 5, Color("b2d8e6"))
+	else:
+		var x := rng.randi_range(3, 10)
+		var glowing := road > 2 and rng.randf() < 0.22
+		for y in rng.randi_range(4, 12):
+			x = clampi(x + rng.randi_range(-1, 1), 1, 13)
+			var crack := p + Vector2i(x, y)
+			stone(img, crack - Vector2i.RIGHT, 3, 1, base.darkened(0.38))
+			if glowing:
+				stone(img, crack, 1, 1, Color("dd7841") if y < 4 else Color("94403d"))
+		for i in 3:
+			var q := p + Vector2i(rng.randi_range(1, 11), rng.randi_range(2, 13))
+			stone(img, q, 3, 2, base.darkened(0.13))
+			stone(img, q, 2, 1, Color("ffa34f") if glowing and i == 0 else base.lightened(0.13))
+
 func sea(img: Image, p: Vector2i, rng: RandomNumberGenerator, map: Dungeon, tile: Vector2i):
 	var front := map.open(tile + Vector2i.UP)
 	if front:
@@ -298,15 +382,18 @@ func sea(img: Image, p: Vector2i, rng: RandomNumberGenerator, map: Dungeon, tile
 		for i in 4:
 			var h := rng.randi_range(8, 13)
 			var q := p + Vector2i(i * 4, 0)
-			stone(img, q, 4, h, Color("38344b"))
-			stone(img, q, 3, h - 3, Color("5b4b55"))
-			stone(img, q, 4, rng.randi_range(2, 5), Color("25403b"))
-			stone(img, q + Vector2i(0, 14), 4, 2, Color("205464"))
+			stone(img, q, 4, h, ROCK[region].darkened(0.36))
+			stone(img, q, 3, h - 3, ROCK[region])
+			stone(img, q, 4, rng.randi_range(2, 5), ROCK[region].darkened(0.19))
+			stone(img, q + Vector2i(0, 14), 4, 2, GLINT[region])
 	else:
 		var near := map.open(tile + Vector2i.DOWN) or map.open(tile + Vector2i.LEFT) or map.open(tile + Vector2i.RIGHT)
 		for i in 3:
 			var q := p + Vector2i(rng.randi_range(0, 8), rng.randi_range(0, 14))
-			stone(img, q, rng.randi_range(2, 8), 1, Color("3b8388") if near else Color("17374d"))
+			stone(img, q, rng.randi_range(2, 8), 1, FOAM[region] if near else GLINT[region])
+
+		if near and rng.randf() < 0.45:
+			img.blit_rect_mask(scenery, scenery, Rect2i(Vector2i.ZERO, scenery.get_size()), p)
 
 # The broken gate, sun altar and amethyst spire each have a different skyline.
 func ruin(img: Image, p: Vector2i, kind: int):
@@ -331,8 +418,8 @@ func ruin(img: Image, p: Vector2i, kind: int):
 		stone(img, q, 10, h - 2, Color("655773"))
 		stone(img, q, 5, h - 2, Color("aca08b"))
 		stone(img, q + Vector2i(-2, 0), 14, 4, Color("d2c19a"))
-		stone(img, q + Vector2i(0, -1), 9, 3, Color("51904e"))
-		stone(img, q + Vector2i(6, 0), 2, 8, Color("367150"))
+		stone(img, q + Vector2i(0, -1), 9, 3, RIM[region])
+		stone(img, q + Vector2i(6, 0), 2, 8, ROCK[region])
 	if kind == 0:
 		stone(img, p + Vector2i(-19, -31), 38, 8, INK)
 		stone(img, p + Vector2i(-18, -30), 36, 5, Color("8c7c78"))

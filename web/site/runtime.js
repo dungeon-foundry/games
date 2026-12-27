@@ -23,9 +23,9 @@ export async function start(game, canvas, letters, onFrame, warn, fail) {
     if (!window.Engine.isWebGLAvailable(2) || !window.DecompressionStream) {
       throw Error('WebGL 2 and gzip decompression required')
     }
-    window.arcade = { onFrame }
+    window.arcade = { onFrame, warn }
     const engine = new window.Engine({
-      executable: game.id, canvas, canvasResizePolicy: 0, persistentPaths: [],
+      executable: game.id, canvas, canvasResizePolicy: 0,
       onExit: code => code ? fail() : onFrame(0, false, true),
     })
     const title = document.title

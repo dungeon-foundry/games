@@ -154,11 +154,48 @@ async function mute(page, game) {
   } else await key(page, 'm')
 }
 
-// Read the player and chest markers from a painted minimap.
-async function quiverMap(page, needChest = false) {
-  const markers = await page.waitForFunction(needChest => {
+// Use a real first checkpoint in this disposable profile. Seed zero puts two
+// more slimes on the way east to the chest, with an open path back to spawn.
+async function quiverMeadow(page) {
+  await key(page, 'Escape')
+  await key(page, 'ArrowUp')
+  await page.keyboard.press('c')
+  await page.waitForSelector('#quiver-deep:focus')
+  await page.evaluate(async () => {
+    const request = op => new Promise((resolve, reject) => {
+      op.onsuccess = () => resolve(op.result)
+      op.onerror = () => reject(op.error)
+    })
+    const db = await request(indexedDB.open('/userfs'))
+    const slot = '/userfs/godot/app_userdata/Quiver Deep/quiver-1.sav'
+    const row = await request(db.transaction('FILE_DATA').objectStore('FILE_DATA').get(slot))
+    const record = JSON.parse(new TextDecoder().decode(row.contents).split('\n')[1])
+    record.run.seed = 0
+    const text = JSON.stringify(record)
+    const bytes = new TextEncoder()
+    const digest = await crypto.subtle.digest('SHA-256', bytes.encode(text))
+    const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
+    row.contents = bytes.encode(hash + '\n' + text)
+    await request(db.transaction('FILE_DATA', 'readwrite').objectStore('FILE_DATA').put(row, slot))
+    db.close()
+  })
+  await page.locator('#quiver-deep').click()
+  await ready(page)
+}
+
+async function quiverMap(page, minHero = 0) {
+  const markers = await page.waitForFunction(minHero => {
     const ctx = document.createElement('canvas').getContext('2d')
-    ctx.drawImage(document.querySelector('canvas'), 544, 12, 84, 68, 0, 0, 84, 68)
+    const canvas = document.querySelector('canvas')
+    ctx.canvas.width = 84
+    ctx.canvas.height = 68
+    function crop(x, y, w, h) {
+      ctx.canvas.width = w
+      ctx.canvas.height = h
+      ctx.drawImage(canvas, x, y, w, h, 0, 0, w, h)
+      return ctx.canvas.toDataURL()
+    }
+    ctx.drawImage(canvas, 544, 12, 84, 68, 0, 0, 84, 68)
     const pixels = ctx.getImageData(0, 0, 84, 68).data
     let hero, chest
     for (let i = 0; i < pixels.length; i += 4) {
@@ -166,9 +203,26 @@ async function quiverMap(page, needChest = false) {
       if (pixels[i + 1] === 228) hero = i / 4
       if (pixels[i + 1] === 156) chest = i / 4
     }
-    if (hero && (chest || !needChest)) return { hero, chest }
-  }, needChest)
+    if (hero >= minHero) {
+      return { hero, chest, map: ctx.canvas.toDataURL(), bow: crop(142, 14, 20, 20), goal: crop(10, 48, 96, 30) }
+    }
+  }, minHero)
   return markers.jsonValue()
+}
+
+async function quiverBlockedStorage(browser) {
+  const page = await browser.newPage()
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => { throw new DOMException('Blocked', 'SecurityError') }
+  })
+  await page.goto(url + '?play=quiver-deep')
+  await ready(page)
+  await page.locator('#warning').waitFor()
+  await key(page, 'Escape')
+  await paused(page, true)
+  await key(page, 'z')
+  await paused(page, false)
+  await page.close()
 }
 
 async function play(page, game) {
@@ -180,18 +234,24 @@ async function play(page, game) {
   await paused(page, false)
   if (game.id === 'quiver-deep') {
     assert.ok(await page.locator('#reset').isHidden())
+    await quiverMeadow(page)
+    const opening = await quiverMap(page)
     const top = await page.evaluate(() => scrollY)
     // The opening slime takes two hits. Holding C through several reloads fires only once.
     await key(page, 'c', 1100)
-    assert.equal((await quiverMap(page)).chest, undefined)
+    assert.equal((await quiverMap(page)).goal, opening.goal)
+    await key(page, 'Space', 400)
+    assert.notEqual((await quiverMap(page)).goal, opening.goal)
+    // Walk into range of the next pair, stopping short of the chest.
+    await page.keyboard.down('d')
+    await quiverMap(page, opening.hero + 8)
+    await page.keyboard.up('d')
+    for (let i = 0; i < 20 && !(await quiverMap(page)).chest; i++) await key(page, 'c', 180)
+    assert.ok((await quiverMap(page)).chest)
     await page.keyboard.down('Space')
-    const { hero, chest } = await quiverMap(page, true)
-    const toward = Math.abs(hero - chest) > 84 * 4
-      ? (chest < hero ? 'w' : 's')
-      : (chest % 84 < hero % 84 ? 'a' : 'd')
-    await page.keyboard.down(toward)
+    await page.keyboard.down('d')
     await page.locator('#pause:disabled').waitFor()
-    await page.keyboard.up(toward)
+    await page.keyboard.up('d')
     await page.keyboard.down('Space') // Repeat cannot choose a bow.
     await frames(page)
     await page.keyboard.up('Space')
@@ -220,8 +280,9 @@ async function play(page, game) {
     await key(page, 'z')
     await paused(page, false)
     // Face back into the open meadow. A stationary dodge must move the marker.
-    await key(page, { w: 's', s: 'w', a: 'd', d: 'a' }[toward])
+    await key(page, 'a')
     const before = await quiverMap(page)
+    assert.notEqual(before.bow, opening.bow)
     await key(page, 'z', 250)
     assert.notEqual((await quiverMap(page)).hero, before.hero)
     await paused(page, false)
@@ -244,6 +305,16 @@ async function play(page, game) {
     await tap(page, 17, -.95) // Wrap up to Quit using the stick.
     await page.evaluate(() => window.controller(1, 1))
     await page.waitForSelector('#quiver-deep:focus')
+    // Reload after choosing a bow and compare what the player sees.
+    await page.locator('#quiver-deep').click()
+    await ready(page)
+    await page.reload()
+    await ready(page)
+    const restored = await quiverMap(page)
+    assert.equal(restored.map, opening.map)
+    assert.equal(restored.bow, before.bow)
+    assert.ok(await page.locator('#warning').isHidden())
+    await page.goto(url)
     return
   }
   if (game.id === 'bellforge') {
@@ -1449,6 +1520,7 @@ for (const name of engines) {
     await monsterFinish(page)
     assert.deepEqual(errors, [])
     await context.close()
+    await quiverBlockedStorage(browser)
     await rescueStorage(browser)
     await sproutSpace(browser)
     await desktopChecks(browser)

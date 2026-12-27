@@ -20,7 +20,7 @@ func exercise(bow):
 	run.enemies.clear()
 	run.bow = bow
 	run.tick(0.01, Vector2.ZERO, true)
-	check(is_equal_approx(run.reload, [0.44, 0.32, 0.22][bow.rate - 1]), "speed pips")
+	check(is_equal_approx(run.reload, [0.44, 0.32, 0.25][bow.rate - 1]), "speed pips")
 	var s := run.shots.front() as Run.Shot
 	run.bow = Run.Bow.new()
 	check(s.bow == bow, "arrows keep launch stats")
@@ -77,7 +77,7 @@ func echo():
 	for i in 85:
 		if not run.update_shot(s, 0.01):
 			break
-	check(foe.hp == 92, "one hit coming back")
+	check(foe.hp == 94, "one hit coming back")
 	s = Run.Shot.new(run.hero, Vector2.RIGHT, Run.Bow.new(Run.ECHO))
 	run.hero.y += 48
 	run.map.tiles[12 * run.map.SIZE.x + 17] = 0
@@ -95,89 +95,91 @@ func echo():
 			return
 	check(false, "wall stops return")
 
-func progression():
-	for floor_number in [1, 2, 3, 4, 5, 50]:
-		var run := Run.new(7, floor_number)
-		var tier := 1 if floor_number < 3 else (2 if floor_number < 5 else 3)
-		check(run.tier == tier, "tier cap")
-		var heavy := Run.Bow.new(Run.FROST, 3, 1, tier)
-		for e in run.enemies:
-			var hp: int = [8, 12, 16, 10, 14][e.kind] + 2 * (tier - 1)
-			check(e.hp == hp and e.max_hp == hp, "enemy health")
-			var shot := Run.Shot.new(run.hero, Vector2.RIGHT, run.bow)
-			run.impact(shot, e)
-			check(e.hp == hp - 4 and e.hp > 0 and not e.ticks, "one starter hit")
-			e.hp = hp
-			run.impact(Run.Shot.new(run.hero, Vector2.RIGHT, heavy), e)
-			check((e.hp == 0) == (e.kind == Run.SLIME), "only light enemies fall to heavy impact")
+# Fire through the actual reload, travel, echo and burn code against
+# one stationary target for twelve seconds. Do not count unspent ticks.
+func sustained(bow: Run.Bow) -> float:
+	var run := Run.new(7)
+	run.bow = bow
+	var foe := Run.Enemy.new(run.hero + Vector2.RIGHT * 48, Run.ARCHER, 60)
+	foe.hp = 10000
+	run.enemies.assign([foe])
+	for frame in 720:
+		run.tick(1.0 / 60, Vector2.ZERO, frame % 12 == 0)
+	return (10000 - foe.hp) / 12.0
 
-func reward(run):
-	var start: Vector2 = run.hero
-	var side: Vector2 = start.direction_to(run.map.chest)
-	check(run.chest == Run.HIDDEN, "unearned")
-	for i in 360:
-		run.tick(1.0 / 60, Vector2.ZERO, i % 15 == 0)
-		if run.chest == Run.READY:
-			break
-	check(run.chest == Run.READY and not run.offers, "first kill unlocks")
-	for i in 100:
-		run.tick(1.0 / 60, side, false)
-		if run.offers:
-			break
-	check(run.offers.size() == 3 and run.offers[0] == run.bow, "optional walk to chest")
-	var heavy := false
-	var kinds := {}
-	for item in run.offers:
-		kinds[item.kind] = true
-		check(item.strength in [1, 2, 3] and item.power + item.rate + item.strength == 6, "bounded stats")
-		if item != run.bow:
-			check(item.tier == run.tier, "offered tier")
-			heavy = heavy or item.power == 3
-	check(heavy and kinds.size() == 3, "heavy option and unique silhouettes")
+func progression():
+	for stage in [1, 2, 4, 5, 7, 8]:
+		var run := Run.new(7, stage)
+		for e in run.enemies:
+			var hp: int = [8, 12, 16, 10, 14][e.kind] + 2 * ((stage - 1) / 3)
+			check(e.hp == hp and e.max_hp == hp, "enemy health")
+			run.impact(Run.Shot.new(run.hero, Vector2.RIGHT, run.bow), e)
+			check(e.hp == hp - 4 and e.hp > 0 and not e.ticks, "one starter hit")
+	for stage in Run.REWARDS:
+		var low := INF
+		var high := 0.0
+		for kind in 4:
+			for style in 2:
+				var item := Run.reward_bow(stage, kind, style)
+				var stats := [item.power, item.rate, item.strength]
+				check(stats.min() >= 1 and stats.max() <= (3 if stage == 8 else 2), "no early top roll")
+				check(item.tier == [1, 2, 2, 3, 3][Run.REWARDS.find(stage)], "tier milestones")
+				var dps := sustained(item)
+				low = minf(low, dps)
+				high = maxf(high, dps)
+				exercise(item)
+		print("Chest ", stage, " sustained DPS %.1f to %.1f" % [low, high])
+		check(high < low * 1.55, "competitive ordinary and repeat damage")
+		check(high <= [18, 26, 28, 36, 44][Run.REWARDS.find(stage)], "DPS including burn is capped")
+
+func rewards():
+	for seed_number in 32:
+		var gear := Run.Bow.new()
+		for stage in Run.REWARDS:
+			var run := Run.new(seed_number, stage)
+			run.bow = gear
+			for i in run.goal - 1:
+				run.enemies[0].hp = 0
+				run.tick(0.01, Vector2.ZERO, false)
+			var dir := Vector2.RIGHT
+			run.hero = run.map.chest - dir * (15 if seed_number % 2 else 0)
+			check(run.chest == Run.HIDDEN, "unearned")
+			run.enemies[0].hp = 0
+			run.tick(1.0 / 60, dir, false)
+			check(not run.offers and run.chest == Run.READY, "no surprise on unlock")
+			run.tick(0.32, dir, false)
+			run.tick(0.24, -dir, false)
+			check(run.offers.size() == 3 and run.offers[0] == gear, "walk to current plus two")
+			if not run.offers:
+				return
+			var kinds := {}
+			for item in run.offers:
+				kinds[item.kind] = true
+			check(kinds.size() == 3, "unique effects")
+			var choice: int = (seed_number + stage) % 3
+			gear = run.offers[choice]
+			run.equip(choice)
+			check(run.bow == gear and not run.offers and run.chest == Run.TAKEN, "single use")
+			var retry = Run.from_snapshot(JSON.parse_string(JSON.stringify(run.snapshot())))
+			check(retry and retry.bow.stats() == gear.stats() and retry.chest == Run.TAKEN, "kept or changed on retry")
+
+func fire_kill():
+	var run := Run.new(7, 3)
+	run.bow = Run.reward_bow(1, Run.EMBER, 0)
+	var stag := run.boss
+	run.tick(1.9, Vector2.ZERO, false)
+	run.tick(0.5, Vector2.UP, false, true)
+	check(run.encounter.exposed(), "charge dodged")
+	stag.hp = run.bow.impact() + 2
+	run.tick(1.55, Vector2.ZERO, true)
+	check(not run.boss and run.chest == Run.READY and run.exit_open, "lethal burn clears the boss")
+	var retry = Run.from_snapshot(run.snapshot())
+	check(retry and retry.boss.hp == retry.boss.max_hp and retry.bow.kind == Run.EMBER, "retry keeps fire, resets boss")
 
 func _init():
 	progression()
-	var seen := {}
-	for seed_number in 256:
-		var run := Run.new(seed_number)
-		for i in 3:
-			reward(run)
-			var cards = run.offers.duplicate()
-			for item in cards:
-				seen[Vector3i(item.kind, item.power, item.rate)] = item
-			var pick := (seed_number + i) % 3
-			run.equip(pick)
-			run.enemies[0].hp = 0
-			run.tick(0.01, Vector2.ZERO, false)
-			check(run.bow == cards[pick] and not run.offers and run.chest == Run.TAKEN, "single use")
-			run = run.next_floor(seed_number + 1)
-			run.enemies[0].hp = 0
-			run.tick(0.01, Vector2.ZERO, false)
-			check(run.chest == Run.SKIP and run.bow == cards[pick], "quiet floor after choice")
-			run = run.next_floor(seed_number + 2)
-	for distance in [0, 15]:
-		var bypass := Run.new(4)
-		var dir := bypass.hero.direction_to(bypass.map.chest)
-		bypass.hero = bypass.map.chest - dir * distance
-		bypass.tick(0.01, Vector2.ZERO, false)
-		check(not bypass.offers and bypass.chest == Run.HIDDEN, "no early choice")
-		# Reveal while standing on the chest or stepping from 15 to 13.3 px.
-		var foe := bypass.enemies[0]
-		foe.hp = bypass.bow.impact()
-		bypass.shots.append(Run.Shot.new(foe.pos - dir * 4, dir, bypass.bow))
-		bypass.tick(1.0 / 60, dir if distance else Vector2.ZERO, false)
-		check(not bypass.offers and bypass.chest == Run.READY, "no surprise on unlock")
-		for i in 18:
-			bypass.tick(1.0 / 60, dir, false)
-		check(not bypass.offers and bypass.next_floor(5).chest == Run.HIDDEN, "passing through preserves next reward")
-		for i in 12:
-			bypass.tick(1.0 / 60, -dir, false)
-			if bypass.offers:
-				break
-		check(bypass.offers.size() == 3 and bypass.chest == Run.TAKEN, "re-entry opens revealed chest")
-	check(seen.size() == 28, "four bows, seven stat budgets each")
-	for bow in seen.values():
-		exercise(bow)
+	rewards()
+	fire_kill()
 	echo()
-	print("768 earned chests, ", seen.size(), " builds ", "FAIL" if failed else "PASS")
+	print("Bows ", "FAIL" if failed else "PASS")
 	quit(1 if failed else 0)

@@ -2,7 +2,7 @@
 
 **[Anbernic RG40XX H setup](ANBERNIC.md)** · KNULLI with PortMaster · **[Sync games and screenshots](SYNC.md)** · **[Game design](GAME-DESIGN.md)** · **[New game checklist](NEW-GAME-CHECKLIST.md)**
 
-Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden, Duck & Cover, Sprout Spout, Crate Quay, Bellforge, Sunken Summit and Quiver Deep. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to quit. Quiver Deep is session-only. The other games save on exit. Handheld support is experimental and untested on the device.
+Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden, Duck & Cover, Sprout Spout, Crate Quay, Bellforge, Sunken Summit and Quiver Deep. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to quit. Quiver Deep remembers the start of your stage and your chosen bow. The other games save on exit. Handheld support is experimental and untested on the device.
 
 | [Pocket Digger](pocket-digger/) | [Monster Garden](monster-garden/) |
 |:---:|:---:|
@@ -14,7 +14,7 @@ Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters
 | **[Sunken Summit](sunken-summit/)** | **[Crate Quay](crate-quay/)** |
 | ![A lantern-bearing hunter jumps toward a firefly beside the falls.](sunken-summit/screenshots/gameplay.png)<br>Relight three beacons and guide a boat home through the fog. | ![A puffin in a rain hat beside cargo on an icy pier.](crate-quay/screenshots/gameplay.png)<br>Dock the cargo across twenty little piers. |
 | **[Bellforge](bellforge/)** | **[Quiver Deep](quiver-deep/)** |
-| ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | ![A hooded archer shoots at a knight inside a white ring while a wolf and skeleton archer approach.](quiver-deep/screenshots/gameplay.png)<br>Choose a bow, dodge monsters and find the glowing arch. |
+| ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | ![A hooded archer dodges across the Thorn Stag’s marked charge in Mosswood.](quiver-deep/screenshots/gameplay.png)<br>Dodge the Thorn Stag’s charge and hunt the Ash Dragon across nine stages. |
 
 ## Play in a browser
 
@@ -56,7 +56,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Sunken Summit](sunken-summit/README.md) | Choose with the arrows and Return. Tap Space to hop or hold it for a high jump. | Esc → ↑ → Return to save and quit |
 | [Crate Quay](crate-quay/) | Arrows or WASD move. Z undoes, R restarts and Enter picks. | Esc → ↑ → Enter to save and exit |
 | [Bellforge](bellforge/) | Move with arrows or WASD. Hold C to slash. Tap Z to roll through foes. M toggles sound. | Esc → ↑ → Enter to save and exit |
-| [Quiver Deep](quiver-deep/) | Move with arrows or WASD. Tap C once per shot at the ringed foe. Z dodges or backs out of pause. Pick a bow or retry with ← → then C. | Esc → ↑ → C to quit without saving |
+| [Quiver Deep](quiver-deep/) | Move with arrows or WASD. Tap C once per shot at the ringed foe. Z dodges or backs out of pause. Pick a bow with ← → then C. Tap C to retry. | Esc → ↑ → C to quit. Resume at the stage entrance. |
 
 ## Saves and removal
 
@@ -69,6 +69,7 @@ Quit first. Copy each complete save folder separately and keep the original file
 - **Duck & Cover** — Keep both checkpoints together in [the pond folder](duck-and-cover/#saves-and-recovery). Save and exit restarts Adventure at the selected stage with full health.
 - **Sprout Spout** — Keep both [bed checkpoints](sprout-spout/#saves-and-recovery) together. The game restores your pipes, tray, cursor, best stars and sound.
 - **Bellforge** — Back up both room checkpoints in `~/Library/Application Support/LOVE/bellforge/forge/` on Mac. See [handheld backups](ANBERNIC.md#backups-and-removal).
+- **Quiver Deep** — Keep [both stage checkpoints](quiver-deep/#saves-and-recovery) together in `~/Library/Application Support/Godot/app_userdata/Quiver Deep/` on Mac.
 - **Crate Quay** — Keep [both pier checkpoints](crate-quay/#saves-and-removal) for progress and undo history.
 - **Sunken Summit** — Keep the [rotating saves](sunken-summit/#saves-and-recovery) for all three climbs together. The game restores the last safe landing, lit beacons, fireflies and sound setting.
 

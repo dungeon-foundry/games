@@ -1,6 +1,9 @@
 extends SceneTree
 
+const Save = preload("res://save.gd")
 var game
+var folder := "user://test-render-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+var directory: DirAccess
 var failed := false
 var expect_quit := false
 var captures := false
@@ -12,6 +15,11 @@ func _initialize():
 	call_deferred("test")
 
 func _finalize():
+	if directory:
+		for name in Save.SLOTS:
+			if directory.file_exists(name):
+				directory.remove(name)
+		DirAccess.remove_absolute(folder)
 	# An accidental Quit would otherwise end the suite with exit code zero.
 	check(expect_quit, "exited before a fresh Quit confirmation")
 	print("Controls ", "FAIL" if failed else "PASS")
@@ -80,25 +88,105 @@ func tap(code):
 	event.pressed = false
 	await inject(event)
 
+func enter_arch():
+	game.run.hero = game.run.map.pixel(game.run.map.exit) + Vector2.LEFT * 12
+	await key(KEY_RIGHT, true)
+	await key(KEY_RIGHT, false)
+
+func campaign():
+	for stage in range(3, 10):
+		game.start(game.Run.new(7, stage))
+		await frame
+		check(game.run.clock == 0 and not game.run.exit_open, "safe entry %d" % stage)
+		check(game.art.region == (stage - 1) / 3, "biome %d" % stage)
+		centered()
+		capture("stage-%d" % stage)
+		if game.run.boss:
+			await tap(KEY_C)
+			for i in 45:
+				await frame
+			capture("warning-%d" % stage)
+			var sequence = game.saves.sequence
+			if stage < 9:
+				game.run.hero = game.run.map.pixel(game.run.map.exit)
+			else:
+				await key(KEY_LEFT, true)
+			game.run.boss.hp = 0
+			await frame
+			check(not game.run.boss, "boss gone")
+			if stage < 9:
+				await frame
+				check(game.run.stage == stage and game.saves.sequence == sequence, "unlock underfoot stays on stage")
+				check(game.run.exit_open and game.run.chest == game.Run.READY, "boss rewards")
+				capture("clear-%d" % stage)
+				await enter_arch()
+				check(game.run.stage == stage + 1 and game.saves.sequence == sequence + 1, "re-enter arch and skip chest")
+			else:
+				await key(KEY_LEFT, false)
+	check(game.run.won, "dragon ends campaign")
+	check(Save.new(folder).restore().won, "victory checkpoint")
+	await fire_taps()
+	check(game.run.won and not game.retry_ready, "held movement and mashed fire cannot replay")
+	capture("victory")
+	await key(KEY_C, true)
+	for i in 50:
+		await frame
+	check(not game.retry_ready and game.run.won, "held fire cannot replay")
+	await key(KEY_C, false)
+	for i in 45:
+		await frame
+	check(game.retry_ready and game.run.won, "replay ready after release")
+	await tap(KEY_C)
+	check(not game.run.won and game.run.stage == 1 and game.run.clock == 0, "fresh replay")
+	check(game.run.bow.kind == game.Run.FROST and game.run.chest == game.Run.HIDDEN, "fresh gear and rewards")
+	check(Save.new(folder).restore().snapshot() == game.run.snapshot(), "replay checkpoint")
+	game.start(game.Run.new(7, 9))
+	game.run.finish()
+	await key(KEY_RIGHT, true)
+	for i in 45:
+		await frame
+	check(game.run.won, "held direction alone cannot replay")
+	await tap(KEY_C)
+	check(game.run.stage == 1 and game.run.clock == 0, "A replays with direction held")
+	await key(KEY_RIGHT, false)
+
 func test():
 	captures = "--capture" in OS.get_cmdline_user_args()
 	if captures and not headless:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://../tests/work"))
+	if DirAccess.make_dir_absolute(folder) != OK:
+		quit(1)
+		return
+	directory = DirAccess.open(folder)
 	game = preload("res://main.tscn").instantiate()
+	game.saves = Save.new(folder)
+	var seed_save := Save.new(folder)
+	seed_save.restore()
+	check(seed_save.store(game.Run.new(7)), "seed isolated checkpoint")
 	root.add_child(game)
 	# Allow the window to finish taking focus before injecting inputs.
 	await create_timer(0.5).timeout
-	game.start(game.Run.new(7))
 	await frame
+	check(game.run.map.rng.seed == 7 and game.saves.sequence == 1, "resume without rewriting")
 	check(game.run.clock == 0, "safe opening")
 	capture("opening")
 	await tap(KEY_C)
 	check(game.run.shots.size() == 1, "press and release C between frames")
-	await key(KEY_C, true)
 	var deadline := Time.get_ticks_msec() + 5000
-	while game.run.chest == game.Run.HIDDEN and Time.get_ticks_msec() < deadline:
-		await frame
-	check(game.run.chest == game.Run.READY and not game.run.offers, "opening kill")
+	for remaining in [2, 1, 0]:
+		if remaining < 2:
+			await key(KEY_C, false)
+			# Bring the next patrol into range without depending on its spawn tile.
+			game.run.enemies.front().pos = game.run.hero + Vector2.RIGHT * 128
+			await tap(KEY_C)
+			while game.run.pending_shot and Time.get_ticks_msec() < deadline:
+				await frame
+		await key(KEY_C, true)
+		while game.run.remaining > remaining and Time.get_ticks_msec() < deadline:
+			await frame
+		check(game.run.remaining == remaining, "two hits per slime")
+		check(game.run.exit_open == (remaining == 0), "arch opens only after three slimes")
+	check(game.run.chest == game.Run.READY and not game.run.offers, "opening chest")
 	var dir = game.run.hero.direction_to(game.run.map.chest)
 	var toward = {Vector2.UP: KEY_W, Vector2.DOWN: KEY_S, Vector2.LEFT: KEY_A, Vector2.RIGHT: KEY_D}[dir]
 	await key(toward, true)
@@ -144,10 +232,16 @@ func test():
 	await key(KEY_Z, false)
 	var equipped = game.run.bow
 	check(game.run.chest == game.Run.TAKEN, "one chest")
-	game.run.hero = game.run.map.pixel(game.run.map.exit)
-	await frame
+	check(seed_save.restore().snapshot() == game.run.snapshot(), "choice checkpoint")
+	await enter_arch()
 	check(game.run.bow == equipped and game.run.chest == game.Run.SKIP, "gear carries, quiet floor")
 	check(game.run.depth == 2 and game.run.map.rng.seed != 7, "next floor")
+	var checkpoint = game.run.snapshot()
+	check(seed_save.restore().snapshot() == checkpoint, "arch checkpoint")
+	game.run.hero = game.run.map.pixel(game.run.map.exit)
+	await tap(KEY_C)
+	check(game.run.stage == 2, "locked arch cannot skip fight")
+	await key(KEY_C, true)
 	game.run.health = 1
 	game.run.enemies[0].pos = game.run.hero
 	await frame
@@ -156,10 +250,8 @@ func test():
 	await pad(JOY_BUTTON_A, true)
 	await pad(JOY_BUTTON_A, false)
 	check(not game.paused and not game.retry_ready, "printed B leaves retry visible")
-	await fire_taps()
-	check(game.run.health == 0 and not game.retry_ready, "rapid taps cannot retry")
-	await key(KEY_LEFT, true)
-	await key(KEY_LEFT, false)
+	await key(KEY_C, false)
+	check(game.run.health == 0 and game.retry_ready, "release arms retry")
 	await pad(JOY_BUTTON_START, true)
 	await pad(JOY_BUTTON_START, false)
 	check(game.paused, "Start still pauses after defeat")
@@ -172,8 +264,17 @@ func test():
 		await frame
 	await key(KEY_Z, false)
 	await pad(JOY_BUTTON_B, false)
-	check(game.run.bow.kind == game.Run.FROST and game.run.bow != equipped, "starter bow restored")
-	check(game.run.health == 5 and game.run.depth == 1 and game.run.clock == 0, "retry ignores held buttons")
+	check(game.run.snapshot() == checkpoint, "same stage, map and earned bow")
+	check(game.run.health == 5 and game.run.depth == 2 and game.run.clock == 0, "retry ignores held buttons")
+	await key(KEY_RIGHT, true)
+	game.run.health = 1
+	game.run.enemies[0].pos = game.run.hero
+	await frame
+	await tap(KEY_C)
+	check(game.run.snapshot() == checkpoint and game.run.health == 5, "A retries with direction held")
+	check(game.run.clock == 0, "holding movement does not start the retry")
+	await key(KEY_RIGHT, false)
+	await campaign()
 	game.start(game.Run.new(7))
 	var original = game.run
 	await tap(KEY_T)
@@ -275,6 +376,16 @@ func test():
 	await pad(JOY_BUTTON_DPAD_UP, false)
 	await pad(JOY_BUTTON_B, false)
 	check(game.paused and game.choice == 1, "Resume to Quit beats simultaneous fire")
+	directory.make_dir(Save.TEMP)
+	game.checkpoint()
+	await tap(KEY_C)
+	check(game.paused and game.unsaved and game.quit_anyway, "failed save needs explicit quit")
+	directory.remove(Save.TEMP)
+	await key(KEY_DOWN, true)
+	await key(KEY_DOWN, false)
+	await key(KEY_UP, true)
+	await key(KEY_UP, false)
+	check(not game.quit_anyway, "changing selection allows save retry")
 	expect_quit = true
 	Input.parse_input_event(pad_event(JOY_BUTTON_B, true))
 	Input.flush_buffered_events()

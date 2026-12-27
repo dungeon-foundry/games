@@ -15,7 +15,7 @@ my %games = (
     'Duck & Cover'   => ['Action', 'Lay popping eggs, dodge the blasts and lead little ducklings home in a silly hat.'],
     'Bellforge'      => ['Action', 'Help a tiny knight wake three sleeping bells. Swing your sword, roll through foes and choose gifts from treasure chests!'],
     'Crate Quay'     => ['Puzzle-Game', 'Join a puffin in a yellow rain hat and deliver cargo across twenty little piers. Earn a star for every clear and three for the fewest pushes.'],
-    'Quiver Deep'    => ['Shooter', 'Tap A to shoot the ringed foe and B to dodge. Find a new bow and reach the glowing arch.'],
+    'Quiver Deep'    => ['Shooter', 'Tap A to shoot the ringed foe and B to dodge. Choose a bow and beat three bosses across nine stages.'],
     'Sprout Spout'   => ['Puzzle-Game', 'Help an otter join the pipes, water sleepy sprouts and grow silly flowers.'],
     'Sunken Summit'    => ['Platform', 'Light three beacons, rescue fireflies and guide a boat home through the fog.'],
     'Tiny Dungeon'   => ['Action', 'Cut through vines, dodge monsters and rescue your friends in a tiny dungeon.', 'Tiny Dungeon contributors'],
@@ -24,21 +24,27 @@ my %games = (
 # Match each original field independently so custom names and descriptions survive.
 my %stock = (
     'Quiver Deep.sh' => {
-        desc => 'Explore a dungeon with your bow. Dodge monsters and find the way down.',
+        desc => [
+            'Explore a dungeon with your bow. Dodge monsters and find the way down.',
+            'Tap A to shoot the ringed foe and B to dodge. Find a new bow and reach the glowing arch.',
+        ],
     },
     'Bellforge.sh' => {
-        desc => 'Help a tiny knight wake three sleeping bells. Swing your sword, roll past danger and send out a mighty chime!',
+        desc => ['Help a tiny knight wake three sleeping bells. Swing your sword, roll past danger and send out a mighty chime!'],
     },
     'Crate Quay.sh' => {
-        desc => 'Join a puffin in a yellow rain hat and deliver cargo across twenty little piers.',
+        desc => ['Join a puffin in a yellow rain hat and deliver cargo across twenty little piers.'],
     },
     'Sunken Summit.sh' => {
-        name => 'Butter Peak',
-        title => 'Butter Peak',
-        desc => 'Carry butter up a mountain of bread and make a giant waffle smile.',
+        name => ['Butter Peak'],
+        title => ['Butter Peak'],
+        desc => [
+            'Carry butter up a mountain of bread and make a giant waffle smile.',
+            'Climb the sunken ruins with a pat of butter and wake the sleeping sun.',
+        ],
     },
     'Pocket Digger.sh' => {
-        desc => 'Dig tunnels, find sparkling gems and rescue friends hidden underground.',
+        desc => ['Dig tunnels, find sparkling gems and rescue friends hidden underground.'],
     },
 );
 
@@ -176,12 +182,8 @@ for my $launcher (@launchers) {
         next unless defined $value;
         next if $old && ($old->{annotated} || $old->{text} eq $value);
         if ($old && $old->{text} =~ /\S/ && $key ne 'path') {
-            my $original = $stock{$launcher}{$key};
-            if ($launcher eq 'Sunken Summit.sh' && $key eq 'desc' &&
-                $old->{text} eq 'Climb the sunken ruins with a pat of butter and wake the sleeping sun.') {
-                $original = $old->{text};
-            }
-            next unless (defined $original && $old->{text} eq $original)
+            my $originals = $stock{$launcher}{$key} || [];
+            next unless (grep { $old->{text} eq $_ } @$originals)
                 || ($key eq 'image' && can_update_image($old->{text}, $value));
         }
         $value =~ s/&/&amp;/g;

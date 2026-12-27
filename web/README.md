@@ -36,18 +36,22 @@ In Bellforge, hold **C**, **Space**, **Enter** or left-click to slash. **Z** or 
 
 In Crate Quay, **Z** or **Undo** takes back a step. **R** restarts, **Esc** pauses and **Enter** picks or advances. The confirmed **Reset save** clears only Crate Quay in this browser.
 
-Quiver Deep lasts one session. Walk in any direction. Tap **C**, **Space**,
+In Quiver Deep, hunt three bosses across nine stages. Tap **C**, **Space**,
 left click or the right face button once per shot. The ring marks the nearest
 visible foe in range, even while you run away. **Z**, right click or the
 bottom button dodges during play and backs out of pause. **Esc**, **Enter**
 or Start pauses and resumes. On touch screens, **A** shoots and **B** dodges.
 
-Defeat the first slime with two shots to reveal an optional chest. Follow the
-orange square and choose a [bow](../quiver-deep/#choose-a-bow) with **← →**.
-The checked card keeps your bow. Taking a card skips the next floor’s chest.
-Press **←** or **→** before confirming a bow or retry. **C** or **Space**
-confirms bows, pause choices and retry. The in-game prompts use handheld
-positions. Follow the arcade’s button diagrams if your controller has different letters.
+Watch for a [bow chest](../quiver-deep/#choose-a-bow) on stages 1, 3, 5, 6 and 8.
+Use **← →** to choose, then **C** or **Space** to confirm. The checked card
+keeps your bow. Release and tap **C** or **Space** to retry with your gear.
+After victory, wait for the replay prompt before starting over.
+
+Quiver Deep uses Godot’s `user://` storage in this browser’s IndexedDB.
+Play in one tab. To give pending writes time to finish, quit through
+**Esc → ↑ → C** and wait for the gallery before closing the tab.
+Reopen the game on the same site to resume at the stage entrance.
+If browser storage is unavailable, you can still play for this session.
 
 In Sprout Spout, press **Space**, **Z** or left-click to fit the first bend. Water flows automatically when the pipes reach the pot. **X** or right-click turns a pipe. **Y** tests a route or skips a pour. After a bloom, press **Space** again or **Z** to advance, or **B** to return to editing. Press **Y** to replay a connected route.
 

@@ -12,7 +12,7 @@ from toolchain import BUILD, WEB, download, replace, run
 
 GAME = "quiver-deep"
 ROOT = WEB.parent / GAME
-SOURCES = "project.godot main.tscn main.gd controls.gd dungeon.gd run.gd art.gd".split()
+SOURCES = "project.godot main.tscn main.gd controls.gd dungeon.gd run.gd art.gd boss.gd save.gd".split()
 ASSETS = [GAME + ext for ext in (".js", ".pck", ".audio.worklet.js", ".audio.position.worklet.js")]
 WASM = GAME + ".wasm.gz"
 VERSION = "4.7.2-stable"

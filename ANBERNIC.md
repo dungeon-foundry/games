@@ -83,7 +83,7 @@ On the handheld, enable **Pause → Frame time → A**, then resume. The footer 
 
 ## Quiver Deep
 
-Quiver Deep runs offline on the RG40XX H after sync. The game has no saves.
+Quiver Deep runs offline on the RG40XX H after sync. It remembers the start of your stage and your chosen bow.
 
 1. On the Mac, preview with `./sync-knulli.sh quiverdeep`. Check the destination and [back up before applying](SYNC.md). Preview lists missing dependencies without fetching them.
 2. Run `./sync-knulli.sh --apply quiverdeep` or the normal all-game apply. Sync adds only missing files under `/userdata/system/.local/share/PortMaster/`. It uses the two Linux ARM64 files below directly. It does not install or update the PortMaster app. Other games that use PortMaster's LÖVE runtime still need [PortMaster setup](https://portmaster.games/installation/installing-portmaster/).
@@ -100,7 +100,7 @@ For a local build only, run `/bin/bash quiver-deep/packaging/portmaster/build.sh
 
 Move freely with the D-pad or left stick. Tap **A** once per shot. The ring marks the nearest visible foe in range, even behind you. Tap **B** to dodge in your movement direction. The speed icon returns when you can dodge again. The helper sends **C** for printed **A** (east), **Z** for **B** (south) and **Enter** for **Start**.
 
-Defeat the first slime with two taps to reveal an optional [bow chest](quiver-deep/#choose-a-bow). Follow the orange square or skip it. Release movement, choose with **← →** and tap **A**. After defeat, use **←** or **→** then **A** to retry. **Start** pauses or resumes. **B** backs out of pause. To quit, press **Start → ↑ → A**. [Device launch, controls and performance](NEW-GAME-CHECKLIST.md#verify-on-the-device) remain untested.
+Look for [bow chests](quiver-deep/#choose-a-bow) on stages 1, 3, 5, 6 and 8. Release movement, choose with **← →** and tap **A**. After defeat, release **A** and tap it again to retry the same stage with your gear. After victory, wait for the replay prompt and tap **A** to start over. **Start** pauses or resumes. **B** backs out of pause. To quit, press **Start → ↑ → A**. Relaunch and check the same stage and bow. [Device launch, saves, controls and performance](NEW-GAME-CHECKLIST.md#verify-on-the-device) remain untested.
 
 ## Bellforge
 
@@ -166,7 +166,7 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 
 | Game | Save location |
 |---|---|
-| [Quiver Deep](quiver-deep/) | Session only. Quitting ends the run. |
+| [Quiver Deep](quiver-deep/) | Keep `quiver-1.sav` and `quiver-2.sav` together under `conf/godot/app_userdata/Quiver Deep/`. The launcher sets `XDG_DATA_HOME` to `quiverdeep/conf/`. See [recovery](quiver-deep/#saves-and-recovery). |
 | [Tiny Dungeon](tiny-dungeon/game/save.lua) | `conf/love/tiny-dungeon/trails/` holds `trail0.dat` and `trail1.dat`. The launcher sets `XDG_DATA_HOME` to `tinydungeon/conf/`. |
 | [Duck & Cover](duck-and-cover/game/save.lua) | `conf/love/duck-and-cover/pond/` holds `nest0.dat` and `nest1.dat`. Keep both together. |
 | [Bellforge](bellforge/game/save.lua) | Keep both `bell0.sav` and `bell1.sav` in `conf/love/bellforge/forge/`. |

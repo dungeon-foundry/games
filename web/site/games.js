@@ -85,8 +85,8 @@ export const games = [
   },
   {
     id: 'quiver-deep', title: 'Quiver Deep', color: '#22e2ad',
-    goal: 'Reach the glowing portal',
-    tip: 'Tap C or Space once per shot. The ring marks the nearest visible foe in range, even behind you. Dodge with Z. Follow the orange square for a bow. Use ← → then C or Space to pick or retry.',
+    goal: 'Defeat three bosses in nine stages',
+    tip: 'Tap C or Space to shoot the nearest visible foe in range. Dodge with Z. Shoot bosses when stars appear. Use ← → then C or Space to pick a bow. Tap again after defeat to retry.',
     move: 'Move / choose', pause: 'Esc', aliases: { Space: 10, Enter: 9, NumpadEnter: 9, Escape: 9 },
     actions: [['C', 1, 'Shoot / pick'], ['Z', 0, 'Dodge / back']],
   },

@@ -53,16 +53,39 @@ func connected(run) -> bool:
 		return false
 	var trail: Vector2 = run.hero.direction_to(map.pixel(map.exit))
 	var offset: Vector2 = map.chest - run.hero
+	if run.enemies.size() < run.goal + 4:
+		return false
+	if run.stage != 1:
+		return map.chest.distance_to(map.pixel(map.exit)) == 48 and map.clear_disk(map.entrance, 11)
 	return offset.length() >= 160 and absf(offset.cross(trail)) > 110 and map.clear_disk(map.entrance, 11)
 
+func arenas() -> bool:
+	var shapes := {}
+	for stage in [3, 6, 9]:
+		var run := Run.new(7, stage)
+		var map := run.map
+		var reached := flood(map, 0)
+		shapes[reached.size()] = true
+		if reached.size() != map.tiles.count(1) or not reached.has(map.exit) or not reached.has(Vector2i(map.chest / map.CELL)):
+			return false
+		for tile in reached:
+			run.hero = map.pixel(tile)
+			if not map.walkable(run.hero) or run.target() != run.boss:
+				return false
+	return shapes.size() == 3
+
 func _init():
+	if not arenas():
+		printerr("Disconnected, obstructed or identical arenas")
+		quit(1)
+		return
 	var exits := {}
 	var samples := 0
 	var clear := 0
 	var wide := 0
 	var enemies := 0
 	for n in 256:
-		var run := Run.new(n)
+		var run := Run.new(n, [1, 2, 4, 5, 7, 8][n % 6])
 		if not connected(run):
 			printerr("Disconnected or narrow floor ", n)
 			quit(1)

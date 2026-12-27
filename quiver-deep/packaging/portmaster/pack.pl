@@ -8,7 +8,7 @@ use FindBin;
 
 chdir "$FindBin::Bin/../.." or die $!;
 -d 'game' && !-l 'game' or die "Unsafe game directory\n";
-my @files = qw(project.godot main.tscn main.gd art.gd controls.gd dungeon.gd run.gd);
+my @files = qw(project.godot main.tscn main.gd art.gd controls.gd dungeon.gd run.gd boss.gd save.gd);
 my ($index, $data) = ('', '');
 for my $file (@files) {
     my $path = "game/$file";

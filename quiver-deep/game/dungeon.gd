@@ -10,11 +10,26 @@ var ruins: Array[Vector2i] = []
 var rng := RandomNumberGenerator.new()
 var chest: Vector2
 var exit: Vector2i
+var arena: Rect2
 
-func _init(layout_seed: int):
+func _init(layout_seed: int, stage := 1):
 	rng.seed = layout_seed
 	tiles.resize(SIZE.x * SIZE.y)
 	var center := SIZE / 2
+	if stage % 3 == 0:
+		# Flat walls give a charging stag a reliable stopping point. Keep the
+		# central caster in range even from the far corners of the arena.
+		var half := Vector2i(6, 6) if stage == 6 else Vector2i(7, 5)
+		arena = Rect2(Vector2((center - half) * CELL), Vector2((half * 2 + Vector2i.ONE) * CELL))
+		for y in range(-half.y, half.y + 1):
+			for x in range(-half.x, half.x + 1):
+				if stage == 9 and absi(x) + absi(y) > 10:
+					continue
+				tiles[(center.y + y) * SIZE.x + center.x + x] = 1
+		entrance = center + Vector2i.LEFT * 5
+		exit = center + Vector2i.RIGHT * (half.x - 1)
+		chest = pixel(exit + Vector2i.DOWN * 3)
+		return
 	var radii := Vector2(center - Vector2i(2, 2))
 	var phase := rng.randf_range(0, TAU)
 	var bend := rng.randf_range(0, TAU)
@@ -25,6 +40,9 @@ func _init(layout_seed: int):
 	var trail := exit - entrance
 	var side := Vector2i.UP if absi(trail.x) > absi(trail.y) else Vector2i.RIGHT
 	chest = pixel(entrance + side * (10 if rng.randi() % 2 else -10))
+
+	if stage > 1:
+		chest = pixel(exit + side * 3)
 
 	# Slow curves give the coast bays and headlands without single-tile noise.
 	for y in SIZE.y:
@@ -40,7 +58,7 @@ func _init(layout_seed: int):
 	for attempt in 320:
 		var p := Vector2i(rng.randi_range(9, SIZE.x - 10), rng.randi_range(9, SIZE.y - 10))
 		var reach := rng.randi_range(3, 5)
-		if (p - entrance).length() < reach + 12 or (p - exit).length() < reach + 4:
+		if (p - entrance).length() < reach + 12 or (p - exit).length() < reach + 6:
 			continue
 		if not clear_disk(p, reach + 5):
 			continue

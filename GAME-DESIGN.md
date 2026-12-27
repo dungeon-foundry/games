@@ -11,7 +11,7 @@ Design for young players on a small retro handheld. A player should be able to p
 
 ## Teach one enemy at a time
 
-[Quiver Deep](quiver-deep/) starts each of its first five floors with one foe in an open clearing. A player can try backing away from a slime while tapping **A**. The bright ring stays on the slime, and each hit shortens its health bar. The next floor gives the player room to spot a crouching wolf and dodge across its charge with **B**. A trail shows the dodge and a meter fills before the speed icon returns.
+[Quiver Deep](quiver-deep/) introduces the slime and wolf in open clearings before the first boss. A player can try backing away from a slime while tapping **A**. The bright ring stays on the slime, and each hit shortens its health bar. The next stage gives the player room to spot a crouching wolf and dodge across its charge with **B**. A trail shows the dodge and a meter fills before the speed icon returns. The Thorn Stag tests the same move. Its charge locks onto a line, then a collision with the wall gives the player time to shoot.
 
 Give each new threat a different answer. Circle the knight’s shield, put stone between the archer and the player, then interrupt the summoner by defeating it before more slimes arrive. Check that the warning lines, shield and targeting ring remain distinct when those enemies appear together.
 

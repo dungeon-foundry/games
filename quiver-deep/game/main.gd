@@ -2,11 +2,16 @@ extends Node2D
 
 const Run = preload("res://run.gd")
 const Art = preload("res://art.gd")
+const Save = preload("res://save.gd")
 const CENTER = Run.VIEW
 const GOLD = Color("ffe477")
 const MINT = Color("63ffcc")
 const RED = Color("ff5462")
 var art := Art.new()
+var saves := Save.new()
+var unsaved := false
+var quit_anyway := false
+var waiting_for_release := false
 var run: Run
 var paused := false
 var camera: Vector2
@@ -14,17 +19,30 @@ var camera: Vector2
 var choice := 0
 var menu_held := false
 var retry_ready := false
+var quiet_time := 0.0
 var preview := 0.0
 var taps := {}
 var fire_key_down := false
 
 func _ready():
 	preload("res://controls.gd").setup()
-	start(Run.new(randi()))
+	var restored := saves.restore()
+	unsaved = saves.locked
+	start(restored if restored else Run.new(randi()))
+	if not restored and not unsaved:
+		checkpoint()
+
+func checkpoint() -> bool:
+	unsaved = not saves.store(run)
+	return not unsaved
 
 func start(next: Run):
 	run = next
-	art.bake(run.map)
+	art.bake(run.map, run.stage)
+	retry_ready = false
+	quiet_time = 0
+	preview = 0
+	waiting_for_release = Input.get_vector("west", "east", "north", "south").length() > 0.25
 	paused = false
 	camera = CENTER - run.hero.round()
 	queue_redraw()
@@ -38,14 +56,19 @@ func menu(axis: float, accept: bool):
 		else:
 			choice = posmod(choice + int(signf(axis)), 2 if paused else 3)
 		menu_held = true
-		preview = 0.0
+		quit_anyway = false
+		if run.offers:
+			preview = 0.0
 		queue_redraw()
 		return
 	if accept and choice >= 0:
 		if run.offers:
 			run.equip(choice)
+			checkpoint()
 		elif choice == 0:
 			paused = false
+		elif unsaved and not quit_anyway and not checkpoint():
+			quit_anyway = true
 		else:
 			get_tree().quit()
 		queue_redraw()
@@ -80,6 +103,7 @@ func _process(delta):
 	if pause or (back and paused):
 		run.cancel_actions()
 		paused = not paused
+		quit_anyway = false
 		menu_held = move.length() > 0.25
 		choice = 0
 		queue_redraw()
@@ -87,28 +111,47 @@ func _process(delta):
 	if paused:
 		menu(move.y, accept)
 		return
-	if run.health <= 0:
-		if absf(move.x) < 0.25:
-			menu_held = false
-		if not retry_ready and not menu_held and absf(move.x) > 0.45:
-			retry_ready = true
-			queue_redraw()
-		elif retry_ready and accept:
-			start(Run.new(randi()))
+	if run.health <= 0 or run.won:
+		preview += delta
+		# Let the last volley finish before offering a fresh campaign.
+		if not retry_ready:
+			if accept or Input.is_action_pressed("fire") or Input.is_action_pressed("confirm"):
+				quiet_time = 0
+			else:
+				quiet_time += delta
+				retry_ready = not run.won or quiet_time >= 0.6
+		elif accept:
+			if run.won:
+				start(run.next_floor(randi()))
+				checkpoint()
+			else:
+				start(Run.from_snapshot(run.snapshot()))
+		queue_redraw()
 		return
-	if run.depth == 1 and run.clock == 0 and not move and not accept and not back:
-		return
+	if run.clock == 0:
+		if waiting_for_release:
+			waiting_for_release = move.length() > 0.25
+			return
+		if not move and not accept and not back:
+			return
+	# An arch that opens underfoot must leave the new chest within reach.
+	var gate := run.map.pixel(run.map.exit)
+	var can_enter := run.exit_open and run.hero.distance_to(gate) >= 12
 	run.tick(minf(delta, 0.05), move, accept, back)
-	if run.health <= 0:
+	if run.health <= 0 or run.won:
 		run.cancel_actions()
-		retry_ready = false
-		menu_held = absf(move.x) > 0.25
-	elif run.hero.distance_to(run.map.pixel(run.map.exit)) < 12:
-		start(run.next_floor(randi()))
+		retry_ready = not run.won and not Input.is_action_pressed("fire") and not Input.is_action_pressed("confirm")
+		quiet_time = 0
+		preview = 0
+		if run.won:
+			checkpoint()
 	elif run.offers:
 		choice = -1
 		preview = 0
 		menu_held = absf(move.x) > 0.25
+	elif can_enter and run.hero.distance_to(gate) < 12:
+		start(run.next_floor(randi()))
+		checkpoint()
 	camera = CENTER - run.hero.round()
 	queue_redraw()
 
@@ -129,10 +172,13 @@ func arrow(p: Vector2, dir: Vector2, tail := MINT):
 func draw_hero(mark: Run.Enemy):
 	var p := CENTER
 	if run.dodge_time > 0:
+		for step in [2, 1]:
+			var ghost: Vector2 = (p - run.dodge_dir * step * 13).round()
+			sprite(art.hood, ghost, Color(0.5, 1, 0.9, 0.65 / step))
+			sprite(art.spark, ghost + run.dodge_dir.orthogonal() * (9 if step == 1 else -9))
 		for i in [-1, 0, 1]:
 			var start: Vector2 = p + run.dodge_dir.orthogonal() * i * 5
-			line(start, start - run.dodge_dir * (28 - absi(i) * 7), Art.INK, 4)
-			line(start, start - run.dodge_dir * (28 - absi(i) * 7), MINT, 2)
+			line(start, start - run.dodge_dir * (36 - absi(i) * 8), MINT, 2)
 	draw_rect(Rect2(p + Vector2(-8, 6), Vector2(16, 4)), Art.INK)
 	if run.moving:
 		var foot := -3 if int(run.clock * 12) % 2 else 2
@@ -162,11 +208,12 @@ func draw_hero(mark: Run.Enemy):
 			line(bow + dir * 5, bow + dir * 2 + side * n * 2, GOLD, 2)
 
 func draw_target(p: Vector2):
-	draw_arc(p, 14, 0, TAU, 32, Art.INK, 5)
-	draw_arc(p, 14, 0, TAU, 32, Color.WHITE, 2)
+	var radius := 24 if run.boss else 14
+	draw_arc(p, radius, 0, TAU, 40, Art.INK, 4)
+	draw_arc(p, radius, 0, TAU, 40, Color.WHITE, 2)
 	for dir in [Vector2.LEFT, Vector2.RIGHT, Vector2.DOWN]:
-		line(p + dir * 14, p + dir * 19, Art.INK, 5)
-		line(p + dir * 14, p + dir * 19, GOLD, 2)
+		line(p + dir * radius, p + dir * (radius + 5), Art.INK, 5)
+		line(p + dir * radius, p + dir * (radius + 5), GOLD, 2)
 
 func draw_enemy(e: Run.Enemy):
 	var p := camera + e.pos.round()
@@ -219,22 +266,19 @@ func _draw():
 			var flick := int(run.clock * 9 + torch.x / 16) % 3
 			sprite(art.flame, camera + torch - Vector2(0, flick % 2))
 			draw_rect(Rect2(camera + torch - Vector2(flick, 7 + flick * 2), Vector2.ONE), GOLD)
-	var gate := run.map.pixel(run.map.exit) + camera
-	draw_circle(gate, 17 + 2 * sin(run.clock * 4), Color(0.12, 1, 0.78, 0.15))
-	sprite(art.portal, gate)
-	for i in 6:
-		var height := fmod(run.clock * 16 + i * 5, 30)
-		draw_rect(Rect2(gate + Vector2((i * 13) % 23 - 11, 3 - floor(height)), Vector2(1, 2)), MINT)
+	if not run.won:
+		draw_gate(run.map.pixel(run.map.exit) + camera)
 	if run.chest == Run.READY:
 		var chest := run.map.chest
 		sprite(art.chest, chest + camera)
 		sprite(art.spark, chest + camera + Vector2(0, -13 + round(sin(run.clock * 5) * 2)))
 	var mark := run.target()
 	for e in run.enemies:
-		if view.has_point(e.pos):
+		if e != run.boss and view.has_point(e.pos):
 			draw_enemy(e)
 	if mark:
 		draw_target(camera + mark.pos.round())
+	run.draw_boss(self, camera)
 	draw_hero(mark)
 	for shot in run.shots:
 		var p := shot.pos.round() + camera
@@ -246,19 +290,26 @@ func _draw():
 			var dir := shot.velocity.normalized()
 			line(p - dir * 12, p - dir * 6, Art.HUES[shot.bow.kind], 2)
 			arrow(p, dir)
-	draw_rect(Rect2(5, 5, 63, 15), Art.INK)
-	for i in 5:
-		sprite(art.heart, Vector2(12 + i * 12, 12), Color.WHITE if i < run.health else Color("444464"))
-	sprite(art.effects[run.bow.kind], Vector2(76, 12))
-	for i in run.bow.tier:
-		sprite(art.star, Vector2(87 + i * 10, 12))
-	draw_rect(Rect2(117, 5, 23, 15), Art.INK)
-	if run.cooldown <= 0:
-		sprite(art.speed, Vector2(128, 12))
-	else:
-		draw_rect(Rect2(120, 11, 17, 3), Color("514678"))
-		draw_rect(Rect2(120, 11, floor(17 * (1 - run.cooldown / Run.DODGE_COOLDOWN)), 3), MINT)
 	draw_hud(mark)
+
+func draw_gate(gate: Vector2):
+	if not run.exit_open:
+		sprite(art.portal, gate, Color("676181"))
+		sprite(art.lock, gate + Vector2.DOWN * 2)
+		return
+	draw_circle(gate, 17 + 2 * sin(run.clock * 4), Color(0.12, 1, 0.78, 0.15))
+	sprite(art.portal, gate)
+	for i in 6:
+		var height := fmod(run.clock * 16 + i * 5, 30)
+		draw_rect(Rect2(gate + Vector2((i * 13) % 23 - 11, 3 - floor(height)), Vector2(1, 2)), MINT)
+	if not Rect2(12, 28, 296, 196).has_point(gate):
+		var dir := CENTER.direction_to(gate)
+		var extent := 1.0 / maxf(absf(dir.x) / 145, absf(dir.y) / 84)
+		var pin := (CENTER + dir * (extent + 2 * sin(run.clock * 5))).round()
+		draw_circle(pin, 9, Art.INK)
+		arrow(pin, dir)
+	elif gate.distance_to(CENTER) > 30:
+		arrow(gate - Vector2(0, 20 + round(sin(run.clock * 5) * 2)), Vector2.DOWN)
 
 func label(x: int, y: int, text: String, color := Color.WHITE, size := 12):
 	draw_string(ThemeDB.fallback_font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
@@ -274,48 +325,173 @@ func button_hint(x: int, y: int, text: String, east: bool):
 		draw_circle(Vector2(x, y) + offset * 5, 3 if active else 2, GOLD if active else Color("787395"))
 	label(x + 11, y + 4, text, GOLD)
 
-func draw_hud(mark: Run.Enemy):
+# Nine stops, with a crest at each region's boss. Repeat this path at victory.
+func draw_path(origin: Vector2, spacing: int):
+	line(origin, origin + Vector2.RIGHT * 8 * spacing, Color("554968"), 2)
+	for i in 9:
+		var p := origin + Vector2.RIGHT * i * spacing
+		var active := i + 1 == run.stage and not run.won
+		var cleared := i + 1 < run.stage or run.won or (active and run.exit_open)
+		draw_circle(p, 5, Art.INK)
+		if cleared:
+			sprite(art.star if i % 3 == 2 else art.check, p)
+		elif i % 3 == 2:
+			sprite(art.crests[i / 3], p, Color.WHITE if active else Color("aba4ba"))
+		else:
+			draw_rect(Rect2(p - Vector2(2, 2), Vector2(5, 5)), GOLD if active else Color("706580"))
+
+	if not run.won:
+		var current := origin + Vector2.RIGHT * (run.stage - 1) * spacing
+		draw_rect(Rect2(current - Vector2(6, 6), Vector2(12, 12)), GOLD, false, 1)
+
+func draw_map(mark: Run.Enemy):
 	var corner := Vector2(272, 6)
 	if mark and Rect2(250, -20, 90, 84).has_point(camera + mark.pos):
 		corner.y = 200
 	draw_rect(Rect2(corner - Vector2(2, 2), Vector2(46, 38)), Art.INK)
 	draw_texture(art.chart, corner)
-	draw_rect(Rect2(corner + (Vector2(run.map.exit) / 2).floor() - Vector2.ONE, Vector2(3, 3)), MINT)
+	if not run.exit_open:
+		for e in run.enemies:
+			if not e.summoned:
+				draw_rect(Rect2(corner + (e.pos / 32).floor(), Vector2(2, 2)), RED)
+	var gate := corner + (Vector2(run.map.exit) / 2).floor()
+	draw_rect(Rect2(gate - Vector2.ONE, Vector2(3, 3)), MINT if run.exit_open else Art.INK)
 	if run.chest == Run.READY:
-		var chest := run.map.chest
-		draw_rect(Rect2(corner + (chest / 32).floor() - Vector2.ONE, Vector2(2, 2)), Color("ff9c40"))
+		draw_rect(Rect2(corner + (run.map.chest / 32).floor() - Vector2.ONE, Vector2(3, 3)), Color("ff9c40"))
 	draw_rect(Rect2(corner + (run.hero / 32).floor() - Vector2.ONE, Vector2(3, 3)), GOLD)
+
+func draw_goal():
+	if run.exit_open:
+		draw_rect(Rect2(5, 24, 68 if run.chest == Run.READY else 51, 24), Art.INK)
+		sprite(art.check, Vector2(13, 36))
+		arrow(Vector2(28, 36), run.hero.direction_to(run.map.pixel(run.map.exit)))
+		sprite(art.portal, Vector2(44, 36))
+		if run.chest == Run.READY:
+			sprite(art.chest, Vector2(61, 36))
+		return
+	var columns := mini(run.goal, 7)
+	draw_rect(Rect2(5, 24, 49 + columns * 8, 21), Art.INK)
+	draw_circle(Vector2(13, 34), 6, RED)
+	draw_circle(Vector2(13, 34), 4, Art.INK)
+	draw_circle(Vector2(13, 34), 2, Color.WHITE)
+	label(22, 38, "%02d" % run.remaining)
+	for i in run.goal:
+		var p := Vector2(43 + i % 7 * 8, 34 if run.goal <= 7 else 30 + i / 7 * 8)
+		if i < run.goal - run.remaining:
+			line(p - Vector2(3, 0), p + Vector2(-1, 2), MINT, 2)
+			line(p + Vector2(-1, 2), p + Vector2(3, -2), MINT, 2)
+		else:
+			draw_rect(Rect2(p - Vector2(2, 2), Vector2(5, 5)), Color("b36077"))
+	sprite(art.lock, Vector2(45 + columns * 8, 34))
+
+func draw_hud(mark: Run.Enemy):
+	draw_rect(Rect2(5, 4, 108, 17), Art.INK)
+	for i in 5:
+		sprite(art.heart, Vector2(12 + i * 12, 12), Color.WHITE if i < run.health else Color("444464"))
+	sprite(art.effects[run.bow.kind], Vector2(76, 12))
+	for i in run.bow.tier:
+		sprite(art.star, Vector2(87 + i * 10, 12))
+	draw_rect(Rect2(116, 4, 46, 17), Art.INK)
+	button_hint(125, 12, "B", false)
+	if run.cooldown <= 0:
+		sprite(art.speed, Vector2(152, 12))
+	else:
+		draw_rect(Rect2(146, 10, 13, 5), Color("514678"))
+		draw_rect(Rect2(146, 10, floor(13 * (1 - run.cooldown / Run.DODGE_COOLDOWN)), 5), MINT)
+	draw_rect(Rect2(165, 4, 102, 17), Art.INK)
+	draw_path(Vector2(172, 12), 11)
+	if run.boss:
+		draw_rect(Rect2(270, 4, 45, 17), Art.INK)
+		sprite(art.crests[art.region], Vector2(280, 12))
+		label(290, 16, "%02d" % run.stage, GOLD)
+		draw_rect(Rect2(73, 220, 174, 15), Art.INK)
+		sprite(art.crests[art.region], Vector2(83, 227))
+		draw_rect(Rect2(93, 224, 148, 7), Color("562441"))
+		draw_rect(Rect2(93, 224, ceili(148.0 * run.boss.hp / run.boss.max_hp), 7), RED)
+		draw_rect(Rect2(166, 223, 2, 9), Art.INK)
+	elif not run.won:
+		if not run.map.arena.has_area():
+			draw_map(mark)
+		draw_goal()
+	if unsaved:
+		draw_rect(Rect2(5, 51, 15, 15), Art.INK)
+		sprite(art.disk, Vector2(12, 58))
+		line(Vector2(6, 64), Vector2(18, 52), RED, 3)
 	if run.offers:
 		draw_cards()
 	elif paused:
-		panel(Rect2(83, 46, 154, 122))
-		label(100, 70, "PAUSE     %02d" % run.depth, GOLD, 15)
-		for i in 2:
-			var y := 91 + i * 26
-			if choice == i:
-				draw_rect(Rect2(91, y - 10, 138, 23), Color("363752"))
-				arrow(Vector2(102, y + 1), Vector2.RIGHT)
-			sprite(art.menu_icons[i], Vector2(118, y + 1))
-			label(129, y + 5, ["Resume", "Quit"][i], MINT if i == choice else Color.WHITE)
-		button_hint(101, 152, "A Pick", true)
-		button_hint(170, 152, "B Back", false)
-	elif run.health <= 0:
-		panel(Rect2(89, 84, 142, 72))
-		label(108, 111, "DEPTH   %02d" % run.depth, GOLD, 15)
-		sprite(art.retry, Vector2(118, 134))
-		if retry_ready:
-			button_hint(141, 134, "A Retry", true)
-		else:
-			arrow(Vector2(155, 134), Vector2.LEFT)
-			arrow(Vector2(182, 134), Vector2.RIGHT)
-	elif run.clock == 0 and run.depth == 1:
-		draw_rect(Rect2(60, 202, 200, 30), Art.INK)
-		button_hint(74, 217, "A Tap", true)
-		arrow(Vector2(133, 217), Vector2.RIGHT)
-		button_hint(159, 217, "B", false)
-		sprite(art.speed, Vector2(188, 217))
-		arrow(Vector2(213, 217), Vector2.RIGHT)
-		sprite(art.portal, Vector2(240, 217))
+		draw_pause()
+	elif run.won or run.health <= 0:
+		draw_result()
+	elif run.clock == 0:
+		draw_intro(mark)
+
+func draw_intro(mark: Run.Enemy):
+	var y := 198 if run.boss else 216
+	draw_rect(Rect2(18, y - 15, 284, 30), Art.INK)
+	sprite(art.crests[art.region], Vector2(30, y))
+	label(40, y + 4, "%s  %d" % [Art.REGIONS[art.region], run.stage], GOLD)
+	button_hint(137, y, "A", true)
+	arrow(Vector2(171, y), Vector2.RIGHT)
+	if run.boss:
+		icon(art.crests[art.region], 194, y, 2)
+	elif mark:
+		sprite(art.foes[mark.kind], Vector2(194, y))
+	button_hint(221, y, "B", false)
+	sprite(art.speed, Vector2(250, y))
+	arrow(Vector2(268, y), Vector2.RIGHT)
+	sprite(art.star if run.stage == 9 else art.portal, Vector2(288, y))
+
+func draw_pause():
+	panel(Rect2(75, 43, 170, 144))
+	sprite(art.crests[art.region], Vector2(93, 62))
+	label(107, 67, "%s  %d" % [Art.REGIONS[art.region], run.stage], GOLD, 15)
+	for i in 2:
+		var y := 90 + i * 26
+		if choice == i:
+			draw_rect(Rect2(83, y - 10, 154, 23), Color("363752"))
+			arrow(Vector2(95, y + 1), Vector2.RIGHT)
+		sprite(art.menu_icons[i], Vector2(111, y + 1))
+		label(122, y + 5, ["Resume", "Quit anyway" if quit_anyway else "Quit"][i], MINT if i == choice else Color.WHITE)
+	button_hint(99, 144, "A Pick", true)
+	button_hint(169, 144, "B Back", false)
+	sprite(art.disk, Vector2(95, 169))
+	if unsaved:
+		line(Vector2(89, 175), Vector2(101, 163), RED, 3)
+		label(108, 173, "Save off" if saves.locked else "Save failed", RED)
+	else:
+		sprite(art.check, Vector2(112, 169))
+		label(123, 173, "Stage saved", MINT)
+
+func draw_result():
+	var y := 173 if run.won else 140
+	if run.won:
+		panel(Rect2(44, 37, 232, 161))
+		for i in 36:
+			var x := 10 + (i * 73) % 300
+			var h := fmod(preview * (22 + i % 5 * 6) + i * 47, 240)
+			draw_rect(Rect2(x, floor(h), 2 + i % 2, 4), [GOLD, MINT, RED][i % 3])
+		draw_path(Vector2(72, 60), 22)
+		for i in 3:
+			icon(art.crests[i], 100 + i * 60, 94, 3)
+		icon(art.hood, 160, 128 - roundi(absf(sin(preview * 5)) * 6), 2)
+		for side in [-1, 1]:
+			icon(art.star, 160 + side * 42, 128, 2)
+			sprite(art.spark, Vector2(160 + side * 60, 119 + round(sin(preview * 6) * 4)))
+	else:
+		panel(Rect2(77, 74, 166, 92))
+		draw_path(Vector2(96, 93), 16)
+		sprite(art.crests[art.region], Vector2(102, 115))
+		label(115, 119, "%s  %d" % [Art.REGIONS[art.region], run.stage], GOLD)
+		sprite(art.bows[run.bow.kind], Vector2(213, 115))
+	sprite(art.retry, Vector2(102, y))
+	if retry_ready:
+		button_hint(124, y, "A Play again" if run.won else "A Retry", true)
+		if run.won:
+			sprite(art.crests[0], Vector2(224, y))
+	else:
+		for i in 3:
+			sprite(art.spark, Vector2(144 + i * 16, y + round(sin(preview * 7 + i) * 2)))
 
 func icon(texture: Texture2D, x: int, y: int, scale: int):
 	var size := texture.get_size() * scale

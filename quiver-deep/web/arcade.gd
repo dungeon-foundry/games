@@ -18,6 +18,8 @@ func _ready():
 	for action in ACTIONS.values():
 		InputMap.action_erase_events(action)
 	host._webInput = callback
+	if not OS.is_userfs_persistent():
+		host.warn("Browser storage is unavailable. Progress lasts only until you leave.")
 
 func web_input(args):
 	var key := int(args[0])
@@ -52,7 +54,7 @@ func _process(_delta):
 	var game = get_tree().current_scene
 	# The menu samples the stick once per frame. Keep a complete tap
 	# between frames visible for that sample.
-	if game.paused or game.run.offers or game.run.health <= 0:
+	if game.paused or game.run.offers:
 		for action in ["west", "east"] if not game.paused else ["north", "south"]:
 			if Input.is_action_just_pressed(action) and not Input.is_action_pressed(action):
 				Input.action_press(action)

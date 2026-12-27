@@ -23,6 +23,7 @@ NATIVE = {
     "boom-caves": ["main.cpp"],
 }
 LUA = {
+    "bellforge": "actors combat conf game input main pixel rooms save scenery sound view",
     "duck-and-cover": "app art brain conf draw game icons ink input main menu save sound worlds",
     "crate-quay": "board conf game input main pixel rooms save view",
     "sprout-spout": "beds board conf friends game gardens hose input main menu pixel save scenery sound ui view",

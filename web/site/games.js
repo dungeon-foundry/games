@@ -75,4 +75,12 @@ export const games = [
     move: 'Move', pause: 'Esc', aliases: { Enter: 1, Space: 1, Escape: 9 },
     actions: [['Z', 0, 'Undo / back'], ['C', 1, 'Pick / next'], ['R', 3, 'Restart']],
   },
+  {
+    id: 'bellforge', title: 'Bellforge', color: '#ffc16b',
+    goal: 'Wake three sleeping bells',
+    tip: 'Hold slash to keep swinging. Roll past danger and use your chime when it recharges.',
+    folder: 'forge', slots: ['bell0.sav', 'bell1.sav'], keys: 'ZC R',
+    move: 'Move', pause: 'Esc', aliases: { Enter: 1, Space: 1, Escape: 9, KeyM: 8 },
+    actions: [['C', 1, 'Slash / pick'], ['Z', 0, 'Roll / back'], ['R', 3, 'Chime']],
+  },
 ]

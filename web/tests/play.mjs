@@ -134,6 +134,7 @@ function latest(game, raw) {
     const lines = b.toString().split('\n')
     const line = lines[game.id === 'boom-caves' ? 1 : 0]
     const [format, ...values] = line.split('#')[0].split(' ')
+    if (format === 'BF1') return { seq: +values[0], progress: +values[1], mute: +values[2], seed: values[3] }
     if (format === 'BP3') {
       return { seq: +values[0], progress: +values[1], x: +values[2], berries: +values[3], mute: +values[4] }
     }
@@ -158,6 +159,44 @@ async function play(page, game) {
   await page.locator('#' + game.id).click()
   await ready(page)
   await paused(page, false)
+  if (game.id === 'bellforge') {
+    await key(page, 'Enter')
+    await key(page, 'd')
+    await key(page, 'c', 450)
+    await key(page, 'z')
+    await key(page, 'r')
+    await key(page, 'Escape')
+    await paused(page, true)
+    await key(page, 'm')
+    const saved = latest(game, await read())
+    assert.equal(saved.mute, 1)
+    assert.equal(saved.progress, 1)
+    await page.reload()
+    await ready(page)
+    await pad(page, 0, 0)
+    await tap(page, 8)
+    const restored = latest(game, await read())
+    assert.ok(restored.seq > saved.seq)
+    assert.equal(restored.mute, 0)
+    assert.equal(restored.seed, saved.seed)
+    assert.deepEqual(Object.keys(JSON.parse(await read())).sort(), game.slots)
+    await resetSave(page, game)
+    await pad(page, 0, 0, 'Nintendo Switch Pro Controller')
+    await tap(page, 1)
+    await tap(page, 15)
+    await tap(page, 16, .95)
+    await tap(page, 0)
+    await tap(page, 3)
+    await tap(page, 1)
+    assert.deepEqual(await page.locator('#controls .lit').allTextContents(), ['A', 'B', 'X'])
+    await tap(page, 9)
+    await paused(page, true)
+    await tap(page, 17, -.95)
+    // Save and exit replaces the page before a controller release can run.
+    await page.evaluate(() => window.controller(1, 1))
+    await page.waitForSelector('#bellforge:focus')
+    return
+  }
   if (game.id === 'crate-quay') {
     const current = async () => Object.values(JSON.parse(await read())).map(s => atob(s).split('#')[0])
       .sort((a, b) => +b.split(' ')[1] - +a.split(' ')[1])[0]
@@ -355,7 +394,7 @@ async function gallery(page) {
     assert.equal((await page.request.get(url + name)).status(), 404)
   }
   assert.deepEqual(await page.locator('.game strong').allTextContents(), games.map(g => g.title))
-  assert.equal(new Set(games.map(game => game.id)).size, 8)
+  assert.equal(new Set(games.map(game => game.id)).size, 9)
   assert.ok(await page.locator('.game img').evaluateAll(imgs => imgs.every(i => i.naturalWidth === 640 && i.naturalHeight === 480)))
   for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]) {
     await page.setViewportSize({ width, height })

@@ -2,7 +2,7 @@
 
 **[Anbernic RG40XX H setup](ANBERNIC.md)** · KNULLI with PortMaster · **[Sync games and screenshots](SYNC.md)** · **[New game checklist](NEW-GAME-CHECKLIST.md)**
 
-Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden, Duck & Cover, Sprout Spout, Crate Quay and Sunken Summit. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to save and quit. Handheld support is experimental and untested on the device.
+Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden, Duck & Cover, Sprout Spout, Crate Quay, Bellforge and Sunken Summit. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to save and quit. Handheld support is experimental and untested on the device.
 
 | [Pocket Digger](pocket-digger/) | [Monster Garden](monster-garden/) |
 |:---:|:---:|
@@ -13,18 +13,20 @@ Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters
 | ![A duck in a teapot hat heads toward a newly freed duckling.](duck-and-cover/screenshots/gameplay.png)<br>Pop crates and lead the ducklings home. | ![An otter watches white bubbles round a bend toward two stars and a sleeping sprout.](sprout-spout/screenshots/gameplay.png)<br>Join the pipes and wake silly flowers. |
 | **[Sunken Summit](butter-peak/)** | **[Crate Quay](crate-quay/)** |
 | ![A relic hunter carries butter past waterfalls and a water wheel.](butter-peak/screenshots/gameplay.png)<br>Choose one of three 60-screen climbs and wake the sleeping sun. | ![A puffin in a rain hat beside cargo on an icy pier.](crate-quay/screenshots/gameplay.png)<br>Dock the cargo across twenty little piers. |
+| **[Bellforge](bellforge/)** | |
+| ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | |
 
 ## Play in a browser
 
-Run `python3 web/arcade.py preview` from the repository root to build and play all eight games locally. See [Pixel Arcade](web/README.md) for requirements, controls, browser tests and delivery.
+Run `python3 web/arcade.py preview` from the repository root to build and play all nine games locally. See [Pixel Arcade](web/README.md) for requirements, controls, browser tests and delivery.
 
 ## Sync to KNULLI
 
-From the project root on a Mac, run `./sync-knulli.sh` to build all eight games and preview changes on `smb://knulli/share`. After [checking prerequisites and backing up](SYNC.md), run `./sync-knulli.sh --apply`. Either command builds from source, even on a fresh checkout. Append a game ID such as `butterpeak` to build and sync just that game.
+From the project root on a Mac, run `./sync-knulli.sh` to build all nine games and preview changes on `smb://knulli/share`. After [checking prerequisites and backing up](SYNC.md), run `./sync-knulli.sh --apply`. Either command builds from source, even on a fresh checkout. Append a game ID such as `butterpeak` to build and sync just that game.
 
 ## Play on Mac
 
-[Duck & Cover](duck-and-cover/#build-and-play), [Sprout Spout](sprout-spout/#build-and-play), [Crate Quay](crate-quay/) and [Sunken Summit](butter-peak/#build-and-launch) run in LÖVE 11.5. Open the game's `.love` file or run `love duck-and-cover/game`, `love sprout-spout/game`, `love crate-quay/game` or `love butter-peak/game` from the repository root.
+[Duck & Cover](duck-and-cover/#build-and-play), [Sprout Spout](sprout-spout/#build-and-play), [Crate Quay](crate-quay/), [Bellforge](bellforge/) and [Sunken Summit](butter-peak/#build-and-launch) run in LÖVE 11.5. Open the game's `.love` file or run `love duck-and-cover/game`, `love sprout-spout/game`, `love crate-quay/game`, `love bellforge/game` or `love butter-peak/game` from the repository root.
 
 The four standalone Mac apps require **Apple silicon and macOS 26.0 or later**.
 
@@ -51,6 +53,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Sprout Spout](sprout-spout/README.md) | A fits the bend and water flows automatically. Arrows move, X turns, B undoes. Y tests, replays or skips the pour. | Esc → ↑ → A to save and quit |
 | [Sunken Summit](butter-peak/README.md) | Choose with the arrows and Return. Tap Space to hop or hold it for a high jump. | Esc → ↑ → Return to save and quit |
 | [Crate Quay](crate-quay/) | Arrows or WASD move. Z undoes, R restarts and Enter picks. | Esc → ↑ → Enter to save and exit |
+| [Bellforge](bellforge/) | Move with arrows or WASD. Hold C to slash. Tap Z to roll or R to chime. M toggles sound. | Esc → ↑ → Enter to save and exit |
 
 ## Saves and removal
 
@@ -62,6 +65,7 @@ Quit first. Copy each complete save folder separately and keep the original file
 - **Boom Caves** — Keep [both checkpoints](boom-caves/README.md#checkpoints) together. The game loads the highest valid checkpoint number across 1.0 and 1.1 saves.
 - **Duck & Cover** — Keep both checkpoints together in [the pond folder](duck-and-cover/#saves-and-recovery). Save and exit restarts Adventure at the selected stage with full health.
 - **Sprout Spout** — Keep both [bed checkpoints](sprout-spout/#saves-and-recovery) together. The game restores your pipes, tray, cursor, best stars and sound.
+- **Bellforge** — Back up both room checkpoints in `~/Library/Application Support/LOVE/bellforge/forge/` on Mac. See [handheld backups](ANBERNIC.md#backups-and-removal).
 - **Crate Quay** — Keep [both pier checkpoints](crate-quay/#saves-and-removal) for progress and undo history.
 - **Sunken Summit** — Keep the [rotating saves](butter-peak/#saves-and-recovery) for all three climbs together. The game restores the last safe landing, found and missed berries, and sound setting.
 
@@ -69,7 +73,7 @@ To remove a shortcut, trash only its entry in **Play**. To uninstall, quit and t
 
 ## Build from source
 
-Duck & Cover, Sprout Spout, Crate Quay and Sunken Summit use built-in Mac tools to build their LÖVE archives. The Duck & Cover, Sprout Spout and Crate Quay builders write to `build/knulli/ports/`. The standalone Sunken Summit preview includes artwork and a sample menu entry under `butter-peak/build/knulli/`. Sync builds all selected games under `build/knulli/ports/`.
+Duck & Cover, Sprout Spout, Crate Quay, Bellforge and Sunken Summit use built-in Mac tools to build their LÖVE archives. The Duck & Cover, Sprout Spout, Crate Quay and Bellforge builders write to `build/knulli/ports/`. The standalone Sunken Summit preview includes artwork and a sample menu entry under `butter-peak/build/knulli/`. Sync builds all selected games under `build/knulli/ports/`.
 
 For the four standalone apps, install Apple developer tools and the dependencies in the linked build guide. Those apps use SDL3. Tiny Dungeon also needs LuaJIT and sdl2-compat.
 
@@ -85,3 +89,4 @@ Run the command for your game in Terminal from the repository root. For a standa
 | [Sprout Spout](sprout-spout/#build-and-play) | `./sprout-spout/packaging/portmaster/build.sh` |
 | [Sunken Summit](butter-peak/#build-and-launch) | `/bin/bash butter-peak/packaging/portmaster/build.sh` |
 | [Crate Quay](crate-quay/) | `./crate-quay/packaging/portmaster/build.sh` |
+| [Bellforge](bellforge/) | `/bin/bash bellforge/packaging/portmaster/build.sh` |

@@ -348,6 +348,7 @@ function player(game) {
     runtime._webInput(9, 0)
   })
   if (game.id === 'duck-and-cover') byId('face').querySelector('[data-pad="3"]').hidden = true
+  if (game.id === 'bellforge') byId('face').querySelector('[data-pad="2"]').hidden = true
   const resetTouch = touchPad(byId('touch'), () => {
     if (!ready()) return false
     focus()

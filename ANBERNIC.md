@@ -29,7 +29,7 @@ Use the **D-pad or left stick** to move and choose. The letters in these instruc
 | **X** | North · top | `y` | — | Turn | Frame meter in Pause |
 | **Y** | West · left | `x` | Pop with remote | Test / replay / skip | Sound in Pause |
 
-For all eight games, match the icon and action word to the printed letter. Check gameplay, help, menus, pause, retry and exit with the default controls and any available in-game swaps. Confirm that the displayed letter changes with the action. Arrow prompts indicate movement or selection.
+For all nine games, match the icon and action word to the printed letter. Check gameplay, help, menus, pause, retry and exit with the default controls and any available in-game swaps. Confirm that the displayed letter changes with the action. Arrow prompts indicate movement or selection.
 
 KNULLI normally confirms with A. For **Tiny Dungeon** with default controls, try these checks.
 
@@ -81,6 +81,12 @@ After launching and exiting, look in `roms/ports/duckandcover/log.txt` for the l
 
 On the handheld, enable **Pause → Frame time → A**, then resume. The footer shows FPS, average frame time in milliseconds and the longest frame since enabling the meter. Switch it off and on to reset. Record results for walking, a chain with three rivals and a boss fight. Check input latency separately. See the [required device checks](NEW-GAME-CHECKLIST.md#verify-on-the-device). RG40XX H performance is untested.
 
+## Bellforge
+
+Build with `/bin/bash bellforge/packaging/portmaster/build.sh`. Use selector `bellforge` in the [sync guide](SYNC.md). Keep `Bellforge.sh` beside `bellforge/Bellforge-0.1.0.love`. The launcher uses [PortMaster LÖVE 11.5](#tiny-dungeon-runtime-details) and the same controller fallback as Crate Quay.
+
+Move with the D-pad or left stick. Hold **A** to slash, tap **B** to roll and press **X** for a charged chime. **A** also picks and rings bells. **Start** pauses or resumes and **Select** toggles sound. Use **Start → ↑ → A** to save and exit. Relaunch and check the room entrance and sound setting. See the [release checklist](bellforge/RELEASE.md). Handheld play and performance are untested.
+
 ## Crate Quay
 
 Build with `./crate-quay/packaging/portmaster/build.sh` and use selector `cratequay` in the [sync guide](SYNC.md). Keep `Crate Quay.sh` beside `cratequay/CrateQuay-0.1.1.love`. This port uses the same LÖVE 11.5 runtime and controller mapping as Sprout Spout.
@@ -117,7 +123,7 @@ The [launcher](butter-peak/packaging/portmaster/Butter%20Peak.sh) uses the [same
 
 ## Pocket Digger, Monster Garden and Boom Caves
 
-Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.md](SYNC.md) to build and transfer all eight games with `./sync-knulli.sh --apply`, or append one selector from the table. Select the title in **Ports** and verify controls and saves on your KNULLI version.
+Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.md](SYNC.md) to build and transfer all nine games with `./sync-knulli.sh --apply`, or append one selector from the table. Select the title in **Ports** and verify controls and saves on your KNULLI version.
 
 | Game | Launcher | Selector |
 |---|---|---|
@@ -143,6 +149,7 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 |---|---|
 | [Tiny Dungeon](tiny-dungeon/game/save.lua) | `conf/love/tiny-dungeon/trails/` holds `trail0.dat` and `trail1.dat`. The launcher sets `XDG_DATA_HOME` to `tinydungeon/conf/`. |
 | [Duck & Cover](duck-and-cover/game/save.lua) | `conf/love/duck-and-cover/pond/` holds `nest0.dat` and `nest1.dat`. Keep both together. |
+| [Bellforge](bellforge/game/save.lua) | Keep both `bell0.sav` and `bell1.sav` in `conf/love/bellforge/forge/`. |
 | [Crate Quay](crate-quay/game/save.lua) | Keep both `quay0.sav` and `quay1.sav` in `conf/love/crate-quay/pier/`. |
 | [Sprout Spout](sprout-spout/game/save.lua) | `conf/love/sprout-spout/beds/` holds `bed0.sav` and `bed1.sav`. Keep both together. |
 | [Sunken Summit](butter-peak/game/save.lua) | `conf/love/butter-peak/climb/` holds `summit0.dat` and `summit1.dat`. Keep both together. See [save recovery](butter-peak/#saves-and-recovery). |

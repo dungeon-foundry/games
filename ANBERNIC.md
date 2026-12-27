@@ -83,9 +83,9 @@ On the handheld, enable **Pause → Frame time → A**, then resume. The footer 
 
 ## Bellforge
 
-Build with `/bin/bash bellforge/packaging/portmaster/build.sh`. Use selector `bellforge` in the [sync guide](SYNC.md). Keep `Bellforge.sh` beside `bellforge/Bellforge-0.1.0.love`. The launcher uses [PortMaster LÖVE 11.5](#tiny-dungeon-runtime-details) and the same controller fallback as Crate Quay.
+Build with `/bin/bash bellforge/packaging/portmaster/build.sh`. Use selector `bellforge` in the [sync guide](SYNC.md). Keep `Bellforge.sh` beside `bellforge/Bellforge-0.2.0.love`. The launcher uses [PortMaster LÖVE 11.5](#tiny-dungeon-runtime-details) and the same controller fallback as Crate Quay.
 
-Move with the D-pad or left stick. Hold **A** to slash, tap **B** to roll and press **X** for a charged chime. **A** also picks and rings bells. **Start** pauses or resumes and **Select** toggles sound. Use **Start → ↑ → A** to save and exit. Relaunch and check the room entrance and sound setting. See the [release checklist](bellforge/RELEASE.md). Handheld play and performance are untested.
+Move with the D-pad or left stick. Hold **A** to slash. Tap **B** to dodge and hit foes you roll through. **A** also picks and rings bells. **Start** pauses or resumes and **Select** toggles sound. Use **Start → ↑ → A** to save and exit. Relaunch and check the room entrance and sound setting. See the [release checklist](bellforge/RELEASE.md). Handheld play and performance are untested.
 
 ## Crate Quay
 

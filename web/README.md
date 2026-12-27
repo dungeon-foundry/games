@@ -29,7 +29,7 @@ Monster Garden or place in Sprout Spout, and **Space** or **Enter** to
 toss in Boom Caves. In Tiny Dungeon, press either **Shift** key or **X**
 to dash or go back.
 
-In Bellforge, hold **C**, **Space**, **Enter** or left-click to slash. **Z** or right-click rolls, **R** sends a chime, **Esc** pauses and **M** toggles sound. Confirming **Reset save** clears both Bellforge checkpoints and its settings in this browser.
+In Bellforge, hold **C**, **Space**, **Enter** or left-click to slash. **Z** or right-click rolls through foes. **Esc** pauses and **M** toggles sound. Confirming **Reset save** clears both Bellforge checkpoints and its settings in this browser.
 
 In Crate Quay, **Z** or **Undo** takes back a step. **R** restarts, **Esc** pauses and **Enter** picks or advances. The confirmed **Reset save** clears only Crate Quay in this browser.
 

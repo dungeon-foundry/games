@@ -1,6 +1,6 @@
 # New game checklist
 
-Start with the [Anbernic RG40XX H](ANBERNIC.md). Use one copy of this list per game.
+Start with the [Anbernic RG40XX H](ANBERNIC.md). Read the [game design guide for beginning readers](GAME-DESIGN.md). Use one copy of this list per game.
 
 ## Make it fun on the handheld
 

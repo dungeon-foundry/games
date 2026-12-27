@@ -1,9 +1,9 @@
 local game=require 'game'
 local keys={up='up',down='down',left='left',right='right',w='up',s='down',a='left',d='right',
-    c='slash',['return']='slash',space='slash',z='roll',r='chime',escape='pause',m='mute'}
--- Physical A is east, B south and X north.
+    c='slash',['return']='slash',space='slash',z='roll',escape='pause',m='mute'}
+-- Physical A is east, B south.
 local pad={dpup='up',dpdown='down',dpleft='left',dpright='right',
-    b='slash',a='roll',y='chime',start='pause',back='mute'}
+    b='slash',a='roll',start='pause',back='mute'}
 local I={}
 function I.new(g,waitForCenter)
     local self,held={},{}

@@ -1,6 +1,6 @@
 # Games
 
-**[Anbernic RG40XX H setup](ANBERNIC.md)** · KNULLI with PortMaster · **[Sync games and screenshots](SYNC.md)** · **[New game checklist](NEW-GAME-CHECKLIST.md)**
+**[Anbernic RG40XX H setup](ANBERNIC.md)** · KNULLI with PortMaster · **[Sync games and screenshots](SYNC.md)** · **[Game design](GAME-DESIGN.md)** · **[New game checklist](NEW-GAME-CHECKLIST.md)**
 
 Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden, Duck & Cover, Sprout Spout, Crate Quay, Bellforge and Sunken Summit. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to save and quit. Handheld support is experimental and untested on the device.
 
@@ -53,7 +53,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Sprout Spout](sprout-spout/README.md) | A fits the bend and water flows automatically. Arrows move, X turns, B undoes. Y tests, replays or skips the pour. | Esc → ↑ → A to save and quit |
 | [Sunken Summit](butter-peak/README.md) | Choose with the arrows and Return. Tap Space to hop or hold it for a high jump. | Esc → ↑ → Return to save and quit |
 | [Crate Quay](crate-quay/) | Arrows or WASD move. Z undoes, R restarts and Enter picks. | Esc → ↑ → Enter to save and exit |
-| [Bellforge](bellforge/) | Move with arrows or WASD. Hold C to slash. Tap Z to roll or R to chime. M toggles sound. | Esc → ↑ → Enter to save and exit |
+| [Bellforge](bellforge/) | Move with arrows or WASD. Hold C to slash. Tap Z to roll through foes. M toggles sound. | Esc → ↑ → Enter to save and exit |
 
 ## Saves and removal
 

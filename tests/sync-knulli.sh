@@ -27,7 +27,7 @@ butter=butterpeak/ButterPeak-0.4.0.love
 butter_title='Butter Peak.sh'
 quay=cratequay/CrateQuay-0.1.1.love
 quay_title='Crate Quay.sh'
-forge=bellforge/Bellforge-0.1.0.love
+forge=bellforge/Bellforge-0.2.0.love
 forge_title=Bellforge.sh
 native=pocketdigger/pocketdigger.aarch64
 tiny_shot=tiny-dungeon/screenshots/gameplay.png
@@ -304,6 +304,18 @@ for dir in sprout-spout butter-peak crate-quay bellforge; do
             cmp "built/$title" "$ports/$title"
             : > moves
         done
+    fi
+    if [[ $id == bellforge ]]; then
+        previous=bellforge/Bellforge-0.1.0.love
+        mv "$ports/$program" "$ports/$previous"
+        sed -i '' 's/Bellforge-0.2.0/Bellforge-0.1.0/' "$ports/$title"
+        sed -i '' 's/Swing your sword, roll through foes and choose gifts from treasure chests!/Swing your sword, roll past danger and send out a mighty chime!/' "$list"
+        run_sync --apply "$id" > output
+        [[ $(head -n 2 moves) == "$program"$'\n'"$title" && $(tail -n 1 moves) == gamelist.xml ]]
+        [[ $(xpath "string($node/desc)") == *'choose gifts'* ]]
+        cmp "built/$program" "$ports/$previous"
+        cmp "built/$title" "$ports/$title"
+        : > moves
     fi
     if [[ $id == cratequay ]]; then
         previous=cratequay/CrateQuay-0.1.0.love

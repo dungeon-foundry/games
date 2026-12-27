@@ -6,7 +6,7 @@ local function menu(g,name)
     -- A sword swing can open these menus. Require a direction before A.
     g.panel=name
     g.cursor=(name=='treasure' or name=='victory') and 0 or 1
-    g.roll,g.chime,g.slash,g.hold=false,false,0,false
+    g.roll,g.slash,g.hold=false,0,false
 end
 
 function G.options(g)
@@ -20,7 +20,7 @@ function G.options(g)
     elseif g.panel=='victory' then return {'NEW RUN','SAVE AND EXIT'}
     elseif g.panel=='bell' then return {'DESCEND'}
     elseif g.panel=='treasure' then
-        local names={'','LONG SWORD','TWO HEARTS','LOUD CHIME'}
+        local names={'','SWORD','HEART','ROLL'}
         return {names[g.room.offers[1]],names[g.room.offers[2]]}
     end
 end
@@ -29,13 +29,16 @@ local function count(str,key)
     local _,n=str:gsub(key,'')
     return n
 end
+function G.maxHearts(items)
+    return 4+count(items,'3')
+end
 local function equip(g)
     local items=g.s.base..g.s.marks
     local h=g.hero
-    h.max=8+2*count(items,'3')
-    h.power=2+count(items,'2')*.6
-    h.reach=30+count(items,'2')*3
-    h.echo=count(items,'4')
+    h.max=G.maxHearts(items)
+    h.power=2+count(items,'2')
+    h.reach=30
+    h.rollPower=1+count(items,'4')
 end
 local function enter(g,id,entry)
     local s=g.s
@@ -47,12 +50,12 @@ local function enter(g,id,entry)
         x=door[1]+(entry==4 and 16 or entry==2 and -16 or 0)
         y=door[2]+(entry==1 and 16 or entry==3 and -16 or 0)
     end
-    g.hero={x=x,y=y,r=6,hp=s.hp,charge=s.charge,face=math.atan2(129-y,160-x),
+    g.hero={x=x,y=y,r=6,hp=s.hp,face=math.atan2(129-y,160-x),
         safe=.65,rollCD=0,roll=0,flash=0,reload=0,swing=0,serial=0}
     equip(g)
     g.t,g.shake,g.freeze,g.wave=0,0,0,0
     g.enemies,g.fx,g.bullets,g.blasts={},{},{},{}
-    g.pulse,g.nextWave,g.reveal=nil,nil,0
+    g.nextWave,g.reveal=nil,0
     g.clear=s.marks:sub(id,id)~='0'
     if not g.clear and not g.room.treasure then combat.wave(g) end
     menu(g,nil)
@@ -61,7 +64,7 @@ local function descent(g)
     local s=g.s
     g.map=rooms.generate(s.seed,s.depth)
     s.marks=string.rep('0',#g.map)
-    s.hp,s.charge=8+2*count(s.base,'3'),0
+    s.hp=G.maxHearts(s.base)
     enter(g,1,0)
     g.dirty=true
 end
@@ -89,8 +92,8 @@ local function mark(g,value)
     s.marks=s.marks:sub(1,s.room-1)..value..s.marks:sub(s.room+1)
     g.clear=true
     equip(g)
-    s.hp=math.min(g.hero.max,g.hero.hp+(value==1 and 2 or 4))
-    s.charge=g.hero.charge
+    local heal=(value==1 or value==3) and 1 or 0
+    s.hp=math.min(g.hero.max,g.hero.hp+heal)
     g.hero.hp=s.hp
     g.dirty=true
     combat.sparks(g,g.hero,0x68ffbe,16)
@@ -166,7 +169,6 @@ function G.press(g,k)
         end
     elseif k=='pause' then G.pause(g)
     elseif k=='roll' then g.roll=true
-    elseif k=='chime' then g.chime=true
     elseif k=='slash' then
         if G.canRing(g) then ring(g) else g.slash=.14 end
     end
@@ -198,7 +200,6 @@ local function tick(g,dt)
             local outward=(door[1]-160)*g.dx+(door[2]-129)*g.dy
             if outward>0 and math.abs(h.x-door[1])<=(d%2==0 and 1 or 17)
                 and math.abs(h.y-door[2])<=(d%2==1 and 1 or 17) then
-                g.s.charge=h.charge
                 enter(g,id,rooms.opposite(d))
                 g.dirty=true
                 return

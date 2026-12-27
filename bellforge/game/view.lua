@@ -17,11 +17,35 @@ function V.load()
 end
 
 local function face(k) return webFace and webFace(k) or k end
-local function heart(x,y,full)
-    local c=full and red or 0x554561
-    rect(x-3,y-3,3,2,c) rect(x+1,y-3,3,2,c)
-    for i=0,3 do rect(x-3+i,y-1+i,7-i*2,1,c) end
-    if full then rect(x-2,y-2,1,1,cream) end
+-- Use the same silhouettes for the counters, controls and gifts.
+local function icon(id,x,y,empty)
+    if id==2 then
+        line(x-3,y+3,x+3,y-3,2,cream)
+        line(x,y+1,x+4,y-3,1,0x88ccee)
+        rect(x+3,y-4,2,2,cream)
+        line(x-4,y,x,y+4,1,gold)
+        rect(x-4,y+3,2,2,gold)
+    elseif id==3 then
+        local c=empty and 0x9b85a1 or red
+        rect(x-4,y-3,3,2,c) rect(x+1,y-3,3,2,c)
+        for i=0,3 do rect(x-4+i,y-1+i,8-i*2,1,c) end
+        if empty then
+            rect(x-3,y-1,6,1,ink) rect(x-2,y,4,1,ink) rect(x-1,y+1,2,1,ink)
+        else rect(x-3,y-2,2,1,cream) end
+    else
+        rect(x-4,y-2,2,1,mint) rect(x-4,y,3,1,cream) rect(x-4,y+2,2,1,mint)
+        rect(x,y-3,3,1,mint) rect(x,y+3,3,1,mint)
+        rect(x+4,y-1,1,3,mint) rect(x-2,y+1,1,1,mint)
+        for _,d in ipairs{-1,1} do
+            rect(x-1,y+d*2,1,1,mint) rect(x+3,y+d*2,1,1,mint)
+        end
+        rect(x-1,y-1,3,1,cream) rect(x+2,y,1,2,cream) rect(x,y+1,2,1,cream)
+    end
+end
+local function row(id,x,y,n,columns,filled)
+    for i=0,n-1 do
+        icon(id,x+i%columns*10,y+math.floor(i/columns)*11,filled and i>=filled)
+    end
 end
 local function badge(k,x,y)
     local c=k=='A' and gold or k=='B' and red or k=='X' and mint or 0x8c86ab
@@ -29,10 +53,14 @@ local function badge(k,x,y)
 end
 local function action(k,x,y,label)
     badge(k,x,y)
-    if k=='A' then
-        line(x+10,y+3,x+17,y-4,2,cream) line(x+10,y-1,x+14,y+3,1,gold)
-    elseif k=='B' then ring(x+14,y,4,mint) rect(x+9,y-2,6,2,mint)
-    else ring(x+14,y,5,mint,2) ring(x+14,y,2,cream) end
+    if label=='SLASH' then icon(2,x+14,y)
+    elseif label=='ROLL' then icon(4,x+14,y)
+    elseif label=='PICK' then
+        line(x+10,y,x+13,y+3,2,mint) line(x+13,y+3,x+18,y-3,2,mint)
+    else
+        line(x+17,y,x+11,y,2,cream) line(x+11,y,x+14,y-3,2,cream)
+        line(x+11,y,x+14,y+3,2,cream)
+    end
     text(label,x+23+(#label*6-1)/2,y,cream)
 end
 
@@ -52,27 +80,35 @@ local function map(g,x,y,w,h)
             rect(u-2,v-1,5,3,sin(g.clock*8)>0 and mint or ink)
         elseif r.boss then
             rect(u-1,v-2,3,5,c) rect(u-2,v-1,5,3,c)
-        else rect(u-2,v-1,5,3,c) end
+        elseif r.treasure and not done then
+            rect(u-2,v-2,5,4,c) rect(u,v,1,2,ink)
+        else
+            rect(u-2,v-1,5,3,c)
+            if not done then rect(u-1,v,3,1,ink) end
+        end
     end
 end
 local function hud(g)
     local h=g.hero
     rect(0,0,320,29,ink) rect(0,28,320,1,0x755242)
-    for i=1,h.max do heart(9+(i-1)%9*9,8+math.floor((i-1)/9)*8,h.hp>=i) end
-    local ready=h.charge>=100
-    badge('X',98,14)
-    box(108,11,45,7,1,0x3b4163)
-    rect(109,12,math.floor(h.charge*.43),5,ready and cream or mint)
-    text(ready and 'READY!' or 'CHIME',130,6,ready and gold or mint)
-    rect(109,21,math.floor(43*(1-math.max(h.rollCD,0)/.67)),2,0xa299e2)
-    S.bell(165,14,1,true)
-    text(g.s.depth..'/3',193,14,gold,2)
-    map(g,231,4,13,5)
+    row(3,9,8,h.max,7,h.hp)
+    row(2,84,8,h.power,6)
+    row(4,149,8,h.rollPower,5)
+    for _,x in ipairs{76,141,197} do rect(x,4,1,20,navy) end
+    S.bell(207,14,1,true)
+    text(g.s.depth..'/3',224,14,gold)
+    map(g,240,4,12,5)
     rect(0,220,320,20,ink) rect(0,220,320,1,0x845341)
-    action('A',13,230,'SLASH') action('B',82,230,'ROLL') action('X',144,230,'CHIME')
-    if G.canRing(g) then text(face('A')..' RING BELL',256,230,gold)
+    action('A',13,230,'SLASH') action('B',82,230,'ROLL')
+    rect(142,228,38,5,navy)
+    rect(142,228,math.floor(38*(1-math.max(h.rollCD,0)/.67)),5,mint)
+    if G.canRing(g) then
+        badge('A',160,93)
+        text(face('A')..' RING BELL',256,230,gold)
     elseif g.clear and g.room.boss then text('BELL AT CENTER',256,230,gold)
-    elseif g.room.treasure and not g.clear then text(face('A')..' OPEN CHEST',256,230,gold)
+    elseif g.room.treasure and not g.clear then
+        badge('A',160,108)
+        text(face('A')..' OPEN CHEST',256,230,gold)
     elseif g.clear then text('FOLLOW ARROWS',258,230,mint)
     elseif g.room.boss then text(g.room.waves[1][1]:upper(),258,230,red,2)
     else text('WAVE '..g.wave..'/'..#g.room.waves,256,230,cream) end
@@ -169,11 +205,6 @@ local function fight(g)
     for _,b in ipairs(g.bullets) do
         oval(b.x,b.y,5,5,ink) oval(b.x,b.y,4,4,red) oval(b.x,b.y,2,2,cream)
     end
-    if g.pulse then
-        local p=g.pulse
-        ring(p.x,p.y,p.t*330,mint)
-        ring(p.x,p.y,p.t*317,cream,2)
-    end
     for _,p in ipairs(g.fx) do
         rect(p.x,p.y,p.life>.1 and 2 or 1,2,p.c)
     end
@@ -197,29 +228,88 @@ local function title(g)
     actors.draw('hero',0,0,g.clock,0,false,false,0)
     lg.pop()
 end
+local function gifts(g)
+    local h=g.hero
+    local stats={0,h.power,h.max,h.rollPower}
+    box(88,34,144,24,5,ink)
+    S.chest(105,46)
+    text('PICK ONE',170,46,gold,2)
+    for i,label in ipairs(G.options(g)) do
+        local id,y=g.room.offers[i],93+(i-1)*67
+        local n=stats[id]
+        local selected=g.cursor==i
+        box(25,y-31,270,62,6,selected and gold or 0x776b8f)
+        box(28,y-28,264,56,4,selected and navy or ink)
+        if selected then
+            for j=-7,7 do rect(33,y+j,9-math.abs(j),1,gold) end
+        end
+        lg.push()
+        lg.translate(64,y-5) lg.scale(4,4)
+        icon(id,0,0)
+        lg.pop()
+        text(label,64,y+19,cream)
+        local dy=n>6 and -5 or 0
+        local filled=id==3 and h.hp
+        row(id,96,y+dy,n,6,filled)
+        line(158,y,174,y,2,gold)
+        line(168,y-6,174,y,2,gold) line(168,y+6,174,y,2,gold)
+        row(id,187,y+dy,n,6,filled)
+        text('+',251,y,gold,3)
+        lg.push()
+        lg.translate(274,y) lg.scale(2,2)
+        icon(id,0,0)
+        lg.pop()
+    end
+end
+local function menuIcon(label,x,y,c)
+    if label=='TRY ROOM' then
+        box(x-7,y-6,14,12,3,ink)
+        icon(3,x,y)
+    elseif label=='RETRY DESCENT' then
+        line(x-4,y-4,x+3,y-4,2,c) line(x+3,y-4,x+5,y-2,2,c)
+        rect(x+5,y-2,2,6,c) rect(x-3,y+3,9,2,c)
+        line(x-5,y-4,x-2,y-6,2,c) line(x-5,y-4,x-2,y-1,2,c)
+    elseif label=='NEW RUN' then
+        rect(x-4,y-5,2,11,c) rect(x-6,y+4,6,2,c)
+        for i=0,5 do rect(x-2,y-5+i,8-math.abs(i-2)*2,1,c) end
+    elseif label=='SAVE AND EXIT' or label=='EXIT' or label=='LEAVE UNSAVED' then
+        rect(x-7,y-6,2,12,c) rect(x-5,y-6,6,2,c) rect(x-5,y+4,6,2,c)
+        rect(x-3,y-1,10,2,c)
+        line(x+3,y-4,x+6,y-1,2,c) line(x+3,y+2,x+6,y-1,2,c)
+    elseif label=='CANCEL' then
+        line(x-4,y-4,x+3,y+3,2,c) line(x+3,y-4,x-4,y+3,2,c)
+    elseif label=='DESCEND' then
+        for i=0,3 do rect(x-6+i*3,y-5+i*3,3,11-i*3,c) end
+    elseif label=='ENDING' then S.bell(x,y,1,true)
+    else
+        for i=-5,5 do rect(x-3,y+i,10-2*math.abs(i),1,c) end
+    end
+end
 local function panel(g)
     local p=g.panel
     local top=155
     if p~='title' and p~='victory' then
         lg.setColor(.024,.02,.1,.69) lg.rectangle('fill',0,0,320,240)
+    end
+    if p=='treasure' then
+        gifts(g)
+    elseif p~='title' and p~='victory' then
         box(41,32,238,181,6,ink) box(43,34,234,177,5,0xa96443)
         box(44,35,232,175,5,navy) box(48,39,224,167,4,ink)
         local names={pause='PAUSED',lost='TRY AGAIN!',leave='LEAVE UNSAVED?',new='START OVER?',
-            treasure='PICK A GIFT',bell='BELL AWAKE!'}
+            bell='BELL AWAKE!'}
         text(names[p],160,57,gold,2)
         top=118
         if p=='pause' then
             map(g,78,73,11,8)
             text(rooms.names[g.s.depth],207,77,cream)
-            text('GOLD  CHEST',207,90,gold)
-            text('RED   BELL',207,101,red)
+            S.chest(178,93)
+            S.bell(233,93,1,true)
+            text('CHEST',207,93,gold)
+            text('BELL',254,93,red)
         elseif p=='lost' then
             text('ROLL THROUGH RED ATTACKS',160,85,cream)
             text('TRY ROOM REFILLS YOUR HEARTS',160,99,mint)
-        elseif p=='treasure' then
-            S.chest(160,84)
-            local desc={'','MORE REACH AND POWER','RAISE YOUR HEART LIMIT','CHARGE FASTER AND HIT HARDER'}
-            if g.cursor>0 then text(desc[g.room.offers[g.cursor]],160,106,mint) end
         elseif p=='bell' then
             S.bell(160,87,2,true)
             text(rooms.names[g.s.depth],160,111,cream)
@@ -236,21 +326,29 @@ local function panel(g)
             end
         end
     end
-    for i,label in ipairs(G.options(g)) do
+    for i,label in ipairs(p=='treasure' and {} or G.options(g)) do
         local y=top+(i-1)*18
         local selected=g.cursor==i
-        box(84,y-8,152,17,3,ink)
-        box(85,y-7,150,15,2,selected and gold or navy)
+        local c=selected and ink or cream
+        box(70,y-8,180,17,3,ink)
+        box(71,y-7,178,15,2,selected and gold or navy)
         if selected then
-            for j=-3,3 do rect(91,y+j,5-math.abs(j),1,ink) end
+            for j=-4,4 do rect(76,y+j,6-math.abs(j),1,ink) end
         end
-        text(label,160,y,selected and ink or cream,#label<=10 and 2 or 1)
+        menuIcon(label,94,y,c)
+        text(label,173,y,c,#label<=10 and 2 or 1)
     end
     rect(0,215,320,25,ink)
     for _,b in ipairs{{'X',0,-12},{'B',0,12},{'Y',-13,0},{'A',13,0}} do
         badge(b[1],32+b[2],217+b[3])
     end
-    if g.cursor==0 then text('UP/DOWN TO CHOOSE',118,226,mint)
+    if g.cursor==0 then
+        for _,d in ipairs{-1,1} do
+            local x=75+d*10
+            rect(x-1,220,3,13,mint)
+            line(x-5,226,x,226+d*6,2,mint) line(x,226+d*6,x+5,226,2,mint)
+        end
+        text('CHOOSE',120,226,mint)
     else action('A',62,226,'PICK') end
     if p=='pause' or p=='leave' or p=='new' then action('B',129,226,'BACK')
     elseif p=='title' then text('START PAUSE',157,226,mint) end
@@ -276,8 +374,8 @@ function V.draw(g)
         if g.panel then panel(g) end
         if g.warning then box(2,30,40,13,3,ink) text('SAVE !',22,37,red) end
         if g.s.mute and not g.panel then
-            box(211,8,12,12,3,ink)
-            line(214,11,219,16,1,red) line(219,11,214,16,1,red)
+            box(211,17,12,10,3,ink)
+            line(214,19,219,24,1,red) line(219,19,214,24,1,red)
         end
     end)
     lg.setColor(1,1,1)

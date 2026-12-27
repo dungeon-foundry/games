@@ -1,13 +1,20 @@
-# Bellforge 0.1.0 release checks
+# Bellforge 0.2.0 release checks
 
 Follow the [new game checklist](../NEW-GAME-CHECKLIST.md). Use disposable saves and browser profiles. Mute each test process before launch.
 
-## After gameplay fixes
+## Four-heart update
 
-- [x] Ran `bash bellforge/tests/proof.sh 4096` on current sources. The suite checked 12,288 maps and completed four runs with each simulated control method. Active simulation totaled 2,631 seconds on D-pad and 2,577 seconds on stick, including retries. Each run saved and reloaded on all three descents.
+- [x] Ran `bash bellforge/tests/proof.sh 4096` across 12,288 maps. Four D-pad runs and four stick runs reached the ending with 12–18 retries per run. Each saved and reloaded on all three descents.
+- [x] Checked one heart lost per hit, one heart restored per newly cleared fight, no repeat recovery, wounded chest choices, repeated roll contact, dodge timing, stacking through nine gifts, BF1 conversion and mixed-slot recovery.
+- [x] Over 80 seeds per guardian, the player collected every chest and attempted every other dodge. Mean hits rose from 2.21 to 2.96 to 3.67. Mean patterns rose from 5.1 to 6.3 to 7.3. First attempts averaged 11.6, 13.4 and 15.0 seconds, including 0, 1 and 2 defeats respectively. All three failed encounters succeeded when the player tried to dodge every attack.
+- [x] Played the web cartridge in Chromium with `--mute-audio` and disposable storage. Checked keyboard and pad controls, save, reload, reset, exit, old saves, both gift rows, all three choices, depleted hearts, the pause map and ringing a bell. Captured [gameplay](screenshots/gameplay.png) directly from the 640×480 canvas.
+- [x] Rechecked pause, defeat, retry and the separate up and down arrows in muted Chromium. Captured the handheld artwork with simulated A/B controls and verified that keyboard input restores C/Z in the browser.
+- [x] Built 0.2.0 twice with identical output and verified the 12 modules in each handheld and web cartridge. On a disposable simulated share, checked a fresh install and an upgrade from the original 0.1.0 build. Confirmed artwork and stock description updates, preservation of a custom description, both save slots and the old cartridge, and a repeat apply with no changes.
+
+## Earlier gameplay checks
+
 - [x] Reproduced the save failure on focus loss, unannounced vent damage, diagonal menu step, blocked return gate and accidental gift and ending choices. Added regression checks for each, including a reload after backtracking and confirmation before starting over.
 - [x] Checked that an idle knight stays at the guardian gate, the ring prompt waits for the bell to be usable, and a new wave starts without showing the previous flames.
-- [x] Simulated all three guardians over 80 seeds with every chest collected, alternating gift choices and an attempted roll on every other attack. Mean hits taken rose from 1.49 to 2.00 to 2.46. Mean fight lengths were 9.8, 12.0 and 13.9 seconds. The check compares attack counts and damage across encounters, without requiring exact times.
 - [x] Ran the Bellforge Chromium test muted with current Lua loaded directly into the browser filesystem. Checked keyboard and pad actions, pause, mute, reload, reset and exit. On a 390×844 touch viewport, lower-left selected Retry Descent and upper-left selected Save and Exit.
 - [x] Used a disposable mount and the previous cartridge to check preview, install, image, repeat apply and save retention. Verified that the current sources reject that stale cartridge before mount discovery.
 
@@ -21,6 +28,6 @@ Follow the [new game checklist](../NEW-GAME-CHECKLIST.md). Use disposable saves 
 
 ## Still to verify
 
-- [ ] Check 30 minutes of varied active play with a player. Automated runs took about 9–13 simulated minutes each. Check that the game is understandable with words hidden and sound off.
-- [ ] Rebuild and recheck the updated handheld and web cartridges. Repeat the full sync suite including executable-permission faults.
+- [ ] Check 30 minutes of varied active play with a player. The latest automated runs took about 14–17 simulated minutes each. Check that the game is understandable with words hidden and sound off.
+- [ ] Repeat the full arcade and sync suites including executable-permission faults.
 - [ ] On an RG40XX H, verify both controls, offline launch, suspend, resume, return to Ports, backup and removal. Record firmware, renderer, FPS, frame times, stalls and input latency for movement, combat and the busiest guardian encounter.

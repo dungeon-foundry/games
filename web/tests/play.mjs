@@ -134,7 +134,7 @@ function latest(game, raw) {
     const lines = b.toString().split('\n')
     const line = lines[game.id === 'boom-caves' ? 1 : 0]
     const [format, ...values] = line.split('#')[0].split(' ')
-    if (format === 'BF1') return { seq: +values[0], progress: +values[1], mute: +values[2], seed: values[3] }
+    if (format === 'BF1' || format === 'BF2') return { seq: +values[0], progress: +values[1], mute: +values[2], seed: values[3] }
     if (format === 'BP3') {
       return { seq: +values[0], progress: +values[1], x: +values[2], berries: +values[3], mute: +values[4] }
     }
@@ -165,7 +165,6 @@ async function play(page, game) {
     await key(page, 'd')
     await key(page, 'c', 450)
     await key(page, 'z')
-    await key(page, 'r')
     await key(page, 'Escape')
     await paused(page, true)
     await key(page, 'm')
@@ -187,9 +186,8 @@ async function play(page, game) {
     await tap(page, 15)
     await tap(page, 16, .95)
     await tap(page, 0)
-    await tap(page, 3)
     await tap(page, 1)
-    assert.deepEqual(await page.locator('#controls .lit').allTextContents(), ['A', 'B', 'X'])
+    assert.deepEqual(await page.locator('#controls .lit').allTextContents(), ['A', 'B'])
     await tap(page, 9)
     await paused(page, true)
     await tap(page, 17, -.95)

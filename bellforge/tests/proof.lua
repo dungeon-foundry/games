@@ -28,7 +28,11 @@ for seed=1,limit do
         for id,r in ipairs(map) do
             assert(seen[id])
             path[id]=r.x..r.y
-            if r.treasure then chest=chest+1 end
+            if r.treasure then
+                chest=chest+1
+                local a,b=unpack(r.offers)
+                assert(#r.offers==2 and a~=b and a>=2 and a<=4 and b>=2 and b<=4)
+            end
             if r.boss then assert(r.waves[1][1]==R.bosses[depth]) end
             for _,p in ipairs(r.blocks) do
                 assert(math.abs(p.x-160)>22 and math.abs(p.y-129)>18)
@@ -162,15 +166,14 @@ local function play(mode,run)
         if slashing~=v then button('b',v) slashing=v end
     end
     local function sign(v) return math.abs(v)<1.5 and 0 or v>0 and 1 or -1 end
-    local last,stall,reloads,retries,chimes,rolls=0,0,0,0,0,0
-    local previousPulse
+    local last,stall,reloads,retries,rolls=0,0,0,0,0
     for frame=1,108000 do
         if g.panel then
             steer(0,0) hold(false)
             if g.panel=='victory' then
-                assert(g.s.depth==4 and reloads==3 and chimes>0 and rolls>0)
+                assert(g.s.depth==4 and reloads==3 and rolls>0)
                 for _,boss in ipairs(R.bosses) do assert(distinct(pattern[boss])>=2,boss) end
-                print(mode,'victory seconds',math.floor(frame/30),'retries',retries,'chimes',chimes,'rolls',rolls)
+                print(mode,'victory seconds',math.floor(frame/30),'retries',retries,'rolls',rolls)
                 for _=1,5 do tap('b') tick() end
                 assert(g.panel=='victory' and g.s.depth==4)
                 selectStep(-1) tap('b') tick() assert(quit)
@@ -182,6 +185,7 @@ local function play(mode,run)
                 return frame/30
             end
             if g.panel=='lost' then retries=retries+1 end
+            if g.panel=='bell' then assert(g.hero.hp==g.hero.max) end
             if g.panel=='treasure' then
                 local marks=g.s.marks
                 for _=1,5 do tap('b') tick() end
@@ -203,7 +207,7 @@ local function play(mode,run)
                     local base=g.s.base
                     tap('start') tick() selectStep(1) tap('b') tick()
                     assert(g.s.seed==seed and g.s.room==1 and g.s.depth==2 and g.s.base==base)
-                    assert(not g.s.marks:find('[^0]'))
+                    assert(g.hero.hp==g.hero.max and not g.s.marks:find('[^0]'))
                 end
                 h,r=g.hero,g.room
             end
@@ -220,7 +224,6 @@ local function play(mode,run)
             end
             hold(not g.clear)
             if r.boss and g.clear and g.t>=g.reveal and (h.x-160)^2+(h.y-129)^2<30^2 then tap('b') end
-            if h.charge==100 and near<75^2 then tap('y') end
             if g.clear and not r.boss then
                 local nextId=r.id+1
                 for _,id in pairs(r.links) do
@@ -237,19 +240,100 @@ local function play(mode,run)
             elseif near<25^2 then tx,ty=h.x,h.y end
             local dx,dy=sign(tx-h.x),sign(ty-h.y)
             if g.s.room~=last then last,stall=g.s.room,0 else stall=stall+1 end
-            if stall%180>130 then dx,dy=sign(160-h.x),sign(129-h.y) end
+            -- Vary the approach to ranged enemies behind pillars.
+            if stall%180>130 then dx,dy=sign(160-h.x),sign(129-h.y)
+            elseif near<1e6 and stall%360>=180 and math.abs(tx-h.x)>8 then dy=0 end
             assert(stall<4500,table.concat({mode,g.s.seed,g.s.depth,g.s.room,h.x,h.y,tx,ty,#g.enemies,retries},' '))
             steer(dx,dy)
         end
         tick()
-        if g.pulse and previousPulse~=g.pulse then chimes=chimes+1 end
-        previousPulse=g.pulse
         assert(not g.warning)
     end
     error('victory timed out')
 end
+-- A roll hits both overlapping targets once, misses a bystander and
+-- becomes eligible again on the next roll. A swing has its own hit ID.
+local function damage(base,sword,hearts,roll)
+    local state=G.new()
+    G.press(state,'slash')
+    local h=state.hero
+    assert(h.hp==4 and h.max==4)
+    state.s.base=base
+    G.pause(state)
+    G.press(state,'down')
+    G.press(state,'slash')
+    h=state.hero
+    assert(h.hp==hearts and h.max==hearts and h.power==sword and h.rollPower==roll)
+    local a,b=unpack(state.enemies)
+    a.x,a.y,b.x,b.y=68,129,80,129
+    a.hp,b.hp,a.cd,b.cd=100,100,10,10
+    local c={x=75,y=149,r=7,hp=100,stun=10,flash=0,cd=10}
+    state.enemies[3]=c
+    h.face=0
+    G.press(state,'roll')
+    G.update(state,.3)
+    assert(a.hp==100-roll and b.hp==100-roll and c.hp==100 and h.x>85)
+    G.update(state,.45)
+    h.face=math.pi
+    G.press(state,'roll')
+    G.update(state,.3)
+    assert(a.hp==100-2*roll and b.hp==a.hp and c.hp==100)
+    h.face=math.pi
+    G.press(state,'slash')
+    G.update(state,.25)
+    assert(a.hp==100-2*roll-sword and h.reach==30)
+end
+damage('-',2,4,1)
+damage('-234',3,5,2)
+damage('-222222222',11,4,1)
+damage('-333333333',2,13,1)
+damage('-444444444',2,4,10)
+
+-- A fight rewards only the final wave. Check missing hearts, full
+-- health and reloading the same cleared room.
+for _,hp in ipairs{1,3,4} do
+    local state=G.new{depth=1,seed=1,room=2,entry=4,hp=hp,mute=true,
+        base='-',marks='100000000000'}
+    G.press(state,'slash')
+    while not state.clear do
+        assert(state.hero.hp==hp)
+        state.enemies={}
+        G.update(state,.8)
+    end
+    local expected=math.min(4,hp+1)
+    assert(state.hero.hp==expected and state.s.hp==expected)
+    state=G.new(state.s)
+    G.press(state,'slash')
+    G.update(state,1)
+    assert(state.clear and state.hero.hp==expected)
+end
+
+-- Gifts preserve existing wounds, including at a single remaining heart.
+for _,case in ipairs{{1,'down',3,4,1},{1,'up',2,5,1},{2,'down',2,4,2}} do
+    local seed,step,power,max,roll=unpack(case)
+    local map=R.generate(seed,1)
+    local state=G.new{depth=1,seed=seed,room=#map,entry=next(map[#map].links),hp=1,mute=true,
+        base='-',marks=string.rep('1',map.goal-1)..'000'}
+    G.press(state,'slash')
+    state.hero.x,state.hero.y=160,129
+    G.press(state,'slash')
+    G.update(state,.05)
+    assert(state.panel=='treasure' and state.cursor==0)
+    G.press(state,step)
+    G.press(state,'slash')
+    local h=state.hero
+    assert(h.power==power and h.max==max and h.rollPower==roll)
+    assert(h.hp==max-3 and state.s.hp==h.hp)
+    state=G.new(state.s)
+    G.press(state,'slash')
+    G.press(state,'slash')
+    G.update(state,.1)
+    assert(state.clear and not state.panel and state.hero.hp==h.hp)
+end
+print('one-time fight healing and depleted gift choices passed')
+
 -- A dormant vent must give a new warning before dealing damage.
-local ventRoom=G.new{depth=2,seed=12,room=2,entry=4,hp=8,charge=0,mute=true,
+local ventRoom=G.new{depth=2,seed=12,room=2,entry=4,hp=4,mute=true,
     base='-',marks='1'..string.rep('0',#R.generate(12,2)-1)}
 G.press(ventRoom,'slash')
 local vent=ventRoom.room.vents[1]
@@ -262,10 +346,10 @@ for _=1,180 do
     if vent.phase>2.65 then break end
     if vent.phase>1.85 then warned=warned+1 end
 end
-assert(warned>=40 and vent.phase>2.65 and ventRoom.hero.hp==7)
+assert(warned>=40 and vent.phase>2.65 and ventRoom.hero.hp==3)
 
 -- End a wave during active flames and inspect the first frame of the next.
-local restart=G.new{depth=2,seed=2,room=2,entry=4,hp=8,charge=0,mute=true,
+local restart=G.new{depth=2,seed=2,room=2,entry=4,hp=4,mute=true,
     base='-',marks='1'..string.rep('0',#R.generate(2,2)-1)}
 G.press(restart,'slash')
 restart.t=2.8
@@ -278,7 +362,7 @@ assert(restart.room.vents[1].phase<1.85)
 -- Clearing a guardian at the gate shouldn't move an idle knight. Walk out
 -- deliberately, then check that reloading doesn't repeat the reward.
 local map=R.generate(49,3)
-local cleared=G.new{depth=3,seed=49,room=map.goal,entry=4,hp=4,charge=0,mute=true,
+local cleared=G.new{depth=3,seed=49,room=map.goal,entry=4,hp=1,mute=true,
     base='-',marks=string.rep('1',map.goal-1)..string.rep('0',#map-map.goal+1)}
 G.press(cleared,'slash')
 cleared.enemies={}
@@ -294,7 +378,7 @@ assert(G.canRing(cleared))
 cleared.hero.x=22
 cleared.dx=-1
 G.update(cleared,.3)
-assert(cleared.s.room==map.goal-1 and cleared.hero.hp==6)
+assert(cleared.s.room==map.goal-1 and cleared.hero.hp==2)
 local checkpoint=require('save').new(root..'/return/forge')
 assert(checkpoint.write(cleared))
 local saved,bad=require('save').new(root..'/return/forge').read()
@@ -303,7 +387,7 @@ local restored=G.new(saved)
 G.press(restored,'slash')
 restored.dx=1
 G.update(restored,.3)
-assert(restored.room.boss and restored.clear and #restored.enemies==0 and restored.hero.hp==6)
+assert(restored.room.boss and restored.clear and #restored.enemies==0 and restored.hero.hp==2)
 print('vent warning and guardian backtracking passed')
 
 -- Force the full pattern cycle in each guardian arena. The knight stands
@@ -312,7 +396,7 @@ for d,boss in ipairs(R.bosses) do
     local map=R.generate(125,d)
     local room=map[map.goal]
     local state=G.new{depth=d,room=room.id,entry=4,marks=string.rep('0',#map),
-        base='-',hp=8,seed=125,mute=true,charge=0}
+        base='-',hp=4,seed=125,mute=true}
     G.press(state,'slash')
     local enemy=state.enemies[1]
     local actions={}
@@ -321,7 +405,7 @@ for d,boss in ipairs(R.bosses) do
         G.update(state,1/60)
         if enemy.wind then actions[enemy.action]=true end
     end
-    assert(enemy.kind==boss and state.hero.hp==8)
+    assert(enemy.kind==boss and state.hero.hp==4)
     if d==1 then assert(actions.rush and actions.slam and actions.fan)
     elseif d==2 then assert(actions.fan and actions.rain and actions.nova and actions.rush)
     else assert(actions.slam and actions.nova and actions.rain and actions.rush) end
@@ -333,11 +417,11 @@ local function impact(roll)
     state.blasts={{x=state.hero.x,y=state.hero.y,r=43,t=.08}}
     if roll then G.press(state,'roll') end
     G.update(state,.05)
-    assert(state.hero.hp==8)
+    assert(state.hero.hp==4)
     G.update(state,.05)
     return state.hero.hp
 end
-assert(impact(false)==7 and impact(true)==8)
+assert(impact(false)==3 and impact(true)==4)
 print('guardian cycles, damage delay and roll immunity passed')
 local realTime=os.time
 for i,mode in ipairs{'pad','stick'} do
@@ -368,11 +452,31 @@ local function key(k)
     love.keyreleased(k)
     tick()
 end
+-- Frozen pre-upgrade records with gifts on previous and current floors.
+local first=root..'/legacy/forge/bell1.sav'
+local second=root..'/legacy/forge/bell0.sav'
+write(first,'BF1 1 3 1 42 1 0 1 85 -234 111111111111111111114342#480999501\n')
+launch('legacy')
+assert(not g.warning and g.hero.hp==1)
+local legacy='BF1 1 3 1 42 1 0 9 85 -234 111111111111111111114342#967920471\n'
+write(first,legacy)
+launch('legacy')
+assert(not g.warning and g.s.mute and g.s.depth==3 and g.s.seed==42)
+assert(g.hero.hp==5 and g.hero.max==6 and g.hero.power==4 and g.hero.rollPower==4)
+key('m')
+assert(bytes(first)==legacy and bytes(second):match('^BF2 2 '))
+launch('legacy')
+assert(not g.warning and not g.s.mute and g.hero.hp==5 and g.s.base=='-234')
+write(first,'BF1 1 3 1 42 1 0 20 85 -234 111111111111111111114342#1476144289\n')
+launch('legacy')
+assert(g.readonly and g.s.seed==42)
+
 launch('backup')
 key('return')
-local first=dir..'/forge/bell1.sav'
-local second=dir..'/forge/bell0.sav'
+first=dir..'/forge/bell1.sav'
+second=dir..'/forge/bell0.sav'
 local fallback=bytes(first)
+assert(fallback:match('^BF2 '))
 local seed=g.s.seed
 key('m')
 local latest=bytes(second)

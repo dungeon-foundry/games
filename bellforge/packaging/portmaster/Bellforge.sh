@@ -7,7 +7,7 @@ fail() {
 }
 [[ $(uname -sm) == 'Linux aarch64' ]] || fail 'Expected aarch64 Linux'
 exec >>log.txt 2>&1 || exit 1
-payload="$PWD/Bellforge-0.1.0.love"
+payload="$PWD/Bellforge-0.2.0.love"
 [[ -r "$payload" ]] || fail 'Missing game archive'
 
 controlfolder="${XDG_DATA_HOME:-$HOME/.local/share}/PortMaster"

@@ -5,7 +5,7 @@ function S.load()
     if not love.sound or not love.audio then return end
     for name,p in pairs({
         slash={850,90,.105},hit={210,47,.09},roll={360,110,.14},hurt={165,48,.23},
-        chime={960,940,.52},ring={660,660,.86},pick={420,830,.13},warn={170,310,.18}
+        ring={660,660,.86},pick={420,830,.13},warn={170,310,.18}
     }) do
         local n=math.floor(p[3]*22050)
         local data=love.sound.newSoundData(n,22050,16,1)

@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 mkdir -p build
 out=$(mktemp -d "$PWD/build/check.XXXXXX")
 trap 'rm -rf "$out"' EXIT
-mkdir -p "$out"/{pad,stick}{1,2,3,4}/forge "$out"/unreadable/forge/bell0.sav "$out"/backup/forge
+mkdir -p "$out"/{pad,stick}{1,2,3,4}/forge "$out"/unreadable/forge/bell0.sav "$out"/{backup,legacy}/forge
 mkdir -p "$out"/return/forge "$out"/failure/forge/bell1.sav.tmp
 cd ../game
 luajit ../tests/guardians.lua

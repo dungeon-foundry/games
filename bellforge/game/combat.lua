@@ -70,24 +70,22 @@ local function hurt(g,source)
     sound.play(g,'hurt')
 end
 
-local function hit(g,e,damage,chime)
+local function hit(g,e,damage,rolling)
     local h=g.hero
-    if e.kind=='warden' and e.guard and not chime and cos(e.face-angle(e,h))>.1 then
+    if e.kind=='warden' and e.guard and not rolling and cos(e.face-angle(e,h))>.1 then
         sparks(g,e,0x88ccee,5)
         return
     end
     e.hp,e.flash=e.hp-damage,.1
     sparks(g,e,e.hp<=0 and 0xffaa45 or 0xfff3ae,e.hp<=0 and 16 or 7)
-    if not e.big then
-        move(g,e,angle(h,e),chime and 25 or 7)
-        if chime then e.wind,e.dash,e.stun=nil,nil,.9
-        elseif not e.wind and not e.dash then e.stun=.09 end
-    end
-    if not chime then
-        h.charge=math.min(100,h.charge+15+2*h.echo)
+    if not rolling then
+        if not e.big then
+            move(g,e,angle(h,e),7)
+            if not e.wind and not e.dash then e.stun=.09 end
+        end
         g.freeze=.042
-        sound.play(g,'hit')
     end
+    sound.play(g,'hit')
 end
 
 local function slash(g)
@@ -113,21 +111,23 @@ local function hero(g,dt)
     if h.roll>0 then
         h.roll=h.roll-dt
         move(g,h,h.face,201*dt)
+        for _,e in ipairs(g.enemies) do
+            if e.struck~=h.serial and distance(h,e)<=h.r+e.r then
+                e.struck=h.serial
+                hit(g,e,h.rollPower,true)
+            end
+        end
         if math.floor(g.t*60)%3==0 then sparks(g,h,0x88dedc,2) end
         return
     end
     if h.moving then h.face=math.atan2(g.dy,g.dx) end
     if g.roll and h.rollCD<=0 then
+        h.serial=h.serial+1
         h.roll,h.rollCD,h.safe,h.swing=.22,.67,math.max(h.safe,.34),0
         sound.play(g,'roll')
         return
     end
     if h.moving then move(g,h,h.face,dt*(h.swing>0 and 73 or 88)) end
-    if g.chime and h.charge>=100 then
-        g.pulse={x=h.x,y=h.y,t=0}
-        h.charge,h.safe=0,math.max(h.safe,.44)
-        sound.play(g,'chime')
-    end
     if (g.hold or g.slash>0) and h.reload<=0 then slash(g) g.slash=0 end
     if h.swing>0 then
         for _,e in ipairs(g.enemies) do
@@ -140,23 +140,6 @@ local function hero(g,dt)
     end
 end
 
-local function pulse(g,dt)
-    local p=g.pulse
-    if not p then return end
-    p.t=p.t+dt
-    local radius=p.t*330
-    for _,e in ipairs(g.enemies) do
-        if e.pulse~=p and distance(e,p)<radius+e.r then
-            e.pulse=p
-            hit(g,e,6+g.hero.echo,true)
-        end
-    end
-    for i=#g.bullets,1,-1 do
-        if distance(g.bullets[i],p)<radius then table.remove(g.bullets,i) end
-    end
-    if p.t>.34 then g.pulse=nil end
-end
-
 local function shots(g,e,n,spread,speed)
     for i=1,n do
         local a=e.face+(i-(n+1)/2)*spread
@@ -166,8 +149,7 @@ end
 local function blast(g,x,y,r,delay)
     g.blasts[#g.blasts+1]={x=x,y=y,r=r,t=delay}
 end
--- Lock direction and targets during the wind-up. Recovery after each pattern
--- gives a safe opening even if the player doesn't have a charged chime.
+-- Lock direction and targets during the wind-up.
 local patterns={
     mite={'bite'},ram={'rush'},archer={'shot'},caller={'call','shot'},
     warden={'rush','slam','fan'},siren={'fan','rain','nova','rush'},
@@ -244,8 +226,7 @@ function C.tick(g,dt)
     g.t=g.t+dt
     g.shake=g.shake-dt
     hero(g,dt)
-    g.slash,g.roll,g.chime=g.slash-dt,false,false
-    pulse(g,dt)
+    g.slash,g.roll=g.slash-dt,false
     for i=#g.enemies,1,-1 do
         local e=g.enemies[i]
         if e.hp<=0 then table.remove(g.enemies,i)

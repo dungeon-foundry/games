@@ -1,4 +1,5 @@
 local rooms=require 'rooms'
+local game=require 'game'
 local S={}
 local function checksum(s)
     local n=17
@@ -8,19 +9,26 @@ end
 
 -- Save the room entrance, never a partial attack, wave or projectile.
 local function encode(s,seq)
-    local body=table.concat({'BF1',seq,s.depth,s.mute and 1 or 0,s.seed,s.room,s.entry,
-        s.hp,s.charge,s.base,s.marks},' ')
+    local body=table.concat({'BF2',seq,s.depth,s.mute and 1 or 0,s.seed,s.room,s.entry,
+        s.hp,s.base,s.marks},' ')
     return body..'#'..checksum(body)..'\n'
 end
 
 local function decode(raw)
-    local body,sum=raw:match('^(BF1 .+)#(%d+)\n$')
+    local body,sum=raw:match('^(BF[12] .+)#(%d+)\n$')
     if not body or checksum(body)~=sum then return end
-    local seq,d,m,seed,id,entry,hp,charge,base,marks=body:match(
-        '^BF1 (%d+) ([1234]) ([01]) (%d+) (%d+) ([0-4]) (%d+) (%d+) (%-[234]*) ([0-4]+)$')
+    local legacy=body:sub(1,3)=='BF1'
+    if legacy then
+        -- BF1 stored one extra meter after HP. Validate before discarding it.
+        local head,meter,tail=body:match('^(BF1 %d+ %d %d %d+ %d+ %d %d+) (%d+) (.+)$')
+        if not head or tonumber(meter)>100 then return end
+        body=head..' '..tail
+    end
+    local seq,d,m,seed,id,entry,hp,base,marks=body:match(
+        '^BF[12] (%d+) ([1234]) ([01]) (%d+) (%d+) ([0-4]) (%d+) (%-[234]*) ([0-4]+)$')
     if not seq or tonumber(seq)==0 or #seq>10 or #seed>10 or tonumber(seed)>2147483646 then return end
-    d,seed,id,entry,hp,charge=tonumber(d),tonumber(seed),tonumber(id),tonumber(entry),tonumber(hp),tonumber(charge)
-    if hp<1 or charge>100 or #base>({1,3,6,10})[d] then return end
+    d,seed,id,entry,hp=tonumber(d),tonumber(seed),tonumber(id),tonumber(entry),tonumber(hp)
+    if hp<1 or #base>({1,3,6,10})[d] then return end
     if d<=3 then
         local map=rooms.generate(seed,d)
         if not map[id] or #marks~=#map or (entry==0 and id~=1)
@@ -37,9 +45,10 @@ local function decode(raw)
         end
         if not reachable then return end
     elseif id~=1 or entry~=0 or marks~='0' then return end
-    local _,hearts=(base..marks):gsub('3','')
-    if hp>8+hearts*2 then return end
-    return {depth=d,mute=m=='1',seed=seed,room=id,entry=entry,hp=hp,charge=charge,
+    -- Both base health and the value of each heart gift were halved.
+    if legacy then hp=math.ceil(hp/2) end
+    if hp>game.maxHearts(base..marks) then return end
+    return {depth=d,mute=m=='1',seed=seed,room=id,entry=entry,hp=hp,
         base=base,marks=marks},tonumber(seq)
 end
 

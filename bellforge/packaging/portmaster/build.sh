@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/../../.."
 ports=${KNULLI_BUILD_PORTS:-"$PWD/build/knulli/ports"}
 launcher='Bellforge.sh'
-archive=Bellforge-0.1.0.love
+archive=Bellforge-0.2.0.love
 sources=(bellforge/game/{actors,combat,conf,game,input,main,pixel,rooms,save,scenery,sound,view}.lua)
 script="bellforge/packaging/portmaster/$launcher"
 for path in build build/knulli "$ports" "$ports/bellforge" "$ports/$launcher" "$ports/bellforge/$archive" \

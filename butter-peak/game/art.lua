@@ -138,6 +138,14 @@ local function platforms()
     stone(24,19)
     I.sprite("stone16",24,970,16,19)
     stone(16,19)
+    I.sprite("crack",48,970,13,19)
+    for _,offset in ipairs{2,0} do
+        local color=offset==0 and ink or 0xff9563
+        line(7+offset,0,3+offset,6,color,2)
+        line(3+offset,6,8+offset,9,color,2)
+        line(8+offset,9,4+offset,17,color,2)
+        line(6+offset,12,0+offset,10,color,2)
+    end
     I.sprite("bud",304,948,16,19)
     stone(16,19)
     I.star(7,11,0xff7c96)

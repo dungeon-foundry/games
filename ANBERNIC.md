@@ -108,7 +108,7 @@ For a local preview run `/bin/bash butter-peak/packaging/portmaster/build.sh`. F
 
 ```text
 Butter Peak.sh
-butterpeak/ButterPeak-0.3.0.love
+butterpeak/ButterPeak-0.4.0.love
 ```
 
 Run right and tap **B** to hop. Hold **B** to reach the first stone pillar. Climb all 60 screens to wake the sun. For narrow stones, jump from the edge facing the target. Pause for the berry key. Steer back to a gold edge during a fall or press toward a pillar and tap **B** to kick off it. **Select** toggles sound. **Start → ↑ → A** saves and exits. Relaunch and check the last safe landing, berries and sound. Once the sun smiles, tap **B** to play again. See the [picture guide](butter-peak/).

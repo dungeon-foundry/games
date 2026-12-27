@@ -52,7 +52,7 @@ for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck 
     elif [[ $game == cratequay ]]; then
         programs[$launcher]=$game/CrateQuay-0.1.0.love
     elif [[ $game == butterpeak ]]; then
-        programs[$launcher]=$game/ButterPeak-0.3.0.love
+        programs[$launcher]=$game/ButterPeak-0.4.0.love
     else
         need_native=1
         programs[$launcher]=$game/$game.aarch64
@@ -294,7 +294,7 @@ for launcher in "${launchers[@]}"; do
          grep -Fxq 'payload="$PWD/TinyDungeon-1.1.1-provisional.love"' "$launcher"; then
         installed=$game/TinyDungeon-1.1.1-provisional.love
     elif [[ $game == butterpeak && -f $launcher ]]; then
-        for old in ButterPeak-0.1.0.love ButterPeak-0.2.0.love; do
+        for old in ButterPeak-0.1.0.love ButterPeak-0.2.0.love ButterPeak-0.3.0.love; do
             if grep -Fxq 'payload="$PWD/'"$old"'"' "$launcher"; then
                 installed=$game/$old
                 break

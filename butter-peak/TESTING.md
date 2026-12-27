@@ -1,6 +1,6 @@
 # Sunken Summit verification
 
-Sunken Summit 0.3.0 targets KNULLI with PortMaster on an RG40XX H. The [game checklist](../NEW-GAME-CHECKLIST.md) distinguishes local tests from device verification. All numbers below are from an Apple silicon laptop.
+Sunken Summit 0.4.0 targets KNULLI with PortMaster on an RG40XX H. The [game checklist](../NEW-GAME-CHECKLIST.md) distinguishes local tests from device verification. All numbers below are from an Apple silicon laptop.
 
 ## Reproduce
 
@@ -15,7 +15,21 @@ The [check script](tests/check.sh) builds the package twice and runs its extract
 
 The ordinary check compares the two controls' frames byte for byte and exports PNGs under `butter-peak/build/frames/`, including `room1.png` through `room60.png`. On the main route the test stops on landing 380 to capture `approach.png`. It reads the 640×480 composite and checks the bright top across stones 380–382. Before the draw-order fix this failed on 381. The test also checks the hunter’s headlamp in the rendered `apex.png` frame at the top of the final jump. The victory picture shows the sun and berry ring with the approach stones hidden. Use `--capture` to refresh the five source pictures.
 
-## 0.3.0 route checks
+## 0.4.0 landings
+
+The [ledge checks](tests/ledges.lua) run the packaged simulation at 60 ticks per second. To reproduce the old airborne pickup on 0.3.0, start at rest at the center of landing 15. Run left for two ticks, jump holding for nine ticks and reverse after 39 jump ticks. Berry 1 registers in the air on tick 42 without landing on 17. For a drop, walk left off 19 from its center, release on leaving the stone and coast. No jump is needed. The old collision awarded berries on both kinds of approach at all 12 forks.
+
+The current climb uses one widened stone and eleven new sections of stone as cover. Each original main stone retains its previous landing area. The new sections follow the altar in save order and share the vertical collision index. An earlier layout still allowed two running drops. From rest on 113 at x=159, holding right caught 112 at x=249.30 on tick 38. From 144 at x=162 it caught 143 at x=247 on tick 36. Both let the hunter step to the star and hop in place. Raising the fourth and fifth berry stones by three and one pixels leaves the hunter 8.545 pixels below the top at those same ticks, beyond the four-pixel lip catch.
+
+The packaged test starts at every playable integer x on each platform up to 260 pixels higher, including the four pixels of support past either edge. It tests rest and starting velocities of ±1.2 and ±2.65 pixels per tick in both input directions. It holds direction or reverses immediately or after four more ticks in the air. From the center, safe edge and visible edge it also coasts or reverses after 0–50 ticks. None of the 221,358 departures touched a berry ledge. Separate vertical drops start 120 pixels up. A one-off sweep extended the full delay range to all these integer positions and speeds with zero catches in 5,736,684 departures. Counts include repeated trajectories. These checks do not exhaust subpixel positions or arbitrary steering.
+
+A successful landing keeps the center of the feet within three pixels of the star for four frames. The test varies the run from the launch center and steers a full jump toward the star. Successful takeoff counts by fork were 11, 10, 14, 3, 7, 5, 9, 5, 3, 4, 5 and 5. The [route driver](tests/route.lua) runs the climb from shore with and without berries. Each collection checks the takeoff, award and return to permanent ground. The D-pad and stick runs reached the altar in 15,986 ticks on the ordinary path and 14,728 ticks with all berries.
+
+Cracked stones appear on screens 10, 15, 26, 34, 45 and 55. Tests cover a late departure, standing through collapse, the first catch, return after 120 play ticks, repeated contact, pause, replay and a long fall. Focused crossing tests place the falling hunter just above the missing surface to check reassembly. Checkpoints use permanent landings. Save checks include the old berry positions and a fresh countdown on old cracked-stone saves.
+
+Local checks used offscreen SDL2 with dummy audio and Chromium launched with `--mute-audio` in disposable profiles. The browser replays used a stepped animation clock and keyboard or virtual D-pad input. Playback, physical controls, human difficulty and handheld performance remain unverified.
+
+## Historical 0.3.0 route checks
 
 The test drives the entire route using only direction and jump input. D-pad and stick both reached the altar via all 370 main jumps without collecting fruit, and via the shortcut route with 12 berries. Both controls allowed an uninterrupted fall from the final stone to shore in 2,593 ticks. The recovery test bypasses berry 1, falls back below it, exits in midair, reloads the miss, collects the berry and rejoins the climb. It checks a mixed tracker on Pause, reloads a 1/12 finish and verifies replay clears the marks.
 

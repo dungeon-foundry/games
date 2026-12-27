@@ -18,7 +18,9 @@ Missed it? Steer back toward a lower stone. Press toward a pillar to slide and t
 
 The little sun counts screens as you climb. Pass the stone guardians, look for the bells in the drowned gate and follow the waterfalls to the hanging gardens. Above the flowers, look for red flags at the sun temple. Try jumping over a low pair of leaves in one go. For a narrow stone, stand at the edge facing it, then hold **B** and steer toward the stone. Steer back to brake over the gold lip.
 
-There are **12 optional berries**, one every five screens starting on screen 3. Look to the opposite side of the main path for a small stone with a pink star. Jump from the edge toward the berry, then back toward the next wide platform.
+There are **12 optional berries**, one every five screens starting on screen 3. Look to the opposite side of the main path for a small stone with a pink star. Run toward the edge, hold **B** and brake in the air. Land with both feet on the star for a moment to see the burst. Brushing the fruit or catching the lip won’t count. Jump back toward the next wide platform.
+
+Watch for **six cracked stones**. The first is above a safe catch on screen 10. Its cracks spread for 2½ seconds after landing. The next five give you 1½ seconds. Take your jump before the stone falls apart. Dust gathers just before it returns after two seconds of play. Pause stops the clock. Your checkpoint stays on permanent ground.
 
 The counter shows berries collected out of 12. Read the marks from shore to summit, left to right. **✓** means collected, **×** means you landed above a berry without picking it up, and **○** means ahead. Pause to see the key. A miss stays marked through falls and reloads. Before reaching the altar, drop back down to try again. The final count stays on the victory screen.
 
@@ -61,7 +63,7 @@ The [builder](packaging/portmaster/build.sh) prints the local output folder. The
 Butter Peak.entry.xml
 ports/
   Butter Peak.sh
-  butterpeak/ButterPeak-0.3.0.love
+  butterpeak/ButterPeak-0.4.0.love
   images/butterpeak-gameplay-<16 hex digits>.png
 ```
 
@@ -81,7 +83,7 @@ Save and exit remembers the last safe footing, found and missed berries, and sou
 | KNULLI | `roms/ports/butterpeak/conf/love/butter-peak/climb/` |
 | macOS LÖVE | `~/Library/Application Support/LOVE/butter-peak/climb/` |
 
-Version 0.3.0 starts a fresh climb because the ledges have moved. The old `pat0.dat` and `pat1.dat` files and the previous browser save stay untouched. Keep them if you plan to go back. The browser saves automatically on safe ground, pickups and sound changes.
+Version 0.4.0 continues 0.3.0 climbs. Moved berry stones restore you on the same stone. An older save on a cracked stone gets the full countdown. Versions before 0.3.0 used a different climb. The old `pat0.dat` and `pat1.dat` files and the previous browser save stay untouched. Keep them if you plan to go back. The browser saves automatically on safe ground, pickups and sound changes.
 
 The game alternates `summit0.dat` and `summit1.dat`. A damaged record can fall back to the last good one. Unknown formats, unreadable files or a damaged pair block writes. On a save error choose the circular arrow to retry, **B** to go back, or the crossed door to quit without saving. Check free space and storage access. Reopen after restoring access.
 

@@ -1,0 +1,218 @@
+local Peak=require "peak"
+local Route=require "route"
+local App=require "app"
+local draw=require "draw"
+local ledges=Peak.ledges
+local function silent() end
+local function start(id,x)
+    local p=ledges[id]
+    return Peak.new{id=id,x=x or p.x+p.w/2,passed=p.passed,berries=0}
+end
+
+local function sprites(g)
+    local seen={}
+    draw({game=g,mode="play",toast=0},function(name)
+        seen[name]=(seen[name] or 0)+1
+    end)
+    return seen
+end
+
+local function drop(b,id,x,dir,delay,turn,vx)
+    local g=start(id,x)
+    g.vx=vx
+    repeat Peak.tick(g,dir,false,false,silent) until not g.ground or g.age>90
+    if g.ground then return 0 end -- bank or adjoining stone
+    for i=1,300 do -- include slow pillar slides
+        Peak.tick(g,i<=delay and dir or turn,false,false,silent)
+        if g.ground==b.id or g.berries~=0 then
+            error(("drop %d to %d from x=%g vx=%g dir=%d delay=%d turn=%d at tick %d x=%.3f"):
+                format(id,b.id,x,vx,dir,delay,turn,g.age,g.x))
+        end
+        if g.ground or g.y>b.y+6 then return 1 end
+    end
+    error("unfinished drop from "..id)
+end
+
+-- Walk off either end of every surface within a screen above the fork.
+-- Coast, keep running or turn back at each delay, including the first air tick.
+local function drops(b)
+    local attempts=0
+    for id,p in ipairs(ledges) do
+        if p.y<b.y and b.y-p.y<=260 then
+            for _,dir in ipairs{-1,1} do
+                -- A different last grounded pixel can turn a miss into a lip catch.
+                -- Include the four pixels of support past each visible edge.
+                for x=math.max(16,p.x-4),math.min(304,p.x+p.w+4) do
+                    for _,vx in ipairs{0,-2.65,-1.2,1.2,2.65} do
+                        attempts=attempts+drop(b,id,x,dir,0,dir,vx)
+                        attempts=attempts+drop(b,id,x,dir,0,-dir,vx)
+                        attempts=attempts+drop(b,id,x,dir,4,-dir,vx)
+                    end
+                end
+                for _,inset in ipairs{0,6,p.w/2} do
+                    local x=dir==1 and p.x+p.w-inset or p.x+inset
+                    for delay=0,50 do
+                        attempts=attempts+drop(b,id,x,dir,delay,0,0)+drop(b,id,x,dir,delay,-dir,0)
+                    end
+                end
+            end
+        end
+    end
+    return attempts
+end
+
+local total=0
+for id,b in ipairs(ledges) do
+    if b.berry then
+        local aim=b.x+8
+        local dir=aim>160 and 1 or -1
+        local g=start(id)
+        for _=1,10 do Peak.tick(g,0,false,false,silent) end
+        assert(g.berries==0,"spawn pickup")
+        -- A hop through the fruit must not score on ascent or in passing.
+        for i=1,40 do
+            Peak.tick(g,dir,i==1,false,silent)
+            assert(g.berries==0 and g.ground~=id)
+        end
+        -- Passing upward through the bud, then drifting off, never lands.
+        g=start(id)
+        g.ground,g.y,g.vy=nil,b.y+12,-4
+        for i=1,36 do
+            Peak.tick(g,dir,false,true,silent)
+            assert(g.ground~=id and g.berries==0)
+        end
+        -- A vertical fall directly over the star must hit solid cover first.
+        g=start(id)
+        g.ground,g.y=nil,b.y-120
+        repeat Peak.tick(g,0,false,false,silent) until g.ground
+        assert(g.y<b.y and g.berries==0)
+
+        local hits,brush,graze=0,false,false
+        for delay=0,18 do
+            g=start(id-2)
+            for _=1,delay do Peak.tick(g,dir,false,false,silent) end
+            if not g.ground then break end
+            local cues=0
+            local function sound(name)
+                if name=="berry" then cues=cues+1 end
+            end
+            for i=1,55 do
+                Peak.tick(g,Route.steer(g,aim),i==1,true,sound)
+                assert(g.berries==0 and cues==0)
+                if g.ground then break end
+                if math.abs(g.x-aim)<11 and g.y>b.y-17 and g.y<b.y+9 then brush=true end
+            end
+            local centered=g.ground==id and math.abs(g.x-aim)<=3
+            if g.ground==id and not centered then graze=true end
+            for _=1,5 do Peak.tick(g,0,false,false,sound) end
+            if Peak.hasBerry(g,b.berry) then
+                assert(centered and delay>0 and cues==1 and g.pick==b.berry and g.ground==id)
+                local hud=sprites(g)
+                assert(hud.found==1 and hud.shine>=2 and (hud.missed or 0)==b.berry-1)
+                hits=hits+1
+            else
+                assert(cues==0)
+            end
+        end
+        assert(hits>=3 and brush and graze,"takeoff coverage "..id)
+        local attempts=drops(b)
+        total=total+attempts
+        print(("PASS berry %d: %d moving takeoffs, %d failed drops"):format(b.berry,hits,attempts))
+    end
+end
+print("PASS blocked drops",total)
+
+local function climb(g,id)
+    local held=false
+    Route.climb({game=g},function(d,j)
+        Peak.tick(g,d,j and not held,j,silent)
+        held=j
+    end,false,id)
+end
+
+-- A second touch before collapse must not restart the warning.
+local repeatJump=start(60)
+climb(repeatJump,61)
+for i=1,40 do Peak.tick(repeatJump,0,i==1,false,silent) end
+assert(repeatJump.ground==61 and Peak.crackAge(repeatJump,ledges[61])==40)
+
+local count=0
+for id,p in ipairs(ledges) do
+    if p.crack then
+        count=count+1
+        local g=start(id-1)
+        assert(sprites(g).crack==1)
+        climb(g,id)
+        assert(g.last==id-1 and Peak.crackAge(g,p)==0)
+        local duration=count==1 and 150 or 90
+        for _=1,duration-20 do Peak.tick(g,0,false,false,silent) end
+        assert(sprites(g).crack>=3)
+        climb(g,id+1)
+        assert(g.last==id+1 and Peak.crackAge(g,p)>=duration)
+
+        g=start(id-1)
+        climb(g,id)
+        for _=1,duration-1 do Peak.tick(g,0,false,false,silent) end
+        assert(g.ground==id)
+        Peak.tick(g,0,false,false,silent)
+        assert(not g.ground and g.y>p.y and g.last==id-1)
+        local first
+        for t=1,120 do
+            Peak.tick(g,0,false,false,silent)
+            if g.ground then first=first or g.ground end
+            if t==110 and count==1 then assert(sprites(g).puff) end
+            assert((g.cracks[id]==nil)==(t==120))
+        end
+        if count==1 then
+            assert(first==id-2)
+            climb(g,id)
+            assert(Peak.crackAge(g,p)==0)
+        end
+    end
+end
+assert(count==6)
+print("PASS six cracked stones, safe catch, full jump, collapse, two-second return and repeat")
+
+-- Exercise pause and replay through the actual menu, during both phases.
+local app=App.new(assert(arg[1]),silent)
+local function tap(key)
+    app.pad:button(key,true)
+    app.pad:button(key,false)
+    app:tick()
+end
+for _,wait in ipairs{30,180} do
+    local g=app.game
+    climb(g,61)
+    for _=1,wait do app:tick() end
+    local age=g.age
+    tap("start")
+    for _=1,300 do app:tick() end
+    assert(g.age==age and g.cracks[61])
+    tap("start")
+    app:tick()
+    assert(g.age==age+1)
+    tap("start") tap("down") tap("A")
+    assert(app.game.ground==1 and not next(app.game.cracks))
+end
+
+-- Pass through the missing stone and keep falling as it returns. A top
+-- can catch feet crossing from above, never pull a hunter up from below.
+local p=ledges[61]
+for _,remaining in ipairs{1,2,30} do
+    local g=start(60)
+    climb(g,61)
+    for _=1,p.crack+120-remaining do Peak.tick(g,0,false,false,silent) end
+    g.ground,g.y,g.vy=nil,p.y-2,4
+    Peak.tick(g,0,false,false,silent)
+    if remaining==1 then assert(g.ground==61)
+    else
+        for _=1,remaining do Peak.tick(g,0,false,false,silent) end
+        assert(g.y>p.y and g.ground~=61)
+    end
+end
+local g=start(60)
+climb(g,61)
+for _=1,p.crack do Peak.tick(g,0,false,false,silent) end
+for _=1,480 do Peak.tick(g,1,false,false,silent) end
+assert(g.y>p.y+1000 and not g.cracks[61])
+print("PASS pause, retry, absent crossing, reform above and below feet, long fall")

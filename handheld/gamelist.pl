@@ -39,11 +39,11 @@ while (@ARGV) {
     push @launchers, $launcher;
     $wanted{$launcher} = {
         path => "./$launcher", name => $title, desc => $desc, genre => $genre,
-        players => '1', developer => $developer, image => "./$image",
+        players => '1', developer => $developer, family => 'Pixel Arcade (sync-knulli)', image => "./$image",
     };
 }
 
-my @keys = qw(path name desc genre players developer image);
+my @keys = qw(path name desc genre players developer family image);
 my $xml = do { local $/; <STDIN> };
 die "Expected UTF-8 gamelist.xml\n" if $xml =~ /\0/;
 my (@stack, @edits, %entries, $root);

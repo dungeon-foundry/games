@@ -23,7 +23,7 @@ launcher='Tiny Dungeon.sh'
 archive=$game/TinyDungeon-1.2.0-provisional.love
 sprout=sproutspout/SproutSpout-1.0.2.love
 sprout_title='Sprout Spout.sh'
-butter=butterpeak/ButterPeak-0.3.0.love
+butter=butterpeak/ButterPeak-0.4.0.love
 butter_title='Butter Peak.sh'
 quay=cratequay/CrateQuay-0.1.0.love
 quay_title='Crate Quay.sh'
@@ -86,7 +86,7 @@ check_all() {
     for title in "${titles[@]}"; do
         node="/gameList/game[path='./$title.sh']"
         [[ $(xpath "count($node)") == 1 && $(xpath "string($node/name)") == "${title/Butter Peak/Sunken Summit}" &&
-           $(xpath "string($node/players)") == 1 &&
+           $(xpath "string($node/players)") == 1 && $(xpath "string($node/family)") == 'Pixel Arcade (sync-knulli)' &&
            -n $(xpath "string($node/genre)") && -n $(xpath "string($node/desc)") ]]
         if [[ $title == 'Sprout Spout' ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Puzzle-Game &&
@@ -297,6 +297,13 @@ for dir in sprout-spout butter-peak crate-quay; do
         done
     fi
     if [[ $id == butterpeak ]]; then
+        previous=butterpeak/ButterPeak-0.3.0.love
+        mv "$ports/$program" "$ports/$previous"
+        sed -i '' 's/ButterPeak-0.4.0/ButterPeak-0.3.0/' "$ports/$title"
+        run_sync --apply "$id" > output
+        [[ $(<moves) == "$program"$'\n'"$title" ]]
+        cmp "built/$program" "$ports/$previous"
+        : > moves
         # The old launcher and module inventory must work together on upgrade.
         old=butterpeak/ButterPeak-0.1.0.love
         mkdir bakery
@@ -305,7 +312,7 @@ for dir in sprout-spout butter-peak crate-quay; do
         previous=butterpeak/ButterPeak-0.2.0.love
         zip -Xjq "$ports/$previous" bakery/*.lua
         rm "$ports/$program"
-        sed -i '' 's/ButterPeak-0.3.0/ButterPeak-0.2.0/' "$ports/$title"
+        sed -i '' 's/ButterPeak-0.4.0/ButterPeak-0.2.0/' "$ports/$title"
         run_sync --apply "$id" > output
         [[ -f $ports/$previous && $(<moves) == "$program"$'\n'"$title" ]]
         : > moves
@@ -313,7 +320,7 @@ for dir in sprout-spout butter-peak crate-quay; do
         mv bakery/scenery.lua bakery/bakery.lua
         zip -Xjq "$ports/$old" bakery/*.lua
         rm "$ports/$program"
-        sed -i '' 's/ButterPeak-0.3.0/ButterPeak-0.1.0/' "$ports/$title"
+        sed -i '' 's/ButterPeak-0.4.0/ButterPeak-0.1.0/' "$ports/$title"
         sed -i '' 's/<name>Sunken Summit</<name>Butter Peak</;s/Climb the sunken ruins[^<]*/Carry butter up a mountain of bread and make a giant waffle smile./' "$list"
         run_sync --apply "$id" > output
         [[ -f $ports/$old && $(xpath "count($node)") == 1 && $(xpath "string($node/name)") == "Sunken Summit" &&
@@ -668,7 +675,10 @@ beds=$ports/sproutspout/conf/love/sprout-spout/beds
 mkdir -p "$beds"
 print progress > "$beds/bed1.sav"
 check_upgrade butter-peak "$butter_title" 7 butterpeak
+# Older installs may have empty family fields. Fill them on the next full sync.
+sed -i '' 's|<family>[^<]*</family>|<family/>|' "$list"
 check_upgrade crate-quay "$quay_title" 8
+[[ $(xpath 'count(/gameList/game[family="Pixel Arcade (sync-knulli)"])') == $#titles ]]
 run_sync --apply > output
 grep -q 'up to date' output
 [[ ! -s moves ]]
@@ -800,6 +810,7 @@ for bad in '' '<gameList>' '<other/>' '<gameList>text</gameList>' '<gameList><ga
     '<gameList><game><path>./tiny dungeon.sh</path></game></gameList>' \
     '<gameList><game><path>./Tiny Dungeon.sh</path><path>other.sh</path></game></gameList>' \
     '<gameList><game><path>./Tiny Dungeon.sh</path><name>A</name><name>B</name></game></gameList>' \
+    '<gameList><game><path>./Tiny Dungeon.sh</path><family>A</family><family>B</family></game></gameList>' \
     '<gameList><folder><path>Tiny Dungeon.sh</path></folder></gameList>' \
     '<gameList><game><path>./sub/../Tiny Dungeon.sh</path></game></gameList>' \
     '<gameList><game><path>Tiny Dungeon.sh</path></game><game><path>././Tiny&#32;Dungeon.sh</path></game></gameList>' \
@@ -877,15 +888,18 @@ apply_tiny > output
 cmp latest "$ports/$(awk '/^  Backup /{print $2}' output)"
 [[ $(xpath 'count(/gameList/game)') == 3 && $(xpath "count(/gameList/game[path='./$launcher'])") == 1 &&
    $(xpath 'string(//game[@id="7"]/name)') == 'Keys & Doors <3' &&
+   $(xpath 'count(//family)') == 1 && $(xpath 'string(//game[@id="7"]/family)') == 'Pixel Arcade (sync-knulli)' &&
    $(xpath 'string(//game[@id="7"]/image)') == './images/A & B.png' &&
    -n $(xpath 'string(//game[@id="7"]/desc[@lang="en"])') ]]
 grep -v -e '<path>/userdata' -e '<desc lang=' existing | while IFS= read -r line; do
     grep -Fq "$line" "$list"
 done
 [[ $(<"$ports/images/A & B.png") == cover && $(<"$ports/$game/conf/trail0.dat") == save ]]
+sed -i '' 's|<family>[^<]*</family>|<family>My games</family>|' "$list"
 : > moves
 apply_tiny > output
 grep -q 'up to date' output
+[[ $(xpath 'string(//game[@id="7"]/family)') == 'My games' ]]
 [[ ! -s moves && -z $(find "$ports" -name '.sync-knulli.*') ]]
 print 'PASS custom XML, stats, other ports, stale writes, backup interruption and retry'
 

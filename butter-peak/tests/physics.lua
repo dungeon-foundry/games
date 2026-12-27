@@ -81,26 +81,12 @@ step(g,0,true,true)
 assert(g.vy<0)
 print("PASS mid-fall recovery and immediate jump")
 
--- The spatial index includes other ledges in the same strip. Passing
--- high above the fruit must not count as touching it.
-for id,p in ipairs(Peak.ledges) do
-    if p.berry then
-        local state=start(id,p.x+p.w/2)
-        state.y=p.y-26
-        step(state,0)
-        assert(state.berries==0)
-        repeat step(state,0) until state.ground
-        assert(Peak.hasBerry(state,p.berry))
-    end
-end
-print("PASS near misses and direct pickups at all 12 forks")
-
 -- Compare the same full jump from rest at the center and facing edge.
 -- Keep simulating past the platform height so a late lip catch counts.
-local narrow,bonus=0,0
+local narrow=0
 for id,p in ipairs(Peak.ledges) do
-    if p.w<=24 then
-        local from=id-(p.berry and 2 or 1)
+    if p.w<=24 and not p.berry then
+        local from=id-1
         local t=Peak.ledges[from]
         local x=t.x+t.w/2
         local dir=p.x+p.w/2>x and 1 or -1
@@ -109,7 +95,7 @@ for id,p in ipairs(Peak.ledges) do
                 step(state,dir,i==1,true)
                 if state.ground then break end
             end
-            return state.ground==id and (not p.berry or Peak.hasBerry(state,p.berry))
+            return state.ground==id
         end
         assert(not lands(start(from,x)),"center jump reached "..id)
         assert(lands(start(from,x+dir*t.w/2)),"edge jump missed "..id)
@@ -123,15 +109,12 @@ for id,p in ipairs(Peak.ledges) do
             if hit then hits=hits+1 end
         end
         assert(hits>=5,"tight takeoff at "..id)
-        if p.berry then bonus=bonus+1
-        else
-            narrow=narrow+1
-            assert(t.y-Peak.ledges[id+1].y>high,"skippable stone "..id)
-        end
+        narrow=narrow+1
+        assert(t.y-Peak.ledges[id+1].y>high,"skippable stone "..id)
     end
 end
-assert(narrow==15 and bonus==#Peak.berries)
-print("PASS 15 narrow and 12 berry jumps from rest: center misses, edge lands, 5+ moving takeoffs")
+assert(narrow==15)
+print("PASS 15 narrow jumps from rest: center misses, edge lands, 5+ moving takeoffs")
 
 -- Bound work independently of the length of the climb.
 local function busiest(span)
@@ -139,7 +122,7 @@ local function busiest(span)
     for y=0,14400 do
         local first=Peak.near(y)
         local id=first
-        while id<=Peak.top and Peak.ledges[id].y>=y-span do id=id+1 end
+        while id<=#Peak.terrain and Peak.terrain[id].y>=y-span do id=id+1 end
         max=math.max(max,id-first)
     end
     return max
@@ -162,14 +145,27 @@ for _,hz in ipairs{30,60,120} do
 end
 for id,p in ipairs(Peak.ledges) do
     for _,x in ipairs{p.x+6,p.x+math.floor(p.w/2),p.x+p.w-6} do
-        assert(Save.write(data,start(id,x)))
+        -- Write the original id even for old saves on newly cracked stone.
+        assert(Save.write(data,{last=id,safeX=x,berries=0,passed=p.passed}))
         local restored=App.new(dir,silent).game
         assert(restored.ground==id and restored.y==p.y)
         if id==Peak.top then assert(restored.win)
         else
             assert(restored.x==x)
+            if p.crack then assert(restored.last==id-1 and Peak.crackAge(restored,p)==0) end
             step(restored,0,true,true)
             assert(restored.vy<0 and not restored.ground)
+        end
+    end
+end
+local oldCenters={30,269,287,273,270,47,32,40,256,273,38,34}
+for id,p in ipairs(Peak.ledges) do
+    if p.berry then
+        for offset=-2,2 do
+            local x=oldCenters[p.berry]+offset
+            assert(Save.write(data,{last=id,safeX=x,passed=12,berries=4095}))
+            local old=Save.load(dir)
+            assert(old.id==id and math.abs(old.x-p.x-8)<=2 and old.berries==4095 and old.passed==12)
         end
     end
 end

@@ -27,7 +27,7 @@ Sync uses macOS tools including zsh, `shasum`, `xmllint` and the system Perl wit
 | `duckandcover` | `Duck & Cover.sh` | `duckandcover/DuckAndCover-1.0.2.love` |
 | `sproutspout` | `Sprout Spout.sh` | `sproutspout/SproutSpout-1.0.2.love` |
 | `cratequay` | `Crate Quay.sh` | `cratequay/CrateQuay-0.1.0.love` |
-| `butterpeak` | `Butter Peak.sh` | `butterpeak/ButterPeak-0.3.0.love` |
+| `butterpeak` | `Butter Peak.sh` | `butterpeak/ButterPeak-0.4.0.love` |
 
 The [Duck & Cover](duck-and-cover/) launcher has a literal ampersand in its filename. Its XML path is `./Duck &amp; Cover.sh`. Preview with `./sync-knulli.sh duckandcover` and apply with `./sync-knulli.sh --apply duckandcover`. For an existing 1.0.0 or 1.0.1 pair, sync verifies the old archive, installs 1.0.2 and updates the launcher. The old archive and the entire `duckandcover/conf/` folder stay in place.
 
@@ -35,13 +35,26 @@ For **Sprout Spout**, `./sync-knulli.sh --apply sproutspout` upgrades a verified
 
 **Multiple mounts** — Give the exact mounted root before the optional game, for example `./sync-knulli.sh "/Volumes/share-1" tinydungeon`. Use the same path with `--apply`. Sync verifies the SMB host, share and existing `roms/ports/` directory. A folder name alone never qualifies. If the connection fails, use Finder → ⌘K with the address above and preview again.
 
+## Pixel Arcade
+
+On the RG40XX H with [KNULLI Scarab 20260511](https://github.com/knulli-cfw/knulli-linux/releases/tag/20260511), set up one [dynamic collection](https://knulli.org/configure/collections/#dynamic-collections). It uses the game family so developer credits can stay as they are.
+
+1. Follow the preview, apply and **Update Gamelists** steps above. Re-sync older installs once to fill in the family. A single-game sync updates only that game.
+2. In the full English interface, open **Start → Game Collection Settings → Create New Dynamic Collection**. Choose **Enter Name** if offered and type **Pixel Arcade**. Check **Custom Game Collections** first if you might already have one. A name conflict can produce a numbered copy.
+3. In **Edit Dynamic Collection Filters**, open **Systems**. All systems start checked. Choose **Select None**, then check **Ports**. Under **Family**, select only **PIXEL ARCADE (SYNC-KNULLI)**. Leave **Find Games** blank and other filters unset. Choose **Back** to save. If the family is missing, check that a synced game with that family is visible in Ports, refresh and edit the existing filter.
+4. Check the titles against Ports. Depending on the theme and **Group Custom Collections**, look under **Collections**. Creation enables the collection. To hide or re-enable it, use **Game Collection Settings → Custom Game Collections**.
+
+After each later sync, use **Start → Game Settings → Update Gamelists** again. EmulationStation reloads the saved filter and includes new titles automatically. Sync never writes collection files or frontend settings. The collection follows the frontend’s [game list](https://github.com/knulli-cfw/batocera-emulationstation/blob/4041b56a714265de81de8165b34fbd10f313a891/es-app/src/Gamelist.cpp#L142-L187). If configured to trust XML alone, it can show stale entries after a launcher is removed.
+
+Sync fills missing or blank `<family>` fields with `Pixel Arcade (sync-knulli)`. It preserves annotated fields and existing values. A different family from a user or scraper excludes that game. Reserve this value for these ports. Any other port with the same family, ignoring case, will match too. If Ports is the only available system, selecting all systems saves no system restriction.
+
 ## What changes
 
 Sync verifies transfers before installing game files, screenshots and then launchers. It merges `roms/ports/gamelist.xml` last, matching the launcher path (for example `./Tiny Dungeon.sh`). It fills missing fields with the title, description, genre and one player. It retains the contributor credits for the original four titles and omits unknown developer credits for Duck & Cover, Sprout Spout, Crate Quay and Sunken Summit.
 
 KNULLI uses `<image>` for the gameplay PNG under `./images/`. Sync leaves any existing `<screenshot>` field untouched. It updates a reference to an older sync PNG for the same game if the file is missing or still matches the 16-character SHA-256 prefix in its filename. Custom paths and replacement pictures stay selected. Sync keeps earlier files and stops on symlinks (even dangling ones) or access errors.
 
-Sunken Summit uses the existing `butterpeak` selector and `Butter Peak.sh` launcher. Sync replaces the exact stock name “Butter Peak” and the original bakery description independently. Custom titles and descriptions stay in place. Sync recognizes both 0.1.0 and 0.2.0 and installs 0.3.0 before switching the launcher. The revised climb uses fresh saves. The previous archive and saves stay in place. For rollback, back up the launcher, archive, menu entry and [both saves](butter-peak/#saves-and-recovery) before updating and restore them together with the game closed.
+Sunken Summit uses the existing `butterpeak` selector and `Butter Peak.sh` launcher. Sync replaces the exact stock name “Butter Peak” and the original bakery description independently. Custom titles and descriptions stay in place. Sync recognizes 0.1.0, 0.2.0 and 0.3.0 and installs 0.4.0 before switching the launcher. The climb continues from 0.3.0 saves. The previous archive and saves stay in place. For rollback, back up the launcher, archive, menu entry and [both saves](butter-peak/#saves-and-recovery) before updating and restore them together with the game closed.
 
 For Pocket Digger, sync replaces the exact previous stock description about gems with the rabbit rescue goal. Custom descriptions stay in place. Keep the whole `pocketdigger/conf/` folder for both adventures.
 
@@ -57,6 +70,8 @@ To test from a Git checkout, run `/bin/zsh tests/sync-knulli.sh`. It builds from
 - **Missing execute permission** — Rebuild a local file or use a transfer that preserves executable bits. A staged failure stops before replacements. An installed file may already have moved. SMB can show synthetic permissions, so check the game on the handheld. Avoid recursive permission changes.
 
 ## KNULLI references
+
+Scarab’s EmulationStation source shows [collection creation and naming](https://github.com/knulli-cfw/batocera-emulationstation/blob/4041b56a714265de81de8165b34fbd10f313a891/es-app/src/guis/GuiCollectionSystemsOptions.cpp#L156-L218), [automatic activation](https://github.com/knulli-cfw/batocera-emulationstation/blob/4041b56a714265de81de8165b34fbd10f313a891/es-app/src/guis/GuiCollectionSystemsOptions.cpp#L438-L496), [filter controls and saving](https://github.com/knulli-cfw/batocera-emulationstation/blob/4041b56a714265de81de8165b34fbd10f313a891/es-app/src/guis/GuiGamelistFilter.cpp#L16-L255), [family indexing](https://github.com/knulli-cfw/batocera-emulationstation/blob/4041b56a714265de81de8165b34fbd10f313a891/es-app/src/FileFilterIndex.cpp#L264-L435), [saved filter format](https://github.com/knulli-cfw/batocera-emulationstation/blob/4041b56a714265de81de8165b34fbd10f313a891/es-app/src/FileFilterIndex.cpp#L1157-L1238) and [how the list is rebuilt](https://github.com/knulli-cfw/batocera-emulationstation/blob/4041b56a714265de81de8165b34fbd10f313a891/es-app/src/CollectionSystemManager.cpp#L1089-L1119).
 
 The [RG40XX H](https://knulli.org/devices/anbernic/rg40xx-h/) uses EmulationStation. See [Ports and refresh](https://knulli.org/systems/portmaster/), [artwork and themes](https://knulli.org/play/scraping/), [launcher extensions](https://github.com/knulli-cfw/knulli-linux/blob/20260511/package/emulationstation/knulli-es-system/es_systems.yml#L2509-L2526) and [relative paths](https://github.com/knulli-cfw/batocera-emulationstation/blob/4041b56a714265de81de8165b34fbd10f313a891/GAMELISTS.md#reference).
 

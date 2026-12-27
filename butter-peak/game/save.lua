@@ -25,6 +25,11 @@ local function read(dir,n)
     if not body or check(body)~=tonumber(sum) then return false end
     seq,id,x,berries,passed=tonumber(seq),tonumber(id),tonumber(x),tonumber(berries),tonumber(passed)
     local p=Peak.ledges[id]
+    -- BP3 used the same fork ids before the berry stones moved.
+    if p and p.berry and (x<p.x+6 or x>p.x+p.w-6) then
+        local old=({30,269,287,273,270,47,32,40,256,273,38,34})[p.berry]
+        if math.abs(x-old)<=2 then x=p.x+8 end
+    end
     if seq%2~=n or not p or x<p.x+6 or x>p.x+p.w-6 or berries>=2^#Peak.berries
         or passed<p.passed or passed>#Peak.berries then return false end
     return {seq=seq,id=id,x=x,berries=berries,mute=mute=="1",passed=passed}

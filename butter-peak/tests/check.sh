@@ -6,7 +6,7 @@ case ${1:-} in ''|--capture|--endurance) ;; *) echo 'Usage: check.sh [--capture|
 unset KNULLI_BUILD_PORTS
 export COPYFILE_DISABLE=1 LC_ALL=C
 builder=packaging/portmaster/build.sh
-cart=butterpeak/ButterPeak-0.3.0.love
+cart=butterpeak/ButterPeak-0.4.0.love
 launcher='Butter Peak.sh'
 bash -n "$builder"
 [[ ! -L build && ! -L build/frames ]]
@@ -39,7 +39,7 @@ mkdir -p "$runtime"
 printf '%s\n' 'LOVE_BINARY=/bin/bash' 'LOVE_RUN="/bin/bash inspect.sh"' > "$runtime/love.txt"
 cat > "$exportDir/butterpeak/inspect.sh" <<'STUB'
 set -eu
-[[ $# == 1 && $1 == "$PWD/ButterPeak-0.3.0.love" && -r $1 ]]
+[[ $# == 1 && $1 == "$PWD/ButterPeak-0.4.0.love" && -r $1 ]]
 [[ $XDG_DATA_HOME == "$PWD/conf" && -d $XDG_DATA_HOME ]]
 case "$check" in
     inherited) [[ $SDL_GAMECONTROLLERCONFIG == supplied ]] ;;
@@ -67,6 +67,7 @@ export LUA_PATH="$work/cart/?.lua;$PWD/tests/?.lua;;"
 export SDL_JOYSTICK_HIDAPI=0 SDL_JOYSTICK_MFI=0 SDL_JOYSTICK_IOKIT=0
 export SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1 SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy
 luajit -joff tests/physics.lua "$work/recovery"
+luajit -joff tests/ledges.lua "$work/home"
 for control in dpad stick; do
     export BUTTER_HOME="$work/$control"
     mkdir -p "$BUTTER_HOME/climb"

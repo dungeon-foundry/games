@@ -121,13 +121,37 @@ local function tracker(g,draw,x,y)
     draw("glyph"..(count%10),x+26,y+5)
 end
 
+local function cracked(g,draw,p,y)
+    local age=Peak.crackAge(g,p)
+    local left=p.crack-age
+    if left>0 then
+        draw("stone48",p.x,y)
+        draw("crack",p.x+17,y)
+        if age>=0 then
+            draw("crack",p.x+4,y,true)
+            if age>=p.crack/2 then draw("crack",p.x+31,y,true) end
+            draw("crumb",p.x+6+age%36,y+17+age%12)
+        end
+    end
+    -- Dust falls away, then draws back together before the top returns.
+    local t=left>0 and left or math.min(-left,Peak.rebuild+left)
+    if t<18 then
+        for i=0,3 do
+            draw("puff",p.x+12*i,y+6+t+i%2*4,i%2==0,1-t/18)
+        end
+    end
+end
+
 local function platforms(g,draw,cam)
-    for id=Peak.near(cam+264),Peak.top-1 do
-        local p=Peak.ledges[id]
+    for index=Peak.near(cam+264),#Peak.terrain-1 do
+        local p=Peak.terrain[index]
+        local id=p.id
         local y=p.y-cam
         if y< -60 then break end
-        if y<240 then
-            if p.kind=="stone" and p.w>=48 and id%3~=0 and p.y>240 then
+        if p.crack then
+            cracked(g,draw,p,y)
+        elseif y<240 then
+            if p.kind=="stone" and p.w>=48 and id<Peak.top and id%3~=0 and p.y>240 then
                 draw("trailing",p.x+4,y+12,id%2==0)
             end
             draw(p.kind=="stone" and "stone"..p.w or p.kind,p.x,y)
@@ -140,7 +164,11 @@ local function platforms(g,draw,cam)
     end
     if g.pick and g.age-g.pickAge<21 then
         local b=Peak.berries[g.pick]
-        burst(draw,b[1],b[2]-cam,(g.age-g.pickAge)/21,10)
+        local t=(g.age-g.pickAge)/21
+        burst(draw,b[1],b[2]-cam,t,10)
+        for side=-1,1,2 do
+            draw("shine",b[1]-3+side*round(19+8*t),b[2]-cam-round(10*t),false,1-t)
+        end
     end
 end
 

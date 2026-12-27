@@ -1,7 +1,8 @@
 -- Coordinates are in 320 x 240 artwork pixels. One tick is 1/60 second.
 local Peak = require "ruins"
 local ledges = Peak.ledges
-Peak.top = #ledges
+local terrain = Peak.terrain
+Peak.rebuild = 120
 Peak.scroll = 59*240
 
 -- The route is sorted from shore to summit. Index the first landing in
@@ -9,7 +10,7 @@ Peak.scroll = 59*240
 local first={}
 local id=1
 for band=240,0,-1 do
-    while ledges[id] and ledges[id].y>(band+1)*60 do id=id+1 end
+    while terrain[id] and terrain[id].y>(band+1)*60 do id=id+1 end
     first[band]=id
 end
 
@@ -23,8 +24,16 @@ local function clamp(n, low, high) return math.max(low, math.min(high, n)) end
 function Peak.new(save)
     local id = save.id
     local x, y = id==Peak.top and 110 or save.x, ledges[id].y
+    local cracks={}
+    local last,safeX=id,x
+    if ledges[id].crack then
+        -- Old BP3 saves can start here. Keep a permanent retreat on exit.
+        cracks[id]=0
+        last=id-1
+        safeX=ledges[last].x+ledges[last].w/2
+    end
     return {
-        x=x, y=y, vx=0, vy=0, face=1, ground=id, last=id, safeX=x,
+        cracks=cracks, x=x, y=y, vx=0, vy=0, face=1, ground=id, last=last, safeX=safeX,
         camera=clamp(y-146, 0, Peak.scroll), age=0, steps=0, land=0,
         grace=6, buffer=0, kick=0, wallGrace=0, berries=save.berries, passed=save.passed,
         win=id==Peak.top and 96 or nil,
@@ -47,11 +56,16 @@ local function land(g, id, sound)
     local p=ledges[id]
     if not g.ground then
         g.land, g.puffX, g.puffY = 12, g.x, p.y
+        if p.crack and not g.cracks[id] then g.cracks[id]=g.age end
+        if p.berry and not Peak.hasBerry(g,p.berry) then g.collectAt=g.age+3 end
         sound(g.vy>4.5 and "thump" or "land")
     end
-    g.y, g.vy, g.ground, g.last = p.y, 0, id, id
+    g.y, g.vy, g.ground = p.y, 0, id
     g.passed = math.max(g.passed,p.passed)
-    g.safeX = clamp(math.floor(g.x+.5), p.x+6, p.x+p.w-6)
+    if not p.crack then
+        g.last=id
+        g.safeX = clamp(math.floor(g.x+.5), p.x+6, p.x+p.w-6)
+    end
     g.grace, g.wallGrace, g.wall = 6, 0, nil
     if id==Peak.top then
         g.win, g.vx, g.face = 0, 0, g.x>110 and -1 or 1
@@ -73,6 +87,11 @@ local function jump(g, sound)
     g.buffer, g.grace, g.wallGrace = 0, 0, 0
 end
 
+function Peak.crackAge(g,p)
+    local start=g.cracks[p.id]
+    return start and g.age-start or -1
+end
+
 -- All tops accept a jump from below. Pillars also have vertical sides. The
 -- last few pixels of a corner stay soft so a rising hunter can clear the lip.
 local function move(g, dir, sound)
@@ -81,8 +100,8 @@ local function move(g, dir, sound)
     if g.x==16 or g.x==304 then g.vx=0 end
     g.wall = nil
     local firstId=Peak.near(g.y+6)
-    for id=firstId,Peak.top do
-        local p=ledges[id]
+    for index=firstId,#terrain do
+        local p=terrain[index]
         if p.y<=g.y-60 then break end
         if p.kind=="pillar" and g.y>p.y+4 then
             local l, r = p.x-5, p.x+p.w+5
@@ -99,13 +118,14 @@ local function move(g, dir, sound)
 
     local y = g.y+g.vy
     if g.vy>=0 then
-        for id=firstId,Peak.top do
-            local p=ledges[id]
+        for index=firstId,#terrain do
+            local p=terrain[index]
             if p.y<g.y-4 then break end
             local l,r=p.x-4,p.x+p.w+4
             local atLip=oldX<l or oldX>r
-            if (g.y<=p.y or atLip) and y>=p.y and g.x>=l and g.x<=r then
-                land(g, id, sound)
+            if (g.y<=p.y or (atLip and not p.crack)) and y>=p.y and g.x>=l and g.x<=r
+                and (not p.crack or Peak.crackAge(g,p)<p.crack) then
+                land(g, p.id, sound)
                 return
             end
         end
@@ -125,6 +145,9 @@ function Peak.tick(g, dir, pressed, held, sound)
         if g.win==Peak.replayAt then sound("happy") end
         return
     end
+    for id,start in pairs(g.cracks) do
+        if g.age-start>=ledges[id].crack+Peak.rebuild then g.cracks[id]=nil end
+    end
     if pressed then g.buffer=7 end
     if g.buffer>0 then jump(g, sound) end
     g.buffer, g.grace, g.wallGrace = g.buffer-1, g.grace-1, g.wallGrace-1
@@ -143,12 +166,14 @@ function Peak.tick(g, dir, pressed, held, sound)
     g.vy = math.min(5.6, g.vy+(g.vy<0 and .20 or .265))
     move(g, dir, sound)
     if g.ground then g.steps=g.steps+math.abs(g.vx) end
-    for id=Peak.near(g.y+17),Peak.top do
-        local p=ledges[id]
-        if p.y<=g.y-9 then break end
-        local i=p.berry
-        if i and p.y<g.y+17 and not Peak.hasBerry(g,i) and math.abs(g.x-Peak.berries[i][1])<11 then
-            g.berries, g.pick, g.pickAge = g.berries+2^(i-1), i, g.age
+    -- Both feet must stay on the bud for the first four landing frames.
+    if g.collectAt then
+        local p=ledges[g.ground]
+        if not p or not p.berry or math.abs(g.x-p.x-8)>3 then
+            g.collectAt=nil
+        elseif g.age==g.collectAt then
+            g.berries, g.pick, g.pickAge = g.berries+2^(p.berry-1), p.berry, g.age
+            g.collectAt=nil
             sound("berry")
         end
     end

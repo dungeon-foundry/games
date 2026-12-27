@@ -5,7 +5,7 @@ build_path=$PATH
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C COPYFILE_DISABLE=1
 
 fail() { print -ru2 -- "sync-knulli: $*"; exit 1; }
-usage='Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon|duckandcover|sproutspout|butterpeak|cratequay|bellforge]'
+usage='Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon|duckandcover|sproutspout|sunken-summit|cratequay|bellforge]'
 if [[ $# == 1 && ( $1 == -h || $1 == --help ) ]]; then
     print -r -- "$usage"
     print 'Build locally and preview changes. Use --apply to write to the share.'
@@ -35,9 +35,10 @@ typeset -A programs folders
 launchers=()
 required=()
 need_native=0
-for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Butter Peak' 'Crate Quay' 'Bellforge'; do
+for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Sunken Summit' 'Crate Quay' 'Bellforge'; do
     stem=${${title:l}//&/and}
     game=${stem// /}
+    if [[ $title == "Sunken Summit" ]]; then game=sunken-summit; fi
     [[ $# == 0 || $1 == "$game" ]] || continue
     [[ ! -L $ports/$game ]] || fail "Symlink in build: $game"
     launcher="$title.sh"
@@ -53,8 +54,8 @@ for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck 
         programs[$launcher]=$game/Bellforge-0.2.0.love
     elif [[ $game == cratequay ]]; then
         programs[$launcher]=$game/CrateQuay-0.1.2.love
-    elif [[ $game == butterpeak ]]; then
-        programs[$launcher]=$game/ButterPeak-0.4.0.love
+    elif [[ $game == sunken-summit ]]; then
+        programs[$launcher]=$game/SunkenSummit-1.0.0.love
     else
         need_native=1
         programs[$launcher]=$game/$game.aarch64
@@ -87,7 +88,6 @@ build() {
     }
 }
 titles=${(j:, :)${launchers[@]:r}}
-titles=${titles/Butter Peak/Sunken Summit}
 print -r -- "Building $titles..."
 if (( need_native )); then
     PATH=$PATH:$build_path build handheld/native/build.sh "$@"
@@ -111,11 +111,6 @@ valid_program() {
     local binary=$1 title=$2
     if [[ $binary == *.love ]]; then
         local expected=$love_names[$title.sh]
-        if [[ $binary == butterpeak/ButterPeak-0.1.0.love ]]; then
-            expected=$(print -rl -- {app,art,bakery,bread,conf,draw,ink,input,main,menu,mouse,peak,save,sound}.lua)
-        elif [[ $binary == butterpeak/ButterPeak-0.2.0.love ]]; then
-            expected=$(print -rl -- {app,art,conf,draw,ink,input,main,menu,mouse,peak,ruins,save,scenery,sound}.lua)
-        fi
         [[ $(unzip -Z1 "$binary") == "$expected" ]] && unzip -tqq "$binary"
     else
         local description=$(file -b "$binary")
@@ -166,7 +161,7 @@ for launcher in "${launchers[@]}"; do
             lua=("$dir"/game/{actors,combat,conf,game,input,main,pixel,rooms,save,scenery,sound,view}.lua)
         elif [[ $launcher == 'Crate Quay.sh' ]]; then
             lua=("$dir"/game/{board,conf,game,input,main,pixel,rooms,save,view}.lua)
-        elif [[ $launcher == 'Butter Peak.sh' ]]; then
+        elif [[ $launcher == 'Sunken Summit.sh' ]]; then
             lua=("$dir"/game/{app,art,conf,draw,hunter,ink,input,main,menu,peak,ruins,save,scenery,sound}.lua)
         else
             lua=("$dir"/game/{app,art,brain,conf,draw,game,icons,ink,input,main,menu,save,sound,worlds}.lua)
@@ -180,7 +175,7 @@ for launcher in "${launchers[@]}"; do
     check_exec "$src/$launcher" build
     check_exec "$src/$program" build
     if [[ $program == *.love ]]; then
-        rebuild="Rebuild ${${launcher:r}/Butter Peak/Sunken Summit} with /bin/bash $folders[$launcher]/packaging/portmaster/build.sh"
+        rebuild="Rebuild ${launcher:r} with /bin/bash $folders[$launcher]/packaging/portmaster/build.sh"
         cmp -s "$dir/packaging/portmaster/$launcher" "$src/$launcher" || fail "$rebuild"
         # Check both module boundaries and contents without extracting files.
         sizes=$(unzip -l "$src/$program" | awk '$4 ~ /\.lua$/ {print $1}')
@@ -271,6 +266,20 @@ plan() {
     if [[ $f == *.sh ]]; then scripts+=("$f"); else payloads+=("$f"); fi
 }
 
+# Only replace a stock predecessor. Keep its menu path, favorites and
+# play history, but launch the new cartridge with its own save root.
+legacy='Butter Peak.sh'
+stock_summit() {
+    # SHA-256 of the four released launchers, 0.1.0 through 0.4.0.
+    case ${original[$1]} in
+        ea8af764d50cc75fc630d1da3e144b298dab7f26c35c32e248aaeebdae113456|\
+        ade828561449f7bf7fb57a70c6028e0e484c48672dc9a169e392155968bafa45|\
+        523ca2d8fabb5e01b143fd1b04b6ad717481377eafb303b91c6b3378b24a5d00|\
+        03279a052a553dcf8790e985d5162bca349fa3fba509c2f2541253948b752e69) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 typeset -A folder_program
 for launcher in "${launchers[@]}"; do
     program=$programs[$launcher]
@@ -307,13 +316,6 @@ for launcher in "${launchers[@]}"; do
     elif [[ $game == tinydungeon && -f $launcher ]] &&
          grep -Fxq 'payload="$PWD/TinyDungeon-1.1.1-provisional.love"' "$launcher"; then
         installed=$game/TinyDungeon-1.1.1-provisional.love
-    elif [[ $game == butterpeak && -f $launcher ]]; then
-        for old in ButterPeak-0.1.0.love ButterPeak-0.2.0.love ButterPeak-0.3.0.love; do
-            if grep -Fxq 'payload="$PWD/'"$old"'"' "$launcher"; then
-                installed=$game/$old
-                break
-            fi
-        done
     fi
     if [[ -e $game || -e $launcher ]]; then
         [[ -d $game && $(stat -f %d "$game") == "$device" &&
@@ -326,11 +328,22 @@ for launcher in "${launchers[@]}"; do
     before=$#payloads
     plan "$program" valid_program "${launcher:r}"
     if [[ $program == *.aarch64 ]]; then plan "$game/SDL3-LICENSE.txt" valid_notice; fi
-    # An interrupted first install can need just the launcher. Never repair unknown data.
-    if [[ -d $game && ! -e $launcher && $#payloads != $before ]]; then
-        fail "Unrecognized install: $game has no launcher and does not match the build"
+    if [[ $game == sunken-summit && ( -e $legacy || -L $legacy ) ]]; then
+        [[ ! -e $launcher ]] || fail "Two launchers for Sunken Summit. See SYNC.md."
+        if [[ -d $game && $#payloads != $before ]]; then
+            [[ -f $legacy && ! -L $legacy ]] && cmp -s "$src/$launcher" "$legacy" ||
+                fail "Unrecognized install: $game has no matching launcher"
+        fi
+        cp -X "$src/$launcher" "$src/$legacy"
+        metadata=("${metadata[@]/#Sunken Summit.sh/$legacy}")
+        plan "$legacy" stock_summit
+    else
+        # An interrupted first install can need just the launcher. Never repair unknown data.
+        if [[ -d $game && ! -e $launcher && $#payloads != $before ]]; then
+            fail "Unrecognized install: $game has no launcher and does not match the build"
+        fi
+        plan "$launcher" valid_launcher "$installed"
     fi
-    plan "$launcher" valid_launcher "$installed"
 done
 
 # Use immutable image names. Updating a screenshot never overwrites existing art.

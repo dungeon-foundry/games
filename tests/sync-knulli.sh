@@ -12,19 +12,19 @@ export TMPDIR=$work
 # Copy only the build and sync inputs, never previous outputs.
 tar -cf - sync-knulli.sh handheld/{native,gamelist.pl} */screenshots/gameplay.png \
     {pocket-digger,monster-garden,boom-caves}/{src,SDL3-LICENSE.txt} \
-    {duck-and-cover,sprout-spout,butter-peak,crate-quay,bellforge}/{game,packaging/portmaster} tiny-dungeon/{game,packaging/love,packaging/portmaster} | tar -xf - -C "$work"
+    {duck-and-cover,sprout-spout,sunken-summit,crate-quay,bellforge}/{game,packaging/portmaster} tiny-dungeon/{game,packaging/love,packaging/portmaster} | tar -xf - -C "$work"
 cd "$work"
 share="$work/Finder share-1"
 ports=$share/roms/ports
 src=build/knulli/ports
-titles=('Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Butter Peak' 'Crate Quay' 'Bellforge')
+titles=('Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Sunken Summit' 'Crate Quay' 'Bellforge')
 game=tinydungeon
 launcher='Tiny Dungeon.sh'
 archive=$game/TinyDungeon-1.2.0-provisional.love
 sprout=sproutspout/SproutSpout-1.0.2.love
 sprout_title='Sprout Spout.sh'
-butter=butterpeak/ButterPeak-0.4.0.love
-butter_title='Butter Peak.sh'
+summit=sunken-summit/SunkenSummit-1.0.0.love
+summit_title='Sunken Summit.sh'
 quay=cratequay/CrateQuay-0.1.2.love
 quay_title='Crate Quay.sh'
 forge=bellforge/Bellforge-0.2.0.love
@@ -87,7 +87,7 @@ check_all() {
     local title node png
     for title in "${titles[@]}"; do
         node="/gameList/game[path='./$title.sh']"
-        [[ $(xpath "count($node)") == 1 && $(xpath "string($node/name)") == "${title/Butter Peak/Sunken Summit}" &&
+        [[ $(xpath "count($node)") == 1 && $(xpath "string($node/name)") == "$title" &&
            $(xpath "string($node/players)") == 1 && $(xpath "string($node/family)") == 'Pixel Arcade (sync-knulli)' &&
            -n $(xpath "string($node/genre)") && -n $(xpath "string($node/desc)") ]]
         if [[ $title == 'Sprout Spout' ]]; then
@@ -100,9 +100,9 @@ check_all() {
             [[ $(xpath "string($node/genre)") == Puzzle-Game && $(xpath "string($node/desc)") == *puffin* ]]
         elif [[ $title == 'Duck & Cover' ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Action ]]
-        elif [[ $title == 'Butter Peak' ]]; then
+        elif [[ $title == 'Sunken Summit' ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Platform &&
-               $(xpath "string($node/desc)") == *"sunken ruins"* ]]
+               $(xpath "string($node/desc)") == *"beacons"* ]]
         else
             [[ $(xpath "string($node/developer)") == "$title contributors" ]]
         fi
@@ -151,7 +151,7 @@ requested_once
 rm connected
 check_all
 : > moves
-touch -t 200101010000 {tiny-dungeon,duck-and-cover,sprout-spout,butter-peak,crate-quay,bellforge}/game/save.lua
+touch -t 200101010000 {tiny-dungeon,duck-and-cover,sprout-spout,sunken-summit,crate-quay,bellforge}/game/save.lua
 run_sync --apply > output
 grep -q 'Already up to date' output
 [[ ! -s moves ]]
@@ -163,6 +163,45 @@ for script in "$src"/*.sh; do
 done
 print 'PASS direct apply from source, nine byte-stable rebuilds, common controller fallback and no repeat writes'
 
+# A previous release keeps its one menu path, with a new payload and
+# fresh saves. Verify the default nine-game update and a repeat.
+cp -R "$ports" fresh-nine
+mv "$ports/sunken-summit" "$ports/butterpeak"
+mkdir -p "$ports/butterpeak/conf/love/butter-peak/climb"
+print old > "$ports/butterpeak/conf/love/butter-peak/climb/summit0.dat"
+mv "$ports/butterpeak/SunkenSummit-1.0.0.love" "$ports/butterpeak/ButterPeak-0.4.0.love"
+cp -R "$ports/butterpeak" dormant
+old_title='Butter Peak.sh'
+mv "$ports/$summit_title" "$ports/$old_title"
+sed -i '' 's/sunken-summit/butterpeak/g;s/SunkenSummit-1.0.0/ButterPeak-0.4.0/' "$ports/$old_title"
+sed -i '' 's/Sunken Summit.sh/Butter Peak.sh/;s|<name>Sunken Summit</name>|&<favorite>true</favorite>|;s|Light three beacons[^<]*|Climb the sunken ruins with a pat of butter and wake the sleeping sun.|' "$list"
+cp -X "$ports/$old_title" stock
+print '# customized' >> "$ports/$old_title"
+reject 'Unrecognized install' run_sync --apply sunken-summit
+[[ ! -s moves ]]
+cp -X stock "$ports/$old_title"
+run_sync --apply > output
+node="/gameList/game[path='./$old_title']"
+[[ ! -e "$ports/$summit_title" && $(xpath "count(/gameList/game)") == 9 &&
+   $(xpath "string($node/favorite)") == true && $(xpath "string($node/desc)") == *beacons* ]]
+cmp "$ports/$old_title" "$src/$summit_title"
+cmp "$ports/$summit" "$src/$summit"
+diff -r dormant "$ports/butterpeak"
+: > moves
+run_sync --apply > output
+grep -q 'Already up to date' output
+[[ ! -s moves ]]
+print -- '-- changed cartridge' >> sunken-summit/game/main.lua
+run_sync --apply sunken-summit > output
+cmp "$ports/$summit" "$src/$summit"
+diff -r dormant "$ports/butterpeak"
+cp -X "$repo/sunken-summit/game/main.lua" sunken-summit/game/main.lua
+mv "$ports" upgraded-nine
+mv fresh-nine "$ports"
+run_sync --apply > output
+: > moves
+print 'PASS previous launcher alias, dormant saves, nine-game update and repeat'
+
 # A broken build must never reach mount discovery, even with usable old files.
 rm read-mounts
 for id builder in monstergarden handheld/native/build.sh tinydungeon tiny-dungeon/packaging/portmaster/build.sh \
@@ -170,7 +209,7 @@ for id builder in monstergarden handheld/native/build.sh tinydungeon tiny-dungeo
                   sproutspout sprout-spout/packaging/portmaster/build.sh \
                   bellforge bellforge/packaging/portmaster/build.sh \
                   cratequay crate-quay/packaging/portmaster/build.sh \
-                  butterpeak butter-peak/packaging/portmaster/build.sh; do
+                  sunken-summit sunken-summit/packaging/portmaster/build.sh; do
     mv "$builder" real-builder
     print 'exit 0' > "$builder"
     reject 'Missing or invalid build output' run_sync --apply "$id"
@@ -191,7 +230,7 @@ mv "$src" built
 
 # Give each selector only its own source folder.
 mkdir unselected
-mv pocket-digger monster-garden boom-caves tiny-dungeon duck-and-cover sprout-spout butter-peak crate-quay bellforge unselected/
+mv pocket-digger monster-garden boom-caves tiny-dungeon duck-and-cover sprout-spout sunken-summit crate-quay bellforge unselected/
 for dir in monster-garden boom-caves; do
     id=${dir//-/}
     mv "unselected/$dir" .
@@ -261,8 +300,9 @@ mv duck-and-cover unselected/
 print 'PASS Duck & Cover alone, ampersand, source update, save retention and failed build before discovery'
 
 # Build each new port alone, then change its source with both save slots present.
-for dir in sprout-spout butter-peak crate-quay bellforge; do
+for dir in sprout-spout sunken-summit crate-quay bellforge; do
     id=${dir//-/}
+    if [[ $dir == sunken-summit ]]; then id=$dir; fi
     mv "unselected/$dir" .
     if [[ $id == sproutspout ]]; then
         program=$sprout title=$sprout_title
@@ -274,7 +314,7 @@ for dir in sprout-spout butter-peak crate-quay bellforge; do
         program=$quay title=$quay_title
         slots=("$ports/$id/conf/love/$dir/pier/"quay{0,1}.sav)
     else
-        program=$butter title=$butter_title
+        program=$summit title=$summit_title
         slots=("$ports/$id/conf/love/$dir/climb/"summit{0,1}.dat)
     fi
     node="/gameList/game[path='./$title']"
@@ -328,42 +368,6 @@ for dir in sprout-spout butter-peak crate-quay bellforge; do
             cmp "built/$title" "$ports/$title"
             : > moves
         done
-    fi
-    if [[ $id == butterpeak ]]; then
-        previous=butterpeak/ButterPeak-0.3.0.love
-        mv "$ports/$program" "$ports/$previous"
-        sed -i '' 's/ButterPeak-0.4.0/ButterPeak-0.3.0/' "$ports/$title"
-        run_sync --apply "$id" > output
-        [[ $(<moves) == "$program"$'\n'"$title" ]]
-        cmp "built/$program" "$ports/$previous"
-        : > moves
-        # The old launcher and module inventory must work together on upgrade.
-        old=butterpeak/ButterPeak-0.1.0.love
-        mkdir bakery
-        unzip -q "$ports/$program" -d bakery
-        mv bakery/hunter.lua bakery/mouse.lua
-        previous=butterpeak/ButterPeak-0.2.0.love
-        zip -Xjq "$ports/$previous" bakery/*.lua
-        rm "$ports/$program"
-        sed -i '' 's/ButterPeak-0.4.0/ButterPeak-0.2.0/' "$ports/$title"
-        run_sync --apply "$id" > output
-        [[ -f $ports/$previous && $(<moves) == "$program"$'\n'"$title" ]]
-        : > moves
-        mv bakery/ruins.lua bakery/bread.lua
-        mv bakery/scenery.lua bakery/bakery.lua
-        zip -Xjq "$ports/$old" bakery/*.lua
-        rm "$ports/$program"
-        sed -i '' 's/ButterPeak-0.4.0/ButterPeak-0.1.0/' "$ports/$title"
-        sed -i '' 's/<name>Sunken Summit</<name>Butter Peak</;s/Climb the sunken ruins[^<]*/Carry butter up a mountain of bread and make a giant waffle smile./' "$list"
-        run_sync --apply "$id" > output
-        [[ -f $ports/$old && $(xpath "count($node)") == 1 && $(xpath "string($node/name)") == "Sunken Summit" &&
-           $(xpath "string($node/desc)") == *"sunken ruins"* &&
-           $(head -n 2 moves) == "$program"$'\n'"$title" && $(tail -n 1 moves) == gamelist.xml ]]
-        sed -i '' 's/<name>Sunken Summit</<name>My summit</;s/Climb the sunken ruins[^<]*/My climb/' "$list"
-        run_sync "$id" > output
-        grep -q 'Already up to date' output
-        [[ $(xpath "string($node/name)") == "My summit" && $(xpath "string($node/desc)") == "My climb" ]]
-        : > moves
     fi
     print -- '-- next build' >> "$dir/game/main.lua"
     run_sync "$id" > output
@@ -469,7 +473,7 @@ mkdir "$src"
 mv "built/$game" "built/$launcher" "$src/"
 cp -X "$repo/tiny-dungeon/game/game.lua" tiny-dungeon/game/
 mv tiny-dungeon/packaging/portmaster/{build.sh,rebuild.sh}
-for builder in handheld/native/build.sh {tiny-dungeon,duck-and-cover,sprout-spout,butter-peak,crate-quay,bellforge}/packaging/portmaster/build.sh; do
+for builder in handheld/native/build.sh {tiny-dungeon,duck-and-cover,sprout-spout,sunken-summit,crate-quay,bellforge}/packaging/portmaster/build.sh; do
     print 'cp -R fixtures/* "$KNULLI_BUILD_PORTS/"' > "$builder"
 done
 reject 'Missing or invalid build' run_sync
@@ -541,16 +545,16 @@ print 'PASS missing builds and wrong targets'
 
 # Restore the remaining builds and check that each LÖVE manifest is distinct.
 mv built/* "$src/"
-for target other in "$duck" "$archive" "$sprout" "$duck" "$butter" "$sprout" "$archive" "$butter" "$forge" "$quay"; do
+for target other in "$duck" "$archive" "$sprout" "$duck" "$summit" "$sprout" "$archive" "$summit" "$forge" "$quay"; do
     mv "$src/$target" original
     cp -X "$src/$other" "$src/$target"
     reject 'Invalid build' run_sync --apply "${target:h}"
     mv original "$src/$target"
 done
-cp -X butter-peak/game/main.lua original
-print -- '-- stale archive' >> butter-peak/game/main.lua
-reject 'Rebuild Sunken Summit with /bin/bash butter-peak/packaging/portmaster/build.sh' run_sync --apply butterpeak
-mv original butter-peak/game/main.lua
+cp -X sunken-summit/game/main.lua original
+print -- '-- stale archive' >> sunken-summit/game/main.lua
+reject 'Rebuild Sunken Summit with /bin/bash sunken-summit/packaging/portmaster/build.sh' run_sync --apply sunken-summit
+mv original sunken-summit/game/main.lua
 mv "$src/$native" original
 head -c "$(( $(stat -f %z original) - 1 ))" original > truncated
 for bad in /usr/bin/true "$src/Pocket Digger.sh" truncated "$src/boomcaves/boomcaves.aarch64"; do
@@ -560,7 +564,7 @@ done
 mv original "$src/$native"
 print 'PASS Mac, placeholder, truncated and swapped executables rejected'
 run_sync > output
-grep -Fxq "  Ports metadata for ${${(j:, :)titles}/Butter Peak/Sunken Summit}" output
+grep -Fxq "  Ports metadata for ${(j:, :)titles}" output
 [[ $(grep -c '^  Add ' output) == 31 && $(grep -c '^  Add images/' output) == $#titles &&
    -z $(ls -A "$ports") && ! -e moves ]]
 for f in "$native" "$launcher"; do
@@ -578,7 +582,7 @@ requested_once
 [[ -z $(ls -A "$work/share/roms/ports") ]]
 rm connected
 check_all
-[[ $(head -n 10 moves | grep -c '^[a-z]*$') == 10 && $(tail -n 10 moves | grep -c '\.sh$') == $#titles &&
+[[ $(head -n 10 moves | grep -c '^[a-z-]*$') == 10 && $(tail -n 10 moves | grep -c '\.sh$') == $#titles &&
    $(tail -n 1 moves) == gamelist.xml ]]
 : > moves
 before=$(stat -f '%i %m' "$list" "$ports"/images/*.png)
@@ -681,6 +685,7 @@ print progress > "$pond/nest0.dat"
 check_upgrade() {
     local dir=$1 title=$2 count=$3
     local id=${dir//-/} node="/gameList/game[path='./$title']" f
+    if [[ $dir == sunken-summit ]]; then id=$dir; fi
     shift 3
     cp -R "$ports" "before-$id"
     : > moves
@@ -707,7 +712,7 @@ check_upgrade sprout-spout "$sprout_title" 6 sproutspout
 beds=$ports/sproutspout/conf/love/sprout-spout/beds
 mkdir -p "$beds"
 print progress > "$beds/bed1.sav"
-check_upgrade butter-peak "$butter_title" 7 butterpeak
+check_upgrade sunken-summit "$summit_title" 7 sunken-summit
 check_upgrade crate-quay "$quay_title" 8 cratequay
 # Older installs may have empty family fields. Fill them on the next full sync.
 sed -i '' 's|<family>[^<]*</family>|<family/>|' "$list"
@@ -735,7 +740,7 @@ fault=stop:bellforge reject "Add $launcher" run_sync --apply "$share"
 [[ -d $ports/$game && -z $(find "$ports" -name '*.sh') ]]
 : > moves
 notice=pocketdigger/SDL3-LICENSE.txt
-for f in "$native" "$notice" "$archive" "$duck" "$sprout" "$butter" "$quay" "$forge"; do
+for f in "$native" "$notice" "$archive" "$duck" "$sprout" "$summit" "$quay" "$forge"; do
     mv "$ports/$f" original
     reject 'Unrecognized install' run_sync --apply "$share"
     cp -X original "$ports/$f"

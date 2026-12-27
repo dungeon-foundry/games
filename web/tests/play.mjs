@@ -135,8 +135,8 @@ function latest(game, raw) {
     const line = lines[game.id === 'boom-caves' ? 1 : 0]
     const [format, ...values] = line.split('#')[0].split(' ')
     if (format === 'BF1' || format === 'BF2') return { seq: +values[0], progress: +values[1], mute: +values[2], seed: values[3] }
-    if (format === 'BP3') {
-      return { seq: +values[0], progress: +values[1], x: +values[2], berries: +values[3], mute: +values[4] }
+    if (format === 'LS1') {
+      return { seq: +values[0], progress: +values[1], x: +values[2], fireflies: +values[3], mute: +values[4] }
     }
     if (format === 'BOOM2') return { seq: +values[0], progress: +values[5], mute: +values[3], board: lines.at(-2) }
     if (format === 'SS1' || format === 'SS2') return { seq: +values[0], progress: +values[6], mute: +values[5],
@@ -224,7 +224,7 @@ async function play(page, game) {
     await page.waitForSelector('#crate-quay:focus')
     return
   }
-  if (game.id === 'butter-peak') await key(page, 'Enter')
+  if (game.id === 'sunken-summit') await key(page, 'Enter')
   const playKey = game.actions[0][0]
   if (game.id === 'duck-and-cover') {
     const keys = await page.locator('#controls kbd').allTextContents()
@@ -283,7 +283,7 @@ async function play(page, game) {
     await page.keyboard.up('w')
   } else {
     await key(page, 'd', 330)
-    if (game.id === 'butter-peak') {
+    if (game.id === 'sunken-summit') {
       // Landing, not the jump itself, commits the new ledge.
       await page.waitForFunction(k => localStorage.getItem(k), saveKey(game))
     }
@@ -317,7 +317,7 @@ async function play(page, game) {
   const saved = latest(game, raw)
   assert.equal(saved.mute, 1, game.id)
   if (game.id === 'pocket-digger') assert.ok(saved.progress === 45)
-  else assert.equal(saved.progress, { 'duck-and-cover': 3, 'butter-peak': 2 }[game.id] || 1, game.id)
+  else assert.equal(saved.progress, { 'duck-and-cover': 3, 'sunken-summit': 2 }[game.id] || 1, game.id)
   assert.equal(await page.locator('#warning').isVisible(), false)
   // A browser can deliver another frame while navigation is pending.
   await page.evaluate(() => dispatchEvent(new Event('beforeunload')))
@@ -326,7 +326,7 @@ async function play(page, game) {
   await page.reload()
   await ready(page)
   assert.ok(await read() === raw, 'launch must not replace a checkpoint')
-  if (game.id === 'butter-peak') await key(page, 'Enter')
+  if (game.id === 'sunken-summit') await key(page, 'Enter')
   if (game.id === 'pocket-digger') await key(page, pauseKey)
   await mute(page, game)
   const restored = latest(game, await read())
@@ -342,7 +342,7 @@ async function play(page, game) {
   await paused(page, false)
   await tap(page, 9)
   await paused(page, true)
-  const confirm = game.id === 'butter-peak' ? 1 : game.actions[0][1]
+  const confirm = game.id === 'sunken-summit' ? 1 : game.actions[0][1]
   assert.equal(await page.locator('#controls-title').textContent(), 'Controller')
   assert.equal(await page.locator('.cluster .lit').first().textContent(), 'ABXY'[game.actions[0][1]])
   await tap(page, 13) // D-pad down
@@ -555,7 +555,7 @@ async function protection(page) {
   await blocked.getByText(/stay untouched/).waitFor()
   await key(blocked, 'z')
   await blocked.waitForFunction(() => window.audible)
-  await blocked.goto(url + '?play=butter-peak')
+  await blocked.goto(url + '?play=sunken-summit')
   await ready(blocked)
   await key(blocked, 'Enter')
   await key(blocked, 'ArrowRight', 250)
@@ -564,13 +564,18 @@ async function protection(page) {
   await blocked.close()
 }
 
-async function butterClimbs(browser) {
+async function summitClimbs(browser) {
   const page = await browser.newPage()
   await page.addInitScript(instruments)
-  const game = games.find(g => g.id === 'butter-peak')
+  const game = games.find(g => g.id === 'sunken-summit')
   const read = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)), saveKey(game))
   await page.goto(url + '?play=' + game.id)
   await ready(page)
+  const previous = 'pixel-arcade/3/butter-peak'
+  await page.evaluate(k => localStorage.setItem(k, 'dormant'), previous)
+  await page.reload()
+  await ready(page)
+  assert.equal(await read(), null)
   await key(page, 'Enter')
   await key(page, 'ArrowRight', 250)
   for (const code of ['Escape', 'ArrowDown', 'ArrowDown', 'Enter']) await key(page, code)
@@ -586,10 +591,10 @@ async function butterClimbs(browser) {
   await ready(page)
   assert.deepEqual(await read(), all)
   await resetSave(page, game)
-  // Legacy BP3 at the third fork with two berries and a recorded miss.
+  // LS1 at the third fork with two fireflies and a recorded miss.
   for (const controller of [false, true]) {
     await page.evaluate(k => localStorage.setItem(k, JSON.stringify({
-      'summit1.dat': btoa('BP3 1 79 170 3 0 3 39299\n'),
+      'summit1.dat': btoa('LS1 1 79 170 3 0 3 0 63336\n'),
     })), saveKey(game))
     await page.reload()
     await ready(page)
@@ -610,14 +615,15 @@ async function butterClimbs(browser) {
     }
     await page.reload()
     await ready(page)
-    assert.equal(latest(game, JSON.stringify(await read())).berries, 7)
+    assert.equal(latest(game, JSON.stringify(await read())).fireflies, 7)
   }
+  assert.equal(await page.evaluate(k => localStorage.getItem(k), previous), 'dormant')
   await page.close()
 }
 
-async function butterLockedSave(browser) {
+async function summitLockedSave(browser) {
   console.log('Checking Sunken Summit locked-save warning, movement, reload and backup recovery')
-  const game = games.find(g => g.id === 'butter-peak')
+  const game = games.find(g => g.id === 'sunken-summit')
   const page = await browser.newPage()
   const read = () => page.evaluate(k => localStorage.getItem(k), saveKey(game))
   const seed = raw => page.evaluate(([k, v]) => localStorage.setItem(k, v), [saveKey(game), raw])
@@ -681,9 +687,9 @@ async function butterLockedSave(browser) {
   await page.close()
 }
 
-async function butterStorage(browser) {
+async function summitStorage(browser) {
   console.log('Checking Sunken Summit walking, autosave recovery and explicit exit at real quota')
-  const game = games.find(g => g.id === 'butter-peak')
+  const game = games.find(g => g.id === 'sunken-summit')
   for (const exit of [false, true]) {
     const page = await browser.newPage()
     const read = () => page.evaluate(k => localStorage.getItem(k), saveKey(game))
@@ -718,7 +724,7 @@ async function butterStorage(browser) {
       for (const key of Object.keys(localStorage)) if (key.startsWith('filler-')) localStorage.removeItem(key)
     })
     await key(page, 'c') // Retry should quit only after an explicit exit.
-    if (exit) await page.waitForSelector('#butter-peak:focus')
+    if (exit) await page.waitForSelector('#sunken-summit:focus')
     else {
       await key(page, 'm') // Save the position reached while full, without moving again.
       await paused(page, false)
@@ -1225,9 +1231,9 @@ for (const name of engines) {
     await context.close()
     await rescueStorage(browser)
     await desktopChecks(browser)
-    await butterClimbs(browser)
-    await butterLockedSave(browser)
-    await butterStorage(browser)
+    await summitClimbs(browser)
+    await summitLockedSave(browser)
+    await summitStorage(browser)
     await touchChecks(browser)
   } finally {
     await browser.close()

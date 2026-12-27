@@ -106,20 +106,18 @@ Press **A** to fit the first bend. Water flows automatically when the pipes reac
 
 The [launcher](sprout-spout/packaging/portmaster/Sprout%20Spout.sh) uses the [same PortMaster runtime](#tiny-dungeon-runtime-details) and controller fallback as Duck & Cover. Check `sproutspout/log.txt` if launch fails. The [input map](sprout-spout/game/input.lua) uses the printed buttons above. The stick engages at 52% travel and releases at 32%. Center it between menu choices. On the board, hold to repeat and turn freely. Device performance remains untested.
 
-<a id="butter-peak"></a>
-
 ## Sunken Summit
 
-For a local preview run `/bin/bash butter-peak/packaging/portmaster/build.sh`. For a transfer, follow [Copy and play](#copy-and-play) with `butterpeak` in both commands. Keep these paths together under `roms/ports/`.
+For a local preview run `/bin/bash sunken-summit/packaging/portmaster/build.sh`. For a transfer, follow [Copy and play](#copy-and-play) with `sunken-summit` in both commands. Fresh installs use these paths under `roms/ports/`. [Updates](SYNC.md) can retain the original launcher name.
 
 ```text
-Butter Peak.sh
-butterpeak/ButterPeak-0.4.0.love
+Sunken Summit.sh
+sunken-summit/SunkenSummit-1.0.0.love
 ```
 
-Choose a climb with left or right and **A**. **Start → Climbs → A** saves and returns to the chooser. Run right and tap **B** to hop. Hold **B** to reach the first stone pillar. Climb all 60 screens to wake the sun. For narrow stones, jump from the edge facing the target. Pause for the berry key. Steer back to a gold edge during a fall or press toward a pillar and tap **B** to kick off it. **Select** toggles sound. **Start → ↑ → A** saves and exits. Relaunch and check the last safe landing, berries and sound. Once the sun smiles, tap **B** to play again. See the [picture guide](butter-peak/).
+Choose a climb with left or right and **A**. **Start → Climbs → A** saves and returns to the chooser. Run right and tap **B** to hop. Hold **B** to reach the first stone pillar. Light all three summit beacons in any order to guide the boat home. On Frost and Ember, brake or reverse on each star to rescue its firefly. For narrow stones, jump from the edge facing the target. Pause for the firefly key. Steer back to a gold edge during a fall or press toward a pillar and tap **B** to kick off it. **Select** toggles sound. **Start → ↑ → A** saves and exits. Relaunch and check the last safe landing, fireflies and sound. Once the beacon lights, tap **B** to play again. See the [picture guide](sunken-summit/).
 
-The [launcher](butter-peak/packaging/portmaster/Butter%20Peak.sh) uses the [same PortMaster runtime](#tiny-dungeon-runtime-details) and controller fallback as Duck & Cover. Check `butterpeak/log.txt` if launch fails. The stick engages at 52% and releases at 32%. Test D-pad takeover with stick drift. Use **Start → X → Start** to show the frame meter. [Handheld performance](butter-peak/TESTING.md#still-to-verify) remains untested.
+The [launcher](sunken-summit/packaging/portmaster/Sunken%20Summit.sh) uses the [same PortMaster runtime](#tiny-dungeon-runtime-details) and controller fallback as Duck & Cover. Check `sunken-summit/log.txt` if launch fails. The stick engages at 52% and releases at 32%. Test D-pad takeover with stick drift. Use **Start → X → Start** to show the frame meter. [Handheld performance](sunken-summit/TESTING.md#still-to-verify) remains untested.
 
 ## Pocket Digger, Monster Garden and Boom Caves
 
@@ -152,7 +150,7 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 | [Bellforge](bellforge/game/save.lua) | Keep both `bell0.sav` and `bell1.sav` in `conf/love/bellforge/forge/`. |
 | [Crate Quay](crate-quay/game/save.lua) | Keep both `quay0.sav` and `quay1.sav` in `conf/love/crate-quay/pier/`. |
 | [Sprout Spout](sprout-spout/game/save.lua) | `conf/love/sprout-spout/beds/` holds `bed0.sav` and `bed1.sav`. Keep both together. |
-| [Sunken Summit](butter-peak/game/save.lua) | `conf/love/butter-peak/climb/` holds `summit0.dat` and `summit1.dat`. Keep both together. See [save recovery](butter-peak/#saves-and-recovery). |
+| [Sunken Summit](sunken-summit/game/save.lua) | `conf/love/sunken-summit/climb/` holds alternating pairs for all three climbs. Keep all six files together. See [save recovery](sunken-summit/#saves-and-recovery). |
 | [Pocket Digger](pocket-digger/src/storage.h) | Keep the port’s entire `conf/` folder. Version 2 uses `rescue-v1-1.sav` through `rescue-v1-3.sav` and leaves `flight-*.sav`, `dawn.sav` and `dusk.sav` alone. |
 | [Monster Garden](monster-garden/src/local.h) | With the game process's `HOME` set to the port's `conf/`, look in `conf/Library/Application Support/Monster Garden/` for `sprout0.sav` and `sprout1.sav`. This game always uses the Mac-style suffix, even on Linux. |
 | [Boom Caves](boom-caves/src/save.h) | With `BOOM_CAVES_SAVE` set to the port's `conf/`, keep `grotto-a.sav` and `grotto-b.sav`. Otherwise it uses SDL preferences. |

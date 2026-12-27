@@ -16,7 +16,7 @@ my %games = (
     'Bellforge'      => ['Action', 'Help a tiny knight wake three sleeping bells. Swing your sword, roll through foes and choose gifts from treasure chests!'],
     'Crate Quay'     => ['Puzzle-Game', 'Join a puffin in a yellow rain hat and deliver cargo across twenty little piers. Earn a star for every clear and three for the fewest pushes.'],
     'Sprout Spout'   => ['Puzzle-Game', 'Help an otter join the pipes, water sleepy sprouts and grow silly flowers.'],
-    'Butter Peak'    => ['Platform', 'Climb the sunken ruins with a pat of butter and wake the sleeping sun.'],
+    'Sunken Summit'    => ['Platform', 'Light three beacons, rescue fireflies and guide a boat home through the fog.'],
     'Tiny Dungeon'   => ['Action', 'Cut through vines, dodge monsters and rescue your friends in a tiny dungeon.', 'Tiny Dungeon contributors'],
 );
 
@@ -41,8 +41,8 @@ my (%wanted, @launchers);
 while (@ARGV) {
     my ($launcher, $image) = splice @ARGV, 0, 2;
     (my $title = $launcher) =~ s/\.sh$//;
-    my ($genre, $desc, $developer) = @{$games{$title} or die "No metadata for $launcher\n"};
     $title = 'Sunken Summit' if $launcher eq 'Butter Peak.sh';
+    my ($genre, $desc, $developer) = @{$games{$title} or die "No metadata for $launcher\n"};
     push @launchers, $launcher;
     $wanted{$launcher} = {
         path => "./$launcher", name => $title, desc => $desc, genre => $genre,
@@ -78,6 +78,7 @@ sub field {
 # Repair missing managed art, but keep a user's replacement under the same name.
 sub can_update_image {
     my ($path, $prefix) = @_;
+    $prefix =~ s/sunken-summit-gameplay/butterpeak-gameplay/ if $path =~ m{^\./images/butterpeak-gameplay-};
     $prefix =~ s/[a-f0-9]{16}\.png\z// or return 0;
     my ($hash) = $path =~ /\A\Q$prefix\E([a-f0-9]{16})\.png\z/ or return 0;
     die "Refusing symlink: images\n" if -l 'images';
@@ -106,6 +107,10 @@ sub index_entry {
         die "Ambiguous path for $launcher in gamelist.xml\n"
             if $name =~ m{(?:^|/)\.\./} || (lc($name) eq lc($launcher) && $name ne $launcher);
     }
+    if ($name eq 'Sunken Summit.sh' && exists $wanted{'Butter Peak.sh'}) {
+        die "Conflicting Sunken Summit entries in gamelist.xml\n";
+    }
+    $name = 'Sunken Summit.sh' if $name eq 'Butter Peak.sh' && exists $wanted{'Sunken Summit.sh'};
     return unless exists $wanted{$name};
     die "Duplicate or conflicting path for $name in gamelist.xml\n"
         if $entry->{tag} ne 'game' || exists $entries{$name};
@@ -159,6 +164,10 @@ for my $launcher (@launchers) {
         next if $old && ($old->{annotated} || $old->{text} eq $value);
         if ($old && $old->{text} =~ /\S/ && $key ne 'path') {
             my $original = $stock{$launcher}{$key};
+            if ($launcher eq 'Butter Peak.sh' && $key eq 'desc' &&
+                $old->{text} eq 'Climb the sunken ruins with a pat of butter and wake the sleeping sun.') {
+                $original = $old->{text};
+            }
             next unless (defined $original && $old->{text} eq $original)
                 || ($key eq 'image' && can_update_image($old->{text}, $value));
         }

@@ -28,7 +28,7 @@ Sync uses macOS tools including zsh, `shasum`, `xmllint` and the system Perl wit
 | `sproutspout` | `Sprout Spout.sh` | `sproutspout/SproutSpout-1.0.2.love` |
 | `cratequay` | `Crate Quay.sh` | `cratequay/CrateQuay-0.1.2.love` |
 | `bellforge` | `Bellforge.sh` | `bellforge/Bellforge-0.2.0.love` |
-| `butterpeak` | `Butter Peak.sh` | `butterpeak/ButterPeak-0.4.0.love` |
+| `sunken-summit` | `Sunken Summit.sh` | `sunken-summit/SunkenSummit-1.0.0.love` |
 
 The [Duck & Cover](duck-and-cover/) launcher has a literal ampersand in its filename. Its XML path is `./Duck &amp; Cover.sh`. Preview with `./sync-knulli.sh duckandcover` and apply with `./sync-knulli.sh --apply duckandcover`. For an existing 1.0.0 or 1.0.1 pair, sync verifies the old archive, installs 1.0.2 and updates the launcher. The old archive and the entire `duckandcover/conf/` folder stay in place.
 
@@ -61,7 +61,9 @@ Sync verifies transfers before installing game files, screenshots and then launc
 
 KNULLI uses `<image>` for the gameplay PNG under `./images/`. Sync leaves any existing `<screenshot>` field untouched. It updates a reference to an older sync PNG for the same game if the file is missing or still matches the 16-character SHA-256 prefix in its filename. Custom paths and replacement pictures stay selected. Sync keeps earlier files and stops on symlinks (even dangling ones) or access errors.
 
-Sunken Summit uses the existing `butterpeak` selector and `Butter Peak.sh` launcher. Sync replaces the exact stock name “Butter Peak” and the original bakery description independently. Custom titles and descriptions stay in place. Sync recognizes 0.1.0, 0.2.0 and 0.3.0 and installs 0.4.0 before switching the launcher. The climb continues from 0.3.0 saves. The previous archive and saves stay in place. For rollback, back up the launcher, archive, menu entry and [both saves](butter-peak/#saves-and-recovery) before updating and restore them together with the game closed.
+Sunken Summit starts all three climbs at 0/12 in a [new save folder](sunken-summit/#saves-and-recovery). Use `sunken-summit` for fresh installs and upgrades. Sync recognizes the exact launchers from releases 0.1.0 through 0.4.0. It keeps the old filename as the only menu path, points it at the new cartridge and preserves favorites, custom descriptions and play history. The old game folder and saves stay untouched. Keep a backup of the launcher and gamelist for rollback.
+
+If sync reports an unrecognized old launcher, inspect it first. To keep a custom copy, move that launcher outside Ports after backup and preview again. If both launchers exist, keep the current one and move the older launcher outside Ports. Resolve duplicate entries in the backed-up gamelist before retrying.
 
 For Pocket Digger, sync replaces the exact previous stock description about gems with the rabbit rescue goal. Custom descriptions stay in place. Keep the whole `pocketdigger/conf/` folder for both adventures.
 

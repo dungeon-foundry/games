@@ -22,7 +22,7 @@ Run `python3 web/arcade.py preview` from the repository root to build and play a
 
 ## Sync to KNULLI
 
-From the project root on a Mac, run `./sync-knulli.sh` to build all ten games and preview changes on `smb://knulli/share`. Sync skips Quiver Deep unless its [PortMaster prerequisites](ANBERNIC.md#quiver-deep) are present. After [checking prerequisites and backing up](SYNC.md), run `./sync-knulli.sh --apply`. Either command builds from source, even on a fresh checkout. Append a game ID such as `sunken-summit` to build and sync just that game.
+From the project root on a Mac, run `./sync-knulli.sh` to build all ten games and preview changes on `smb://knulli/share`. Apply adds any missing [Quiver Deep handheld dependencies](ANBERNIC.md#quiver-deep). After [checking prerequisites and backing up](SYNC.md), run `./sync-knulli.sh --apply`. Either command builds from source, even on a fresh checkout. Append a game ID such as `sunken-summit` to build and sync just that game.
 
 ## Play on Mac
 

@@ -6,7 +6,7 @@ Point your bow, hold fire, dodge the red attack lines and walk through the glowi
 
 ## Play
 
-For the handheld, follow the [one-time PortMaster setup](../ANBERNIC.md#quiver-deep). The first clearing waits for movement or fire. The button diagrams show the printed positions on the handheld.
+For the handheld, follow the [KNULLI sync guide](../ANBERNIC.md#quiver-deep). The first clearing waits for movement or fire. The button diagrams show the printed positions on the handheld.
 
 From the repository root, run `godot --audio-driver Dummy --path quiver-deep/game`. The project uses Godot 4.1.3, GL Compatibility and a 320×240 viewport scaled to 640×480. All sprites and stonework are drawn from original GDScript data. The camera rounds the world offset once and keeps the archer at (160, 120), even at the edges.
 

@@ -38,6 +38,23 @@ mkdir -p "$ports"
 
 # Stub both macOS mount commands. Only the disposable copy can see these fixtures.
 cat > simulate <<'ZSH'
+curl() {
+    local name=${argv[-3]:t}
+    print -r -- "$name" >> "$root/downloads"
+    case ${network-offline} in
+        offline) return 1 ;;
+        "bad:$name") print damaged > "$argv[-1]" ;;
+        *) cat "$root/upstream/$name" > "$argv[-1]" ;;
+    esac
+}
+install() {
+    /usr/bin/install "$@" || return 1
+    [[ $argv[-1] == .sync-knulli.*/gptokeyb ]] || return 0
+    case ${fault-} in
+        no-exec) chmod a-x "$argv[-1]" ;;
+        late-helper) print custom > "$pm/gptokeyb" ;;
+    esac
+}
 read_mounts() { : > "$root/read-mounts"; cat "$root/mounts"; }
 connect_share() {
     print -r -- "$@" >> "$root/requests"
@@ -48,6 +65,7 @@ connect_share() {
 cp() {
     /bin/cp "$@" || return 1
     case ${fault-} in
+        remove-helper) [[ $argv[-1] != */quiverdeep/*.pck ]] || rm "$pm/gptokeyb" ;;
         "stage:${argv[-1]#*/}") chmod a-x "$argv[-1]" ;;
         "stop-copy:${argv[-1]#*/}") kill -TERM $$ ;;
         "change:${argv[-1]#*/}") print '<!-- frontend edit -->' >> gamelist.xml ;;
@@ -149,6 +167,8 @@ if [[ -d $repo/build/knulli-native/deb ]]; then
     mkdir -p build/knulli-native
     cp -R "$repo/build/knulli-native/deb" build/knulli-native/
 fi
+mkdir home
+export HOME=$work/home
 : > mounts
 print -r -- "$mount_line" > connected
 ./sync-knulli.sh --apply > output
@@ -158,27 +178,74 @@ rm connected
 [[ $(xpath 'count(/gameList/game)') == 9 && ! -e "$ports/$quiver_title" &&
    ! -e "$ports/quiverdeep" && $(find "$ports" -type f | wc -l) -eq 31 ]]
 pm=$share/system/.local/share/PortMaster
-mkdir -p "$pm/libs"
+helper=$pm/gptokeyb
 image=$pm/libs/frt_4.1.3.squashfs
+cache=$work/home/Library/Caches/knulli-sync
+[[ $(<downloads) == gptokeyb && ! -e $share/system ]]
+# Use an ARM64 build as inert ELF data. Substitute only the pins in the test copy.
+mkdir upstream
+cp -X "$src/$native" upstream/gptokeyb
+print /dev/uinput >> upstream/gptokeyb
+print fixture > upstream/frt_4.1.3.squashfs
 pin=3f827fe66741b9cee45dd4808a9d4303ca1ced3a8820084754d99b653455d07b
 grep -Fq "$pin" "quiver-deep/packaging/portmaster/$quiver_title"
-# Substitute just the digest in this disposable sync copy. Never execute fixtures.
-print fixture > "$image"
-fixture=$(shasum -a 256 < "$image" | cut -d ' ' -f 1)
-sed -i '' "s/$pin/$fixture/" sync-knulli.sh
+grep -Fq "$pin" sync-knulli.sh
+for f in upstream/*; do
+    fixture=$(shasum -a 256 < "$f" | cut -d ' ' -f 1)
+    sed -i '' "s/^pins\[${f:t}\]=.*/pins[${f:t}]=$fixture/" sync-knulli.sh
+done
 : > moves
+: > downloads
+run_sync quiverdeep > output
+grep -Fq "Add $helper" output
+grep -Fq "Add $image" output
+run_sync --apply tinydungeon > output
+[[ ! -s moves && ! -s downloads && ! -e $share/system ]]
 reject 'requires PortMaster' run_sync --apply quiverdeep
-cp -X /usr/bin/true "$pm/gptokeyb"
-mv "$image" fixture-image
+network=bad:gptokeyb reject 'requires PortMaster' run_sync --apply quiverdeep
+network=bad:frt_4.1.3.squashfs reject 'requires PortMaster' run_sync --apply quiverdeep
+[[ ! -e $share/system && ! -e $ports/quiverdeep && ! -e $cache/frt_4.1.3.squashfs ]]
+cmp upstream/gptokeyb "$cache/gptokeyb"
+[[ ! -x $cache/gptokeyb ]]
+mv "$cache" saved-cache
+ln -s "$work/saved-cache" "$cache"
+: > downloads
 reject 'requires PortMaster' run_sync --apply quiverdeep
+rm "$cache"
+mkdir -p "$pm/libs"
+ln -s "$work/missing" "$image"
+reject 'requires PortMaster' run_sync --apply quiverdeep
+rm "$image"
+ln -s "$work/upstream/gptokeyb" "$helper"
+reject 'requires PortMaster' run_sync --apply quiverdeep
+rm "$helper"
+mv "$pm" saved-pm
+ln -s "$work/saved-pm" "$pm"
+reject 'requires PortMaster' run_sync --apply quiverdeep
+rm "$pm"
+mv saved-pm "$pm"
+cp -X /usr/bin/true "$helper"
+reject 'requires PortMaster' run_sync --apply quiverdeep
+cmp /usr/bin/true "$helper"
+rm "$helper"
 print damaged > "$image"
+: > moves
 run_sync --apply > output 2>&1
 grep -q 'Skipping Quiver Deep' output
 grep -q 'Already up to date' output
-[[ ! -s moves ]]
-mv fixture-image "$image"
-run_sync > output
-[[ $(grep -c '^  Add ' output) == 3 && ! -s moves ]]
+[[ ! -s moves && ! -s downloads && ! -e $helper && $(<"$image") == damaged ]]
+rm "$image"
+cp -X upstream/gptokeyb "$helper"
+cp -X "$list" before-race
+network=ok fault=remove-helper reject 'Quiver Deep dependencies changed' run_sync --apply quiverdeep
+[[ -f $image && ! -e $helper && ! -e $ports/quiverdeep && ! -e "$ports/$quiver_title" &&
+   -z $(find "$ports/images" -name 'quiverdeep-*') ]]
+cmp before-race "$list"
+rm "$cache/frt_4.1.3.squashfs"
+: > downloads
+: > moves
+rm -r "$share/system"
+print 'PASS offline fallback, preview, unrelated game, bad downloads, unsafe paths and existing files'
 # Build the actual releases. Both cartridges changed without changing filenames.
 mkdir base
 git -C "$repo" archive 7e50a17d16842e3f1b89bc4d17210d2112f14788 \
@@ -191,17 +258,50 @@ for cart in "$summit" "$forge"; do
     cp -X "base/ports/$cart" "$ports/$cart"
 done
 
-run_sync --apply > output
+network=ok run_sync --apply > output
+[[ $(<downloads) == $'gptokeyb\nfrt_4.1.3.squashfs' && $(stat -f %Lp "$helper") == 755 &&
+   $(stat -f %Lp "$image") == 644 ]]
+cmp upstream/gptokeyb "$helper"
+cmp upstream/frt_4.1.3.squashfs "$image"
 grep -Fxq quiverdeep moves
 [[ $(tail -n 1 moves) == gamelist.xml ]]
 mv "$ports"/gamelist.xml.*.bak previous-list
-print 'PASS missing helper, missing or damaged runtime, nine released games upgraded to ten'
+print 'PASS fresh runtime setup and nine released games upgraded to ten'
+: > downloads
+: > moves
+# Runtime-only repair. A different executable PortMaster release must survive.
+print older >> "$helper"
+prior=$(stat -f '%i %m %z' "$helper")
+rm "$image" "$cache/frt_4.1.3.squashfs"
+network=ok run_sync --apply quiverdeep > output
+[[ $(<downloads) == frt_4.1.3.squashfs && $(stat -f '%i %m %z' "$helper") == "$prior" ]]
+cmp upstream/frt_4.1.3.squashfs "$image"
+: > downloads
+: > moves
+chmod -x "$helper"
+reject 'requires PortMaster' run_sync --apply quiverdeep
+[[ ! -x $helper ]]
+rm "$helper"
+print stale > "$cache/gptokeyb"
+reject 'requires PortMaster' run_sync --apply quiverdeep
+[[ ! -s moves && ! -s downloads && ! -e $helper && $(<"$cache/gptokeyb") == stale ]]
+mv saved-cache/gptokeyb "$cache/gptokeyb"
+fault=no-exec reject 'Missing execute permission on staged file' run_sync --apply quiverdeep
+[[ ! -e $helper ]]
+fault=late-helper reject 'Target appeared' run_sync --apply quiverdeep
+[[ $(<"$helper") == custom && ! -s moves ]]
+rm "$helper"
+run_sync --apply quiverdeep > output
+[[ $(<moves) == "$helper" && -x $helper && ! -s downloads ]]
+cmp upstream/gptokeyb "$helper"
+mv "$cache" unused-cache
+print 'PASS partial setup, offline cache repair, stale cache and existing helper preservation'
 check_all
 : > moves
 touch -t 200101010000 quiver-deep/game/main.gd {tiny-dungeon,duck-and-cover,sprout-spout,sunken-summit,crate-quay,bellforge}/game/save.lua
 run_sync --apply > output
 grep -q 'Already up to date' output
-[[ ! -s moves ]]
+[[ ! -s moves && ! -s downloads && ! -e $cache ]]
 check_all
 mapping=$(sed -n "s/.*mapping='\([^']*\)'.*/\1/p" handheld/native/launcher.sh)
 [[ -n $mapping ]]

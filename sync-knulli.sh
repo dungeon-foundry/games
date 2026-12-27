@@ -114,6 +114,13 @@ for f in "${required[@]}"; do
 done
 (( ! $#missing )) || fail "Missing or invalid build output: ${(j:, :)missing}"
 
+arm64_executable() {
+    local description
+    description=$(file -b "$1") || return 1
+    [[ $description == 'ELF 64-bit LSB '*executable,' ARM aarch64,'*'interpreter /lib/ld-linux-aarch64.so.1'* &&
+       $description != *'missing section headers'* ]]
+}
+
 typeset -A love_names
 valid_program() {
     local binary=$1 title=$2
@@ -123,9 +130,7 @@ valid_program() {
         local expected=$love_names[$title.sh]
         [[ $(unzip -Z1 "$binary") == "$expected" ]] && unzip -tqq "$binary"
     else
-        local description=$(file -b "$binary")
-        [[ $description == 'ELF 64-bit LSB '*executable,' ARM aarch64,'*'interpreter /lib/ld-linux-aarch64.so.1'* &&
-           $description != *'missing section headers'* ]] &&
+        arm64_executable "$binary" &&
             grep -aFq "$title" "$binary" && grep -aFq SDL_CreateWindow "$binary"
     fi
 }
@@ -151,7 +156,7 @@ valid_notice() { grep -Fq 'Sam Lantinga' "$1"; }
 
 check_exec() {
     local file=$1 phase=$2
-    [[ $file == *.sh || $file == *.aarch64 ]] || return 0
+    [[ $file == *.sh || $file == *.aarch64 || ${file:t} == gptokeyb ]] || return 0
     [[ -x $file && $(stat -f %Sp "$file") == *[xst]* ]] && return 0
     if [[ $phase == build ]]; then
         fail "Missing execute permission on $file. Rebuild the port using SYNC.md."
@@ -254,26 +259,89 @@ cd -P -- "$share/roms/ports"
 device=$(stat -f %d "$share")
 [[ $(stat -f %d .) == "$device" ]] || fail "Ports folder is on a different volume"
 
-# Inspect only the standard PortMaster installation. Never run share binaries.
-quiver_ready() {
-    local dir=$share part
-    for part in system .local share PortMaster; do
+# Quiver Deep invokes these two files directly. Never run a PortMaster installer.
+pm=$share/system/.local/share/PortMaster
+cache=$HOME/Library/Caches/knulli-sync
+runtimes=()
+typeset -A pins urls
+pins[gptokeyb]=38b4787b8870c5ff38f3d46c804cf239cf6a5a0717cc521d013700ce3eeb7d1d
+pins[frt_4.1.3.squashfs]=3f827fe66741b9cee45dd4808a9d4303ca1ced3a8820084754d99b653455d07b
+urls[gptokeyb]=https://raw.githubusercontent.com/PortsMaster/PortMaster-GUI/ab303d33da28a2a3d32882e20fc3bef882bbb9eb/PortMaster/gptokeyb
+urls[frt_4.1.3.squashfs]=https://github.com/PortsMaster/PortMaster-New/releases/download/2024-02-11_0846/frt_4.1.3.squashfs
+
+# Check each parent before descending, including on the final write.
+runtime_dirs() {
+    local action=$1 base=$2 dir=$2 part
+    [[ $base == /* && ! -L $base && -d $base ]] || return 1
+    shift 2
+    for part in "$@"; do
         dir=$dir/$part
-        [[ ! -L $dir && -d $dir ]] || return 1
+        [[ ! -L $dir ]] || return 1
+        if [[ ! -e $dir ]]; then
+            [[ $action == create ]] || return 0
+            mkdir "$dir" || return 1
+        fi
+        [[ -d $dir && ( $base != "$share" || $(stat -f %d "$dir") == "$device" ) ]] || return 1
     done
-    local helper=$dir/gptokeyb image=$dir/libs/frt_4.1.3.squashfs
-    [[ ! -L $helper && -f $helper && -s $helper && -x $helper &&
-       ! -L $dir/libs && ! -L $image && -f $image && -r $image &&
-       $(digest < "$image") == 3f827fe66741b9cee45dd4808a9d4303ca1ced3a8820084754d99b653455d07b ]]
 }
-if [[ -n ${quiver_png-} ]] && ! quiver_ready; then
-    reason='Quiver Deep requires PortMaster gptokeyb and verified FRT 4.1.3. See ANBERNIC.md.'
+
+pinned() {
+    [[ ! -L $1 && -f $1 && $(digest < "$1") == "$pins[$2]" ]]
+}
+
+cache_runtime() {
+    local name=$1 dest=$cache/$1 tmp
+    [[ ! -L $dest ]] || return 1
+    if [[ -e $dest ]]; then
+        pinned "$dest" "$name"
+        return
+    fi
+    tmp=$(mktemp "$cache/.download.XXXXXX") || return 1
+    cleanup+=("$tmp")
+    print -r -- "Downloading $name for Quiver Deep"
+    curl -qfsSL --proto '=https' --max-time 120 --max-filesize 24000000 "$urls[$name]" -o "$tmp" &&
+        pinned "$tmp" "$name" && mv -nh "$tmp" "$dest" && pinned "$dest" "$name"
+}
+
+inspect_quiver() {
+    local f target
+    runtime_dirs check "$share" system .local share PortMaster libs || return 1
+    for f in gptokeyb libs/frt_4.1.3.squashfs; do
+        target=$pm/$f
+        [[ ! -L $target ]] || return 1
+        if [[ ! -e $target ]]; then
+            [[ $1 == plan ]] || return 1
+            runtimes+=("$f")
+        elif [[ $f == gptokeyb ]]; then
+            # Keep compatible PortMaster releases even when their hashes differ.
+            [[ -f $target && -x $target ]] && arm64_executable "$target" &&
+                grep -aFq /dev/uinput "$target" || return 1
+        else
+            pinned "$target" "${f:t}" || return 1
+        fi
+    done
+}
+
+plan_quiver() {
+    local f
+    inspect_quiver plan || return 1
+    if [[ $mode == Apply && $#runtimes != 0 ]]; then
+        runtime_dirs create "$HOME" Library Caches knulli-sync || return 1
+        for f in "${runtimes[@]}"; do
+            cache_runtime "${f:t}" || return 1
+        done
+    fi
+}
+if [[ -n ${quiver_png-} ]] && ! plan_quiver; then
+    reason='Quiver Deep requires PortMaster gptokeyb and verified FRT 4.1.3. Check the share, cache and connection. See ANBERNIC.md.'
     (( $#launchers > 1 )) || fail "$reason"
-    print -ru2 -- "Skipping Quiver Deep. Install PortMaster gptokeyb and FRT 4.1.3 first. See ANBERNIC.md. Existing installs are untouched."
+    print -ru2 -- "Skipping Quiver Deep. $reason"
+    runtimes=()
     launchers=("${(@)launchers:#Quiver Deep.sh}")
     metadata=("${(@)metadata:#Quiver Deep.sh}")
     metadata=("${(@)metadata:#$quiver_png}")
     unset "artwork[$quiver_png]"
+    unset quiver_png
     titles=${(j:, :)${launchers[@]:r}}
 fi
 
@@ -452,7 +520,10 @@ if [[ $planned != "$original[$xml]" ]]; then
     print -r -- "  Ports metadata for $titles"
     if [[ $original[$xml] != missing ]]; then print "  Back up $xml before replacement"; fi
 fi
-if (( ! $#changes )); then
+for f in "${runtimes[@]}"; do
+    print -r -- "  Add $pm/$f"
+done
+if (( ! $#changes && ! $#runtimes )); then
     print 'Already up to date.'
     exit 0
 fi
@@ -498,6 +569,28 @@ if [[ $planned != "$original[$xml]" ]]; then
     moves+=("$xml")
 fi
 
+# Stage both prerequisites before publishing either. A retry can fill a partial pair.
+for f in "${runtimes[@]}"; do
+    name=${f:t}
+    perm=644
+    if [[ $f == gptokeyb ]]; then perm=755; fi
+    install -m "$perm" "$cache/$name" "$stage/$name"
+    pinned "$stage/$name" "$name" || fail "Invalid staged runtime: $name"
+    check_exec "$stage/$name" staged
+done
+for f in "${runtimes[@]}"; do
+    name=${f:t}
+    runtime_dirs create "$share" system .local share PortMaster libs || fail 'Unsafe PortMaster directory'
+    [[ ! -L $pm/$f && ! -e $pm/$f ]] || fail "Target appeared: $pm/$f"
+    mv -nh "$stage/$name" "$pm/$f"
+    [[ ! -e $stage/$name ]] && pinned "$pm/$f" "$name" || fail "Cannot verify $pm/$f"
+    check_exec "$pm/$f" installed
+done
+# A retained dependency can disappear while the other one is being staged.
+if [[ -n ${quiver_png-} ]]; then
+    inspect_quiver verify || fail 'Quiver Deep dependencies changed. Preview again.'
+fi
+
 for f in "${moves[@]}"; do
     check_target "$f"
     if [[ $f == "$summit" && -n ${original[$legacy]-} ]]; then
@@ -538,4 +631,4 @@ for f in "${moves[@]}"; do
     fi
     check_exec "${folder_program[$f]-$f}" installed
 done
-print "Installed $#changes file(s)."
+print "Installed $(( $#changes + $#runtimes )) file(s)."

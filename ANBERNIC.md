@@ -83,11 +83,18 @@ On the handheld, enable **Pause → Frame time → A**, then resume. The footer 
 
 ## Quiver Deep
 
-Quiver Deep runs offline after this one-time setup on the RG40XX H. The game has no saves.
+Quiver Deep runs offline on the RG40XX H after sync. The game has no saves.
 
-1. On KNULLI, run **Ports → Install PortMaster** once if needed. Follow the [PortMaster setup guide](https://portmaster.games/installation/installing-portmaster/). Its [controller helper](https://github.com/PortsMaster/gptokeyb) must be executable at `/userdata/system/.local/share/PortMaster/gptokeyb` and the launcher needs existing write access to `/dev/uinput`.
-2. Get **Godot/FRT 4.1.3 (aarch64)** from the [PortMaster runtime list](https://portmaster.games/installation/runtimes/). Put [frt_4.1.3.squashfs](https://github.com/PortsMaster/PortMaster-New/releases/download/2024-02-11_0846/frt_4.1.3.squashfs) intact in `/userdata/system/.local/share/PortMaster/libs/`. Its SHA-256 is `3f827fe66741b9cee45dd4808a9d4303ca1ced3a8820084754d99b653455d07b`. Neither prerequisite ships in the game.
-3. On the Mac, preview with `./sync-knulli.sh quiverdeep`. Check the destination and [back up before applying](SYNC.md). Run `./sync-knulli.sh --apply quiverdeep`, eject the share and use **Start → Game Settings → Update Gamelists** on KNULLI. Open **Ports → Quiver Deep**.
+1. On the Mac, preview with `./sync-knulli.sh quiverdeep`. Check the destination and [back up before applying](SYNC.md). Preview lists missing dependencies without fetching them.
+2. Run `./sync-knulli.sh --apply quiverdeep` or the normal all-game apply. Sync adds only missing files under `/userdata/system/.local/share/PortMaster/`. It uses the two Linux ARM64 files below directly. It does not install or update the PortMaster app. Other games that use PortMaster's LÖVE runtime still need [PortMaster setup](https://portmaster.games/installation/installing-portmaster/).
+3. Eject the share, use **Start → Game Settings → Update Gamelists** on KNULLI and open **Ports → Quiver Deep**.
+
+| File under PortMaster | Source and license | SHA-256 for new installs |
+| --- | --- | --- |
+| `gptokeyb` (0755) | [PortMaster helper](https://github.com/PortsMaster/PortMaster-GUI/blob/ab303d33da28a2a3d32882e20fc3bef882bbb9eb/PortMaster/gptokeyb), [2026.02.28-2318 source and GPL v2](https://github.com/PortsMaster/gptokeyb/tree/2026.02.28-2318) | `38b4787b8870c5ff38f3d46c804cf239cf6a5a0717cc521d013700ce3eeb7d1d` |
+| `libs/frt_4.1.3.squashfs` (0644) | [PortMaster runtime](https://github.com/PortsMaster/PortMaster-New/releases/download/2024-02-11_0846/frt_4.1.3.squashfs), [FRT](https://github.com/Cebion/frt/blob/master/LICENSE) and [Godot](https://godotengine.org/license/) (MIT) | `3f827fe66741b9cee45dd4808a9d4303ca1ced3a8820084754d99b653455d07b` |
+
+The handheld needs the standard KNULLI data path, SDL2, EGL/GLES, writable `/dev/uinput` and permission to loop-mount SquashFS and run its `frt_4.1.3` executable. SMB cannot verify these conditions. See [sync recovery](SYNC.md#quiver-deep-dependencies) for missing or damaged files.
 
 For a local build only, run `/bin/bash quiver-deep/packaging/portmaster/build.sh`. Keep `Quiver Deep.sh` beside `quiverdeep/QuiverDeep-<SHA-256>.pck`. The [launcher](quiver-deep/packaging/portmaster/Quiver%20Deep.sh) checks both hashes, mounts FRT read-only and runs gptokeyb for this session because [FRT disables joystick events](https://github.com/Cebion/frt/blob/master/sdl2_adapter.h#L516-L523). No downloads are needed at launch. Check `quiverdeep/log.txt` if it returns to Ports immediately. Leave permissions and shared settings alone.
 

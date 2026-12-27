@@ -33,7 +33,7 @@ Once a guardian falls you can walk back through the open gate for missed gifts. 
 
 - On the RG40XX H, use the [handheld guide](../ANBERNIC.md) and [sync guide](../SYNC.md) with selector `bellforge`. The [builder](packaging/portmaster/build.sh) produces `Bellforge.sh` beside `bellforge/Bellforge-0.1.0.love`. Open **Ports → Bellforge** on KNULLI with PortMaster LÖVE 11.5.
 - On desktop, run `love bellforge/game` from the repository root with LÖVE 11.5.
-- For the local [Pixel Arcade](../web/README.md), run `python3 web/arcade.py preview` and choose Bellforge.
+- For the local [Dungeon Arcade](../web/README.md), run `python3 web/arcade.py preview` and choose Bellforge.
 
 ## Saves and recovery
 

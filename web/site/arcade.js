@@ -151,7 +151,8 @@ function player(game) {
   byId('game-title').textContent = game.title
   byId('tip').hidden = !game.tip
   byId('tip').textContent = game.tip || ''
-  document.title = game.title + ' · Pixel Arcade'
+  const title = game.title + ' · ' + document.title
+  document.title = title
   canvas.setAttribute('aria-label', game.title)
   back.href = './#' + game.id
 
@@ -184,6 +185,8 @@ function player(game) {
       return
     }
     if (state === undefined) {
+      // SDL replaces the tab title when it creates the game window.
+      document.title = title
       canvas.classList.add('ready')
       cover.hidden = true
       if (!focused() || document.activeElement !== canvas) queueMicrotask(blur)

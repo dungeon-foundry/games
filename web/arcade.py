@@ -231,7 +231,7 @@ def main():
         if args.command == "test":
             test(server, args.browser or ["chromium", "firefox", "webkit"])
         else:
-            print(f"Pixel Arcade at http://127.0.0.1:{server.server_port}/", flush=True)
+            print(f"Dungeon Arcade at http://127.0.0.1:{server.server_port}/", flush=True)
             server.serve_forever()
 
 

@@ -18,7 +18,7 @@ Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters
 
 ## Play in a browser
 
-Run `python3 web/arcade.py preview` from the repository root to build and play all nine games locally. See [Pixel Arcade](web/README.md) for requirements, controls, browser tests and delivery.
+Run `python3 web/arcade.py preview` from the repository root to build and play all nine games locally. See [Dungeon Arcade](web/README.md) for requirements, controls, browser tests and delivery.
 
 ## Sync to KNULLI
 

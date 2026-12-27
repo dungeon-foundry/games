@@ -38,18 +38,20 @@ For **Crate Quay**, sync verifies the 0.1.0 pair and installs 0.1.1 before switc
 
 **Multiple mounts** — Give the exact mounted root before the optional game, for example `./sync-knulli.sh "/Volumes/share-1" tinydungeon`. Use the same path with `--apply`. Sync verifies the SMB host, share and existing `roms/ports/` directory. A folder name alone never qualifies. If the connection fails, use Finder → ⌘K with the address above and preview again.
 
-## Pixel Arcade
+<a id="pixel-arcade"></a>
+
+## Dungeon Arcade
 
 On the RG40XX H with [KNULLI Scarab 20260511](https://github.com/knulli-cfw/knulli-linux/releases/tag/20260511), set up one [dynamic collection](https://knulli.org/configure/collections/#dynamic-collections). It uses the game family so developer credits can stay as they are.
 
 1. Follow the preview, apply and **Update Gamelists** steps above. Re-sync older installs once to fill in the family. A single-game sync updates only that game.
-2. In the full English interface, open **Start → Game Collection Settings → Create New Dynamic Collection**. Choose **Enter Name** if offered and type **Pixel Arcade**. Check **Custom Game Collections** first if you might already have one. A name conflict can produce a numbered copy.
+2. In the full English interface, check **Start → Game Collection Settings → Custom Game Collections** first. Keep any existing **Pixel Arcade** or **Dungeon Arcade** collection to avoid a duplicate. For a new collection, choose **Create New Dynamic Collection** in **Game Collection Settings**, choose **Enter Name** if offered and type **Dungeon Arcade**.
 3. In **Edit Dynamic Collection Filters**, open **Systems**. All systems start checked. Choose **Select None**, then check **Ports**. Under **Family**, select only **PIXEL ARCADE (SYNC-KNULLI)**. Leave **Find Games** blank and other filters unset. Choose **Back** to save. If the family is missing, check that a synced game with that family is visible in Ports, refresh and edit the existing filter.
 4. Check the titles against Ports. Depending on the theme and **Group Custom Collections**, look under **Collections**. Creation enables the collection. To hide or re-enable it, use **Game Collection Settings → Custom Game Collections**.
 
 After each later sync, use **Start → Game Settings → Update Gamelists** again. EmulationStation reloads the saved filter and includes new titles automatically. Sync never writes collection files or frontend settings. The collection follows the frontend’s [game list](https://github.com/knulli-cfw/batocera-emulationstation/blob/4041b56a714265de81de8165b34fbd10f313a891/es-app/src/Gamelist.cpp#L142-L187). If configured to trust XML alone, it can show stale entries after a launcher is removed.
 
-Sync fills missing or blank `<family>` fields with `Pixel Arcade (sync-knulli)`. It preserves annotated fields and existing values. A different family from a user or scraper excludes that game. Reserve this value for these ports. Any other port with the same family, ignoring case, will match too. If Ports is the only available system, selecting all systems saves no system restriction.
+Sync fills missing or blank `<family>` fields with `Pixel Arcade (sync-knulli)`. This legacy value keeps existing collection filters working. Sync preserves annotated fields and existing values. A different family from a user or scraper excludes that game. Reserve this value for these ports. Any other port with the same family, ignoring case, will match too. If Ports is the only available system, selecting all systems saves no system restriction.
 
 ## What changes
 

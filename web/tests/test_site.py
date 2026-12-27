@@ -57,6 +57,7 @@ class Publication(unittest.TestCase):
 
     def test_notices(self):
         text = (arcade.DIST / "notices.txt").read_text()
+        self.assertTrue(text.startswith("Dungeon Arcade · Credits and licenses\n"))
         for credit in ("Bitstream Vera", "PhysicsFS", "Lua 5.1.5", "SDL 2.", "SDL 3.", "Emscripten", "FreeType",
                        "Adrien Descamps", "NVIDIA Corporation", "ARM Limited", "The ANGLE Project Authors",
                        "Przemyslaw Skibinski", "The Khronos Group Inc.", "2016 Google, Inc."):

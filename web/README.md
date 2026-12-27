@@ -1,4 +1,6 @@
-# Pixel Arcade
+<a id="pixel-arcade"></a>
+
+# Dungeon Arcade
 
 From the repository root, run `python3 web/arcade.py preview` and open
 [the local arcade](http://127.0.0.1:8432/). Use `--port 0` for a free port.

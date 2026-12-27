@@ -158,6 +158,7 @@ async function play(page, game) {
   const read = () => page.evaluate(key => localStorage.getItem(key), saveKey(game))
   await page.locator('#' + game.id).click()
   await ready(page)
+  assert.equal(await page.title(), game.title + ' · Dungeon Arcade')
   await paused(page, false)
   if (game.id === 'bellforge') {
     await key(page, 'Enter')
@@ -389,6 +390,10 @@ async function play(page, game) {
 
 async function gallery(page) {
   const response = await page.goto(url)
+  assert.equal(await page.title(), 'Dungeon Arcade')
+  assert.equal(await page.locator('meta[property="og:title"]').getAttribute('content'), 'Dungeon Arcade')
+  assert.match(await page.locator('meta[name="description"]').getAttribute('content'), /Dungeon Arcade/)
+  assert.ok(await page.getByRole('heading', { name: 'Dungeon Arcade', exact: true }).isVisible())
   assert.match(response.headers()['content-security-policy'], /script-src 'self' 'wasm-unsafe-eval'/)
   for (const name of ['.git/config', 'arcade.py', 'publish/wrangler.json', '_headers']) {
     assert.equal((await page.request.get(url + name)).status(), 404)

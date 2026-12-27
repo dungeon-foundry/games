@@ -8,7 +8,7 @@ Dock the cargo on twenty little piers. There's no clock or move limit. Finish a 
 
 - **Handheld** — From the repository root on a Mac run `./crate-quay/packaging/portmaster/build.sh`. The output is `build/knulli/ports/Crate Quay.sh` and `cratequay/CrateQuay-0.1.1.love` beside it. Use the [sync guide](../SYNC.md) with selector `cratequay`. Open **Ports → Crate Quay** offline on KNULLI with PortMaster LÖVE 11.5.
 - **Desktop** — Run `love crate-quay/game` with LÖVE 11.5.
-- **Browser** — Run `python3 web/arcade.py preview` and choose Crate Quay in [Pixel Arcade](../web/README.md). The first build needs the pinned toolchain. All game assets run locally.
+- **Browser** — Run `python3 web/arcade.py preview` and choose Crate Quay in [Dungeon Arcade](../web/README.md). The first build needs the pinned toolchain. All game assets run locally.
 
 | Action | RG40XX H | Keyboard |
 |---|---|---|

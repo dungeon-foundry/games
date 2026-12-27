@@ -1,9 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 103 16" shape-rendering="crispEdges">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 127 16" shape-rendering="crispEdges">
   <defs>
-    <path id="pixel" fill-rule="evenodd" d="M0 0h7v1h1v5H7v1H3v3H0zM3 2v3h2V2z
-      M9 0h5v2h-1v6h1v2H9V8h1V2H9z
-      M15 0h3v2h1v1h1V2h1V0h3v3h-1v1h-1v2h1v1h1v3h-3V8h-1V7h-1v1h-1v2h-3V7h1V6h1V4h-1V3h-1z
-      M25 0h7v2h-4v2h3v2h-3v2h4v2h-7zM33 0h3v8h4v2h-7z"/>
+    <path id="dungeon" fill-rule="evenodd" d="M0 0h7v1h1v8h-1v1H0zM3 2v6h2V2z
+      M9 0h3v8h2V0h3v9h-1v1h-6V9H9z
+      M18 0h3v2h1v1h1v1h1V0h3v10h-3V8h-1V7h-1V6h-1v4h-3z
+      M28 1h1V0h7v1h1v2h-3V2h-3v6h3V6h-2V4h5v5h-1v1h-7V9h-1z
+      M38 0h7v2h-4v2h3v2h-3v2h4v2h-7z
+      M46 1h1V0h6v1h1v8h-1v1h-6V9h-1zM49 2v6h2V2z
+      M55 0h3v2h1v1h1v1h1V0h3v10h-3V8h-1V7h-1V6h-1v4h-3z"/>
     <path id="arcade" fill-rule="evenodd" d="M0 2h1V1h1V0h5v1h1v1h1v8H6V7H3v3H0zM3 2v3h3V2z
       M10 0h7v1h1v5h-1v1h1v3h-3V7h-2v3h-3zM13 2v3h2V2z
       M19 1h1V0h6v1h1v2h-3V2h-2v6h2V7h3v2h-1v1h-6V9h-1z
@@ -21,10 +24,10 @@
     </linearGradient>
   </defs>
   <g stroke="#0c0d29" stroke-width="2.7">
-    <use href="#pixel" x="2" y="4"/><use href="#arcade" x="47" y="4"/>
-    <use href="#pixel" x="2" y="2"/><use href="#arcade" x="47" y="2"/>
+    <use href="#dungeon" x="2" y="4"/><use href="#arcade" x="71" y="4"/>
+    <use href="#dungeon" x="2" y="2"/><use href="#arcade" x="71" y="2"/>
   </g>
-  <use href="#pixel" x="2" y="4" fill="#cb5636"/><use href="#arcade" x="47" y="4" fill="#5f66c3"/>
-  <use href="#pixel" x="2" y="3" fill="#f58e30"/><use href="#arcade" x="47" y="3" fill="#75a6ed"/>
-  <use href="#pixel" x="2" y="2" fill="url(#gold)"/><use href="#arcade" x="47" y="2" fill="url(#ice)"/>
+  <use href="#dungeon" x="2" y="4" fill="#cb5636"/><use href="#arcade" x="71" y="4" fill="#5f66c3"/>
+  <use href="#dungeon" x="2" y="3" fill="#f58e30"/><use href="#arcade" x="71" y="3" fill="#75a6ed"/>
+  <use href="#dungeon" x="2" y="2" fill="url(#gold)"/><use href="#arcade" x="71" y="2" fill="url(#ice)"/>
 </svg>

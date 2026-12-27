@@ -2,7 +2,7 @@
 
 **[Anbernic RG40XX H setup](ANBERNIC.md)** · KNULLI with PortMaster · **[Sync games and screenshots](SYNC.md)** · **[Game design](GAME-DESIGN.md)** · **[New game checklist](NEW-GAME-CHECKLIST.md)**
 
-Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden, Duck & Cover, Sprout Spout, Crate Quay, Bellforge and Sunken Summit. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to save and quit. Handheld support is experimental and untested on the device.
+Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden, Duck & Cover, Sprout Spout, Crate Quay, Bellforge, Sunken Summit and Quiver Deep. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to quit. Quiver Deep is session-only. The other games save on exit. Handheld support is experimental and untested on the device.
 
 | [Pocket Digger](pocket-digger/) | [Monster Garden](monster-garden/) |
 |:---:|:---:|
@@ -13,18 +13,20 @@ Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters
 | ![A duck in a teapot hat heads toward a newly freed duckling.](duck-and-cover/screenshots/gameplay.png)<br>Pop crates and lead the ducklings home. | ![An otter watches white bubbles round a bend toward two stars and a sleeping sprout.](sprout-spout/screenshots/gameplay.png)<br>Join the pipes and wake silly flowers. |
 | **[Sunken Summit](sunken-summit/)** | **[Crate Quay](crate-quay/)** |
 | ![A lantern-bearing hunter jumps toward a firefly beside the falls.](sunken-summit/screenshots/gameplay.png)<br>Relight three beacons and guide a boat home through the fog. | ![A puffin in a rain hat beside cargo on an icy pier.](crate-quay/screenshots/gameplay.png)<br>Dock the cargo across twenty little piers. |
-| **[Bellforge](bellforge/)** | |
-| ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | |
+| **[Bellforge](bellforge/)** | **[Quiver Deep](quiver-deep/)** |
+| ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | ![A hooded archer fires beside a ruined amethyst shrine.](quiver-deep/screenshots/gameplay.png)<br>Choose a bow, dodge monsters and find the glowing arch. |
 
 ## Play in a browser
 
-Run `python3 web/arcade.py preview` from the repository root to build and play all nine games locally. See [Dungeon Arcade](web/README.md) for requirements, controls, browser tests and delivery.
+Run `python3 web/arcade.py preview` from the repository root to build and play all ten games locally. See [Dungeon Arcade](web/README.md) for requirements, controls, browser tests and delivery.
 
 ## Sync to KNULLI
 
-From the project root on a Mac, run `./sync-knulli.sh` to build all nine games and preview changes on `smb://knulli/share`. After [checking prerequisites and backing up](SYNC.md), run `./sync-knulli.sh --apply`. Either command builds from source, even on a fresh checkout. Append a game ID such as `sunken-summit` to build and sync just that game.
+From the project root on a Mac, run `./sync-knulli.sh` to build all ten games and preview changes on `smb://knulli/share`. Sync skips Quiver Deep unless its [PortMaster prerequisites](ANBERNIC.md#quiver-deep) are present. After [checking prerequisites and backing up](SYNC.md), run `./sync-knulli.sh --apply`. Either command builds from source, even on a fresh checkout. Append a game ID such as `sunken-summit` to build and sync just that game.
 
 ## Play on Mac
+
+Run `godot --path quiver-deep/game` with Godot 4.1.3 to play [Quiver Deep](quiver-deep/). Press **T** for the [benchmark](quiver-deep/#benchmark).
 
 [Duck & Cover](duck-and-cover/#build-and-play), [Sprout Spout](sprout-spout/#build-and-play), [Crate Quay](crate-quay/), [Bellforge](bellforge/) and [Sunken Summit](sunken-summit/#build-and-launch) run in LÖVE 11.5. Open the game's `.love` file or run `love duck-and-cover/game`, `love sprout-spout/game`, `love crate-quay/game`, `love bellforge/game` or `love sunken-summit/game` from the repository root.
 
@@ -54,6 +56,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Sunken Summit](sunken-summit/README.md) | Choose with the arrows and Return. Tap Space to hop or hold it for a high jump. | Esc → ↑ → Return to save and quit |
 | [Crate Quay](crate-quay/) | Arrows or WASD move. Z undoes, R restarts and Enter picks. | Esc → ↑ → Enter to save and exit |
 | [Bellforge](bellforge/) | Move with arrows or WASD. Hold C to slash. Tap Z to roll through foes. M toggles sound. | Esc → ↑ → Enter to save and exit |
+| [Quiver Deep](quiver-deep/) | Aim with arrows or WASD. Hold C to shoot while backing up or strafing. Release to turn. Pick a bow or retry with ← → then C. Press B or Esc to go back. | Enter → ↑ → C to quit without saving |
 
 ## Saves and removal
 
@@ -90,3 +93,4 @@ Run the command for your game in Terminal from the repository root. For a standa
 | [Sunken Summit](sunken-summit/#build-and-launch) | `/bin/bash sunken-summit/packaging/portmaster/build.sh` |
 | [Crate Quay](crate-quay/) | `./crate-quay/packaging/portmaster/build.sh` |
 | [Bellforge](bellforge/) | `/bin/bash bellforge/packaging/portmaster/build.sh` |
+| [Quiver Deep handheld pack](ANBERNIC.md#quiver-deep) | `/bin/bash quiver-deep/packaging/portmaster/build.sh` |

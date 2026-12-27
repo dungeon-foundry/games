@@ -8,9 +8,9 @@ The server binds to loopback and serves only the public build. Use the same
 host and port to keep playing with the same browser saves.
 
 The build supports Apple silicon macOS and x86-64 Linux. It needs Python
-3.11+, Node 24 with npm, CMake, Make, curl and tar with xz support. The
-first run downloads the compiler and pinned sources under `web/build/`.
-No installed LÖVE app, remote compiler or cross-origin isolation is needed.
+3.11+, Node 24 with npm, CMake, Make, curl, unzip and tar with xz support. The
+first run downloads the compiler, sources, Godot editor and export templates
+under `web/build/`. No installed game engine or cross-origin isolation is needed.
 
 - `python3 web/arcade.py build` creates and checks `web/dist/`.
 - `python3 web/arcade.py test` rebuilds and tests Chromium, Firefox and WebKit
@@ -19,21 +19,38 @@ No installed LÖVE app, remote compiler or cross-origin isolation is needed.
 
 ## Play and saves
 
-Use arrows and Enter in the gallery, or a standard controller's D-pad, left
-stick and bottom button.
+Use arrows to choose a game and **Enter** or **Space** to play. On a
+standard controller, use the D-pad or left stick and the bottom button.
+Press **Space** to confirm a menu choice, including resume, retry and gifts.
 
 In games, use **WASD** or **← ↑ ↓ →** to move or aim. The highlighted
 half of each mouse icon shows which button to press on the game screen.
 **Space** jumps in Monster Garden and Sunken Summit. Use **Z** to shoot in
-Monster Garden or place in Sprout Spout, and **Space** or **Enter** to
-toss in Boom Caves. In Tiny Dungeon, press either **Shift** key or **X**
-to dash or go back.
+Monster Garden. To keep jump taps from skipping seed cards, the ending or its
+map, release **Space** for half a second or press **Z** to confirm immediately.
+Moving to a seed or map location also makes the next **Space** press immediate.
+Use **Space** or **Enter** to toss in Boom Caves. In Tiny Dungeon, press either
+**Shift** key or **X** to dash or go back.
 
 In Bellforge, hold **C**, **Space**, **Enter** or left-click to slash. **Z** or right-click rolls through foes. **Esc** pauses and **M** toggles sound. Confirming **Reset save** clears both Bellforge checkpoints and its settings in this browser.
 
 In Crate Quay, **Z** or **Undo** takes back a step. **R** restarts, **Esc** pauses and **Enter** picks or advances. The confirmed **Reset save** clears only Crate Quay in this browser.
 
-In Sprout Spout, press **Z** or left-click to fit the first bend. Water flows automatically when the pipes reach the pot. **X** or right-click turns a pipe. **Y** tests a route or skips a pour. After a bloom, **B** returns to editing and **Z** advances. Press **Y** to replay a connected route.
+Quiver Deep lasts one session. Move to aim, then hold **C**, the left mouse
+button or the right face button to shoot in that direction while backing up
+or sidestepping. Release to turn. Each arrow can adjust by up to 15° toward
+the nearest visible foe in that cone. Use **Enter** or Start to pause and **B**, **Esc** or the
+bottom button to go back. Press **T** or choose **Benchmark** in the pause
+menu to compare frame times with 5 and 48 foes. Go back to resume your run.
+Beat a foe to reveal an optional chest off the trail. Walk to the orange
+square or skip it. A choice skips the next floor’s chest. Release fire and movement, then choose a
+[bow](../quiver-deep/#choose-a-bow) with **← →**. The checked card keeps your
+bow. **C** or **Space** confirms cards, pause choices, results and retry.
+Press **←** or **→** before confirming a bow or retry. Space has no combat action. Gear lasts until the run ends.
+The game's A and B prompts use handheld positions. Follow the arcade's
+button diagrams if your controller has different letters.
+
+In Sprout Spout, press **Space**, **Z** or left-click to fit the first bend. Water flows automatically when the pipes reach the pot. **X** or right-click turns a pipe. **Y** tests a route or skips a pour. After a bloom, press **Space** again or **Z** to advance, or **B** to return to editing. Press **Y** to replay a connected route.
 
 In Tiny Dungeon, walk through each fifth exit to save and advance automatically. After the last beacon, dawn persists until you choose **Play Again → Start Again**. Stars and secrets carry over.
 
@@ -41,7 +58,7 @@ Slide one thumb around the touch
 D-pad for diagonals and return to the center to stop. A key press or tap
 enables sound when the browser requires it.
 
-Each game keeps its own checksummed, rotating checkpoints. The browser
+The other games keep their own checksummed, rotating checkpoints. The browser
 loads them before the first game tick and saves them to local storage
 when the game commits a file. If storage fills up, make space and retry
 before leaving. The game can load a valid backup even when a damaged
@@ -51,10 +68,16 @@ tabs pauses play. Clearing site data removes the saves. There is no cloud sync.
 ## What ships
 
 The three SDL games use Emscripten 7.0.5 and its hash-checked SDL3 port.
-The other six share a single-threaded love.js build of LÖVE 11.5 with
+Six games share a single-threaded love.js build of LÖVE 11.5 with
 SDL2, Lua 5.1 and Web Audio. Tiny Dungeon uses the LÖVE pixel and sample
 APIs on the web. The handheld runtime keeps LuaJIT and its original labels.
 The games generate their sound effects directly. No music is added.
+
+`godot.py` pins Godot 4.7.2, its matching single-threaded web template
+and engine notices by SHA-256. It exports a disposable copy of Quiver Deep
+with the arcade input adapter. Only this game loads Godot. It needs WebGL 2
+and uses the browser's DecompressionStream to load a 9.6 MiB gzip asset
+within the [Workers file limit](https://developers.cloudflare.com/workers/platform/limits/#static-assets).
 
 `toolchain.py` pins the SDK and source archives with SHA-256. The public
 `notices.txt` combines `credits.txt` with licenses from those sources. The
@@ -62,9 +85,9 @@ additional font notice comes from LÖVE's embedded Vera font. The PhysicsFS
 notice is from 3.2.0 and the love.js notice is from the
 [upstream port](https://github.com/Davidobot/love.js/tree/c4f04e185033a7c9fbefa9be3bec88c41a90421b).
 
-Review the explicit file lists in `arcade.py` when adding content. All
-published files are downloadable, including the playable Lua scripts
-inside each `.love` archive. The build drops screenshot metadata and
+Review the explicit file lists in `arcade.py` and `godot.py` when adding content.
+All published files are downloadable, including the Lua scripts in each
+`.love` archive and GDScript in the `.pck`. The build drops screenshot metadata and
 excludes private source trees, toolchains, tests, launchers and debug maps.
 
 ## Delivery

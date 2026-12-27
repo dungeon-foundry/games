@@ -139,7 +139,7 @@ function latest(game, raw) {
       return { seq: +values[0], progress: +values[1], x: +values[2], fireflies: +values[3], mute: +values[4] }
     }
     if (format === 'BOOM2') return { seq: +values[0], progress: +values[5], mute: +values[3], board: lines.at(-2) }
-    if (format === 'SS1' || format === 'SS2') return { seq: +values[0], progress: +values[6], mute: +values[5],
+    if (format === 'SS1' || format === 'SS2') return { seq: +values[0], bed: +values[1], progress: +values[6], mute: +values[5],
       cursor: +values[9], tile: +values[11][values[9] - 1] }
     const [sound, progress] = { DC1: [5, 9], TD1: [10, 2] }[format]
     return { seq: +values[0], progress: +values[progress], mute: +values[sound] }
@@ -154,6 +154,19 @@ async function mute(page, game) {
   } else await key(page, 'm')
 }
 
+// Inspect the orange bow on the painted canvas, including after stick release.
+async function bow(page, dx, dy) {
+  await page.waitForFunction(([dx, dy]) => {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(document.querySelector('canvas'), 310 + dx * 22, 230 + dy * 22, 20, 20, 0, 0, 20, 20)
+    const pixels = ctx.getImageData(0, 0, 20, 20).data
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 250 && Math.abs(pixels[i + 1] - 167) < 3 && Math.abs(pixels[i + 2] - 53) < 3) return true
+    }
+    return false
+  }, [dx, dy])
+}
+
 async function play(page, game) {
   const read = () => page.evaluate(key => localStorage.getItem(key), saveKey(game))
   await page.locator('#' + game.id).click()
@@ -161,8 +174,105 @@ async function play(page, game) {
   assert.equal(page.url(), url + '?play=' + game.id)
   assert.equal(await page.title(), game.title + ' · Dungeon Arcade')
   await paused(page, false)
-  if (game.id === 'bellforge') {
+  if (game.id === 'quiver-deep') {
+    assert.ok(await page.locator('#reset').isHidden())
+    const top = await page.evaluate(() => scrollY)
+    // Defeat the opening bat, then follow the orange minimap marker off the trail.
+    await page.keyboard.down('c')
+    const direction = await page.waitForFunction(() => {
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.drawImage(document.querySelector('canvas'), 544, 12, 84, 68, 0, 0, 84, 68)
+      const pixels = ctx.getImageData(0, 0, 84, 68).data
+      let hero, chest
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] !== 255) continue
+        if (pixels[i + 1] === 228) hero = i / 4
+        if (pixels[i + 1] === 156) chest = i / 4
+      }
+      if (hero && chest) {
+        if (Math.abs(hero - chest) > 84 * 4) return chest < hero ? 'w' : 's'
+        return chest % 84 < hero % 84 ? 'a' : 'd'
+      }
+    })
+    const toward = await direction.jsonValue()
+    await page.keyboard.up('c')
+    await page.keyboard.down('Space')
+    await page.keyboard.down(toward)
+    await page.locator('#pause:disabled').waitFor()
+    await page.keyboard.up(toward)
+    await page.keyboard.down('Space') // Repeat cannot choose a bow.
+    await frames(page)
+    await page.keyboard.up('Space')
+    for (let i = 0; i < 3; i++) await key(page, 'c')
+    assert.ok(await page.locator('#pause').isDisabled())
+    await page.keyboard.down('Space')
+    await key(page, 'ArrowRight')
+    assert.ok(await page.locator('#pause').isDisabled())
+    // A real release and fresh press can arrive within a single frame.
+    await page.evaluate(() => {
+      for (const type of ['keyup', 'keydown']) {
+        document.activeElement.dispatchEvent(new KeyboardEvent(type, {
+          key: ' ', code: 'Space', bubbles: true, cancelable: true,
+        }))
+      }
+    })
+    await page.locator('#pause:enabled').waitFor()
+    await page.keyboard.up('Space')
+    assert.equal(await page.evaluate(() => scrollY), top)
     await key(page, 'Enter')
+    await paused(page, true)
+    await key(page, 'Space')
+    await paused(page, false)
+    await page.keyboard.down('d')
+    await page.keyboard.down('c')
+    await frames(page) // Sample the press before reversing.
+    await page.keyboard.up('d')
+    await key(page, 'a')
+    await bow(page, 1, 0)
+    await page.keyboard.down('w')
+    await frames(page)
+    await bow(page, 1, 0)
+    await page.keyboard.up('c')
+    await bow(page, 0, -1)
+    await page.keyboard.up('w')
+    await key(page, 'Enter')
+    await paused(page, true)
+    await key(page, 'Escape')
+    await paused(page, false)
+    await pad(page, 0, 0, 'Nintendo Switch Pro Controller')
+    assert.equal(await page.locator('#controls .lit').first().textContent(), 'A')
+    await tap(page, 14)
+    await bow(page, -1, 0)
+    await pad(page, 1, 1)
+    await pad(page, 17, .9)
+    await bow(page, -1, 0)
+    await pad(page, 1, 0)
+    await pad(page, 17, 0)
+    await bow(page, 0, 1)
+    await tap(page, 9)
+    await paused(page, true)
+    await tap(page, 13) // Select Benchmark with the D-pad.
+    await tap(page, 1)
+    const benchmark = page.getByRole('button', { name: 'End test' })
+    await benchmark.waitFor()
+    await tap(page, 0)
+    await paused(page, false)
+    await key(page, 't')
+    await benchmark.waitFor()
+    await page.getByRole('button', { name: 'Back', exact: true }).waitFor({ timeout: 45000 })
+    await key(page, 'Space')
+    await paused(page, false)
+    await page.locator('canvas').blur()
+    await paused(page, true)
+    await page.locator('canvas').focus()
+    await frames(page) // Neutral sample after refocusing.
+    await tap(page, 17, -.95) // Wrap up to Quit using the stick.
+    await page.evaluate(() => window.controller(1, 1))
+    await page.waitForSelector('#quiver-deep:focus')
+    return
+  }
+  if (game.id === 'bellforge') {
+    await key(page, 'Space')
     await key(page, 'd')
     await key(page, 'c', 450)
     await key(page, 'z')
@@ -221,7 +331,7 @@ async function play(page, game) {
     await resetSave(page, game)
     await key(page, 'Escape')
     await key(page, 'ArrowUp')
-    await page.keyboard.press('Enter')
+    await page.keyboard.press('Space')
     await page.waitForSelector('#crate-quay:focus')
     return
   }
@@ -353,7 +463,7 @@ async function play(page, game) {
 
   await switchTabs(page)
   await paused(page, true)
-  await tap(page, 9)
+  await key(page, 'Space')
   await page.waitForFunction(() => window.audioState() === 'running')
   await paused(page, false)
 
@@ -399,7 +509,7 @@ async function gallery(page) {
     assert.equal((await page.request.get(url + name)).status(), 404)
   }
   assert.deepEqual(await page.locator('.game strong').allTextContents(), games.map(g => g.title))
-  assert.equal(new Set(games.map(game => game.id)).size, 9)
+  assert.equal(new Set(games.map(game => game.id)).size, 10)
   assert.ok(await page.locator('.game img').evaluateAll(imgs => imgs.every(i => i.naturalWidth === 640 && i.naturalHeight === 480)))
   for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]) {
     await page.setViewportSize({ width, height })
@@ -595,7 +705,8 @@ async function summitClimbs(browser) {
   assert.equal(await read(), null)
   await key(page, 'Enter')
   await key(page, 'ArrowRight', 250)
-  for (const code of ['Escape', 'ArrowDown', 'ArrowDown', 'Enter']) await key(page, code)
+  for (const code of ['Escape', 'ArrowDown', 'ArrowDown', 'Space']) await key(page, code)
+  assert.equal(await page.locator('#pause').textContent(), 'Select')
   const ruins = await read()
   assert.ok(latest(game, JSON.stringify(ruins)).x > 35)
   await pad(page, 0, 0)
@@ -740,7 +851,7 @@ async function summitStorage(browser) {
     await page.evaluate(() => {
       for (const key of Object.keys(localStorage)) if (key.startsWith('filler-')) localStorage.removeItem(key)
     })
-    await key(page, 'c') // Retry should quit only after an explicit exit.
+    await key(page, 'Space') // Retry should quit only after an explicit exit.
     if (exit) await page.waitForSelector('#sunken-summit:focus')
     else {
       await key(page, 'm') // Save the position reached while full, without moving again.
@@ -851,6 +962,52 @@ async function rescueStorage(browser) {
   await context.close()
 }
 
+async function sproutSpace(browser) {
+  const page = await browser.newPage({ viewport: { width: 640, height: 480 } })
+  page.setDefaultTimeout(10000)
+  const game = games.find(g => g.id === 'sprout-spout')
+  const slot = saveKey(game)
+  const read = () => page.evaluate(k => localStorage.getItem(k), slot)
+  await page.goto(url + '#sprout-spout')
+  await page.keyboard.down('Space')
+  await ready(page)
+  await page.keyboard.down('Space') // Holding gallery Play must not place a pipe.
+  await page.keyboard.up('Space')
+  await frames(page)
+  assert.equal(await read(), null)
+  await page.keyboard.down('Space')
+  await page.waitForFunction(k => localStorage.getItem(k), slot)
+  const pour = await read()
+  assert.equal(latest(game, pour).progress, 2)
+  await page.waitForFunction(([k, old]) => localStorage.getItem(k) !== old, [slot, pour])
+  const bloom = latest(game, await read())
+  assert.equal(bloom.bed, 1)
+  assert.equal(bloom.progress, 1)
+  await page.keyboard.down('Space') // Auto-repeat after the water reaches the pot.
+  await frames(page)
+  await page.keyboard.up('Space')
+  assert.deepEqual(latest(game, await read()), bloom)
+  await key(page, 'Space')
+  const next = latest(game, await read())
+  assert.equal(next.bed, 2)
+  assert.equal(next.progress, 0)
+  assert.equal(next.seq, bloom.seq + 1)
+  assert.equal(await page.evaluate(() => scrollY), 0)
+
+  // Space belongs to a focused browser button, even with the game paused.
+  await page.locator('#reset').focus()
+  await paused(page, true)
+  let message
+  page.once('dialog', dialog => {
+    message = dialog.message()
+    return dialog.dismiss()
+  })
+  await key(page, 'Space')
+  assert.match(message, /^Reset Sprout Spout/)
+  await paused(page, true)
+  await page.close()
+}
+
 async function desktopChecks(browser) {
   console.log('Checking desktop aim, jump, chords, release outside and focus')
   const page = await browser.newPage()
@@ -886,6 +1043,12 @@ async function desktopChecks(browser) {
   await page.keyboard.up('Space')
   await click(page, 'right')
   await paused(page, false)
+
+  // Space must pick Map here. Jump/back would simply unpause.
+  for (const code of ['Enter', 'ArrowUp', 'ArrowUp', 'Space']) await key(page, code)
+  assert.equal(await page.locator('#pause').textContent(), 'Back')
+  await key(page, 'Space')
+  assert.equal(await page.locator('#pause').textContent(), 'Pause')
 
   const digger = games.find(g => g.id === 'pocket-digger')
   await page.goto(url + '?play=' + digger.id)
@@ -939,6 +1102,19 @@ async function desktopChecks(browser) {
   await page.goto(url + '?play=tiny-dungeon')
   await ready(page)
   assert.equal(await page.locator('#controls kbd').getByText('Shift', { exact: true }).count(), 1)
+  // Holding Resume must leave the vines (and gold tutorial border) intact.
+  await key(page, 'Enter')
+  await paused(page, true)
+  await page.keyboard.down('Space')
+  await paused(page, false)
+  await page.keyboard.down('Space')
+  await frames(page, 10)
+  await page.keyboard.up('Space')
+  await page.waitForFunction(() => {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(document.querySelector('canvas'), 48, 300, 1, 1, 0, 0, 1, 1)
+    return ctx.getImageData(0, 0, 1, 1).data[1] === 207
+  })
   // The right edge of the dash meter turns purple until the dash recharges.
   const dashMeter = full => page.waitForFunction(full => {
     const ctx = document.createElement('canvas').getContext('2d')
@@ -1109,9 +1285,7 @@ async function tinyDawn(page) {
   await resetSave(page, game)
 }
 
-async function monsterFinish(page) {
-  // A complete version-2 record for the sixth wave of the final plot.
-  const fields = [2, 1, 63, 5, 63, 0, 0, 0, 0, 0, 0, 0, 1]
+async function monsterScreen(page, fields) {
   const checksumOffset = fields.length * 4
   const record = Buffer.alloc(checksumOffset + 4)
   fields.forEach((value, i) => record.writeUInt32LE(value, i * 4))
@@ -1121,6 +1295,44 @@ async function monsterFinish(page) {
     [saveKey(games[1]), record.toString('base64')])
   await page.goto(url + '?play=monster-garden')
   await ready(page)
+}
+
+async function monsterFinish(page) {
+  const pause = page.locator('#pause')
+  const read = () => page.evaluate(k => localStorage.getItem(k), saveKey(games[1]))
+  async function jumpTaps(hz) {
+    const before = await read()
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press('Space')
+      await page.waitForTimeout(1000 / hz)
+    }
+    assert.equal(await read(), before, 'jump taps changed the checkpoint')
+  }
+
+  // Version 2 checkpoint after the first plot. A burst outlasts the initial guard.
+  await monsterScreen(page, [2, 1, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 2])
+  await jumpTaps(4)
+  await page.keyboard.down('Space')
+  await page.waitForTimeout(550)
+  await page.keyboard.down('Space') // Repeat after a long hold is still not a pick.
+  await page.keyboard.up('Space')
+  await frames(page)
+  assert.ok(await pause.isDisabled())
+  await key(page, 'ArrowRight')
+  await key(page, 'Space') // Navigation makes the next deliberate press immediate.
+  assert.equal(await pause.textContent(), 'Pause')
+  const saved = Buffer.from(JSON.parse(await read())['sprout0.sav'], 'base64')
+  assert.equal(saved.readUInt32LE(28), 5, 'right card grants Shell')
+
+  // Sixth wave of the final plot. Neither the ending nor its map can be skipped.
+  await monsterScreen(page, [2, 1, 63, 5, 63, 0, 0, 0, 0, 0, 0, 0, 1])
+  await jumpTaps(6)
+  assert.equal(await pause.textContent(), 'Exit')
+  await page.waitForTimeout(550)
+  await key(page, 'Space')
+  await jumpTaps(5)
+  assert.equal(await pause.textContent(), 'Back')
+  await key(page, 'x')
   assert.equal(await page.locator('#pause').textContent(), 'Exit')
   await pad(page, 0, 0)
   assert.equal(await page.locator('#controls dt').last().textContent(), 'Start / +')
@@ -1214,6 +1426,16 @@ async function touchChecks(browser) {
   await page.touchscreen.tap(...point(-1, -1))
   await page.locator('[data-pad="0"]').tap()
   await page.waitForSelector('#pocket-digger:focus')
+  await page.goto(url + '?play=quiver-deep')
+  await ready(page)
+  assert.deepEqual(await page.locator('#face button:visible').allTextContents(), ['X', 'A', 'B'])
+  await page.locator('#pause').tap()
+  await paused(page, true)
+  await page.locator('[data-pad="13"]').tap()
+  await page.locator('[data-pad="1"]').tap()
+  await page.getByRole('button', { name: 'End test' }).waitFor()
+  await page.locator('canvas').blur()
+  await paused(page, true)
   await page.close()
 }
 
@@ -1228,14 +1450,19 @@ for (const name of engines) {
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 150)) })
-    page.on('request', request => { if (!request.url().startsWith(url)) errors.push('Off-site request') })
+    page.on('request', request => {
+      if (!request.url().startsWith(url)) errors.push('Off-site request')
+      if (/\/quiver-deep\.(?!png)/.test(request.url()) && !page.url().includes('?play=quiver-deep')) {
+        errors.push('Godot downloaded outside Quiver Deep')
+      }
+    })
     await gallery(page)
     for (const game of games) {
       console.log('Playing', game.title)
       const before = await snapshot(page)
       await play(page, game)
       const after = await snapshot(page)
-      delete after[saveKey(game)]
+      if (game.slots) delete after[saveKey(game)]
       assert.ok(isDeepStrictEqual(before, after), game.title + ' changed another game’s save')
       assert.deepEqual(errors, [])
     }
@@ -1247,6 +1474,7 @@ for (const name of engines) {
     assert.deepEqual(errors, [])
     await context.close()
     await rescueStorage(browser)
+    await sproutSpace(browser)
     await desktopChecks(browser)
     await summitClimbs(browser)
     await summitLockedSave(browser)

@@ -8,6 +8,10 @@ SDL_AUDIODRIVER=dummy ALSOFT_DRIVERS=null /bin/bash sunken-summit/tests/check.sh
 
 The check builds twice, verifies the extracted cartridge, runs an offscreen SDL host with disposable saves and compares 640×480 D-pad and stick frames. Use `--capture` to refresh the six source pictures and `--endurance` for a longer rendering run.
 
+## Harbor views
+
+Compare `build/frames/harbor1.png`, `harbor2.png` and `harbor3.png` for Ruins, Frost and Ember. The tests sample the old seam at row 121, the sea color and the rock beneath the pines and basalt. Climb until the harbor leaves the screen, then drop back down. Check for continuous slopes, support beneath the side ledges and an unobstructed village. At the summit, check the signals and returning boat against the same shore.
+
 ## Complete climbs
 
 [Controller sessions](tests/session.lua) start at shore and use only movement, jump and release. [The driver](tests/route.lua) checks visible takeoffs, touchdowns, pickups and returns. These are elapsed simulation ticks, with 60 ticks per second. At 30 Hz each input lasts two ticks. Frost waits out gusts on stable ground.

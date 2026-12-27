@@ -1,4 +1,5 @@
 """Regression checks for the exact publication boundary."""
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -11,6 +12,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import arcade
+import godot
 import toolchain
 
 
@@ -19,6 +21,13 @@ class Publication(unittest.TestCase):
         temp = TemporaryDirectory(dir=arcade.BUILD)
         self.addCleanup(temp.cleanup)
         return shutil.copytree(arcade.DIST, Path(temp.name) / "site")
+
+    @unittest.skipUnless(shutil.which("luajit"), "Tiny Dungeon input replay requires LuaJIT")
+    def test_tiny_weapon_input(self):
+        with TemporaryDirectory() as tmp:
+            with ZipFile(arcade.DIST / "tiny-dungeon.love") as archive:
+                archive.extractall(tmp)
+            subprocess.run(["luajit", arcade.WEB / "tests/tiny-input.lua"], cwd=tmp, check=True)
 
     def test_only_public_files(self):
         out = self.copy_site()
@@ -44,6 +53,16 @@ class Publication(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "metadata"):
             arcade.verify(out)
 
+    def test_godot_assets(self):
+        out = self.copy_site()
+        with (out / godot.WASM).open("wb") as file:
+            file.truncate(25 * 1024 * 1024 + 1)
+        with self.assertRaisesRegex(ValueError, "too large"):
+            arcade.verify(out)
+        (out / godot.WASM).write_bytes(gzip.compress(b"another engine"))
+        with self.assertRaisesRegex(ValueError, "Unexpected Godot"):
+            arcade.verify(out)
+
     def test_config(self):
         publish = arcade.WEB / "publish"
         config = json.loads((publish / "wrangler.json").read_text())
@@ -58,7 +77,8 @@ class Publication(unittest.TestCase):
     def test_notices(self):
         text = (arcade.DIST / "notices.txt").read_text()
         self.assertTrue(text.startswith("Dungeon Arcade · Credits and licenses\n"))
-        for credit in ("Bitstream Vera", "PhysicsFS", "Lua 5.1.5", "SDL 2.", "SDL 3.", "Emscripten", "FreeType",
+        for credit in ("Godot Engine contributors", "Godot third-party notices", "Juan Linietsky, Ariel Manzur",
+                       "Bitstream Vera", "PhysicsFS", "Lua 5.1.5", "SDL 2.", "SDL 3.", "Emscripten", "FreeType",
                        "Adrien Descamps", "NVIDIA Corporation", "ARM Limited", "The ANGLE Project Authors",
                        "Przemyslaw Skibinski", "The Khronos Group Inc.", "2016 Google, Inc."):
             self.assertTrue(credit in text, f"Missing credit: {credit}")

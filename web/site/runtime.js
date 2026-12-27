@@ -19,6 +19,20 @@ function loadRuntime(name) {
 
 export async function start(game, canvas, letters, onFrame, warn, fail) {
   const [data] = await Promise.all([cartridge(game), loadRuntime(game.folder ? 'love' : game.id)])
+  if (game.id === 'quiver-deep') {
+    if (!window.Engine.isWebGLAvailable(2) || !window.DecompressionStream) {
+      throw Error('WebGL 2 and gzip decompression required')
+    }
+    window.arcade = { onFrame }
+    const engine = new window.Engine({
+      executable: game.id, canvas, canvasResizePolicy: 0, persistentPaths: [],
+      onExit: code => code ? fail() : onFrame(0, false, true),
+    })
+    const title = document.title
+    await engine.startGame()
+    document.title = title
+    return window.arcade
+  }
   return window.Arcade({
     canvas, onFrame, letters, keys: game.keys || '    ',
     arguments: data ? ['game.love'] : [],

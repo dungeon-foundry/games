@@ -19,7 +19,7 @@ export const games = [
     move: 'Run / aim', pause: 'Enter',
     // Monster Garden's PLAY, PAUSE, REST, DOWN, MAP and FINISH modes.
     start: ['Pause', 'Resume', '', 'Retry', 'Back', 'Exit'],
-    aliases: { Space: 0 },
+    menuSpace: 1, aliases: { Space: 0 },
     actions: [['Z', 1, 'Shoot / pick'], ['X', 0, 'Jump / back'], ['X', 0, 'Drop through', 'down']],
   },
   {
@@ -47,16 +47,16 @@ export const games = [
     tip: 'Place the first bend. Water flows as soon as the pipes reach the pot. Try to reach the stars, too!',
     folder: 'beds', slots: ['bed0.sav', 'bed1.sav'], keys: 'BZYX',
     move: 'Move', pause: 'Esc',
-    aliases: { Escape: 9, Enter: 9, KeyM: 8 },
-    actions: [['Z', 1, 'Place / pick'], ['X', 3, 'Turn pipe'], ['B', 0, 'Undo / back'], ['Y', 2, 'Test / replay / skip']],
+    aliases: { Space: 1, Escape: 9, Enter: 9, KeyM: 8 },
+    actions: [['Z', 1, 'Place / pick / next'], ['X', 3, 'Turn pipe'], ['B', 0, 'Undo / back'], ['Y', 2, 'Test / replay / skip']],
   },
   {
     id: 'sunken-summit', title: 'Sunken Summit', color: '#ffba6b',
     goal: 'Light three beacons to guide the boat home',
-    tip: 'Choose with left/right and Enter. Rescue fireflies. Brake on the star on harder climbs. Pause to switch climbs. Reset clears all three.',
+    tip: 'Choose with left/right and Enter or Space. Rescue fireflies. Brake on the star on harder climbs. Pause to switch climbs. Reset clears all three.',
     folder: 'climb', slots: ['summit0.dat', 'summit1.dat', 'frost0.dat', 'frost1.dat', 'ember0.dat', 'ember1.dat'], keys: 'ZCYX',
     move: 'Run', pause: 'Esc',
-    aliases: { Space: 0, Enter: 1 },
+    menuSpace: 1, aliases: { Space: 0, Enter: 1 },
     actions: [['Z', 0, 'Jump / back'], ['C', 1, 'Pick in menu'], ['X', 3, 'Stats in pause'], ['Y', 2, 'Sound in pause']],
   },
   {
@@ -82,5 +82,13 @@ export const games = [
     folder: 'forge', slots: ['bell0.sav', 'bell1.sav'], keys: 'ZC  ',
     move: 'Move', pause: 'Esc', aliases: { Enter: 1, Space: 1, Escape: 9, KeyM: 8 },
     actions: [['C', 1, 'Slash / pick'], ['Z', 0, 'Roll / back']],
+  },
+  {
+    id: 'quiver-deep', title: 'Quiver Deep', color: '#22e2ad',
+    goal: 'Reach the glowing portal',
+    tip: 'Move to aim. Hold fire to keep shooting that way as you back up or sidestep. Release to turn. Defeat a foe to reveal an optional orange chest. Use ← → then C or Space to pick or retry.',
+    move: 'Move / aim', pause: 'Enter', start: ['Pause', 'Resume', 'End test', 'Back'],
+    aliases: { Space: 10, Enter: 9, NumpadEnter: 9, Escape: 0 },
+    actions: [['C', 1, 'Fire / pick'], ['B', 0, 'Back'], ['T', 3, 'Benchmark']],
   },
 ]

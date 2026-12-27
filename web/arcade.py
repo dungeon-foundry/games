@@ -12,6 +12,7 @@ from threading import Thread
 from urllib.parse import urlsplit
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
+import godot
 import toolchain
 from toolchain import BUILD, ENGINE, EM, HOST, WEB, run
 
@@ -59,6 +60,19 @@ function love.conf(t)
     t.window.resizable=false
 end
 """
+            if name == "main" and game == "tiny-dungeon":
+                # The chest can open after an attack is buffered. Neither
+                # that attack nor a held confirm should carry through a menu.
+                script += """
+local tick=game.tick
+function game.tick(g,held,press)
+    if g.pause or g.mode~='play' then
+        g.buffer=0
+        if held.a then input.button(g.swap==1 and 'b' or 'a',false) end
+    end
+    tick(g,held,press)
+end
+"""
             if name == "main":
                 script += "\n" + (HOST / "love.lua").read_text()
             # ZipInfo gives every file a fixed timestamp and no local attributes.
@@ -94,6 +108,7 @@ def notices():
         "SDL YUV conversion": sdl3 / "src/video/yuv2rgb/LICENSE",
         "Emscripten 7.0.5": EM / "LICENSE",
         "musl": system / "libc/musl/COPYRIGHT",
+        **godot.notices(),
         **{lib: system / lib / "LICENSE.TXT" for lib in ("compiler-rt", "libcxx", "libcxxabi", "llvm-libc", "libunwind")},
     }
     for name, file in licenses.items():
@@ -134,9 +149,10 @@ def notices():
 
 
 SITE = "index.html arcade.css arcade.js games.js runtime.js saves.js pad.js logo.svg star.svg stars.svg sky.svg _headers".split()
+GAMES = [*NATIVE, *LUA, godot.GAME]
 PUBLIC = {
-    *SITE, "notices.txt",
-    *(game + ".png" for game in [*NATIVE, *LUA]),
+    *SITE, "notices.txt", *godot.ASSETS, godot.WASM,
+    *(game + ".png" for game in GAMES),
     *(game + ".love" for game in LUA),
     *(game + ext for game in [*NATIVE, "love"] for ext in (".js", ".wasm")),
 }
@@ -155,7 +171,11 @@ def verify(directory):
     for path in files:
         if path.is_symlink() or not path.is_file() or not path.stat().st_size:
             raise ValueError(f"Expected a regular asset for {path.name}")
+        if path.stat().st_size > 25 * 1024 * 1024:
+            raise ValueError(f"Workers asset too large: {path.name}")
         data = path.read_bytes()
+        if path.name == godot.WASM:
+            godot.verify_engine(data)
         if path.suffix == ".love":
             with ZipFile(path) as archive:
                 if archive.namelist() != [s + ".lua" for s in LUA[path.stem].split()]:
@@ -181,7 +201,8 @@ def build():
             native(game, files, out)
         for game, names in LUA.items():
             package(game, names, out)
-        for game in [*NATIVE, *LUA]:
+        godot.export(out)
+        for game in GAMES:
             (out / f"{game}.png").write_bytes(screenshot(game))
         (out / "notices.txt").write_text(notices())
         verify(out)

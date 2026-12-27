@@ -11,13 +11,14 @@ trap 'rm -rf -- "$work"' EXIT
 export TMPDIR=$work
 # Copy only the build and sync inputs, never previous outputs.
 tar -cf - sync-knulli.sh handheld/{native,gamelist.pl} */screenshots/gameplay.png \
+    quiver-deep/{game/*.{gd,tscn,godot},packaging/portmaster} \
     {pocket-digger,monster-garden,boom-caves}/{src,SDL3-LICENSE.txt} \
     {duck-and-cover,sprout-spout,sunken-summit,crate-quay,bellforge}/{game,packaging/portmaster} tiny-dungeon/{game,packaging/love,packaging/portmaster} | tar -xf - -C "$work"
 cd "$work"
 share="$work/Finder share-1"
 ports=$share/roms/ports
 src=build/knulli/ports
-titles=('Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Sunken Summit' 'Crate Quay' 'Bellforge')
+titles=('Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Sunken Summit' 'Crate Quay' 'Bellforge' 'Quiver Deep')
 game=tinydungeon
 launcher='Tiny Dungeon.sh'
 archive=$game/TinyDungeon-1.2.0-provisional.love
@@ -29,6 +30,7 @@ quay=cratequay/CrateQuay-0.1.2.love
 quay_title='Crate Quay.sh'
 forge=bellforge/Bellforge-0.2.0.love
 forge_title=Bellforge.sh
+quiver_title='Quiver Deep.sh'
 native=pocketdigger/pocketdigger.aarch64
 tiny_shot=tiny-dungeon/screenshots/gameplay.png
 boom_shot=boom-caves/screenshots/gameplay.png
@@ -82,7 +84,7 @@ list=$ports/gamelist.xml
 xpath() { xmllint --nonet --xpath "$1" "$list"; }
 check_all() {
     diff -r -x images -x gamelist.xml "$src" "$ports"
-    [[ $(find "$ports" -type f | wc -l) -eq 31 && $(xpath 'count(/gameList/game)') == $#titles &&
+    [[ $(find "$ports" -type f | wc -l) -eq 34 && $(xpath 'count(/gameList/game)') == $#titles &&
        $(xpath 'count(/gameList/game/screenshot)') == 0 ]]
     local title node png
     for title in "${titles[@]}"; do
@@ -93,6 +95,9 @@ check_all() {
         if [[ $title == 'Sprout Spout' ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Puzzle-Game &&
                $(xpath "string($node/desc)") == *otter* ]]
+        elif [[ $title == 'Quiver Deep' ]]; then
+            [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Shooter &&
+               $(xpath "string($node/desc)") == *bow* ]]
         elif [[ $title == Bellforge ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Action &&
                $(xpath "string($node/desc)") == *'sleeping bells'* ]]
@@ -149,9 +154,51 @@ print -r -- "$mount_line" > connected
 ./sync-knulli.sh --apply > output
 requested_once
 rm connected
+# Missing prerequisites must not add a dead launcher or block the other games.
+[[ $(xpath 'count(/gameList/game)') == 9 && ! -e "$ports/$quiver_title" &&
+   ! -e "$ports/quiverdeep" && $(find "$ports" -type f | wc -l) -eq 31 ]]
+pm=$share/system/.local/share/PortMaster
+mkdir -p "$pm/libs"
+image=$pm/libs/frt_4.1.3.squashfs
+pin=3f827fe66741b9cee45dd4808a9d4303ca1ced3a8820084754d99b653455d07b
+grep -Fq "$pin" "quiver-deep/packaging/portmaster/$quiver_title"
+# Substitute just the digest in this disposable sync copy. Never execute fixtures.
+print fixture > "$image"
+fixture=$(shasum -a 256 < "$image" | cut -d ' ' -f 1)
+sed -i '' "s/$pin/$fixture/" sync-knulli.sh
+: > moves
+reject 'requires PortMaster' run_sync --apply quiverdeep
+cp -X /usr/bin/true "$pm/gptokeyb"
+mv "$image" fixture-image
+reject 'requires PortMaster' run_sync --apply quiverdeep
+print damaged > "$image"
+run_sync --apply > output 2>&1
+grep -q 'Skipping Quiver Deep' output
+grep -q 'Already up to date' output
+[[ ! -s moves ]]
+mv fixture-image "$image"
+run_sync > output
+[[ $(grep -c '^  Add ' output) == 3 && ! -s moves ]]
+# Build the actual releases. Both cartridges changed without changing filenames.
+mkdir base
+git -C "$repo" archive 7e50a17d16842e3f1b89bc4d17210d2112f14788 \
+    {sunken-summit,bellforge}/{game,packaging/portmaster} | tar -xf - -C base
+for dir in sunken-summit bellforge; do
+    KNULLI_BUILD_PORTS="$work/base/ports" /bin/bash "base/$dir/packaging/portmaster/build.sh" > output
+done
+for cart in "$summit" "$forge"; do
+    if cmp -s "base/ports/$cart" "$ports/$cart"; then exit 1; fi
+    cp -X "base/ports/$cart" "$ports/$cart"
+done
+
+run_sync --apply > output
+grep -Fxq quiverdeep moves
+[[ $(tail -n 1 moves) == gamelist.xml ]]
+mv "$ports"/gamelist.xml.*.bak previous-list
+print 'PASS missing helper, missing or damaged runtime, nine released games upgraded to ten'
 check_all
 : > moves
-touch -t 200101010000 {tiny-dungeon,duck-and-cover,sprout-spout,sunken-summit,crate-quay,bellforge}/game/save.lua
+touch -t 200101010000 quiver-deep/game/main.gd {tiny-dungeon,duck-and-cover,sprout-spout,sunken-summit,crate-quay,bellforge}/game/save.lua
 run_sync --apply > output
 grep -q 'Already up to date' output
 [[ ! -s moves ]]
@@ -161,10 +208,10 @@ mapping=$(sed -n "s/.*mapping='\([^']*\)'.*/\1/p" handheld/native/launcher.sh)
 for script in "$src"/*.sh; do
     grep -Fq "$mapping" "$script"
 done
-print 'PASS direct apply from source, nine byte-stable rebuilds, common controller fallback and no repeat writes'
+print 'PASS direct apply from source, ten byte-stable rebuilds, common controller fallback and no repeat writes'
 
 # Exercise the exact released scripts and the previous sync's 1.0.0 alias.
-cp -R "$ports" fresh-nine
+cp -R "$ports" fresh-ten
 old_title='Butter Peak.sh'
 saved="$summit_title.sync-knulli.bak"
 node="/gameList/game[path='./$summit_title']"
@@ -210,7 +257,7 @@ diff -r previous-summit "$ports"
 
 check_summit() {
     [[ ! -e "$ports/$old_title" && -x "$ports/$summit_title" && $(<output) != *'Butter Peak'* &&
-       $(xpath 'count(/gameList/game)') == 9 && $(xpath "count($node)") == 1 &&
+       $(xpath 'count(/gameList/game)') == $#titles && $(xpath "count($node)") == 1 &&
        $(xpath "string($node/name)") == 'Sunken Summit' && $(xpath "string($node/favorite)") == true &&
        $(xpath "string($node/playcount)") == 42 && $(xpath "string($node/custom[@id='1'])") == mine &&
        $(<"$list") != *'Butter Peak'* && $(<"$list") != *butterpeak-gameplay* ]]
@@ -253,28 +300,23 @@ for release in 4 3 2 1; do
 done
 print 'PASS four direct upgrades, safe preview, launcher and XML conflicts, interrupted moves and retry'
 
-# Build the actual releases. Both cartridges changed without changing filenames.
-mkdir base
-git -C "$repo" archive 7e50a17d16842e3f1b89bc4d17210d2112f14788 \
-    {sunken-summit,bellforge}/{game,packaging/portmaster} | tar -xf - -C base
-for dir in sunken-summit bellforge; do
-    KNULLI_BUILD_PORTS="$work/base/ports" /bin/bash "base/$dir/packaging/portmaster/build.sh" > output
-done
-for cart in "$summit" "$forge"; do
-    if cmp -s "base/ports/$cart" "fresh-nine/$cart"; then exit 1; fi
-done
-
 # The previous sync could stop after installing the cartridge but before switching scripts.
-cp -R base/ports/sunken-summit "$ports/"
-print changed >> "$ports/$summit"
-reject 'Unrecognized install' run_sync --apply sunken-summit
-[[ ! -s moves ]]
-cp -X "base/ports/$summit" "$ports/$summit"
-run_sync --apply sunken-summit > output
-check_summit stock old-list
-mv "$ports" resumed
-cp -R previous-summit "$ports"
-print 'PASS interrupted 1.0.0 upgrade resumes only with an exact cartridge'
+mkdir ice
+git -C "$repo" archive 5a25333e905bf24455b3f62d3386e163332875f1 \
+    sunken-summit/{game,packaging/portmaster} | tar -xf - -C ice
+KNULLI_BUILD_PORTS="$work/ice/ports" /bin/bash ice/sunken-summit/packaging/portmaster/build.sh > output
+for release in base ice; do
+    cp -R "$release/ports/sunken-summit" "$ports/"
+    print changed >> "$ports/$summit"
+    reject 'Unrecognized install' run_sync --apply sunken-summit
+    [[ ! -s moves ]]
+    cp -X "$release/ports/$summit" "$ports/$summit"
+    run_sync --apply sunken-summit > output
+    check_summit stock old-list
+    mv "$ports" "resumed-$release"
+    cp -R previous-summit "$ports"
+done
+print 'PASS interrupted 1.0.0 upgrades resume only with either exact released cartridge'
 
 # The previous sync finished, leaving the 1.0.0 script under its old name.
 cp -R base/ports/sunken-summit "$ports/"
@@ -299,24 +341,25 @@ run_sync --apply > output
 check_summit "base/ports/$summit_title" prior-list
 [[ $(xpath "string($node/desc)") == 'Custom description' ]]
 diff -r active-saves "$ports/sunken-summit/conf"
-diff -r -x gamelist.xml -x 'gamelist.xml.*.bak' -x "$saved" -x butterpeak -x conf fresh-nine "$ports"
+diff -r -x gamelist.xml -x 'gamelist.xml.*.bak' -x "$saved" -x butterpeak -x conf fresh-ten "$ports"
 print -- '-- changed cartridge' >> sunken-summit/game/main.lua
 run_sync --apply sunken-summit > output
 cmp "$ports/$summit" "$src/$summit"
 diff -r active-saves "$ports/sunken-summit/conf"
 diff -r dormant "$ports/butterpeak"
 cp -X "$repo/sunken-summit/game/main.lua" sunken-summit/game/main.lua
-mv "$ports" upgraded-nine
-mv fresh-nine "$ports"
+mv "$ports" upgraded-ten
+mv fresh-ten "$ports"
 run_sync --apply > output
 : > moves
-print 'PASS managed 1.0.0 alias, both save roots, other games, nine-game update and repeat'
+print 'PASS managed 1.0.0 alias, both save roots, other games, ten-game update and repeat'
 
 # A broken build must never reach mount discovery, even with usable old files.
 rm read-mounts
 for id builder in monstergarden handheld/native/build.sh tinydungeon tiny-dungeon/packaging/portmaster/build.sh \
                   duckandcover duck-and-cover/packaging/portmaster/build.sh \
                   sproutspout sprout-spout/packaging/portmaster/build.sh \
+                  quiverdeep quiver-deep/packaging/portmaster/build.sh \
                   bellforge bellforge/packaging/portmaster/build.sh \
                   cratequay crate-quay/packaging/portmaster/build.sh \
                   sunken-summit sunken-summit/packaging/portmaster/build.sh; do
@@ -330,7 +373,7 @@ for id builder in monstergarden handheld/native/build.sh tinydungeon tiny-dungeo
     [[ ! -e read-mounts && ! -s requests && ! -s moves ]]
 done
 check_all
-print 'PASS successful no-output builders cannot reuse stale native or LÖVE files'
+print 'PASS successful no-output builders cannot reuse stale native, LÖVE or Godot files'
 
 mv pocket-digger/src/main.c pocket.c
 reject 'Build failed: handheld/native/build.sh' run_sync --apply
@@ -340,7 +383,7 @@ mv "$src" built
 
 # Give each selector only its own source folder.
 mkdir unselected
-mv pocket-digger monster-garden boom-caves tiny-dungeon duck-and-cover sprout-spout sunken-summit crate-quay bellforge unselected/
+mv pocket-digger monster-garden boom-caves tiny-dungeon duck-and-cover sprout-spout sunken-summit crate-quay bellforge quiver-deep unselected/
 for dir in monster-garden boom-caves; do
     id=${dir//-/}
     mv "unselected/$dir" .
@@ -502,6 +545,39 @@ for dir in sprout-spout sunken-summit crate-quay bellforge; do
     mv "$dir" unselected/
     print "PASS ${title:r} fresh alone, changed source, both saves, no-op and failed build before discovery"
 done
+# The launcher points to one immutable pack. A retry can finish an interrupted update.
+mv unselected/quiver-deep .
+cp -X quiver-deep/game/main.gd pristine.gd
+packs=(built/quiverdeep/*.pck)
+quiver=${packs[1]#built/}
+print '# new build' >> quiver-deep/game/main.gd
+run_sync quiverdeep > output
+next_pack=$(awk '/^  Add quiverdeep\// {print $2}' output)
+[[ $next_pack == quiverdeep/QuiverDeep-*.pck && ! -s moves ]]
+cmp "built/$quiver_title" "$ports/$quiver_title"
+print damage >> "$ports/$quiver"
+reject 'Unrecognized install' run_sync --apply quiverdeep
+cp -X "built/$quiver" "$ports/$quiver"
+print '# custom' >> "$ports/$quiver_title"
+reject 'Unrecognized install' run_sync --apply quiverdeep
+cp -X "built/$quiver_title" "$ports/$quiver_title"
+[[ ! -s moves ]]
+fault="stop:$next_pack" reject "Add $next_pack" run_sync --apply quiverdeep
+cmp "built/$quiver_title" "$ports/$quiver_title"
+cmp "built/$quiver" "$ports/$quiver"
+run_sync --apply quiverdeep > output
+[[ $(<moves) == "$next_pack"$'\n'"$quiver_title" ]]
+cmp "$src/$next_pack" "$ports/$next_pack"
+: > moves
+run_sync --apply quiverdeep > output
+grep -q 'Already up to date' output
+rm read-mounts quiver-deep/game/main.gd
+reject 'Cannot pack Quiver Deep' run_sync --apply quiverdeep
+[[ ! -e read-mounts && ! -s moves ]]
+mv pristine.gd quiver-deep/game/main.gd
+mv "$src" quiver-only
+mv quiver-deep unselected/
+print 'PASS Quiver Deep isolated build, damaged pack, custom launcher, interrupted upgrade, retry and missing source'
 mv unselected/native handheld/
 
 mv unselected/tiny-dungeon .
@@ -583,7 +659,7 @@ mkdir "$src"
 mv "built/$game" "built/$launcher" "$src/"
 cp -X "$repo/tiny-dungeon/game/game.lua" tiny-dungeon/game/
 mv tiny-dungeon/packaging/portmaster/{build.sh,rebuild.sh}
-for builder in handheld/native/build.sh {tiny-dungeon,duck-and-cover,sprout-spout,sunken-summit,crate-quay,bellforge}/packaging/portmaster/build.sh; do
+for builder in handheld/native/build.sh {tiny-dungeon,duck-and-cover,sprout-spout,sunken-summit,crate-quay,bellforge,quiver-deep}/packaging/portmaster/build.sh; do
     print 'cp -R fixtures/* "$KNULLI_BUILD_PORTS/"' > "$builder"
 done
 reject 'Missing or invalid build' run_sync
@@ -675,7 +751,7 @@ mv original "$src/$native"
 print 'PASS Mac, placeholder, truncated and swapped executables rejected'
 run_sync > output
 grep -Fxq "  Ports metadata for ${(j:, :)titles}" output
-[[ $(grep -c '^  Add ' output) == 31 && $(grep -c '^  Add images/' output) == $#titles &&
+[[ $(grep -c '^  Add ' output) == 34 && $(grep -c '^  Add images/' output) == $#titles &&
    -z $(ls -A "$ports") && ! -e moves ]]
 for f in "$native" "$launcher"; do
     chmod a-x "$src/$f"
@@ -692,7 +768,7 @@ requested_once
 [[ -z $(ls -A "$work/share/roms/ports") ]]
 rm connected
 check_all
-[[ $(head -n 10 moves | grep -c '^[a-z-]*$') == 10 && $(tail -n 10 moves | grep -c '\.sh$') == $#titles &&
+[[ $(head -n 11 moves | grep -c '^[a-z-]*$') == 11 && $(tail -n 11 moves | grep -c '\.sh$') == $#titles &&
    $(tail -n 1 moves) == gamelist.xml ]]
 : > moves
 before=$(stat -f '%i %m' "$list" "$ports"/images/*.png)
@@ -724,7 +800,7 @@ grep -q 'Add gamelist.xml' output
 run_sync --apply "$share" > output
 [[ $(<moves) == gamelist.xml ]]
 check_all
-print 'PASS nine real builds, screenshots, XML last, repeat, collision and existing install'
+print 'PASS ten real builds, screenshots, XML last, repeat, collision and existing install'
 
 # Upgrade two pictures together. Only the original, unmodified one may advance.
 tiny_image="/gameList/game[name='Tiny Dungeon']/image"
@@ -826,14 +902,15 @@ check_upgrade sunken-summit "$summit_title" 7 sunken-summit
 check_upgrade crate-quay "$quay_title" 8 cratequay
 # Older installs may have empty family fields. Fill them on the next full sync.
 sed -i '' 's|<family>[^<]*</family>|<family/>|' "$list"
-check_upgrade bellforge "$forge_title" 9
+check_upgrade bellforge "$forge_title" 9 bellforge
+check_upgrade quiver-deep "$quiver_title" 10
 [[ $(xpath 'count(/gameList/game[family="Pixel Arcade (sync-knulli)"])') == $#titles ]]
 run_sync --apply > output
 grep -q 'up to date' output
 [[ ! -s moves ]]
 mv "$ports" selected
 mkdir "$ports"
-print 'PASS concurrent first list creation, successive upgrades from five to nine games, saves, artwork, favorites, legacy screenshot and repeat'
+print 'PASS concurrent first list creation, successive upgrades from five to ten games, saves, artwork, favorites, legacy screenshot and repeat'
 
 # A failed mode check after renaming a new folder must stop its launcher.
 fault="installed:$native" reject 'Missing execute permission' run_sync --apply "$share" pocketdigger
@@ -846,11 +923,11 @@ mkdir "$ports"
 print 'PASS staged, unchanged and installed executable checks'
 
 # Stop after the last new folder, before the first launcher.
-fault=stop:bellforge reject "Add $launcher" run_sync --apply "$share"
+fault=stop:quiverdeep reject "Add $launcher" run_sync --apply "$share"
 [[ -d $ports/$game && -z $(find "$ports" -name '*.sh') ]]
 : > moves
 notice=pocketdigger/SDL3-LICENSE.txt
-for f in "$native" "$notice" "$archive" "$duck" "$sprout" "$summit" "$quay" "$forge"; do
+for f in "$native" "$notice" "$archive" "$duck" "$sprout" "$summit" "$quay" "$forge" "$quiver"; do
     mv "$ports/$f" original
     reject 'Unrecognized install' run_sync --apply "$share"
     cp -X original "$ports/$f"
@@ -862,7 +939,7 @@ done
 run_sync "$share" > output
 [[ $(grep -c '  Add .*\.sh$' output) == $#titles && ! -s moves ]]
 run_sync --apply "$share" > output
-[[ $(grep -c '\.sh$' moves) == $#titles && $(wc -l < moves) -eq 11 ]]
+[[ $(grep -c '\.sh$' moves) == $#titles && $(wc -l < moves) -eq 12 ]]
 check_all
 mv "$ports" recovered
 mkdir "$ports"

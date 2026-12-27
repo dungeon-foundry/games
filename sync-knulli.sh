@@ -5,7 +5,8 @@ build_path=$PATH
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C COPYFILE_DISABLE=1
 
 fail() { print -ru2 -- "sync-knulli: $*"; exit 1; }
-usage='Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon|duckandcover|sproutspout|sunken-summit|cratequay|bellforge]'
+digest() { shasum -a 256 | cut -d ' ' -f 1; }
+usage='Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon|duckandcover|sproutspout|sunken-summit|cratequay|bellforge|quiverdeep]'
 if [[ $# == 1 && ( $1 == -h || $1 == --help ) ]]; then
     print -r -- "$usage"
     print 'Build locally and preview changes. Use --apply to write to the share.'
@@ -35,7 +36,7 @@ typeset -A programs folders
 launchers=()
 required=()
 need_native=0
-for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Sunken Summit' 'Crate Quay' 'Bellforge'; do
+for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Sunken Summit' 'Crate Quay' 'Bellforge' 'Quiver Deep'; do
     stem=${${title:l}//&/and}
     game=${stem// /}
     if [[ $title == "Sunken Summit" ]]; then game=sunken-summit; fi
@@ -50,6 +51,13 @@ for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck 
         programs[$launcher]=$game/DuckAndCover-1.0.2.love
     elif [[ $game == sproutspout ]]; then
         programs[$launcher]=$game/SproutSpout-1.0.2.love
+    elif [[ $game == quiverdeep ]]; then
+        quiver=$root/quiver-deep/packaging/portmaster
+        for entry in "$root/quiver-deep" "${quiver:h}" "$quiver" "$quiver/pack.pl" "$quiver/$launcher"; do
+            [[ ! -L $entry ]] || fail "Symlink in builder: $entry"
+        done
+        hash=$(/usr/bin/perl "$quiver/pack.pl" | digest) || fail 'Cannot pack Quiver Deep'
+        programs[$launcher]=$game/QuiverDeep-$hash.pck
     elif [[ $game == bellforge ]]; then
         programs[$launcher]=$game/Bellforge-0.2.0.love
     elif [[ $game == cratequay ]]; then
@@ -93,7 +101,7 @@ if (( need_native )); then
     PATH=$PATH:$build_path build handheld/native/build.sh "$@"
 fi
 for launcher in "${launchers[@]}"; do
-    if [[ $programs[$launcher] == *.love ]]; then
+    if [[ $programs[$launcher] != *.aarch64 ]]; then
         build "$folders[$launcher]/packaging/portmaster/build.sh"
     fi
 done
@@ -109,7 +117,9 @@ done
 typeset -A love_names
 valid_program() {
     local binary=$1 title=$2
-    if [[ $binary == *.love ]]; then
+    if [[ $binary == *.pck ]]; then
+        [[ ${binary:t} == "QuiverDeep-$(digest < "$binary").pck" ]]
+    elif [[ $binary == *.love ]]; then
         local expected=$love_names[$title.sh]
         [[ $(unzip -Z1 "$binary") == "$expected" ]] && unzip -tqq "$binary"
     else
@@ -122,6 +132,11 @@ valid_program() {
 
 valid_launcher() {
     local script=$1 program=$2
+    if [[ $program == *.pck ]]; then
+        local hash=${${program:t:r}#QuiverDeep-}
+        sed "s/@sha256@/$hash/" "$quiver/Quiver Deep.sh" | cmp -s - "$script" && /bin/bash -n "$script"
+        return
+    fi
     [[ $(head -n 1 "$script") == '#!/bin/bash' ]] &&
         grep -Fq 'cd -- "$(dirname "$0")/'"${program:h}"'"' "$script" &&
         grep -Fq '="$PWD/conf"' "$script" && /bin/bash -n "$script" || return 1
@@ -144,7 +159,6 @@ check_exec() {
     fail "Missing execute permission on $phase file $file. Use a transfer that preserves executable bits. See SYNC.md."
 }
 
-digest() { shasum -a 256 | cut -d ' ' -f 1; }
 typeset -A artwork
 metadata=()
 for launcher in "${launchers[@]}"; do
@@ -181,7 +195,7 @@ for launcher in "${launchers[@]}"; do
         sizes=$(unzip -l "$src/$program" | awk '$4 ~ /\.lua$/ {print $1}')
         [[ $sizes == $(stat -f %z "${lua[@]}") ]] &&
             unzip -p "$src/$program" | cmp -s - <(cat "${lua[@]}") || fail "$rebuild"
-    else
+    elif [[ $program == *.aarch64 ]]; then
         cmp -s "$dir/SDL3-LICENSE.txt" "$src/${program:h}/SDL3-LICENSE.txt" ||
             fail "Invalid SDL notice for $program"
     fi
@@ -195,6 +209,7 @@ for launcher in "${launchers[@]}"; do
     png=images/${program:h}-gameplay-${hash[1,16]}.png
     artwork[$png]=$shot
     metadata+=("$launcher" "$png")
+    if [[ $program == *.pck ]]; then quiver_png=$png; fi
 done
 [[ ! -L $root/handheld && ! -L $root/handheld/gamelist.pl && -f $root/handheld/gamelist.pl ]] ||
     fail 'Missing or unsafe gamelist helper'
@@ -239,6 +254,29 @@ cd -P -- "$share/roms/ports"
 device=$(stat -f %d "$share")
 [[ $(stat -f %d .) == "$device" ]] || fail "Ports folder is on a different volume"
 
+# Inspect only the standard PortMaster installation. Never run share binaries.
+quiver_ready() {
+    local dir=$share part
+    for part in system .local share PortMaster; do
+        dir=$dir/$part
+        [[ ! -L $dir && -d $dir ]] || return 1
+    done
+    local helper=$dir/gptokeyb image=$dir/libs/frt_4.1.3.squashfs
+    [[ ! -L $helper && -f $helper && -s $helper && -x $helper &&
+       ! -L $dir/libs && ! -L $image && -f $image && -r $image &&
+       $(digest < "$image") == 3f827fe66741b9cee45dd4808a9d4303ca1ced3a8820084754d99b653455d07b ]]
+}
+if [[ -n ${quiver_png-} ]] && ! quiver_ready; then
+    reason='Quiver Deep requires PortMaster gptokeyb and verified FRT 4.1.3. See ANBERNIC.md.'
+    (( $#launchers > 1 )) || fail "$reason"
+    print -ru2 -- "Skipping Quiver Deep. Install PortMaster gptokeyb and FRT 4.1.3 first. See ANBERNIC.md. Existing installs are untouched."
+    launchers=("${(@)launchers:#Quiver Deep.sh}")
+    metadata=("${(@)metadata:#Quiver Deep.sh}")
+    metadata=("${(@)metadata:#$quiver_png}")
+    unset "artwork[$quiver_png]"
+    titles=${(j:, :)${launchers[@]:r}}
+fi
+
 # Identical bytes can still have lost execute permission on the share.
 payloads=()
 scripts=()
@@ -273,6 +311,7 @@ saved_launcher=$summit.sync-knulli.bak
 released=fc5c0f71697c3d4de2de2317755bb5e853fa6cc0eebe0862ab40ce3ffa869fad
 # The original 1.0.0 cartridge predates the movement update under the same filename.
 released_cart=d8f6dea093c457015bfbbb3099b55aa6506137de66f70255b48eb9e1f161eb93
+ice_cart=f3d2b63ea3ffe48671ba8700e069d5ce744838852baa2b4f903c2d224b492e86
 stock_summit() {
     case $1 in
         "$released"|\
@@ -293,7 +332,11 @@ for launcher in "${launchers[@]}"; do
     installed=$program
     # An upgrade installs the new archive before switching launchers.
     # Recognize the old pair even on retry, and leave the old archive intact.
-    if [[ $game == duckandcover && -f $launcher ]]; then
+    if [[ $game == quiverdeep && -f $launcher ]]; then
+        hash=$(sed -n 's/^hash=\([a-f0-9]\{64\}\)$/\1/p' "$launcher")
+        [[ ${#hash} == 64 ]] || fail "Unrecognized install: $launcher"
+        installed=$game/QuiverDeep-$hash.pck
+    elif [[ $game == duckandcover && -f $launcher ]]; then
         for old in DuckAndCover-1.0.0.love DuckAndCover-1.0.1.love; do
             if grep -Fxq 'payload="$PWD/'"$old"'"' "$launcher"; then
                 installed=$game/$old
@@ -361,7 +404,8 @@ for launcher in "${launchers[@]}"; do
     fi
     # The previous sync installed the exact 1.0.0 cartridge before switching launchers.
     if [[ -d $game && ! -e $launcher && $#payloads != $before ]]; then
-        [[ $launcher == "$summit" && ${original[$program]-} == "$released_cart" ]] ||
+        [[ $launcher == "$summit" && ( ${original[$program]-} == "$released_cart" ||
+                                      ${original[$program]-} == "$ice_cart" ) ]] ||
             fail "Unrecognized install: $game has no launcher and does not match the build"
     fi
 done

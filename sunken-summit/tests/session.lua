@@ -396,7 +396,10 @@ local function journey()
             if all then
                 assert(a.data.lit and a.game.win)
                 tap("B")
-            else assert(not a.data.lit) end
+            else
+                assert(not a.data.lit)
+                H.capture("harbor"..level)
+            end
             local g=a.game
             Route.climb(a,paired,all,nil,30)
             assert(g.win and a.data.lit and g.fireflies==(all and 4095 or 0))

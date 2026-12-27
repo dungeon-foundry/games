@@ -180,7 +180,7 @@ end
 
 function Menu.choose(a,draw)
     local Peak=require "peak"
-    draw("dim",0,0)
+    for y=0,180,60 do draw("dim",0,y) end
     for i=1,18 do
         local x=i*67%61
         draw("tiny",i%2==0 and x or 317-x,i*29%240,false,.45)
@@ -348,7 +348,7 @@ function Menu.draw(a,draw,offset)
         end
         return
     end
-    draw("dim",0,0,false,.68)
+    for y=0,180,60 do draw("dim",0,y,false,.68) end
     draw("title",68,4)
     draw("panel",56,32)
     if webLetter then

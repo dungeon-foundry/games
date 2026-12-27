@@ -121,7 +121,23 @@ local function labels(name)
             end
         end
     end
-    if name=="pause" or name=="failed" then
+    if name:match("^harbor") then
+        -- The old opaque sky replaced nearly every pixel along this row.
+        local flat=0
+        for x=0,319 do
+            if rgb(x,121)==rgb(0,121) then flat=flat+1 end
+        end
+        assert(flat<160,"harbor cuts across the scenery")
+        local level=Host.app.game.route.level
+        for _,y in ipairs{198,239} do
+            local water=rgb(210,y)
+            assert((math.floor(water/65536)>water%256)==(level==3),"harbor palette")
+        end
+        -- Rock below the right-hand pines and basalt, above the village.
+        if level>1 then
+            assert(rgb(292,116)==(level==2 and 0x142344 or 0x321732),"unsupported cliff")
+        end
+    elseif name=="pause" or name=="failed" then
         cap("A",93,163,-12,0)
         cap("B",178,166,0,-12)
         if name=="pause" then cap("X",90,182,0,12) cap("Y",175,185,12,0) end

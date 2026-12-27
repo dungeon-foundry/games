@@ -29,7 +29,7 @@ Use the **D-pad or left stick** to move and choose. The letters in these instruc
 | **X** | North · top | `y` | — | Turn | Frame meter in Pause |
 | **Y** | West · left | `x` | Pop with remote | Test / replay / skip | Sound in Pause |
 
-For all nine games, match the icon and action word to the printed letter. Check gameplay, help, menus, pause, retry and exit with the default controls and any available in-game swaps. Confirm that the displayed letter changes with the action. Arrow prompts indicate movement or selection.
+For all ten games, match the icon and action word to the printed letter. Check gameplay, help, menus, pause, retry and exit with the default controls and any available in-game swaps. Confirm that the displayed letter changes with the action. Arrow prompts indicate movement or selection.
 
 KNULLI normally confirms with A. For **Tiny Dungeon** with default controls, try these checks.
 
@@ -81,6 +81,18 @@ After launching and exiting, look in `roms/ports/duckandcover/log.txt` for the l
 
 On the handheld, enable **Pause → Frame time → A**, then resume. The footer shows FPS, average frame time in milliseconds and the longest frame since enabling the meter. Switch it off and on to reset. Record results for walking, a chain with three rivals and a boss fight. Check input latency separately. See the [required device checks](NEW-GAME-CHECKLIST.md#verify-on-the-device). RG40XX H performance is untested.
 
+## Quiver Deep
+
+Quiver Deep runs offline after this one-time setup on the RG40XX H. The game has no saves.
+
+1. On KNULLI, run **Ports → Install PortMaster** once if needed. Follow the [PortMaster setup guide](https://portmaster.games/installation/installing-portmaster/). Its [controller helper](https://github.com/PortsMaster/gptokeyb) must be executable at `/userdata/system/.local/share/PortMaster/gptokeyb` and the launcher needs existing write access to `/dev/uinput`.
+2. Get **Godot/FRT 4.1.3 (aarch64)** from the [PortMaster runtime list](https://portmaster.games/installation/runtimes/). Put [frt_4.1.3.squashfs](https://github.com/PortsMaster/PortMaster-New/releases/download/2024-02-11_0846/frt_4.1.3.squashfs) intact in `/userdata/system/.local/share/PortMaster/libs/`. Its SHA-256 is `3f827fe66741b9cee45dd4808a9d4303ca1ced3a8820084754d99b653455d07b`. Neither prerequisite ships in the game.
+3. On the Mac, preview with `./sync-knulli.sh quiverdeep`. Check the destination and [back up before applying](SYNC.md). Run `./sync-knulli.sh --apply quiverdeep`, eject the share and use **Start → Game Settings → Update Gamelists** on KNULLI. Open **Ports → Quiver Deep**.
+
+For a local build only, run `/bin/bash quiver-deep/packaging/portmaster/build.sh`. Keep `Quiver Deep.sh` beside `quiverdeep/QuiverDeep-<SHA-256>.pck`. The [launcher](quiver-deep/packaging/portmaster/Quiver%20Deep.sh) checks both hashes, mounts FRT read-only and runs gptokeyb for this session because [FRT disables joystick events](https://github.com/Cebion/frt/blob/master/sdl2_adapter.h#L516-L523). No downloads are needed at launch. Check `quiverdeep/log.txt` if it returns to Ports immediately. Leave permissions and shared settings alone.
+
+Move with the D-pad or left stick to aim in eight directions. Hold **A** to shoot in that direction while backing up or sidestepping. Release to turn. Each shot can adjust up to 15° toward the nearest visible foe in that cone. Defeat a foe to reveal an optional [bow chest](quiver-deep/#choose-a-bow) off the trail. Follow the orange square or skip it. Taking a card leaves the next floor chest-free. Release movement and fire, pick with **← →** and tap **A**. The checked bow stays equipped if you choose it. Release **A** before firing again. After defeat, tap **←** or **→** then **A** to retry. Use **B** to go back. **Start** pauses or resumes. To [benchmark](quiver-deep/#benchmark), press **Start → ↓ → A** or **X**. Wait about 26 seconds for both rows. Record the results, then press **B** to return. To leave the game, press **Start → ↑ → A** to choose **Quit**. [Device launch, controls and performance](NEW-GAME-CHECKLIST.md#verify-on-the-device) remain untested.
+
 ## Bellforge
 
 Build with `/bin/bash bellforge/packaging/portmaster/build.sh`. Use selector `bellforge` in the [sync guide](SYNC.md). Keep `Bellforge.sh` beside `bellforge/Bellforge-0.2.0.love`. The launcher uses [PortMaster LÖVE 11.5](#tiny-dungeon-runtime-details) and the same controller fallback as Crate Quay.
@@ -121,7 +133,7 @@ The [launcher](sunken-summit/packaging/portmaster/Sunken%20Summit.sh) uses the [
 
 ## Pocket Digger, Monster Garden and Boom Caves
 
-Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.md](SYNC.md) to build and transfer all nine games with `./sync-knulli.sh --apply`, or append one selector from the table. Select the title in **Ports** and verify controls and saves on your KNULLI version.
+Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.md](SYNC.md) to build and transfer up to ten games with `./sync-knulli.sh --apply`, or append one selector from the table. Select the title in **Ports** and verify controls and saves on your KNULLI version.
 
 | Game | Launcher | Selector |
 |---|---|---|
@@ -145,6 +157,7 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 
 | Game | Save location |
 |---|---|
+| [Quiver Deep](quiver-deep/) | Session only. Quitting ends the run. |
 | [Tiny Dungeon](tiny-dungeon/game/save.lua) | `conf/love/tiny-dungeon/trails/` holds `trail0.dat` and `trail1.dat`. The launcher sets `XDG_DATA_HOME` to `tinydungeon/conf/`. |
 | [Duck & Cover](duck-and-cover/game/save.lua) | `conf/love/duck-and-cover/pond/` holds `nest0.dat` and `nest1.dat`. Keep both together. |
 | [Bellforge](bellforge/game/save.lua) | Keep both `bell0.sav` and `bell1.sav` in `conf/love/bellforge/forge/`. |

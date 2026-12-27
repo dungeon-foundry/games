@@ -29,7 +29,7 @@ end
 local function harbor(a,draw,y)
     local g=a.game
     local ready=true
-    draw("harbor",0,y)
+    draw("harbor"..g.route.level,0,y)
     for i,data in ipairs(a.saves) do
         local x=26+(i-1)*40
         if data.lit and (data~=a.data or not g.win or g.win>=30) then
@@ -43,7 +43,7 @@ local function harbor(a,draw,y)
     if t==1 then draw("heart",x+13,y+23+round(sin(g.age/9)*2))
     else
         for i=0,3 do
-            draw("fog",round((g.age*.21+i*102)%410)-94,y+27+i%2*20,false,.58*(1-t))
+            draw(g.route.level==3 and "haze" or "fog",round((g.age*.21+i*102)%410)-94,y+27+i%2*20,false,.58*(1-t))
         end
     end
 end
@@ -89,10 +89,11 @@ local function scenery(g,draw,cam)
     if g.route.level>1 then
         local frost=g.route.level==2
         draw("ridge"..g.route.level,0,-16+floor(height/900))
+        -- Wrap only after all 166 rows have scrolled off the top.
         for i=0,3 do
             local left=i%2==0
-            local y=(i*107+floor(height*.65))%428-76
-            draw("edge"..g.route.level,left and -13 or 266,y,not left,.85)
+            local y=(i*107+floor(height*.65)+90)%428-166
+            draw("edge"..g.route.level,left and -10 or 266,y,not left)
         end
         local dir=g.snow or 0
         for i=1,28 do
@@ -202,6 +203,7 @@ local function platforms(g,draw,cam)
             end
             local sized=p.kind=="stone" or p.kind=="ice" or p.kind=="leaf"
             draw(sized and p.kind..p.w or p.kind,p.x,y)
+            if p.kind=="shore" then draw("tide"..g.route.level,p.x,y+21) end
         end
         if p.firefly and not Peak.hasFirefly(g,p.firefly) then bud=p end
     end

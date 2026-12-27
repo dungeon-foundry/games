@@ -62,7 +62,10 @@ function gallery() {
   addEventListener('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey) return
     if (event.key === 'Enter' && event.repeat) event.preventDefault()
-    if (event.key.startsWith('Arrow')) {
+    if (event.code === 'Space' && (event.target === current || event.target === document.body)) {
+      event.preventDefault()
+      if (!event.repeat) current.click()
+    } else if (event.key.startsWith('Arrow')) {
       event.preventDefault()
       move(event.key.slice(5))
     } else if (event.key === 'Enter' && document.activeElement === document.body && !event.repeat) {
@@ -88,7 +91,7 @@ function gallery() {
       byId('play').replaceChildren(...diagram(0, letters), ' to play')
     } else {
       byId('choose').textContent = 'Arrow keys to choose'
-      byId('play').textContent = 'Enter to play'
+      byId('play').textContent = 'Enter or Space to play'
     }
   })
   onBlur(() => {
@@ -101,7 +104,7 @@ function faceButton(position, swapped) {
   return swapped && position < 2 ? 1 - position : position
 }
 
-function controls(game, letters, swapped, touch) {
+function controls(game, letters, swapped, touch, space) {
   const list = byId('controls')
   byId('controls-title').textContent = touch ? 'Touch controls' : letters ? 'Controller' : 'Keyboard + mouse'
   list.replaceChildren()
@@ -131,7 +134,7 @@ function controls(game, letters, swapped, touch) {
         icon.title = icon.ariaLabel = mouse ? 'Right click' : 'Left click'
         buttons.unshift(icon)
       }
-      if (game.aliases?.Space === position && !extra) buttons.push(key('Space'))
+      if (space === position && label !== 'Space' && !extra) buttons.push(key('Space'))
       if (game.aliases?.ShiftLeft === position) buttons.push(key('Shift'))
     }
     if (extra === 'down') buttons.unshift(letters ? '↓' : key('↓'))
@@ -162,14 +165,17 @@ function player(game) {
   back.href = './#' + game.id
 
   let runtime, audio, state, swapped, letters, stopped = false
+  let gardenQuietSince = null
   let touch = matchMedia('(any-pointer: coarse)').matches
-  if (touch) letters = 'ABXY'
+  const touchLetters = game.id === 'quiver-deep' ? 'BAYX' : 'ABXY'
+  for (const button of byId('face').children) button.textContent = touchLetters[button.dataset.pad]
+  if (touch) letters = touchLetters
   function prompts(layout, tapping = false) {
     if (letters === layout && tapping === touch) return
     letters = layout
     touch = tapping
     if (runtime) runtime.letters = letters
-    controls(game, letters, swapped, touch)
+    controls(game, letters, swapped, touch, bindings.Space)
   }
   function warn(message) {
     byId('warning').textContent = message
@@ -203,7 +209,19 @@ function player(game) {
       }
     }
     if (mode !== state || swap !== swapped) {
+      if (game.id === 'monster-garden') {
+        // Jump taps can continue onto the seed cards, ending and its map.
+        // Mode 2 from Pause is a save prompt, not a seed choice.
+        const cards = mode === 2 && (state === 0 || state === undefined)
+        const guard = cards || mode === 5 || (state === 5 && mode === 4)
+        gardenQuietSince = guard ? performance.now() : null
+        byId('tip').textContent = guard
+          ? 'Move to choose or release Space for half a second, then press Space. Z picks immediately.'
+          : game.tip
+      }
       state = mode
+      // Only change future presses. A held key releases its original button.
+      if (game.menuSpace !== undefined) bindings.Space = state === 0 ? game.aliases.Space : game.menuSpace
       const label = startLabels[state]
       undo.textContent = state === 1 ? 'Back' : 'Undo'
       pause.disabled = !label
@@ -212,7 +230,7 @@ function player(game) {
       pause.classList.toggle('play-icon', label === 'Resume')
       pause.classList.toggle('no-icon', state < 0 || state > 1)
       swapped = swap
-      controls(game, letters, swapped, touch)
+      controls(game, letters, swapped, touch, bindings.Space)
     }
   }
   const focus = () => canvas.focus({ preventScroll: true })
@@ -223,6 +241,11 @@ function player(game) {
   const held = new Map()
   function button(source, index, down) {
     if (held.has(source) === !!down) return
+    // A fresh menu move distinguishes a pick from continuing jump taps.
+    if (down && gardenQuietSince !== null && ((state === 2 && index >= 14) || (state === 4 && index >= 12))) {
+      gardenQuietSince = null
+      byId('tip').textContent = game.tip
+    }
     if (!down) {
       index = held.get(source)
       held.delete(source)
@@ -278,6 +301,7 @@ function player(game) {
     bindings[label === 'Space' ? label : 'Key' + label] = position
   }
   addEventListener('keydown', event => {
+    if (event.code === 'Space' && event.target === canvas) event.preventDefault()
     if (event.key === 'Tab' || event.ctrlKey || event.metaKey || event.altKey || !active()) {
       event.stopImmediatePropagation()
       return
@@ -295,6 +319,7 @@ function player(game) {
     if (position !== undefined) {
       event.preventDefault()
       event.stopImmediatePropagation()
+      if (event.code === 'Space' && gardenQuietSince !== null && performance.now() - gardenQuietSince < 500) return
       button(event.code || event.key, faceButton(position, swapped), true)
     } else if (game.shortcuts?.[event.code] !== undefined) {
       // SDL also binds these physical keys. Only the printed shortcuts should fire.
@@ -303,7 +328,10 @@ function player(game) {
   }, true)
   addEventListener('keyup', event => {
     const source = event.code || event.key
-    if (!held.has(source)) return
+    if (source === 'Space' && event.target === canvas && gardenQuietSince !== null) {
+      // Restart the quiet period even for a rejected tap.
+      gardenQuietSince = performance.now()
+    } else if (!held.has(source)) return
     event.stopImmediatePropagation()
     button(source, undefined, false)
   }, true)
@@ -342,6 +370,7 @@ function player(game) {
     button('undo', 0, false)
   })
   for (const button of [pause, sound, reset, undo]) button.addEventListener('pointerdown', e => e.preventDefault())
+  reset.hidden = !game.slots
   reset.addEventListener('click', () => {
     if (!ready()) return
     if (held.size) blur() // The native dialog can swallow key releases.
@@ -358,11 +387,11 @@ function player(game) {
     runtime._webInput(9, 0)
   })
   if (game.id === 'duck-and-cover' || game.id === 'bellforge') byId('face').querySelector('[data-pad="3"]').hidden = true
-  if (game.id === 'bellforge') byId('face').querySelector('[data-pad="2"]').hidden = true
+  if (game.id === 'bellforge' || game.id === 'quiver-deep') byId('face').querySelector('[data-pad="2"]').hidden = true
   const resetTouch = touchPad(byId('touch'), () => {
     if (!ready()) return false
     focus()
-    prompts('ABXY', true)
+    prompts(touchLetters, true)
     return true
   }, (key, value) => button('touch' + key, key, value))
   focus()

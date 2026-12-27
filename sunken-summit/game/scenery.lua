@@ -323,13 +323,11 @@ local function ridge(level,w,h)
     end
     for i=0,w,4 do
         local d=math.abs(i-w/2)/w
-        local v=floor(h*(.96-d*d*1.7+.05*sin(i*11)))
+        local v=floor(h*(.95-d*d*1.7+.04*sin(i*.063)+.022*sin(i*.154)))
         rect(i,v,4,h,dark)
         if frost then
-            for k=1,3 do
-                local top=v-floor(h*(.16-k*.03))
-                poly({i-2*k,top+7,i,top-5,i+2*k,top+7},dark)
-            end
+            local crown=floor(h*(.045+.055*math.abs(sin(i*.37))))
+            poly({i-5,v+4,i,v-crown,i+5,v+4},dark)
         else
             rect(i,v-2,4,2,glow)
             if i%12==0 then rect(i,v+3,1,7,rock) end
@@ -344,12 +342,11 @@ return function()
         I.sprite("map"..i,640+(i-2)*90,1024,90,74)
         ridge(i,90,74)
     end
-    -- A school of golden fish, then the fish lanterns of the old city.
-    -- Near silhouettes move past the distant ridge as the camera climbs.
-    I.sprite("edge2",500,948,68,76)
-    for _,x in ipairs{8,29,53} do
-        local y=x%19
-        rect(x-2,y+12,5,55,0x112341)
+    -- Side ledges narrow back into the valley walls below the treeline.
+    I.sprite("edge2",960,580,64,166)
+    for _,tree in ipairs{{8,6},{29,0},{49,14}} do
+        local x,y=tree[1],tree[2]
+        rect(x-2,y+12,5,50-y,0x112341)
         for k=1,5 do
             local r=3*k
             local v=y+k*8
@@ -358,18 +355,24 @@ return function()
             line(x,v-7,x+r,v+6,0x4c79ab)
         end
     end
-    poly({0,44,18,53,32,49,68,65,41,66,23,75,0,76},0x142344)
+    poly({0,44,18,53,32,49,64,64,55,72,48,73,42,99,35,94,29,117,
+          22,120,18,146,0,166},0x142344)
+    poly({64,64,55,72,48,73,42,99,41,77,24,64,44,70},0x203564)
+    poly({0,44,18,53,32,49,64,64,46,61,41,64,29,55,18,58,0,49},0x5480ae)
     line(0,44,18,53,0x84b9dd,2)
     line(18,53,32,49,0x84b9dd,2)
-    line(32,49,65,64,0x84b9dd,2)
-    I.sprite("edge3",570,948,64,76)
+    line(32,49,63,64,0x84b9dd,2)
+    I.sprite("edge3",940,1024,64,166)
+    poly({0,16,64,39,64,63,54,79,45,95,34,112,23,138,0,166},0x28162f)
     for i=0,5 do
         local x,y=i*11,i*i*7%27
-        rect(x,y,11,73-y-i*6,0x321732)
-        rect(x,y,3,69-y-i*6,0x68203b)
+        local bottom=138-i*15
+        rect(x,y,11,bottom-y,0x321732)
+        rect(x,y,3,bottom-y-8,0x68203b)
         line(x,y,x+9,y+3,0xff7846,2)
         rect(x+7,y+3,2,i*11%31,0xb53539)
     end
+    -- A school of golden fish, then the fish lanterns of the old city.
     I.sprite("koi",780,824,113,80)
     for _,v in ipairs{{22,30,4},{67,49,2},{48,63,1}} do
         local x,y,r=v[1],v[2],v[3]

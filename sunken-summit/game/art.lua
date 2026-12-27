@@ -2,6 +2,42 @@ local I = require "ink"
 local rect,round,oval,line=I.rect,I.round,I.oval,I.line
 
 local ink,slate,teal,mint,gold,white=0x100e28,0x343055,0x26898a,0x65efbb,0xffb33e,0xfff6b0
+
+-- Keep the sky transparent. Two uneven headlands overlap the distant
+-- scenery and step into the water behind the signals and village.
+local function harbor(level,top,rock,shadow,bank,water,deep,light)
+    I.sprite("harbor"..level,640,top,320,84)
+    for y=40,83 do
+        rect(0,y,320,1,I.mix(water,deep,(y-40)/44))
+        local spread=6+(y-40)*.7
+        rect(206+spread*math.sin(y*13),y,4+y*7%21,1,light)
+    end
+    for i=0,76 do
+        rect(i*61%320,40+i*29%44,5+i%13,1,i%3==0 and light or water)
+    end
+    I.poly({0,6,36,23,59,14,80,26,99,21,121,31,135,28,165,40,
+            195,24,206,28,234,11,266,25,293,18,320,5,320,41,0,41},rock)
+    I.poly({0,14,31,29,44,27,73,34,88,30,112,36,134,37,158,43,82,46,0,44},shadow)
+    I.poly({176,42,208,34,222,35,253,20,272,31,307,23,320,13,320,49,230,45},shadow)
+    for x=26,106,40 do
+        oval(x,38,19,5,bank)
+        rect(x-3,24,7,15,ink)
+        rect(x-5,21,11,8,ink)
+        rect(x-3,23,7,4,rock)
+    end
+    I.poly({231,47,270,29,320,26,320,60},bank)
+    for x=264,310,21 do
+        rect(x-9,24,18,16,ink)
+        rect(x-7,25,14,13,rock)
+        I.poly({x-13,25,x,12,x+13,25},ink)
+        I.poly({x-9,24,x,15,x+9,24},0xf16747)
+        rect(x-5,28,4,5,white)
+        rect(x+1,28,4,10,ink)
+    end
+    rect(221,47,59,4,ink)
+    for x=224,262,11 do rect(x,43,3,14,ink) end
+end
+
 local function extras()
     I.sprite("firefly",660,81,15,14)
     I.stamp(0,0,{
@@ -48,6 +84,8 @@ local function extras()
     rect(6,4,4,3,0xffffed)
     I.sprite("fog",920,81,95,16)
     for i=0,6 do oval(10+i*12,9,12,4+i*3%5,0xc0ebe8) end
+    I.sprite("haze",500,948,95,16)
+    for i=0,6 do oval(10+i*12,9,12,4+i*3%5,0xffb785) end
     I.sprite("shine",850,81,7,7)
     I.star(3,3,0xffef99)
     I.sprite("tiny",860,81,3,3)
@@ -67,38 +105,14 @@ local function extras()
     I.stamp(0,0,{"..rrr.rrr..",".rppprpppr.","rpfpppppppr","rpppppppppr",
                   ".rpppppppr.",".rrppppprr.","..rrppprr..","...rrprr...","....rrr....",".....r....."},
         {p=0xff7382,r=0xb43258,f=0xffdeb0})
-    -- A strip of sea shared by the shore and the view from the lighthouse.
-    I.sprite("harbor",640,104,320,84)
-    for y=0,83 do
-        rect(0,y,320,1,y<40 and I.mix(0x567398,0x9bd5c5,y/40)
-            or I.mix(0x247799,0x122549,(y-40)/44))
-    end
-    for i=0,15 do
-        local x=i*23
-        I.poly({x-32,40,x,9+i*17%27,x+32,40},0x507399)
-    end
-    for i=0,76 do rect(i*61%320,40+i*29%44,5+i%13,1,i%3==0 and 0x71dada or 0x3394a8) end
-    for x=26,106,40 do
-        oval(x,38,19,5,0x20344c)
-        rect(x-3,24,7,15,0x263957)
-        rect(x-5,21,11,8,ink)
-        rect(x-3,23,7,4,0x536185)
-    end
-    I.poly({231,47,270,29,320,26,320,60},0x14314e)
-    for x=264,310,21 do
-        rect(x-9,24,18,16,ink)
-        rect(x-7,25,14,13,0x427492)
-        I.poly({x-13,25,x,12,x+13,25},ink)
-        I.poly({x-9,24,x,15,x+9,24},0xf16747)
-        rect(x-5,28,4,5,white)
-        rect(x+1,28,4,10,ink)
-    end
-    rect(221,47,59,4,ink)
-    for x=224,262,11 do rect(x,43,3,14,ink) end
+    harbor(1,104,0x23627b,0x133650,0x102642,0x248695,0x102548,0x70e2d4)
+    harbor(2,580,0x43699c,0x263e71,0x182b52,0x407fa9,0x142752,0x9beaff)
+    harbor(3,664,0x97344a,0x61203d,0x361a35,0xc64e42,0x401936,0xffbb60)
     I.sprite("beam",966,104,54,78)
     I.poly({0,32,54,0,54,77,0,45},white)
-    I.sprite("dim",640,580,320,240)
-    rect(0,0,320,240,0x0d1026)
+    -- Tile the flat menu shade to leave room for the three coasts.
+    I.sprite("dim",640,748,320,60)
+    rect(0,0,320,60,0x0d1026)
 end
 
 local function stone(w,h)
@@ -187,7 +201,7 @@ local function platforms()
     stone(48,60)
     x=780
     for _,w in ipairs{32,40,48,64,24} do
-        I.sprite("leaf"..w,x,938,w,22)
+        I.sprite("leaf"..w,x,936,w,22)
         oval(w/2,7,w/2-1,7,ink)
         oval(w/2,7,w/2-3,5,teal)
         rect(3,1,w-6,4,ink)
@@ -211,12 +225,16 @@ local function platforms()
     I.sprite("bud",304,948,16,19)
     stone(16,19)
     I.star(7,11,0xff7c96)
-    I.sprite("shore",640,960,320,40)
+    I.sprite("shore",640,958,320,24)
     stone(320,35)
-    for i=0,20 do
-        rect(i*16,22+i%4,16,17,teal)
-        rect(i*16,21+i%4,16,2,mint)
-        rect(i*16+3,28+i%5,7,1,mint)
+    -- Water laps against the same stone pier in each light.
+    for level,colors in ipairs{{teal,mint},{0x316598,0x93d9ed},{0x8c3341,0xff9a53}} do
+        I.sprite("tide"..level,640,982+(level-1)*14,320,14)
+        for i=0,19 do
+            rect(i*16,i%4,16,14,colors[1])
+            rect(i*16,i%4,16,2,colors[2])
+            rect(i*16+3,7+i%5,7,1,colors[2])
+        end
     end
     I.sprite("altar",640,824,140,130)
     I.poly({32,130,48,44,92,44,108,130},ink)

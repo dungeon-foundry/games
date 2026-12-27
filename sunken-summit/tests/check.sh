@@ -86,7 +86,7 @@ for control in dpad stick; do
     export SUMMIT_HOME="$work/$control/journey"
     mkdir -p "$SUMMIT_HOME/climb"
     luajit -joff tests/session.lua "$control" journey
-    cp "$SUMMIT_HOME/home.bmp" "$work/$control/"
+    cp "$SUMMIT_HOME"/{home,harbor1,harbor2,harbor3}.bmp "$work/$control/"
 done
 # Exercise a rebuild over a populated local port, including the checkpoint
 # just written by the real save-and-exit path.

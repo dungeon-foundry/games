@@ -50,7 +50,7 @@ for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck 
     elif [[ $game == sproutspout ]]; then
         programs[$launcher]=$game/SproutSpout-1.0.2.love
     elif [[ $game == cratequay ]]; then
-        programs[$launcher]=$game/CrateQuay-0.1.0.love
+        programs[$launcher]=$game/CrateQuay-0.1.1.love
     elif [[ $game == butterpeak ]]; then
         programs[$launcher]=$game/ButterPeak-0.4.0.love
     else
@@ -290,6 +290,9 @@ for launcher in "${launchers[@]}"; do
                 break
             fi
         done
+    elif [[ $game == cratequay && -f $launcher ]] &&
+         grep -Fxq 'payload="$PWD/CrateQuay-0.1.0.love"' "$launcher"; then
+        installed=$game/CrateQuay-0.1.0.love
     elif [[ $game == tinydungeon && -f $launcher ]] &&
          grep -Fxq 'payload="$PWD/TinyDungeon-1.1.1-provisional.love"' "$launcher"; then
         installed=$game/TinyDungeon-1.1.1-provisional.love

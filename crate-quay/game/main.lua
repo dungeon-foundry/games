@@ -45,7 +45,7 @@ function love.joystickremoved(joy)
 end
 function love.update(dt)
     input.update(math.min(.1,dt))
-    if g.motion and not g.panel then g.motion.age=g.motion.age+dt end
+    game.update(g,dt)
     -- Coalesce plain walking on the handheld. Browser tabs may close at any tick.
     if g.dirty and (webStatus or g.panel or g.commit) then
         if not checkpoint() and g.exit then game.confirmExit(g) end

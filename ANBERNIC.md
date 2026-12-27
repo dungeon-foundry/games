@@ -83,7 +83,7 @@ On the handheld, enable **Pause → Frame time → A**, then resume. The footer 
 
 ## Crate Quay
 
-Build with `./crate-quay/packaging/portmaster/build.sh` and use selector `cratequay` in the [sync guide](SYNC.md). Keep `Crate Quay.sh` beside `cratequay/CrateQuay-0.1.0.love`. This port uses the same LÖVE 11.5 runtime and controller mapping as Sprout Spout.
+Build with `./crate-quay/packaging/portmaster/build.sh` and use selector `cratequay` in the [sync guide](SYNC.md). Keep `Crate Quay.sh` beside `cratequay/CrateQuay-0.1.1.love`. This port uses the same LÖVE 11.5 runtime and controller mapping as Sprout Spout.
 
 Use **B** for undo or back, **X** for restart and **A** to choose or advance. **Start** pauses or resumes. **Start → ↑ → A** saves and exits. Check that the board and undo history return on launch. See [the device checklist](crate-quay/#device-checklist--untested).
 

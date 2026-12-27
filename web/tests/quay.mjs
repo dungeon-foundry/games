@@ -19,7 +19,8 @@ try {
   const ready = () => page.waitForSelector('canvas.ready + #cover[hidden]', { state: 'attached', timeout: 8000 })
   await ready()
   async function frame(name) {
-    await page.waitForTimeout(250)
+    // A burst of solved inputs can commit several steps ahead of the renderer.
+    await page.waitForTimeout(600)
     assert.equal(await page.locator('#cover').isVisible(), false)
     const png = await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => {
       const c = document.createElement('canvas')

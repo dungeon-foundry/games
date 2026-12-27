@@ -6,7 +6,7 @@ Dock the cargo on twenty little piers. There's no clock or move limit. Finish a 
 
 ## Launch
 
-- **Handheld** — From the repository root on a Mac run `./crate-quay/packaging/portmaster/build.sh`. The output is `build/knulli/ports/Crate Quay.sh` and `cratequay/CrateQuay-0.1.0.love` beside it. Use the [sync guide](../SYNC.md) with selector `cratequay`. Open **Ports → Crate Quay** offline on KNULLI with PortMaster LÖVE 11.5.
+- **Handheld** — From the repository root on a Mac run `./crate-quay/packaging/portmaster/build.sh`. The output is `build/knulli/ports/Crate Quay.sh` and `cratequay/CrateQuay-0.1.1.love` beside it. Use the [sync guide](../SYNC.md) with selector `cratequay`. Open **Ports → Crate Quay** offline on KNULLI with PortMaster LÖVE 11.5.
 - **Desktop** — Run `love crate-quay/game` with LÖVE 11.5.
 - **Browser** — Run `python3 web/arcade.py preview` and choose Crate Quay in [Pixel Arcade](../web/README.md). The first build needs the pinned toolchain. All game assets run locally.
 
@@ -18,7 +18,7 @@ Dock the cargo on twenty little piers. There's no clock or move limit. Finish a 
 | Pick or advance | A | Enter, Space or C |
 | Pause or resume | Start | Esc |
 
-The browser also has an Undo button and touch controls. Pause → Rooms opens the room picker. A win stays on screen until you choose to advance. Undo works there too.
+Tap to step one tile or hold to keep moving. Undo takes back the latest step even while the puffin or a crate is moving. The browser also has an Undo button and touch controls. Pause → Rooms opens the room picker. A win stays on screen until you choose to advance. Undo works there too.
 
 ## Saves and removal
 

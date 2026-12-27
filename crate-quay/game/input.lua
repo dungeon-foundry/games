@@ -25,7 +25,7 @@ function I.new(g)
         end
         active=nil
         if not delta[key] then locked=stick~=nil
-        elseif not g.panel then active,direction,delay=id,key,.29 end
+        elseif not g.panel then active,direction,delay=id,key,.15 end
         press(key)
     end
     function self.key(k,down) button(k,keys[k],down) end
@@ -51,7 +51,7 @@ function I.new(g)
             delay=delay-dt
             if delay<=0 then
                 press(direction)
-                delay=.115
+                delay=delay+game.step
             end
         end
     end

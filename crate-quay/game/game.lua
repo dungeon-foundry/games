@@ -1,6 +1,7 @@
 local rooms=require 'rooms'
 local board=require 'board'
 local G={menu={'RESUME','RESTART','ROOMS','SAVE + EXIT'},leave={'CANCEL','LEAVE'}}
+G.step=.115
 
 local function start(g,n)
     g.n,g.b,g.history,g.path=n,board.parse(rooms[n]),{},{}
@@ -14,12 +15,25 @@ local function move(g,key)
     g.history[#g.history+1],g.path[#g.path+1]=g.s,key
     g.s=s
     s.face=(key=='L' or key=='R') and board.delta[key] or g.history[#g.history].face
-    g.motion={from=s.player,to=to,age=0}
+    s.to=to
+    if not g.motion or g.motion.age>=G.step then
+        g.motion={index=#g.history,age=0}
+    end
     if board.won(g.b,s) then
         g.previous=g.best[g.n] or 0
         g.best[g.n]=math.max(g.previous,s.pushes<=g.b.par and 2 or 1)
     end
     return true
+end
+
+-- Draw rapid taps in order from the undo history. Catch up without cutting corners.
+function G.update(g,dt)
+    local m=g.motion
+    if not m or g.panel then return end
+    m.age=m.age+dt*(1+#g.history-m.index)
+    while m.age>=G.step and m.index<#g.history do
+        m.index,m.age=m.index+1,m.age-G.step
+    end
 end
 
 function G.new(data)
@@ -75,7 +89,8 @@ function G.press(g,key)
             g.best[g.n]=g.previous>0 and g.previous or nil
             g.previous=nil
         end
-        g.s,g.motion=table.remove(g.history),nil
+        g.s=table.remove(g.history)
+        if g.motion and g.motion.index>#g.history then g.motion=nil end
         table.remove(g.path)
     elseif key=='ok' and board.won(g.b,g.s) then
         if g.n==#rooms then g.panel,g.cursor='rooms',g.n

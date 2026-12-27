@@ -271,29 +271,36 @@ function V.draw(g)
         if x<x0-9 or x>320-x0+4 or y>240-y0+15 then rect(x,y,5+i%6,1,0x73ced4) end
     end
     local motion=g.motion
-    local slide=motion and motion.to and math.max(0,1-motion.age/.11) or 0
+    local from=motion and motion.age<G.step and g.history[motion.index]
+    if from then s=g.history[motion.index+1] or g.s end
+    local moving=from and s.to
+    local floorState=from or s
     if b.gate then
         local x,y=xy(b.gate)
-        gate(x,y,B.open(b,s))
+        gate(x,y,B.open(b,floorState))
     end
-    for i in pairs(s.filled) do
-        if slide==0 or motion.to~=i then
-            local x,y=xy(i)
-            for j=-9,9,6 do
-                rect(x+j-2,y-13,5,26,0x995332)
-                rect(x+j-2,y-12,4,23,0xffce81)
-                rect(x+j-1,y-10,2,2,navy) rect(x+j-1,y+8,2,2,navy)
-            end
+    for i in pairs(floorState.filled) do
+        local x,y=xy(i)
+        for j=-9,9,6 do
+            rect(x+j-2,y-13,5,26,0x995332)
+            rect(x+j-2,y-12,4,23,0xffce81)
+            rect(x+j-1,y-10,2,2,navy) rect(x+j-1,y+8,2,2,navy)
         end
     end
-    if slide>0 then
-        local x,y=xy(motion.to)
-        local a,c=xy(motion.from)
-        crate(x+(a-x)*slide,y+(c-y)*slide)
+    local x,y=xy(s.player)
+    if from then
+        local p=motion.age/G.step
+        local function between(i,j)
+            local a,b=xy(i)
+            local u,v=xy(j)
+            return math.floor(a+(u-a)*p+.5),math.floor(b+(v-b)*p+.5)
+        end
+        x,y=between(from.player,s.player)
+        if moving then crate(between(s.player,moving)) end
     end
     for i in pairs(s.boxes) do
         local x,y=xy(i)
-        if slide==0 or motion.to~=i then
+        if moving~=i then
             crate(x,y,b[i]=='.')
             if i==b.plate then
                 box(x-7,y-6,15,13,2,navy)
@@ -304,18 +311,16 @@ function V.draw(g)
             end
         end
     end
-    local x,y=xy(s.player)
-    local hop=motion and motion.age<.12 and math.sin(motion.age*26)*2 or 0
-    puffin(x,y-math.floor(hop),s.face or 1,t)
+    puffin(x,y,s.face or 1,t)
     box(34,3,252,22,4,navy)
     text('ROOM',53,14,white) text(g.n,79,14,gold,2)
     text('PUSH',108,14,white) text(s.pushes,138,14,mint,s.pushes<100 and 2 or 1)
     star(168,14,gold) text('PAR',191,9,gold) text(b.par,191,18,white,2)
     box(211,6,71,16,3,0x295a7e) text(face('B')..' UNDO',246,14,white)
-    if B.won(b,s) then
-        if motion and motion.age<1 then
+    if not from and B.won(b,s) then
+        local a=motion and motion.age-G.step
+        if a and a<1 then
             for i=1,28 do
-                local a=motion.age
                 local u=x+math.cos(i*5)*a*(40+i*3)
                 local v=y-8-a*(90+i*4)+a*a*240
                 rect(u,v,2,3,({mint,white,gold,0xff7361})[1+i%4])

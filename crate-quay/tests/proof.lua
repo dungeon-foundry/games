@@ -73,6 +73,47 @@ assert(not B.walk(gate,s,20))
 assert(count(rooms)==20)
 local seen={}
 launch()
+do
+    -- Sample the real renderer's puffin translation, crate outline and win banner.
+    local x,y,cargo,done
+    local function noop() end
+    love.timer={getTime=function() return 0 end}
+    love.graphics={push=noop,pop=noop,scale=noop,setColor=noop,rectangle=noop,
+        translate=function(u,v) if u~=0 then x,y=u,v end end}
+    package.loaded.pixel={bake=noop,blit=noop,rect=noop,line=noop,oval=noop,
+        box=function(u,v,w,h) if w==25 and h==26 then assert(not cargo) cargo=u+12 end end,
+        text=function(t) if tostring(t):find('DONE') then done=true end end}
+    local view=dofile('view.lua')
+    local function frame(dt,px,py,cx,won)
+        love.update(dt)
+        x,y,cargo,done=nil,nil,nil,false
+        view.draw(g)
+        assert(x==px and y==py and cargo==cx and done==(won or false))
+    end
+    local half=G.step/2
+    G.press(g,'L')
+    frame(half,147,121,186)
+    G.press(g,'U')
+    frame(0,147,121,186)
+    frame(half/2,134,121,186)
+    frame(half,134,108,186)
+    assert(not G.press(g,'U')) -- blocked at the edge
+    assert(#g.path==2)
+    frame(G.step,134,95,186)
+    press('y')
+    G.press(g,'R')
+    frame(half,173,121,199)
+    press('start')
+    frame(1,173,121,199)
+    press('start')
+    press('a')
+    frame(G.step,160,121,186)
+    assert(g.s.pushes==0 and not g.best[1])
+    press('R')
+    frame(G.step,186,121,212,true)
+    press('a')
+    print('PASS walk, rapid turn, blocked step, push, pause, mid-push undo and landing')
+end
 love.keypressed('a')
 love.keyreleased('a')
 love.keypressed('z')
@@ -146,10 +187,10 @@ for i=1,20 do
         press(k)
         assert(old~=g.s)
         local after=state()
-        if g.motion.to and g.motion.to~=g.s.player+B.delta[k] then events.slide=true end
+        if g.s.to and g.s.to~=g.s.player+B.delta[k] then events.slide=true end
         if old.filled~=g.s.filled then events.bridge=true end
         if passed(g.b,old,g.s) then events.gate=true end
-        local pushed=g.motion.to
+        local pushed=g.s.to
         press('a')
         if pushed then launch() end
         assert(state()==before)

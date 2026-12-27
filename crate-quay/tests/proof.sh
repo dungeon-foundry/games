@@ -7,7 +7,7 @@ root=$PWD
 out=$(mktemp -d "$root/build/quay.XXXXXX")
 trap 'rm -rf "$out"' EXIT
 mkdir -p "$out/pier" "$out/recovery" "$out/unreadable/pier/quay0.sav"
-unzip -q "$ports/cratequay/CrateQuay-0.1.0.love" -d "$out/game"
+unzip -q "$ports/cratequay/CrateQuay-0.1.1.love" -d "$out/game"
 (cd "$out/game" && luajit "$root/crate-quay/tests/proof.lua" "$root/crate-quay/tests" "$out")
 if [[ $# == 1 ]]; then
     # Compare the served cartridge to this same source tree before replay.

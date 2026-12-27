@@ -25,7 +25,7 @@ sprout=sproutspout/SproutSpout-1.0.2.love
 sprout_title='Sprout Spout.sh'
 butter=butterpeak/ButterPeak-0.4.0.love
 butter_title='Butter Peak.sh'
-quay=cratequay/CrateQuay-0.1.1.love
+quay=cratequay/CrateQuay-0.1.2.love
 quay_title='Crate Quay.sh'
 forge=bellforge/Bellforge-0.2.0.love
 forge_title=Bellforge.sh
@@ -318,13 +318,16 @@ for dir in sprout-spout butter-peak crate-quay bellforge; do
         : > moves
     fi
     if [[ $id == cratequay ]]; then
-        previous=cratequay/CrateQuay-0.1.0.love
-        mv "$ports/$program" "$ports/$previous"
-        sed -i '' 's/CrateQuay-0.1.1/CrateQuay-0.1.0/' "$ports/$title"
-        run_sync --apply "$id" > output
-        [[ $(<moves) == "$program"$'\n'"$title" ]]
-        cmp "built/$program" "$ports/$previous"
-        : > moves
+        for version in 0.1.0 0.1.1; do
+            previous=cratequay/CrateQuay-$version.love
+            mv "$ports/$program" "$ports/$previous"
+            sed -i '' "s/CrateQuay-0\.1\.2/CrateQuay-$version/" "$ports/$title"
+            run_sync --apply "$id" > output
+            [[ $(<moves) == "$program"$'\n'"$title" ]]
+            cmp "built/$program" "$ports/$previous"
+            cmp "built/$title" "$ports/$title"
+            : > moves
+        done
     fi
     if [[ $id == butterpeak ]]; then
         previous=butterpeak/ButterPeak-0.3.0.love

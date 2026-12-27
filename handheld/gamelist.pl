@@ -14,7 +14,7 @@ my %games = (
     'Boom Caves'     => ['Puzzle-Game', 'Aim a bouncing bomb and set off a chain of blasts to free the purple puffs.', 'Boom Caves contributors'],
     'Duck & Cover'   => ['Action', 'Lay popping eggs, dodge the blasts and lead little ducklings home in a silly hat.'],
     'Bellforge'      => ['Action', 'Help a tiny knight wake three sleeping bells. Swing your sword, roll through foes and choose gifts from treasure chests!'],
-    'Crate Quay'     => ['Puzzle-Game', 'Join a puffin in a yellow rain hat and deliver cargo across twenty little piers.'],
+    'Crate Quay'     => ['Puzzle-Game', 'Join a puffin in a yellow rain hat and deliver cargo across twenty little piers. Earn a star for every clear and three for the fewest pushes.'],
     'Sprout Spout'   => ['Puzzle-Game', 'Help an otter join the pipes, water sleepy sprouts and grow silly flowers.'],
     'Butter Peak'    => ['Platform', 'Climb the sunken ruins with a pat of butter and wake the sleeping sun.'],
     'Tiny Dungeon'   => ['Action', 'Cut through vines, dodge monsters and rescue your friends in a tiny dungeon.', 'Tiny Dungeon contributors'],
@@ -24,6 +24,9 @@ my %games = (
 my %stock = (
     'Bellforge.sh' => {
         desc => 'Help a tiny knight wake three sleeping bells. Swing your sword, roll past danger and send out a mighty chime!',
+    },
+    'Crate Quay.sh' => {
+        desc => 'Join a puffin in a yellow rain hat and deliver cargo across twenty little piers.',
     },
     'Butter Peak.sh' => {
         name => 'Butter Peak',

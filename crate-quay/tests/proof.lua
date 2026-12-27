@@ -74,12 +74,12 @@ assert(count(rooms)==20)
 local seen={}
 launch()
 do
-    -- Sample the real renderer's puffin translation, crate outline and win banner.
+    -- Sample the real renderer's puffin translation, crate outline and result screen.
     local x,y,cargo,done
     local function noop() end
     love.timer={getTime=function() return 0 end}
-    love.graphics={push=noop,pop=noop,scale=noop,setColor=noop,rectangle=noop,
-        translate=function(u,v) if u~=0 then x,y=u,v end end}
+    love.graphics={draw=noop,push=noop,pop=noop,scale=noop,setColor=noop,rectangle=noop,
+        translate=function(u,v) if u~=0 and not x then x,y=u,v end end}
     package.loaded.pixel={bake=noop,blit=noop,rect=noop,line=noop,oval=noop,
         box=function(u,v,w,h) if w==25 and h==26 then assert(not cargo) cargo=u+12 end end,
         text=function(t) if tostring(t):find('DONE') then done=true end end}
@@ -109,8 +109,18 @@ do
     press('a')
     frame(G.step,160,121,186)
     assert(g.s.pushes==0 and not g.best[1])
-    press('R')
+    love.gamepadaxis(pad,'leftx',1)
+    love.gamepadpressed(pad,'b') -- too early, and held through landing
     frame(G.step,186,121,212,true)
+    love.gamepadaxis(pad,'leftx',-1)
+    for i=1,60 do tick() end
+    love.gamepadreleased(pad,'b')
+    assert(g.n==1 and not g.retry and g.best[1]==3)
+    love.gamepadaxis(pad,'leftx',0)
+    press('L')
+    assert(g.retry)
+    press('R')
+    assert(not g.retry)
     press('a')
     print('PASS walk, rapid turn, blocked step, push, pause, mid-push undo and landing')
 end
@@ -166,7 +176,7 @@ for i,tile in pairs(B.parse(rooms[16])) do
     end
 end
 local slow=G.new{n=16,best={},path=assert(alternative)}
-assert(slow.best[16]==1 and count(slow.s.filled)==1)
+assert(slow.best[16]==2 and count(slow.s.filled)==1)
 print('PASS room 16 one-bridge finish',slow.s.pushes)
 G.press(slow,'ok')
 assert(slow.n==17)
@@ -179,6 +189,30 @@ for i=1,20 do
     local path,minimum,states=solve(B.parse(rows))
     assert(path and minimum==rows.par,'unsolved or incorrect par '..i)
     assert(g.n==i and #g.history==0 and not g.panel)
+    local allowance=minimum<12 and 2 or minimum<20 and 4 or 6
+    for extra=0,allowance+1 do
+        local score,target=G.score(minimum,minimum+extra)
+        if extra==0 then assert(score==3 and not target)
+        elseif extra<=allowance then assert(score==2 and target==minimum)
+        else assert(score==1 and target==minimum+allowance) end
+    end
+    assert(G.score(minimum,100000)==1)
+    if i==2 then
+        local function replay(route,pushes,score,best)
+            for k in route:gmatch('.') do press(k) end
+            assert(g.s.pushes==pushes and B.won(g.b,g.s))
+            launch()
+            assert(g.best[2]==best and G.score(g.b.par,g.s.pushes)==score and not g.retry)
+            press('L')
+            press('b')
+            assert(g.n==2 and #g.path==0 and g.best[2]==best)
+        end
+        local long='RRDRULUURDLDDRULUURDLDDRUULUR'
+        replay(long,8,1,1)
+        replay('RRDRULUURDLDDRUULUR',6,2,2)
+        replay(long,8,1,2)
+        print('PASS one and two stars, retry, worse replay and reload')
+    end
     local original=state()
     local events={}
     for k in path:gmatch('.') do
@@ -201,7 +235,7 @@ for i=1,20 do
     if i==16 then assert(count(g.s.filled)==2) print('PASS room 16 gold fills both pits') end
     assert(not layout:find('o') or events.bridge)
     assert(not layout:find('~') or events.slide,'unused ice '..i)
-    assert(B.won(g.b,g.s) and g.s.pushes==minimum and g.best[i]==2)
+    assert(B.won(g.b,g.s) and g.s.pushes==minimum and g.best[i]==3)
     local victory=state()
     press('start')
     press('U')
@@ -209,7 +243,7 @@ for i=1,20 do
     assert(quit)
     quit=false
     launch()
-    assert(state()==victory and g.best[i]==2)
+    assert(state()==victory and g.best[i]==3)
     for j=1,#path do press('a') end
     assert(state()==original)
     for k in path:gmatch('.') do
@@ -220,12 +254,14 @@ for i=1,20 do
         tick()
     end
     assert(state()==victory)
+    for j=1,60 do tick() end
+    assert(not g.retry and g.motion.age>=G.step)
     routes:write(i,' ',minimum,' ',path,'\n')
     print(string.format('%02d  %2d pushes  gold  PASS  %d states',i,minimum,states))
     press('b')
     if i<20 then
         launch() -- Power loss immediately after advancing, without love.quit.
-        assert(g.n==i+1 and #g.history==0 and g.best[i]==2)
+        assert(g.n==i+1 and #g.history==0 and g.best[i]==3)
     end
 end
 routes:close()
@@ -261,8 +297,25 @@ replace('damaged')
 launch()
 assert(g.readonly and g.n>=19)
 assert(os.remove(zero))
-local future='CQ2 1 0 0 1  #479095358\n' -- Valid checksum, unknown version.
-for _,raw in ipairs{'damaged','unknown',future} do
+local future='CQ3 1 0 0 1  #1646645292\n' -- Valid checksum, unknown version.
+-- Real CQ1 layout with checksums. Gold becomes three, ordinary clears
+-- retain one unless the saved route proves a near-par result.
+replace('CQ1 1 1 2 1 21 R#116129434\n')
+launch()
+assert(not g.readonly and g.previous==3 and table.concat(g.best)=='31')
+press('a')
+launch()
+assert(#g.path==0 and table.concat(g.best)=='31' and contents(zero):match('^CQ2 '))
+assert(os.remove(zero))
+replace('CQ1 2 6 1 2 21 RRDRULUURDLDDRUULUR#1885939781\n')
+launch()
+assert(not g.readonly and g.previous==1 and table.concat(g.best)=='32')
+press('a')
+launch()
+assert(g.s.pushes==5 and table.concat(g.best)=='31')
+assert(os.remove(zero))
+print('PASS CQ1 upgrade, saved result and undo')
+for _,raw in ipairs{'damaged','unknown',future,'CQ1 1 0 0 2 31 #1180879489\n'} do
     replace(raw)
     launch()
     assert(g.readonly and g.warning)

@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/../../.."
 ports=${KNULLI_BUILD_PORTS:-"$PWD/build/knulli/ports"}
 launcher='Crate Quay.sh'
-archive=CrateQuay-0.1.1.love
+archive=CrateQuay-0.1.2.love
 sources=(crate-quay/game/{board,conf,game,input,main,pixel,rooms,save,view}.lua)
 script="crate-quay/packaging/portmaster/$launcher"
 for path in build build/knulli "$ports" "$ports/cratequay" "$ports/$launcher" "$ports/cratequay/$archive" \

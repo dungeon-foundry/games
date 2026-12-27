@@ -317,9 +317,11 @@ function player(game) {
   canvas.addEventListener('contextmenu', event => event.preventDefault())
   canvas.addEventListener('pointerdown', event => {
     if (event.pointerType !== 'mouse' || !(event.buttons & 3) || !ready()) return
-    event.preventDefault()
     focus()
     prompts(undefined)
+    // Crate Quay uses LÖVE's mouse coordinates to hit-test its result cards.
+    if (game.id === 'crate-quay') return
+    event.preventDefault()
     mouse = event.pointerId
     canvas.setPointerCapture(mouse)
     mouseButtons(event)

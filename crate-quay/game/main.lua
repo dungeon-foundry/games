@@ -22,6 +22,13 @@ end
 
 function love.keypressed(k,_,again) if not again then input.key(k,true) end end
 function love.keyreleased(k) input.key(k,false) end
+function love.mousepressed(x,y,button,touch)
+    if touch then return end
+    if button==1 and g.previous and not g.panel then
+        input.click(view.resultAction(x/2,y/2))
+    elseif button==1 then input.click('undo')
+    elseif button==2 then input.click('ok') end
+end
 function love.gamepadpressed(joy,button)
     controller=controller or joy
     if controller==joy then input.pad(button,true) end

@@ -5,10 +5,38 @@ local lg=love.graphics
 local rect,box,oval,line,text=P.rect,P.box,P.oval,P.line,P.text
 local navy,white,gold,mint=0x102843,0xfffae0,0xffda4a,0x68ffbe
 local V={}
-local function star(x,y,c)
-    for i,w in ipairs{1,1,2,6,5,4,3,4,4,2} do
-        if i<9 then rect(x-w,y+i-6,2*w+1,1,c)
-        else rect(x-4,y+i-6,w-1,1,c) rect(x+5-w,y+i-6,w-1,1,c) end
+local rooms=require 'rooms'
+local blue=0x22547a
+
+-- The same silhouette works in the room grid and at triple size on a win.
+local starRows={
+    '      #      ',
+    '     #+#     ',
+    '     #+#     ',
+    '    #+++#    ',
+    '####+++++####',
+    ' #+++++++++# ',
+    '  #+++++++#  ',
+    '   #+++++#   ',
+    '  #+++++++#  ',
+    '  #+++#+++#  ',
+    '  #+## ##+#  ',
+    '  ##     ##  ',
+}
+local filled,empty
+local function starTile(pattern,c)
+    local tile=lg.newCanvas(13,12)
+    P.bake(tile,function()
+        for row,pixels in ipairs(starRows) do
+            for col in pixels:gmatch(pattern) do rect(col-1,row-1,1,1,c) end
+        end
+    end)
+    return tile
+end
+local function stars(x,y,count,size)
+    lg.setColor(1,1,1)
+    for i=1,3 do
+        lg.draw(i<=count and filled or empty,x+((i-2)*15-6)*size,y-6*size,0,size,size)
     end
 end
 local function check(x,y,c)
@@ -186,42 +214,158 @@ local scenery,room
 function V.load()
     lg.setDefaultFilter('nearest','nearest')
     scenery=lg.newCanvas(320,240)
+    filled=starTile('()[#+]',gold)
+    empty=starTile('()#',0x9ec5de)
 end
 
-local function face(k) return webFace and webFace(k) or k end
+local function icon(name,x,y,c,size)
+    local bg=c==navy and gold or navy
+    lg.push() lg.translate(x,y) lg.scale(size or 1)
+    if name=='RETRY' then
+        oval(0,0,7,7,c) oval(0,0,4,4,bg)
+        rect(-8,-5,7,8,bg)
+        for i=0,6 do rect(-8+i,-7+i,1,7-i,c) end
+    elseif name=='UNDO' then
+        line(-6,-2,-2,-6,2,c) line(-6,-2,-2,2,2,c)
+        rect(-4,-2,9,2,c) line(4,-2,6,0,2,c)
+        rect(6,1,2,4,c) rect(0,4,7,2,c)
+    elseif name=='NEXT' or name=='EXIT' then
+        rect(-7,-1,12,3,c)
+        line(0,-6,6,0,2,c) line(6,0,0,6,2,c)
+        if name=='EXIT' then rect(-9,-7,2,15,c) rect(-8,-7,5,2,c) rect(-8,6,5,2,c) end
+    elseif name=='RESUME' then
+        for i=0,10 do local h=6-math.floor(i*.6) rect(i-4,-h,1,h*2+1,c) end
+    elseif name=='PAUSE' then
+        rect(-5,-6,4,13,c) rect(2,-6,4,13,c)
+    elseif name=='ROOMS' then
+        for i=-1,1 do for j=-1,1 do rect(i*5-1,j*5-1,4,4,c) end end
+    elseif name=='SAVE' then
+        box(-7,-7,15,15,2,c)
+        rect(-4,-7,8,5,bg) rect(-4,1,9,6,bg) rect(-2,3,5,2,c)
+    elseif name=='LOCK' then
+        box(-5,-7,11,11,3,c) box(-3,-5,7,8,2,navy)
+        box(-7,-1,15,10,2,c) rect(-1,2,3,4,navy)
+    elseif name=='FLAG' then
+        rect(-6,-7,2,15,c) rect(-8,6,7,2,c)
+        for i=0,9 do local h=4-math.floor(i*.45) rect(i-3,-3-h,1,2*h+1,c) end
+    elseif name=='PUSH' then
+        rect(-13,-1,9,3,c) line(-8,-4,-4,0,2,c) line(-8,4,-4,0,2,c)
+        box(0,-6,13,13,1,0xff9832) rect(2,-4,9,9,0x793222)
+        line(2,-4,9,3,2,gold) line(2,3,9,-4,2,gold)
+    elseif name=='CANCEL' then
+        line(-5,-5,4,4,3,c) line(-5,4,4,-5,3,c)
+    end
+    lg.pop()
+end
+
+local function control(k,x,y,action)
+    local face=webFace and webFace(k) or k
+    if not webFace or webPad() then
+        for key,pos in pairs({B={0,6},A={6,0},X={0,-6},Y={-6,0}}) do
+            local u,v=x+pos[1],y+pos[2]
+            if key==k then oval(u,v,5,5,white) text(face,u,v,navy)
+            else oval(u,v,2,2,0x7ca8c6) end
+        end
+    else
+        box(x-6,y-6,13,13,2,white) text(face,x,y,navy)
+    end
+    if action=='PICK' then check(x+23,y,mint)
+    else icon(action,x+23,y,white) end
+end
+
+local function controls(menu)
+    box(32,214,256,25,4,navy)
+    rect(46,224,15,5,white) rect(51,219,5,15,white)
+    rect(51,224,5,5,0x7ca8c6)
+    if menu then control('A',94,226,'PICK')
+    else
+        local key=webFace and not webPad() and 'ESC' or 'START'
+        box(76,220,35,13,5,white) text(key,93,226,navy)
+        icon('PAUSE',124,226,white)
+    end
+    control('B',164,226,'UNDO')
+    if menu~='leave' then control('X',236,226,'RETRY') end
+end
+
+local function card(x,y,w,h,selected)
+    box(x-w/2,y-h/2,w,h,4,selected and gold or navy)
+    if selected then
+        local u=x-w/2+6
+        line(u,y-5,u+5,y,3,navy) line(u+5,y,u,y+5,3,navy)
+    end
+    return selected and navy or white
+end
+
 local function panel(g)
     lg.setColor(.02,.08,.2,.6) lg.rectangle('fill',0,0,320,240)
-    box(47,36,226,172,6,navy) box(50,39,220,166,5,0x22547a)
-    local map=g.panel=='rooms'
-    local leave=g.panel=='leave'
-    text(leave and 'LEAVE UNSAVED?' or map and 'ROOMS' or 'PAUSE',160,55,gold,2)
-    if map then
-        for i=1,20 do
-            local x,y=88+(i-1)%5*36,79+math.floor((i-1)/5)*28
-            box(x-16,y-12,32,25,2,i==g.cursor and gold or navy)
-            text(i<=#g.best+1 and i or '-',x,y-2,i==g.cursor and navy or white,2)
-            if g.best[i] then
-                lg.push() lg.translate(x,y+7) lg.scale(.65)
-                local c=i==g.cursor and navy or (g.best[i]==2 and gold or mint)
-                if g.best[i]==2 then star(0,0,c) else check(0,0,c) end
-                lg.pop()
+    box(27,27,266,184,6,navy) box(30,30,260,178,5,blue)
+    if g.panel=='rooms' then
+        icon('ROOMS',116,45,gold) text('ROOMS',166,45,white,2)
+        for i=1,#rooms do
+            local x,y=54+(i-1)%5*53,75+math.floor((i-1)/5)*37
+            if i==g.cursor then box(x-26,y-19,53,38,4,gold) end
+            box(x-24,y-17,49,34,3,navy)
+            if i>#g.best+1 then icon('LOCK',x,y,0x9ec5de)
+            else
+                if i==g.cursor then
+                    for j=0,5 do rect(x-21+j,y-12+j,1,12-2*j,gold) end
+                end
+                text(i,x-2,y-7,white,2)
+                if g.best[i] then check(x+17,y-7,mint) end
+                stars(x,y+8,g.best[i] or 0,1)
             end
         end
     else
+        local leave=g.panel=='leave'
+        icon(leave and 'SAVE' or 'PAUSE',leave and 66 or 116,51,gold)
+        if leave then line(58,43,73,58,2,0xff7350) end
+        text(leave and 'LEAVE UNSAVED?' or 'PAUSE',166,51,white,2)
         for i,item in ipairs(leave and G.leave or G.menu) do
-            local y=61+i*24
-            if g.cursor==i then box(76,y-10,168,20,3,gold) end
+            local y=leave and 70+i*48 or 51+i*35
             if g.readonly and i==4 then item='EXIT' end
-            text(item,160,y,g.cursor==i and navy or white,2)
+            local c=card(160,y,208,30,g.cursor==i)
+            if item=='SAVE + EXIT' then icon('SAVE',86,y,c) icon('EXIT',106,y,c)
+            else icon(item=='LEAVE' and 'EXIT' or item,97,y,c) end
+            text(item,184,y,c,2)
         end
     end
-    for k,pos in pairs({B={0,8},A={9,0},X={0,-8},Y={-9,0}}) do
-        local x,y=73+pos[1],186+pos[2]
-        oval(x,y,4,4,navy)
-        text(face(k),x,y,white)
+    controls(g.panel)
+end
+
+local resultX,resultY,resultW,resultH={104,216},172,104,58
+function V.resultAction(x,y)
+    if y<resultY-resultH/2 or y>=resultY+resultH/2 then return end
+    for i,cx in ipairs(resultX) do
+        if x>=cx-resultW/2 and x<cx+resultW/2 then return i==1 and 'restart' or 'next' end
     end
-    local restart=leave and '' or '   '..face('X')..' RESTART'
-    text(face('A')..' PICK   '..face('B')..' BACK'..restart,177,186,white)
+end
+
+local function result(g)
+    local score,target=G.score(g.b.par,g.s.pushes)
+    box(36,28,248,181,7,navy) box(39,31,242,175,5,blue)
+    icon('FLAG',65,48,white) text(g.n,91,48,gold,2)
+    oval(128,48,14,14,navy)
+    line(119,47,125,53,4,mint) line(125,53,135,41,4,mint)
+    text('DONE!',193,48,white,3)
+    stars(159,86,score,3)
+    box(60,111,200,26,4,navy)
+    icon('PUSH',83,124,white)
+    text(g.s.pushes,119,124,white,g.s.pushes<1000 and 2 or 1)
+    if target then
+        icon('NEXT',148,124,mint)
+        stars(184,124,score+1,1)
+        text(target,230,124,gold,2)
+    else
+        check(151,124,mint) text('PERFECT',207,124,gold,2)
+    end
+    local nextIcon=g.n==#rooms and 'ROOMS' or 'NEXT'
+    for i,label in ipairs{'RETRY',nextIcon} do
+        local x=resultX[i]
+        local c=card(x,resultY,resultW,resultH,g.retry==(i==1))
+        icon(label,x,164,c,2)
+        text(label,x,191,c,2)
+    end
+    controls('result')
 end
 
 function V.draw(g)
@@ -312,26 +456,25 @@ function V.draw(g)
         end
     end
     puffin(x,y,s.face or 1,t)
-    box(34,3,252,22,4,navy)
-    text('ROOM',53,14,white) text(g.n,79,14,gold,2)
-    text('PUSH',108,14,white) text(s.pushes,138,14,mint,s.pushes<100 and 2 or 1)
-    star(168,14,gold) text('PAR',191,9,gold) text(b.par,191,18,white,2)
-    box(211,6,71,16,3,0x295a7e) text(face('B')..' UNDO',246,14,white)
-    if not from and B.won(b,s) then
+    if g.panel then panel(g)
+    elseif not from and g.previous then
         local a=motion and motion.age-G.step
         if a and a<1 then
             for i=1,28 do
-                local u=x+math.cos(i*5)*a*(40+i*3)
-                local v=y-8-a*(90+i*4)+a*a*240
+                local u=160+math.cos(i*5)*(120+a*60)
+                local v=24-a*(90+i*4)+a*a*320
                 rect(u,v,2,3,({mint,white,gold,0xff7361})[1+i%4])
             end
         end
-        box(59,213,202,24,4,navy)
-        if s.pushes<=b.par then star(75,225,gold) else check(75,225,mint) end
-        text('DONE!  '..face('A')..' '..(g.n==20 and 'ROOMS' or 'NEXT'),166,225,white,2)
+        result(g)
+    else
+        box(34,3,252,22,4,navy)
+        icon('FLAG',50,14,white) text(g.n,76,14,gold,2)
+        icon('PUSH',113,14,white) text(s.pushes,151,14,mint,s.pushes<1000 and 2 or 1)
+        stars(218,14,3,1) text(b.par,263,14,white,2)
+        controls()
     end
-    if g.panel then panel(g) end
-    if g.warning then box(1,1,29,23,2,navy) text('SAVE',16,8,gold) text('!',16,18,gold,2) end
+    if g.warning then box(1,1,29,23,2,navy) icon('SAVE',11,12,gold) text('!',23,12,gold,2) end
     lg.pop()
 end
 return V

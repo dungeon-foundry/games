@@ -12,6 +12,7 @@ function I.new(g)
     local function press(key)
         local board,pushes=g.b,g.s.pushes
         if game.press(g,key) then
+            if g.previous then active,locked=nil,stick~=nil end
             g.dirty=true
             if board~=g.b or pushes~=g.s.pushes then g.commit=true end
         end
@@ -25,8 +26,12 @@ function I.new(g)
         end
         active=nil
         if not delta[key] then locked=stick~=nil
-        elseif not g.panel then active,direction,delay=id,key,.15 end
+        elseif not g.panel and not g.previous then active,direction,delay=id,key,.15 end
         press(key)
+    end
+    function self.click(key)
+        button('mouse',key,true)
+        button('mouse',key,false)
     end
     function self.key(k,down) button(k,keys[k],down) end
     function self.pad(k,down) button('pad'..k,pad[k],down) end
@@ -42,7 +47,7 @@ function I.new(g)
                 button('stick',stick,false)
                 stick=dir
                 button('stick',stick,true)
-                locked=g.panel~=nil
+                locked=g.panel~=nil or g.previous~=nil
             end
         end
     end

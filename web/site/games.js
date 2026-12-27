@@ -70,10 +70,10 @@ export const games = [
   },
   {
     id: 'crate-quay', title: 'Crate Quay', color: '#60edd8',
-    goal: 'Dock the cargo',
+    goal: 'Dock cargo for up to three stars',
     folder: 'pier', slots: ['quay0.sav', 'quay1.sav'], keys: 'ZC R',
-    move: 'Move', pause: 'Esc', aliases: { Enter: 1, Space: 1, Escape: 9 },
-    actions: [['Z', 0, 'Undo / back'], ['C', 1, 'Pick / next'], ['R', 3, 'Restart']],
+    move: 'Move / choose', pause: 'Esc', aliases: { Enter: 1, Space: 1, Escape: 9 },
+    actions: [['Z', 0, 'Undo / back'], ['C', 1, 'Pick / next'], ['R', 3, 'Retry']],
   },
   {
     id: 'bellforge', title: 'Bellforge', color: '#ffc16b',

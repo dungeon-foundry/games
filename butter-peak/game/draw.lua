@@ -27,7 +27,7 @@ local function burst(draw,x,y,t,n)
 end
 
 local function summit(g,draw,cam)
-    local altar=Peak.ledges[Peak.top]
+    local altar=g.route.ledges[g.route.top]
     local y=altar.y-cam
     if y<=-130 then return end
     draw("altar",altar.x,y)
@@ -42,7 +42,7 @@ local function summit(g,draw,cam)
     if t>=54 then
         draw("heart",155,y-29+round(sin(g.age/13)*2))
         if t<84 then burst(draw,160,y+53,(t-54)/30,22) end
-        for i=1,#Peak.berries do
+        for i=1,#g.route.berries do
             if Peak.hasBerry(g,i) then
                 local angle=(i-1)*math.pi/11
                 draw("berry",153-round(76*cos(angle)),y+25+round(84*sin(angle)))
@@ -64,6 +64,23 @@ local offsets={35,166,88,195,54,113,7}
 
 local function scenery(g,draw,cam)
     local height=Peak.scroll-cam
+    if g.route.level>1 then
+        local frost=g.route.level==2
+        draw("ridge"..g.route.level,0,-16+floor(height/900))
+        for i=0,3 do
+            local left=i%2==0
+            local y=(i*107+floor(height*.65))%428-76
+            draw("edge"..g.route.level,left and -13 or 266,y,not left,.85)
+        end
+        local dir=g.snow or 0
+        for i=1,28 do
+            local x=(i*89+floor(g.age*(dir~=0 and dir*2 or .17)))%340-18
+            local y=(i*47+floor((frost and 1 or -1)*g.age/(2+i%4)-cam*.7))%256-8
+            local key=frost and (dir~=0 and i%3==0 and "gust" or "snow") or "crumb"
+            draw(key,x,y,dir<0,dir~=0 and 1 or .55)
+        end
+        return
+    end
     local zone=math.min(6,1+floor(height/2400))
     local scroll=height%2400
     local y=-32+floor(scroll/75)
@@ -111,7 +128,7 @@ local function tracker(g,draw,x,y)
     draw("tracker",x,y)
     draw("berry",x+3,y+2)
     local count=0
-    for i=1,#Peak.berries do
+    for i=1,#g.route.berries do
         local found=Peak.hasBerry(g,i)
         if found then count=count+1 end
         local mark=found and "found" or i<=g.passed and "missed" or "ahead"
@@ -143,18 +160,25 @@ local function cracked(g,draw,p,y)
 end
 
 local function platforms(g,draw,cam)
-    for index=Peak.near(cam+264),#Peak.terrain-1 do
-        local p=Peak.terrain[index]
+    for index=g.route.near(cam+264),#g.route.terrain-1 do
+        local p=g.route.terrain[index]
         local id=p.id
         local y=p.y-cam
         if y< -60 then break end
         if p.crack then
             cracked(g,draw,p,y)
+        elseif p.delay then
+            draw("pivot",p.x+p.w/2-7,y+3)
+            local tilt=g.ground==id and g.tilt or 0
+            for x=p.x,p.x+p.w-1,4 do
+                draw("plank",x,y+Peak.slope(p,x+2,tilt))
+            end
         elseif y<240 then
-            if p.kind=="stone" and p.w>=48 and id<Peak.top and id%3~=0 and p.y>240 then
+            if g.route.level==1 and p.kind=="stone" and p.w>=48 and id<g.route.top and id%3~=0 and p.y>240 then
                 draw("trailing",p.x+4,y+12,id%2==0)
             end
-            draw(p.kind=="stone" and "stone"..p.w or p.kind,p.x,y)
+            local sized=p.kind=="stone" or p.kind=="ice"
+            draw(sized and p.kind..p.w or p.kind,p.x,y)
         end
         local i=p.berry
         if i and not Peak.hasBerry(g,i) then
@@ -163,7 +187,7 @@ local function platforms(g,draw,cam)
         end
     end
     if g.pick and g.age-g.pickAge<21 then
-        local b=Peak.berries[g.pick]
+        local b=g.route.berries[g.pick]
         local t=(g.age-g.pickAge)/21
         burst(draw,b[1],b[2]-cam,t,10)
         for side=-1,1,2 do
@@ -173,6 +197,7 @@ local function platforms(g,draw,cam)
 end
 
 return function(a,draw)
+    if a.mode=="choose" then return Menu.choose(a,draw) end
     local g=a.game
     local cam=round(g.camera)
     scenery(g,draw,cam)
@@ -216,6 +241,13 @@ return function(a,draw)
     local offset=cam==0 and (g.win or 0)<26 and 176 or 0
     Menu.draw(a,draw,offset)
     if a.mode=="play" then
+        if g.snow and g.snow~=0 and not g.win then
+            local dir=g.snow
+            draw("forecast",65,6+offset)
+            draw("gust",71,11+offset,dir<0)
+            for i=1,g.warning or 0 do draw("snow",91+i*7,12+offset) end
+            if not g.warning then draw("gust",97,11+offset,dir<0) end
+        end
         tracker(g,draw,129,offset+(webStatus and a.data.locked and 25 or 6))
     elseif a.mode=="pause" then
         tracker(g,draw,81,206)

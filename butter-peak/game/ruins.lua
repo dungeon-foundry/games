@@ -79,54 +79,113 @@ local screens={
     {{32,34,36},82,163,244},
 }
 
-local ledges={{x=0,y=14365,w=320,kind="shore",passed=0}}
-local berries={}
-local function add(cx,y,w,kind)
-    ledges[#ledges+1]={x=cx-w/2,y=y,w=w,kind=kind,passed=#berries}
+-- Two screens per fork. The broad bank below the open side catches both
+-- short and long jumps, one step down on Frost and three on Ember.
+local even={40,40,40,40,40,40}
+local crossings={even, {42,36,44,32,46,40}, {36,44,38,46,34,42}}
+local function forkRows(n,level)
+    local frost=level==2
+    local bank=frost and 6 or 4
+    local approach={even,158,76,151,72,166,235,catch=bank}
+    approach[bank+1]=64
+    local rise=crossings[1+n%3]
+    local bud=(frost and 38 or 32)-(n>30 and 2 or 0)
+    local row={rise,145+n%6,218+n%24,139+n%9,60+n%17,154,fork={2,bud,0,rise[3]}}
+    if (n+level)%2==0 then
+        for _,r in ipairs{approach,row} do
+            for i=2,#r do r[i]=320-r[i] end
+        end
+        row.fork[2]=320-bud
+    end
+    local nextX=math.abs(screens[n+1][2])
+    row[7]=nextX+(nextX>160 and -90 or 90)
+    return approach,row
 end
-for n,row in ipairs(screens) do
-    local y=ledges[#ledges].y
-    for j,h in ipairs(row[1]) do
-        y=y-h
-        local x=row[j+1]
-        local w=n<3 and 80 or (h<32 or j==#row[1]) and 64 or 48
-        if j==row.wide then w=80 end
-        if j==row.narrow then add(x,y,n<31 and 24 or 16,"stone")
-        elseif x<0 then add(-x,y,48,"pillar")
-        elseif h<32 and n>3 then add(x,y,w,"leaf")
-        else add(x,y,w,"stone") end
-        if j==row.crack then ledges[#ledges].crack=n==10 and 150 or 90 end
-        if row.fork and j==row.fork[1] then
-            local cx=row.fork[2]
-            local by=y-row.fork[3]
-            add(cx,by,16,"bud")
-            berries[#berries+1]={cx,by-16}
-            ledges[#ledges].berry=#berries
-            if not row.wide then ledges[#ledges].cover=row.fork[4] or 48 end
+
+local function build(level)
+    local rows={unpack(screens)}
+    if level>1 then
+        for n,row in ipairs(screens) do
+            if row.fork then rows[n-1],rows[n]=forkRows(n,level) end
         end
     end
-end
-add(160,62,140,"altar")
--- Append cover after the altar to keep every BP3 landing number stable.
-local top=#ledges
-for id=1,top do
-    local b=ledges[id]
-    if b.cover then
-        local above=ledges[id+2]
-        local y=b.y-b.cover
-        if y==above.y then
-            -- Continue the low leaf to the left bank.
-            add(1+above.x/2,y,above.x-2,"stone")
-        else
-            add(b.x<160 and 48 or 259,y,80,"stone")
-        end
-        ledges[#ledges].passed=b.berry
+    local ledges={{x=0,y=14365,w=320,kind="shore",passed=0}}
+    local berries={}
+    local function add(cx,y,w,kind)
+        ledges[#ledges+1]={x=cx-w/2,y=y,w=w,kind=kind,passed=#berries}
     end
+    local mirror=false
+    for n,row in ipairs(rows) do
+        local harder=level>1 and row==screens[n] and n<60
+        -- Reverse alternate runs between forks, including the exit step.
+        if level>1 and row.fork then mirror=(n+level)%2==0 and n<58 end
+        local y=ledges[#ledges].y
+        for j,h in ipairs(row[1]) do
+            y=y-h
+            local x=row[j+1]
+            local w=n<3 and 80 or (h<32 or j==#row[1]) and 64 or 48
+            if j==row.wide then w=80 end
+            if j==row.catch then w=128 end
+            if harder and n>1 and x>0 and j~=row.crack and j-1~=row.narrow and j+1~=row.narrow then
+                -- Stretch switchbacks away from the centre, then thin the steps.
+                local stretch=level==2 and 2 or 4
+                x=x+(x<160 and -stretch or stretch)
+                if j~=row.narrow and h>=32 and j<#row[1] then
+                    w=level==2 and 40 or 32
+                end
+            end
+            if mirror and (harder or (row.fork and j==#row[1])) then
+                x=x<0 and -320-x or 320-x
+            end
+            if j==row.narrow then add(x,y,n<31 and 24 or 16,"stone")
+            elseif x<0 then add(-x,y,48,"pillar")
+            elseif h<32 and n>3 then add(x,y,w,"leaf")
+            else add(x,y,w,"stone") end
+            local p=ledges[#ledges]
+            if harder and level==3 and p.kind=="stone" and j~=row.crack and
+                ((n==1 and j==6) or (n>3 and p.w>=32 and j==2) or (n>30 and j==4 and p.w==32)) then
+                p.kind="tilt"
+                p.delay=n<10 and 60 or n<30 and 42 or 30
+            elseif harder and p.kind=="stone" and j~=row.crack and
+                ((n==1 and j==2) or (n>3 and p.w>=32 and (n+j)%(level==2 and 5 or 3)==0)) then
+                p.kind="ice"
+            end
+            if j==row.crack then ledges[#ledges].crack=n==10 and 150 or 90 end
+            if row.fork and j==row.fork[1] then
+                local cx=row.fork[2]
+                local by=y-row.fork[3]
+                add(cx,by,16,"bud")
+                berries[#berries+1]={cx,by-16}
+                ledges[#ledges].berry=#berries
+                if not row.wide then ledges[#ledges].cover=row.fork[4] or 48 end
+            end
+        end
+    end
+    add(160,62,140,"altar")
+    -- Append cover after the altar to keep every BP3 landing number stable.
+    local top=#ledges
+    for id=1,top do
+        local b=ledges[id]
+        if b.cover then
+            local above=ledges[id+2]
+            local y=b.y-b.cover
+            if level>1 then
+                add(b.x<160 and 56 or 264,y,112,"stone")
+            elseif y==above.y then
+                -- Continue the low leaf to the left bank.
+                add(1+above.x/2,y,above.x-2,"stone")
+            else
+                add(b.x<160 and 48 or 259,y,80,"stone")
+            end
+            ledges[#ledges].passed=b.berry
+        end
+    end
+    local terrain={}
+    for id,p in ipairs(ledges) do
+        p.id=id
+        terrain[id]=p
+    end
+    table.sort(terrain,function(a,b) return a.y>b.y end)
+    return {level=level,ledges=ledges, terrain=terrain, top=top, berries=berries}
 end
-local terrain={}
-for id,p in ipairs(ledges) do
-    p.id=id
-    terrain[id]=p
-end
-table.sort(terrain,function(a,b) return a.y>b.y end)
-return {ledges=ledges, terrain=terrain, top=top, berries=berries}
+return {build(1),build(2),build(3)}

@@ -125,6 +125,47 @@ local function platforms()
         stone(w,19)
         x=x+w
     end
+    x=0
+    for _,w in ipairs{32,40,112,128} do
+        if w==128 then x=240 end
+        I.sprite("stone"..w,x,996,w,19)
+        stone(w,19)
+        x=x+w
+    end
+    x=64
+    for _,w in ipairs{32,40,48,64,80} do
+        if w==64 then x=240 end
+        I.sprite("ice"..w,x,970,w,25)
+        round(0,0,w,12,3,ink)
+        rect(2,1,w-4,9,0x3784da)
+        rect(2,1,w-4,5,0x69edff)
+        rect(3,1,w-6,2,0xf5ffff)
+        for u=4,w-6,8 do
+            local t=15+u*5%9
+            I.poly({u-2,9,u+4,9,u,t},0x3884bc)
+            line(u,9,u,t-3,0x8ffaff)
+            line(u+4,3,u,7,0xf5ffff,2)
+        end
+        x=x+w
+    end
+    I.sprite("pivot",368,996,14,16)
+    I.poly({0,16,7,0,14,16},ink)
+    oval(7,8,4,4,0xff8049)
+    oval(7,8,2,2,ink)
+    I.sprite("plank",384,996,4,10)
+    rect(0,0,4,10,ink)
+    rect(0,1,4,6,0xc94736)
+    rect(0,1,4,2,0xffe297)
+    line(0,6,3,3,0xff9856)
+    I.sprite("snow",390,996,5,5)
+    rect(0,2,5,1,0xffffff)
+    rect(2,0,1,5,0xffffff)
+    I.sprite("forecast",420,996,58,18)
+    round(0,0,58,18,6,ink)
+    I.sprite("gust",398,996,18,7)
+    line(0,3,17,3,0xafffff)
+    line(13,0,16,3,0xffffff)
+    line(13,6,16,3,0xffffff)
     I.sprite("pillar",192,948,48,60)
     stone(48,60)
     I.sprite("leaf",240,948,64,22)

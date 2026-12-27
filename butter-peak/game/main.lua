@@ -3,6 +3,7 @@ local Input = require "input"
 local draw = require "draw"
 local G = love.graphics
 local app, sheet, quads
+local height=require("ink").height
 
 function love.load()
     print("Sunken Summit graphics",G.getRendererInfo())
@@ -10,9 +11,9 @@ function love.load()
     G.setDefaultFilter("nearest","nearest")
     local rgba
     rgba,quads=require("art")()
-    sheet=G.newImage(love.image.newImageData(1024,1024,"rgba8",rgba))
+    sheet=G.newImage(love.image.newImageData(1024,height,"rgba8",rgba))
     for key,p in pairs(quads) do
-        quads[key]=G.newQuad(p.x,p.y,p.w,p.h,1024,1024)
+        quads[key]=G.newQuad(p.x,p.y,p.w,p.h,1024,height)
     end
     love.filesystem.createDirectory("climb")
     app=App.new(love.filesystem.getSaveDirectory().."/climb",require("sound")())
@@ -38,15 +39,18 @@ end
 
 function love.update(dt)
     local g,mute=app.game,app.data.mute
-    local last,x,berries,passed=g.last,g.safeX,g.berries,g.passed
+    local last,x,berries,passed
+    if g then last,x,berries,passed=g.last,g.safeX,g.berries,g.passed end
     app:update(dt)
     if webStatus then
         g=app.game
-        if last~=g.last or x~=g.safeX or berries~=g.berries or passed~=g.passed or mute~=app.data.mute then
+        -- A slow frame can both choose a climb and collect on its first tick.
+        if g and ((berries or app.data.berries)~=g.berries or
+            last and (last~=g.last or x~=g.safeX or passed~=g.passed or mute~=app.data.mute)) then
             -- The browser warns on autosave failure. Only Save + Exit can offer to quit.
             require("save").write(app.data,g)
         end
-        webStatus(app.mode~="play",false,app.quit)
+        webStatus(app.mode~="play",false,app.quit,app.mode=="choose")
     end
     if app.quit then love.event.quit() end
 end

@@ -185,6 +185,7 @@ async function play(page, game) {
     await page.waitForSelector('#crate-quay:focus')
     return
   }
+  if (game.id === 'butter-peak') await key(page, 'Enter')
   const playKey = game.actions[0][0]
   if (game.id === 'duck-and-cover') {
     const keys = await page.locator('#controls kbd').allTextContents()
@@ -286,6 +287,7 @@ async function play(page, game) {
   await page.reload()
   await ready(page)
   assert.ok(await read() === raw, 'launch must not replace a checkpoint')
+  if (game.id === 'butter-peak') await key(page, 'Enter')
   if (game.id === 'pocket-digger') await key(page, pauseKey)
   await mute(page, game)
   const restored = latest(game, await read())
@@ -512,10 +514,62 @@ async function protection(page) {
   await blocked.waitForFunction(() => window.audible)
   await blocked.goto(url + '?play=butter-peak')
   await ready(blocked)
+  await key(blocked, 'Enter')
   await key(blocked, 'ArrowRight', 250)
   await blocked.getByText(/stay untouched/).waitFor()
   await paused(blocked, false)
   await blocked.close()
+}
+
+async function butterClimbs(browser) {
+  const page = await browser.newPage()
+  await page.addInitScript(instruments)
+  const game = games.find(g => g.id === 'butter-peak')
+  const read = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)), saveKey(game))
+  await page.goto(url + '?play=' + game.id)
+  await ready(page)
+  await key(page, 'Enter')
+  await key(page, 'ArrowRight', 250)
+  for (const code of ['Escape', 'ArrowDown', 'ArrowDown', 'Enter']) await key(page, code)
+  const ruins = await read()
+  assert.ok(latest(game, JSON.stringify(ruins)).x > 35)
+  await pad(page, 0, 0)
+  for (const button of [15, 1, 15, 9, 13, 13, 1, 15, 1, 14]) await tap(page, button)
+  const all = await read()
+  assert.ok(Object.keys(all).some(k => k.startsWith('frost')))
+  assert.ok(Object.keys(all).some(k => k.startsWith('ember')))
+  for (const [file, value] of Object.entries(ruins)) assert.equal(all[file], value)
+  await page.reload()
+  await ready(page)
+  assert.deepEqual(await read(), all)
+  await resetSave(page, game)
+  // Legacy BP3 at the third fork with two berries and a recorded miss.
+  for (const controller of [false, true]) {
+    await page.evaluate(k => localStorage.setItem(k, JSON.stringify({
+      'summit1.dat': btoa('BP3 1 79 170 3 0 3 39299\n'),
+    })), saveKey(game))
+    await page.reload()
+    await ready(page)
+    if (controller) {
+      await pad(page, 0, 0)
+      await tap(page, 1)
+      await page.evaluate(() => { window.controller(15, 1); window.controller(0, 1) })
+    } else {
+      await key(page, 'Enter')
+      await page.keyboard.down('ArrowRight')
+      await page.keyboard.down('Space')
+    }
+    await page.waitForFunction(k => Object.values(JSON.parse(localStorage.getItem(k)))
+      .some(v => atob(v).split(' ')[4] === '7'), saveKey(game))
+    if (!controller) {
+      await page.keyboard.up('Space')
+      await page.keyboard.up('ArrowRight')
+    }
+    await page.reload()
+    await ready(page)
+    assert.equal(latest(game, JSON.stringify(await read())).berries, 7)
+  }
+  await page.close()
 }
 
 async function butterLockedSave(browser) {
@@ -527,6 +581,7 @@ async function butterLockedSave(browser) {
   const reload = async () => {
     await page.reload()
     await ready(page)
+    await key(page, 'Enter')
   }
   // Read the actual SAVE FAILED lettering and the hunter's ochre jacket.
   const frame = () => page.evaluate(async () => {
@@ -548,6 +603,7 @@ async function butterLockedSave(browser) {
 
   await page.goto(url + '?play=' + game.id)
   await ready(page)
+  await key(page, 'Enter')
   assert.equal((await frame()).letters, 0)
   assert.equal(await page.locator('#game-title').textContent(), 'Sunken Summit')
   await key(page, 'm') // Keep a valid muted backup from the game itself.
@@ -590,6 +646,7 @@ async function butterStorage(browser) {
     const read = () => page.evaluate(k => localStorage.getItem(k), saveKey(game))
     await page.goto(url + '?play=' + game.id)
     await ready(page)
+    await key(page, 'Enter')
     await key(page, 'm') // Keep one good generation. The next needs more space.
     const original = await read()
     await page.evaluate(() => {
@@ -1125,6 +1182,7 @@ for (const name of engines) {
     await context.close()
     await rescueStorage(browser)
     await desktopChecks(browser)
+    await butterClimbs(browser)
     await butterLockedSave(browser)
     await butterStorage(browser)
     await touchChecks(browser)

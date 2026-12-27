@@ -67,11 +67,21 @@ export LUA_PATH="$work/cart/?.lua;$PWD/tests/?.lua;;"
 export SDL_JOYSTICK_HIDAPI=0 SDL_JOYSTICK_MFI=0 SDL_JOYSTICK_IOKIT=0
 export SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1 SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy
 luajit -joff tests/physics.lua "$work/recovery"
+for hz in 30 60; do
+    export BUTTER_HOME="$work/restore$hz"
+    mkdir -p "$BUTTER_HOME/climb"
+    printf 'BP3 1 81 259 3 0 3 6149\n' > "$BUTTER_HOME/climb/summit1.dat"
+    luajit -joff tests/session.lua stick restore "$hz"
+done
 luajit -joff tests/ledges.lua "$work/home"
 for control in dpad stick; do
     export BUTTER_HOME="$work/$control"
     mkdir -p "$BUTTER_HOME/climb"
     for phase in play resume won; do luajit -joff tests/session.lua "$control" "$phase"; done
+    export BUTTER_HOME="$work/$control/maps"
+    mkdir -p "$BUTTER_HOME/climb"
+    for phase in climbs switch; do luajit -joff tests/session.lua "$control" "$phase"; done
+    cp "$BUTTER_HOME"/{third,summits}.bmp "$work/$control/"
 done
 # Exercise a rebuild over a populated local port, including the checkpoint
 # just written by the real save-and-exit path.

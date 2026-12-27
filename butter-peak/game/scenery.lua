@@ -283,8 +283,93 @@ local function relic(n,p)
     end
 end
 
+-- Snowfields and basalt spires, also painted in miniature on the map.
+local function ridge(level,w,h)
+    local frost=level==2
+    local sky=frost and 0x182955 or 0x331638
+    local glow=frost and 0x7cdbef or 0xff7946
+    local rim=frost and 0xb9faff or 0xffda73
+    local rock=frost and 0x314d88 or 0x692341
+    local dark=frost and 0x142344 or 0x28162f
+    for y=0,h-1 do rect(0,y,w,1,mix(sky,glow,math.min(1,y/h*1.5))) end
+    for i=1,w do rect(i*73%w,i*i*7%floor(h*.56),1,1,rim) end
+    local x,y=floor(w*.68),floor(h*.27)
+    for r=16,8,-2 do
+        local size=floor(w*r/100)
+        oval(x,y,size,size,r==8 and rim or mix(glow,rim,(16-r)/10))
+    end
+    for i=-1,6 do
+        local u=floor(i*w/5)
+        local v=floor(h*(.5+.09*sin(i*8)))
+        poly({u-w*.2,h,u,v,u+w*.26,h},mix(rock,glow,.42))
+    end
+    for i=0,3 do
+        local u=floor(w*(i*.32+.04))
+        local v=floor(h*(i==1 and .18 or i==2 and .5 or .31))
+        local r=floor(w*.27)
+        if frost then
+            poly({u-r,h,u,v,u+r,h},rock)
+            poly({u,v,u+r,h,u+r*.31,h,u-2,v+r*.47},mix(rock,glow,.5))
+            poly({u-r*.35,v+r*.95,u,v,u+r*.34,v+r*.95,u+r*.1,v+r*.55,u,v+r*.8,u-2,v+r*.49},rim)
+        else
+            poly({u-r,h,u-r*.34,v+r*.74,u-r*.18,v,u+r*.2,v,u+r*.38,v+r,u+r,h},rock)
+            rect(u-r*.18,v,r*.38,2,rim)
+            for k=1,3 do
+                local a=floor(u+(k-2)*r*.13)
+                line(a,v,a+k,v+r*.8,glow,2)
+                line(a+k,v+r*.8,a-k*2,h,glow)
+            end
+        end
+    end
+    for i=0,w,4 do
+        local d=math.abs(i-w/2)/w
+        local v=floor(h*(.96-d*d*1.7+.05*sin(i*11)))
+        rect(i,v,4,h,dark)
+        if frost then
+            for k=1,3 do
+                local top=v-floor(h*(.16-k*.03))
+                poly({i-2*k,top+7,i,top-5,i+2*k,top+7},dark)
+            end
+        else
+            rect(i,v-2,4,2,glow)
+            if i%12==0 then rect(i,v+3,1,7,rock) end
+        end
+    end
+end
+
 return function()
+    for i=2,3 do
+        I.sprite("ridge"..i,(i-2)*320,1024,320,256)
+        ridge(i,320,256)
+        I.sprite("map"..i,640+(i-2)*90,1024,90,74)
+        ridge(i,90,74)
+    end
     -- A school of golden fish, then the fish lanterns of the old city.
+    -- Near silhouettes move past the distant ridge as the camera climbs.
+    I.sprite("edge2",500,948,68,76)
+    for _,x in ipairs{8,29,53} do
+        local y=x%19
+        rect(x-2,y+12,5,55,0x112341)
+        for k=1,5 do
+            local r=3*k
+            local v=y+k*8
+            poly({x-r,v+8,x,v-7,x+r,v+8},0x203564)
+            line(x-r,v+5,x,v-7,0x84b9dd,2)
+            line(x,v-7,x+r,v+6,0x4c79ab)
+        end
+    end
+    poly({0,44,18,53,32,49,68,65,41,66,23,75,0,76},0x142344)
+    line(0,44,18,53,0x84b9dd,2)
+    line(18,53,32,49,0x84b9dd,2)
+    line(32,49,65,64,0x84b9dd,2)
+    I.sprite("edge3",570,948,64,76)
+    for i=0,5 do
+        local x,y=i*11,i*i*7%27
+        rect(x,y,11,73-y-i*6,0x321732)
+        rect(x,y,3,69-y-i*6,0x68203b)
+        line(x,y,x+9,y+3,0xff7846,2)
+        rect(x+7,y+3,2,i*11%31,0xb53539)
+    end
     I.sprite("koi",780,824,113,80)
     for _,v in ipairs{{22,30,4},{67,49,2},{48,63,1}} do
         local x,y,r=v[1],v[2],v[3]

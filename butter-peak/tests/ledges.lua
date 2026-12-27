@@ -2,11 +2,11 @@ local Peak=require "peak"
 local Route=require "route"
 local App=require "app"
 local draw=require "draw"
-local ledges=Peak.ledges
+local level,ledges=1,Peak.routes[1].ledges
 local function silent() end
 local function start(id,x)
     local p=ledges[id]
-    return Peak.new{id=id,x=x or p.x+p.w/2,passed=p.passed,berries=0}
+    return Peak.new{level=level,id=id,x=x or p.x+p.w/2,passed=p.passed,berries=0}
 end
 
 local function sprites(g)
@@ -61,66 +61,178 @@ local function drops(b)
     return attempts
 end
 
-local total=0
-for id,b in ipairs(ledges) do
-    if b.berry then
-        local aim=b.x+8
-        local dir=aim>160 and 1 or -1
-        local g=start(id)
-        for _=1,10 do Peak.tick(g,0,false,false,silent) end
-        assert(g.berries==0,"spawn pickup")
-        -- A hop through the fruit must not score on ascent or in passing.
-        for i=1,40 do
-            Peak.tick(g,dir,i==1,false,silent)
-            assert(g.berries==0 and g.ground~=id)
-        end
-        -- Passing upward through the bud, then drifting off, never lands.
-        g=start(id)
-        g.ground,g.y,g.vy=nil,b.y+12,-4
-        for i=1,36 do
-            Peak.tick(g,dir,false,true,silent)
-            assert(g.ground~=id and g.berries==0)
-        end
-        -- A vertical fall directly over the star must hit solid cover first.
-        g=start(id)
-        g.ground,g.y=nil,b.y-120
-        repeat Peak.tick(g,0,false,false,silent) until g.ground
-        assert(g.y<b.y and g.berries==0)
+local function checkFork(id,b)
+    local aim=b.x+8
+    local dir=aim>160 and 1 or -1
+    local g=start(id)
+    -- Even a saved missed landing must score when play resumes.
+    Peak.tick(g,0,false,false,silent)
+    assert(Peak.hasBerry(g,b.berry))
+    -- Jumping immediately cannot forfeit a saved landing.
+    g=start(id)
+    for i=1,40 do
+        Peak.tick(g,dir,i==1,false,silent)
+        assert(Peak.hasBerry(g,b.berry) and g.ground~=id)
+    end
+    -- Passing upward through the bud, then drifting off, never lands.
+    g=start(id)
+    g.ground,g.y,g.vy=nil,b.y+12,-4
+    for i=1,36 do
+        Peak.tick(g,dir,false,true,silent)
+        assert(g.ground~=id and g.berries==0)
+    end
+    -- A vertical fall directly over the star must hit solid cover first.
+    g=start(id)
+    g.ground,g.y=nil,b.y-120
+    repeat Peak.tick(g,0,false,false,silent) until g.ground
+    assert(g.y<b.y and g.berries==0)
 
-        local hits,brush,graze=0,false,false
-        for delay=0,18 do
-            g=start(id-2)
-            for _=1,delay do Peak.tick(g,dir,false,false,silent) end
-            if not g.ground then break end
-            local cues=0
-            local function sound(name)
-                if name=="berry" then cues=cues+1 end
-            end
-            for i=1,55 do
-                Peak.tick(g,Route.steer(g,aim),i==1,true,sound)
-                assert(g.berries==0 and cues==0)
-                if g.ground then break end
-                if math.abs(g.x-aim)<11 and g.y>b.y-17 and g.y<b.y+9 then brush=true end
-            end
-            local centered=g.ground==id and math.abs(g.x-aim)<=3
-            if g.ground==id and not centered then graze=true end
-            for _=1,5 do Peak.tick(g,0,false,false,sound) end
-            if Peak.hasBerry(g,b.berry) then
-                assert(centered and delay>0 and cues==1 and g.pick==b.berry and g.ground==id)
-                local hud=sprites(g)
-                assert(hud.found==1 and hud.shine>=2 and (hud.missed or 0)==b.berry-1)
-                hits=hits+1
-            else
-                assert(cues==0)
-            end
+    local hits,brush,graze=0,false,false
+    for delay=0,18 do
+        g=start(id-2)
+        for _=1,delay do Peak.tick(g,dir,false,false,silent) end
+        if not g.ground then break end
+        local cues=0
+        local function sound(name)
+            if name=="berry" then cues=cues+1 end
         end
-        assert(hits>=3 and brush and graze,"takeoff coverage "..id)
-        local attempts=drops(b)
-        total=total+attempts
-        print(("PASS berry %d: %d moving takeoffs, %d failed drops"):format(b.berry,hits,attempts))
+        for i=1,55 do
+            Peak.tick(g,Route.steer(g,aim),i==1,true,sound)
+            assert(Peak.hasBerry(g,b.berry)==(g.ground==id))
+            if g.ground then break end
+            assert(cues==0)
+            if math.abs(g.x-aim)<11 and g.y>b.y-17 and g.y<b.y+9 then brush=true end
+        end
+        local centered=g.ground==id and math.abs(g.x-aim)<=3
+        if g.ground==id and not centered then graze=true end
+        if g.ground==id then
+            for _=1,8 do Peak.tick(g,Route.steer(g,aim),false,false,sound) end
+        end
+        if Peak.hasBerry(g,b.berry) then
+            assert(cues==1 and g.pick==b.berry and g.ground==id)
+            local hud=sprites(g)
+            assert(hud.found==1 and hud.shine>=2 and (hud.missed or 0)==b.berry-1)
+            hits=hits+1
+        else
+            assert(cues==0)
+        end
+    end
+    assert(hits>=3 and (level>1 or (brush and graze)),"takeoff coverage "..id)
+    return hits
+end
+
+local function retry(id,b,long)
+    local g=start(id-2)
+    g.berries,g.passed=2^(b.berry-1)-1,b.berry
+    local held=false
+    local function frame(d,j)
+        Peak.tick(g,d,j and not held,j,silent)
+        held=j
+    end
+    local dir=b.x>160 and 1 or -1
+    -- A short tap falls short. A late full jump overshoots the outside lip.
+    for i=1,long and 19 or 10 do frame(dir,false) end
+    for i=1,90 do
+        frame(dir,i==1 or long and i<26)
+        if g.ground then break end
+    end
+    assert(g.ground==id-(level==2 and 3 or 5) and g.last==g.ground)
+    assert(g.berries==2^(b.berry-1)-1 and g.passed==b.berry)
+    for i=1,8 do frame(0,false) end
+    Route.climb({game=g},frame,false,id-2)
+    Route.climb({game=g},frame,true,id+1)
+    assert(g.berries==2^b.berry-1)
+end
+
+for i=1,3 do
+    level,ledges=i,Peak.routes[i].ledges
+    local total=0
+    for id,b in ipairs(ledges) do
+        if b.berry then
+            if level>1 then retry(id,b,true) retry(id,b,false) end
+            local hits=checkFork(id,b)
+            local attempts=drops(b)
+            total=total+attempts
+            print(("PASS berry %d: %d moving takeoffs, %d failed drops"):format(b.berry,hits,attempts))
+        end
+    end
+    print("PASS blocked drops",level,total)
+end
+
+level,ledges=1,Peak.routes[1].ledges
+
+-- Compare the same run on the tutorial slab, with and without ice.
+local function coast(i,reverse)
+    local g=Peak.new{level=i,id=3,x=128,passed=0,berries=0}
+    for _=1,9 do Peak.tick(g,1,false,false,silent) end
+    local x=g.x
+    for n=1,40 do
+        Peak.tick(g,reverse and -1 or 0,false,false,silent)
+        assert(g.ground==3)
+        if g.vx<=0 then return n,g.x-x end
     end
 end
-print("PASS blocked drops",total)
+local normal,stone=coast(1)
+local ice,glide=coast(2)
+assert(normal==5 and ice==30 and glide>stone*6 and coast(3,true)==5)
+print(("PASS release %.2f stone, %.2f ice, 5 ticks to reverse"):format(stone,glide))
+
+local function weather(direction)
+    local p=Peak.routes[2].ledges[25]
+    local x=p.x+p.w/2
+    local g=Peak.new{level=2,id=25,x=x,passed=1,berries=0}
+    for n=0,(direction==1 and 209 or 479) do
+        Peak.tick(g,0,false,false,silent)
+        assert(g.x==x and g.ground==25)
+        if n%270>=150 and n%270<210 then
+            assert(g.wind==0 and g.warning and sprites(g).forecast)
+        end
+    end
+    assert(g.snow==direction and g.warning==1)
+    Peak.tick(g,0,true,true,silent)
+    assert(not g.warning and (g.x-x)*direction>.3 and sprites(g).gust)
+end
+weather(1) weather(-1)
+
+local tilt=Peak.new{level=3,id=7,x=158,berries=0,passed=0}
+for i=1,59 do Peak.tick(tilt,0,false,false,silent) end
+assert(tilt.tilt==3 and tilt.x==158 and sprites(tilt).pivot)
+for i=1,100 do
+    Peak.tick(tilt,0,false,false,silent)
+    if not tilt.ground then break end
+end
+assert(tilt.x>195 and not tilt.tilt and not tilt.ground)
+Peak.tick(tilt,-1,true,true,silent)
+assert(tilt.vy<0)
+for i=1,55 do
+    Peak.tick(tilt,Route.steer(tilt,151),false,false,silent)
+    if tilt.ground then break end
+end
+assert(tilt.ground==7 and not tilt.tilt)
+print("PASS snow before both gusts, safe wait, weighted tilt, slipping, reset and recovery")
+
+-- Same full-jump timing sweep on screen 45, with no wind.
+for i,route in ipairs(Peak.routes) do
+    local hits=0
+    for id,p in ipairs(route.ledges) do
+        if p.y==3661 then
+            local t=route.ledges[id-1]
+            local dir=p.x<t.x and -1 or 1
+            for delay=0,20 do
+                local g=Peak.new{level=i,id=t.id,x=t.x+t.w/2,passed=t.passed,berries=0}
+                for n=1,delay do Peak.tick(g,dir,false,false,silent) end
+                if not g.ground then break end
+                for n=1,60 do
+                    Peak.tick(g,dir,n==1,true,silent)
+                    if g.ground then break end
+                end
+                if g.ground==id then hits=hits+1 end
+            end
+        end
+    end
+    assert(hits==9-i)
+    print("PASS screen 45 takeoff ticks",i,hits)
+end
 
 local function climb(g,id)
     local held=false
@@ -180,6 +292,7 @@ local function tap(key)
     app.pad:button(key,false)
     app:tick()
 end
+tap("A")
 for _,wait in ipairs{30,180} do
     local g=app.game
     climb(g,61)

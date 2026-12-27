@@ -1,29 +1,30 @@
 -- Coordinates are in 320 x 240 artwork pixels. One tick is 1/60 second.
-local Peak = require "ruins"
-local ledges = Peak.ledges
-local terrain = Peak.terrain
+local Peak = {routes=require "ruins"}
 Peak.rebuild = 120
 Peak.scroll = 59*240
 
 -- The route is sorted from shore to summit. Index the first landing in
 -- each strip once, including both sides of any fork.
-local first={}
-local id=1
-for band=240,0,-1 do
-    while terrain[id] and terrain[id].y>(band+1)*60 do id=id+1 end
-    first[band]=id
-end
-
-function Peak.near(y)
-    return first[math.floor(y/60)]
+for _,route in ipairs(Peak.routes) do
+    local first,terrain={},route.terrain
+    local id=1
+    for band=240,0,-1 do
+        while terrain[id] and terrain[id].y>(band+1)*60 do id=id+1 end
+        first[band]=id
+    end
+    function route.near(y)
+        return first[math.floor(y/60)]
+    end
 end
 
 Peak.replayAt = 63
 local function clamp(n, low, high) return math.max(low, math.min(high, n)) end
 
 function Peak.new(save)
+    local route=Peak.routes[save.level or 1]
+    local ledges=route.ledges
     local id = save.id
-    local x, y = id==Peak.top and 110 or save.x, ledges[id].y
+    local x, y = id==route.top and 110 or save.x, ledges[id].y
     local cracks={}
     local last,safeX=id,x
     if ledges[id].crack then
@@ -33,10 +34,10 @@ function Peak.new(save)
         safeX=ledges[last].x+ledges[last].w/2
     end
     return {
-        cracks=cracks, x=x, y=y, vx=0, vy=0, face=1, ground=id, last=last, safeX=safeX,
+        route=route, cracks=cracks, x=x, y=y, vx=0, vy=0, face=1, ground=id, last=last, safeX=safeX,
         camera=clamp(y-146, 0, Peak.scroll), age=0, steps=0, land=0,
         grace=6, buffer=0, kick=0, wallGrace=0, berries=save.berries, passed=save.passed,
-        win=id==Peak.top and 96 or nil,
+        win=id==route.top and 96 or nil,
     }
 end
 
@@ -53,21 +54,24 @@ local function follow(g)
 end
 
 local function land(g, id, sound)
-    local p=ledges[id]
+    local p=g.route.ledges[id]
     if not g.ground then
         g.land, g.puffX, g.puffY = 12, g.x, p.y
         if p.crack and not g.cracks[id] then g.cracks[id]=g.age end
-        if p.berry and not Peak.hasBerry(g,p.berry) then g.collectAt=g.age+3 end
         sound(g.vy>4.5 and "thump" or "land")
     end
     g.y, g.vy, g.ground = p.y, 0, id
+    if p.berry and not Peak.hasBerry(g,p.berry) then
+        g.berries, g.pick, g.pickAge = g.berries+2^(p.berry-1), p.berry, g.age
+        sound("berry")
+    end
     g.passed = math.max(g.passed,p.passed)
     if not p.crack then
         g.last=id
         g.safeX = clamp(math.floor(g.x+.5), p.x+6, p.x+p.w-6)
     end
     g.grace, g.wallGrace, g.wall = 6, 0, nil
-    if id==Peak.top then
+    if id==g.route.top then
         g.win, g.vx, g.face = 0, 0, g.x>110 and -1 or 1
         g.arrival = g.x
     end
@@ -94,12 +98,13 @@ end
 
 -- All tops accept a jump from below. Pillars also have vertical sides. The
 -- last few pixels of a corner stay soft so a rising hunter can clear the lip.
-local function move(g, dir, sound)
+local function move(g, dir, drift, sound)
     local oldX = g.x
-    g.x = clamp(g.x+g.vx, 16, 304)
+    g.x = clamp(g.x+g.vx+drift, 16, 304)
     if g.x==16 or g.x==304 then g.vx=0 end
     g.wall = nil
-    local firstId=Peak.near(g.y+6)
+    local terrain=g.route.terrain
+    local firstId=g.route.near(g.y+6)
     for index=firstId,#terrain do
         local p=terrain[index]
         if p.y<=g.y-60 then break end
@@ -133,6 +138,23 @@ local function move(g, dir, sound)
     g.y, g.ground = y, nil
 end
 
+-- Snow moves for a full second before each gust. Only airborne feet drift.
+local function weather(g)
+    if not g.weatherStart then
+        if g.y>13680 then return end
+        g.weatherStart=g.age
+    end
+    local t=g.age-g.weatherStart
+    local phase=t%270
+    g.snow=phase<150 and 0 or math.floor(t/270)%2==0 and 1 or -1
+    g.warning=phase>=150 and phase<210 and math.ceil((210-phase)/20) or nil
+    g.wind=phase<210 and 0 or g.snow*(g.y>7200 and .35 or .55)
+end
+
+function Peak.slope(p,x,tilt)
+    return math.floor(((x-p.x)/p.w-.5)*tilt*2+.5)
+end
+
 function Peak.tick(g, dir, pressed, held, sound)
     g.age, g.land = g.age+1, math.max(0, g.land-1)
     if g.win then
@@ -146,37 +168,52 @@ function Peak.tick(g, dir, pressed, held, sound)
         return
     end
     for id,start in pairs(g.cracks) do
-        if g.age-start>=ledges[id].crack+Peak.rebuild then g.cracks[id]=nil end
+        if g.age-start>=g.route.ledges[id].crack+Peak.rebuild then g.cracks[id]=nil end
+    end
+    -- Older BP3 checkpoints can start on an unclaimed berry. Resolve the
+    -- saved footing before a first-tick jump clears ground.
+    if g.age==1 and g.ground and g.route.ledges[g.ground].berry then
+        land(g,g.ground,sound)
     end
     if pressed then g.buffer=7 end
     if g.buffer>0 then jump(g, sound) end
     g.buffer, g.grace, g.wallGrace = g.buffer-1, g.grace-1, g.wallGrace-1
 
+    local p=g.route.ledges[g.ground]
     if g.kick>0 then
         g.kick = g.kick-1
     else
         if dir~=0 then g.face=dir end
         local accel
-        if dir==0 then accel = g.ground and .54 or .16
+        if dir==0 then
+            accel = not p and .16 or p.kind=="ice" and .09 or .54
         elseif dir*g.vx<0 then accel = g.ground and .55 or .37
         else accel = g.ground and .30 or .265 end
         g.vx = g.vx + clamp(dir*2.65-g.vx, -accel, accel)
     end
     if not held and g.vy< -3.3 then g.vy=-3.3 end
     g.vy = math.min(5.6, g.vy+(g.vy<0 and .20 or .265))
-    move(g, dir, sound)
-    if g.ground then g.steps=g.steps+math.abs(g.vx) end
-    -- Both feet must stay on the bud for the first four landing frames.
-    if g.collectAt then
-        local p=ledges[g.ground]
-        if not p or not p.berry or math.abs(g.x-p.x-8)>3 then
-            g.collectAt=nil
-        elseif g.age==g.collectAt then
-            g.berries, g.pick, g.pickAge = g.berries+2^(p.berry-1), p.berry, g.age
-            g.collectAt=nil
-            sound("berry")
+    local drift=0
+    if g.route.level==2 then
+        weather(g)
+        if not p then drift=g.wind or 0 end
+    elseif p and p.delay then
+        -- Test support against the flat pivot. Put feet back on the visible
+        -- plank afterwards, so jumping keeps the actual departure height.
+        g.y=p.y
+        g.weight=(g.weight or 0)+1
+        g.downhill=g.downhill or (g.x<p.x+p.w/2 and -1 or 1)
+        g.tilt=g.downhill*math.min(7,math.floor(g.weight*4/p.delay))
+        if g.weight>=p.delay then drift=g.tilt*.24 end
+    end
+    move(g, dir, drift, sound)
+    if g.tilt then
+        if p then g.y=g.y+Peak.slope(p,g.x,g.tilt) end
+        if not g.ground or not p then
+            g.weight,g.downhill,g.tilt=nil,nil,nil
         end
     end
+    if g.ground then g.steps=g.steps+math.abs(g.vx) end
     follow(g)
 end
 

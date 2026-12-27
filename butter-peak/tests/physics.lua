@@ -3,7 +3,7 @@ local Save=require "save"
 local App=require "app"
 local function silent() end
 local function start(id,x)
-    return Peak.new({id=id,x=x,berries=0,passed=Peak.ledges[id].passed})
+    return Peak.new({id=id,x=x,berries=0,passed=Peak.routes[1].ledges[id].passed})
 end
 local function step(g,dir,press,hold)
     Peak.tick(g,dir,press,hold,silent)
@@ -15,7 +15,7 @@ local function height(held)
     local h=0
     for i=1,60 do
         step(g,0,i==1,i<=held)
-        h=math.max(h,Peak.ledges[1].y-g.y)
+        h=math.max(h,Peak.routes[1].ledges[1].y-g.y)
     end
     assert(g.ground==1)
     return h
@@ -51,7 +51,7 @@ step(g,1,true,true)
 assert(g.vy>0)
 g=start(1,27)
 step(g,0,true,true)
-repeat step(g,0,false,true) until g.vy>0 and g.y>Peak.ledges[1].y-13
+repeat step(g,0,false,true) until g.vy>0 and g.y>Peak.routes[1].ledges[1].y-13
 step(g,0,true,true)
 for _=1,5 do step(g,0,false,true) end
 assert(g.vy<0)
@@ -73,7 +73,7 @@ assert(g.ground==4)
 print("PASS slide, kick and return to the pillar")
 
 -- Changing direction during a long fall can still save the climb.
-g=start(Peak.top-1,244)
+g=start(Peak.routes[1].top-1,244)
 repeat step(g,1) until g.y>5000
 repeat step(g,-1) until g.ground
 assert(g.y<5300 and g.ground>1)
@@ -84,10 +84,10 @@ print("PASS mid-fall recovery and immediate jump")
 -- Compare the same full jump from rest at the center and facing edge.
 -- Keep simulating past the platform height so a late lip catch counts.
 local narrow=0
-for id,p in ipairs(Peak.ledges) do
+for id,p in ipairs(Peak.routes[1].ledges) do
     if p.w<=24 and not p.berry then
         local from=id-1
-        local t=Peak.ledges[from]
+        local t=Peak.routes[1].ledges[from]
         local x=t.x+t.w/2
         local dir=p.x+p.w/2>x and 1 or -1
         local function lands(state)
@@ -110,7 +110,7 @@ for id,p in ipairs(Peak.ledges) do
         end
         assert(hits>=5,"tight takeoff at "..id)
         narrow=narrow+1
-        assert(t.y-Peak.ledges[id+1].y>high,"skippable stone "..id)
+        assert(t.y-Peak.routes[1].ledges[id+1].y>high,"skippable stone "..id)
     end
 end
 assert(narrow==15)
@@ -120,9 +120,9 @@ print("PASS 15 narrow jumps from rest: center misses, edge lands, 5+ moving take
 local function busiest(span)
     local max=0
     for y=0,14400 do
-        local first=Peak.near(y)
+        local first=Peak.routes[1].near(y)
         local id=first
-        while id<=#Peak.terrain and Peak.terrain[id].y>=y-span do id=id+1 end
+        while id<=#Peak.routes[1].terrain and Peak.routes[1].terrain[id].y>=y-span do id=id+1 end
         max=math.max(max,id-first)
     end
     return max
@@ -137,19 +137,21 @@ assert(not data.locked and data.id==1 and not data.mute)
 local ref
 for _,hz in ipairs{30,60,120} do
     local app=App.new(dir,silent)
+    app.pad:button("A",true)
+    app:tick()
     app.pad:button("right",true)
     app.pad:button("B",true)
     for _=1,hz/2 do app:update(1/hz) end
     ref=ref or app.game
     assert(app.game.age==30 and app.game.x==ref.x and app.game.y==ref.y)
 end
-for id,p in ipairs(Peak.ledges) do
+for id,p in ipairs(Peak.routes[1].ledges) do
     for _,x in ipairs{p.x+6,p.x+math.floor(p.w/2),p.x+p.w-6} do
         -- Write the original id even for old saves on newly cracked stone.
         assert(Save.write(data,{last=id,safeX=x,berries=0,passed=p.passed}))
-        local restored=App.new(dir,silent).game
+        local restored=Peak.new(Save.load(dir))
         assert(restored.ground==id and restored.y==p.y)
-        if id==Peak.top then assert(restored.win)
+        if id==Peak.routes[1].top then assert(restored.win)
         else
             assert(restored.x==x)
             if p.crack then assert(restored.last==id-1 and Peak.crackAge(restored,p)==0) end
@@ -159,7 +161,7 @@ for id,p in ipairs(Peak.ledges) do
     end
 end
 local oldCenters={30,269,287,273,270,47,32,40,256,273,38,34}
-for id,p in ipairs(Peak.ledges) do
+for id,p in ipairs(Peak.routes[1].ledges) do
     if p.berry then
         for offset=-2,2 do
             local x=oldCenters[p.berry]+offset
@@ -196,6 +198,8 @@ damage(1,"BP3 3")
 reread=Save.load(dir)
 assert(reread.locked and not Save.write(reread,g))
 local app=App.new(dir,silent)
+app.pad:button("A",true)
+app:tick()
 app:pause()
 app:exit()
 assert(app.mode=="failed" and not app.quit)

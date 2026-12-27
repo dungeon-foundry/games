@@ -3,6 +3,7 @@
 local H=require "desktop"
 local Route=require "route"
 local a=H.app
+H.tap("A")
 local active,runs,frames=0,0,0
 local groups={climb={},berry={},smile={},fall={}}
 local maxDraws,over,peakLua=0,0,0
@@ -33,7 +34,7 @@ while active<108000 do
     end
     if runs==0 then
         local g=a.game
-        Route.climb(a,measure,false,require("peak").top-1)
+        Route.climb(a,measure,false,g.route.top-1)
         repeat measure(1,false) until g.ground==1
         measure(0,false)
         H.tap("start") H.tap("down") H.tap("A")

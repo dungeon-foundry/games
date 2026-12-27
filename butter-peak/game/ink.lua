@@ -1,6 +1,6 @@
 -- Paint one RGBA sprite sheet at load time. No shaders, fonts or runtime
 -- drawing primitives. Coordinates within a sprite are clipped to its edges.
-local I = {}
+local I = {height=1280}
 local floor,ceil,max,min = math.floor,math.ceil,math.max,math.min
 local rows, sprites, left, top, width, height
 local colors = {}
@@ -12,7 +12,7 @@ end
 function I.begin()
     rows,sprites={},{}
     local clear=string.char(0,0,0,0)
-    for y=1,1024 do
+    for y=1,I.height do
         local row={}
         for x=1,1024 do row[x]=clear end
         rows[y]=row

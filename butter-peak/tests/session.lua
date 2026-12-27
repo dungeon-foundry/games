@@ -59,6 +59,7 @@ local function drift()
     axis(1,.75) ticks(1) axis(1,.40) ticks(8)
     assert(a.row==2)
     dpad("down") assert(a.row==3,"D-pad could not take over a drifting menu gesture")
+    dpad("down") assert(a.row==4)
     dpad("down") assert(a.row==1)
     axis(1,.76) ticks(1) assert(a.row==1,"old stick gesture rearmed without centering")
     axis(1,.40) resume("A")
@@ -199,7 +200,7 @@ local function routes()
     local function climbFrame(dir,jump)
         frame(dir,jump)
         assert(g.kick==0 and g.y-g.camera>40 and g.y-g.camera<210)
-        if g.last==Peak.top-1 and not g.ground and math.abs(g.vy)<.1 then
+        if g.last==g.route.top-1 and not g.ground and math.abs(g.vy)<.1 then
             H.capture("apex")
         end
         local screen=math.floor((14400-g.y)/240)
@@ -209,7 +210,7 @@ local function routes()
             elseif screens==24 then H.capture("gameplay") end
         end
     end
-    Route.climb(a,climbFrame,false,Peak.top-3)
+    Route.climb(a,climbFrame,false,g.route.top-3)
     H.capture("approach")
     Route.climb(a,climbFrame,false)
     assert(screens==60 and g.win==0 and g.berries==0)
@@ -236,7 +237,7 @@ local function routes()
     tap("B")
     assert(a.data.mute and a.game.ground==1 and H.plays==plays)
 
-    Route.climb(a,frame,true,Peak.top-1)
+    Route.climb(a,frame,true,g.route.top-1)
     g=a.game
     local fast=false
     local departure=g.age
@@ -249,7 +250,7 @@ local function routes()
             frame(0,false)
         end
         assert(g.y-g.camera>=40 and g.y-g.camera<=206)
-        assert(not g.ground or g.ground==Peak.top-1 or g.ground==1)
+        assert(not g.ground or g.ground==g.route.top-1 or g.ground==1)
     until g.ground==1
     assert(fast and H.plays==plays)
     print(("PASS missed jump to shore in %d ticks"):format(g.age-departure))
@@ -297,7 +298,7 @@ local function exit()
     assert(a.row==1 and not H.quit,"old stick gesture selected discard")
     axis(1,0) ticks(1)
     tap("B")
-    assert(a.mode=="pause" and a.row==3)
+    assert(a.mode=="pause" and a.row==4)
     resume("B")
     assert(a.game.last==15 and not a.game.ground and a.game.berries==0 and a.data.mute)
     tap("start") tap("up")
@@ -309,7 +310,90 @@ local function exit()
     print("PASS "..control.." failed write, cancel, retry, save and exit in midair")
 end
 
-if phase=="pictures" then
+local function choose()
+    frame(0,false)
+    tap("start") tap("down") tap("down") tap("A")
+    assert(a.mode=="choose")
+end
+
+local function climbs()
+    -- Collect 1 and 2, bypass 3, then walk back down from 82.
+    Route.climb(a,frame,true,49)
+    Route.climb(a,frame,false,82)
+    local g=a.game
+    assert(g.passed==3 and g.berries==3)
+    repeat frame(-1,false) until not g.ground
+    repeat frame(1,false) until g.ground
+    assert(g.ground==79)
+    for i=1,20 do frame(Route.steer(g,169),false) end
+    choose()
+    tap("A")
+    g=a.game
+    assert(g.ground==79 and g.passed==3 and g.berries==3)
+    repeat frame(Route.steer(g,259),true) until g.ground
+    assert(g.ground==81 and g.x<256 and g.berries==7)
+    local pickup=g.pickAge
+    for i=1,25 do frame(Route.steer(g,259),false) end
+    assert(math.abs(g.x-259)<1 and g.pickAge==pickup and g.berries==7)
+    H.capture("third")
+    choose()
+    for i=2,3 do
+        tap("right") tap("A")
+        assert(a.data.level==i and a.game.ground==1 and a.game.berries==0)
+        for _,skip in ipairs{false,true} do
+            local run=a.game
+            Route.climb(a,frame,skip)
+            assert(run.win==0 and run.berries==(skip and 4095 or 0))
+            print("PASS",control,i,run.berries,run.age)
+            if not skip then replay() end
+        end
+        choose()
+    end
+    H.capture("summits")
+    assert(not love.quit())
+end
+
+assert(a.mode=="choose")
+if phase=="restore" then
+    local hz=tonumber(arg[3])
+    webStatus=function() end -- Exercise browser autosave against disposable BP3 slots.
+    axis(1,.65)
+    for _,x in ipairs{.65,.30,.65} do
+        axis(0,x) ticks(1)
+        assert(a.data.level==2,"chooser repeated without neutral")
+    end
+    axis(0,0) axis(1,0) ticks(1)
+    axis(0,-.65) ticks(1)
+    axis(0,0) ticks(1)
+    assert(a.data.id==81 and a.data.berries==3 and a.data.seq==1)
+    set("A",true) set("A",false)
+    love.update(1/hz)
+    if hz==60 then
+        for i=1,60 do
+            frame(Route.steer(a.game,189),i<26)
+            if a.game.ground then break end
+        end
+    end
+    local saved=require("save").load(a.data.dir)
+    assert(saved.id==(hz==60 and 82 or 81) and saved.berries==7 and a.game.berries==7)
+    print("PASS chooser neutral and BP3 berry restore at "..hz.." Hz")
+    H.detach()
+    H.close()
+    return
+end
+H.capture("choose")
+tap("A")
+if phase=="climbs" then
+    climbs()
+elseif phase=="switch" then
+    assert(a.game.ground==81 and a.game.berries==7)
+    for i=2,3 do
+        choose()
+        tap("right") tap("A")
+        assert(a.data.level==i and a.game.win and a.game.berries==4095)
+    end
+    print("PASS three independent climbs on relaunch")
+elseif phase=="pictures" then
     tap("select") ticks(65)
     H.capture("intro")
     tap("start") H.capture("pause") tap("B")

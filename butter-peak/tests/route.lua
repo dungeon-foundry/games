@@ -1,6 +1,5 @@
 -- Only directions, jump and release. No teleportation or state edits.
 local Peak=require "peak"
-local ledges=Peak.ledges
 local Route={}
 function Route.steer(g,aim)
     local error=aim-g.x
@@ -12,22 +11,26 @@ end
 
 function Route.climb(app, frame, shortcuts, stop)
     local g=app.game
+    local ledges=g.route.ledges
     local id=g.ground
-    while id~=(stop or Peak.top) do
+    while id~=(stop or g.route.top) do
         local dest=id+1
         if ledges[dest].berry then dest=dest+1 end
         local takeoff=ledges[id]
+        while g.snow and g.snow~=0 and not takeoff.crack do
+            frame(Route.steer(g,takeoff.x+takeoff.w/2),false)
+        end
         local nextStep=ledges[dest+1]
         -- A full jump back from a berry can land on the leaf at the apex.
         local reach=takeoff.berry and 60 or 58
-        if shortcuts and nextStep and (nextStep.berry or
-            (ledges[dest+2] and not ledges[dest+2].berry and takeoff.y-nextStep.y<=reach and math.abs(nextStep.x+nextStep.w/2-g.x)<95)) then
+        if shortcuts and dest<g.route.top and (nextStep.berry or
+            (dest+1<g.route.top and not ledges[dest+2].berry and takeoff.y-nextStep.y<=reach and math.abs(nextStep.x+nextStep.w/2-g.x)<95)) then
             dest=dest+1
         end
         local p=ledges[dest]
         local aim=p.x+p.w/2
         local dir=aim>g.x and 1 or -1
-        local inset=p.berry and 2 or 6
+        local inset=(p.berry or g.route.level>1) and 2 or 6
         local edge=dir==1 and takeoff.x+takeoff.w-inset or takeoff.x+inset
         if takeoff.w<=24 and g.vx*dir<0 then frame(dir,false) end
         for _=1,120 do
@@ -43,9 +46,8 @@ function Route.climb(app, frame, shortcuts, stop)
             id,dest,tostring(g.ground),g.x,g.y))
         if takeoff.berry then assert(not p.berry and g.last==dest,"unsafe return from "..id) end
         if p.berry then
-            assert(g.berries==2^(p.berry-1)-1 and id==dest-2)
+            assert(Peak.hasBerry(g,p.berry) and id==dest-2)
             for _=1,3 do frame(0,false) end
-            assert(Peak.hasBerry(g,p.berry),"missed berry "..p.berry)
         end
         id=dest
     end

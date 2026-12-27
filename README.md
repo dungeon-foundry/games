@@ -12,7 +12,7 @@ Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters
 | **[Duck & Cover](duck-and-cover/)** | **[Sprout Spout](sprout-spout/)** |
 | ![A duck in a teapot hat heads toward a newly freed duckling.](duck-and-cover/screenshots/gameplay.png)<br>Pop crates and lead the ducklings home. | ![An otter watches white bubbles round a bend toward two stars and a sleeping sprout.](sprout-spout/screenshots/gameplay.png)<br>Join the pipes and wake silly flowers. |
 | **[Sunken Summit](butter-peak/)** | **[Crate Quay](crate-quay/)** |
-| ![A relic hunter carries butter past waterfalls and a water wheel.](butter-peak/screenshots/gameplay.png)<br>Climb 60 screens of sunken ruins and wake the sleeping sun. | ![A puffin in a rain hat beside cargo on an icy pier.](crate-quay/screenshots/gameplay.png)<br>Dock the cargo across twenty little piers. |
+| ![A relic hunter carries butter past waterfalls and a water wheel.](butter-peak/screenshots/gameplay.png)<br>Choose one of three 60-screen climbs and wake the sleeping sun. | ![A puffin in a rain hat beside cargo on an icy pier.](crate-quay/screenshots/gameplay.png)<br>Dock the cargo across twenty little piers. |
 
 ## Play in a browser
 
@@ -49,7 +49,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Boom Caves](boom-caves/README.md) | Press Space to toss. Adjust aim and power with the arrows. | Esc pauses. Q saves and quits. |
 | [Duck & Cover](duck-and-cover/README.md) | Z starts and lays an egg. Turn a corner with the arrows. X kicks. V pops your eggs with the remote. | Esc → ↑ → Z for Save + Exit |
 | [Sprout Spout](sprout-spout/README.md) | A fits the bend and water flows automatically. Arrows move, X turns, B undoes. Y tests, replays or skips the pour. | Esc → ↑ → A to save and quit |
-| [Sunken Summit](butter-peak/README.md) | Run with the arrows. Tap Space to hop or hold it for a high jump. | Esc → ↑ → Return to save and quit |
+| [Sunken Summit](butter-peak/README.md) | Choose with the arrows and Return. Tap Space to hop or hold it for a high jump. | Esc → ↑ → Return to save and quit |
 | [Crate Quay](crate-quay/) | Arrows or WASD move. Z undoes, R restarts and Enter picks. | Esc → ↑ → Enter to save and exit |
 
 ## Saves and removal
@@ -63,7 +63,7 @@ Quit first. Copy each complete save folder separately and keep the original file
 - **Duck & Cover** — Keep both checkpoints together in [the pond folder](duck-and-cover/#saves-and-recovery). Save and exit restarts Adventure at the selected stage with full health.
 - **Sprout Spout** — Keep both [bed checkpoints](sprout-spout/#saves-and-recovery) together. The game restores your pipes, tray, cursor, best stars and sound.
 - **Crate Quay** — Keep [both pier checkpoints](crate-quay/#saves-and-removal) for progress and undo history.
-- **Sunken Summit** — Keep both [rotating saves](butter-peak/#saves-and-recovery) together. The game restores the last safe landing, found and missed berries, and sound setting.
+- **Sunken Summit** — Keep the [rotating saves](butter-peak/#saves-and-recovery) for all three climbs together. The game restores the last safe landing, found and missed berries, and sound setting.
 
 To remove a shortcut, trash only its entry in **Play**. To uninstall, quit and trash the app and any downloaded ZIP. Keep all save folders to preserve progress.
 

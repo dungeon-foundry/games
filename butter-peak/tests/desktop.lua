@@ -67,20 +67,26 @@ local dst,alpha=ffi.new("Rect"),255
 function G.getRendererInfo() return "SDL2 offscreen fallback" end
 function G.setDefaultFilter(a,b) assert(a=="nearest" and b=="nearest") end
 function love.image.newImageData(w,h,fmt,bytes)
-    assert(w==1024 and h==1024 and fmt=="rgba8" and #bytes==4*w*h)
+    assert(w==1024 and h==1280 and fmt=="rgba8" and #bytes==4*w*h)
     return bytes
 end
 function G.newImage(bytes)
-    local texture=sdl.SDL_CreateTexture(renderer,rgba,0,1024,1024)
+    local texture=sdl.SDL_CreateTexture(renderer,rgba,0,1024,1280)
     check(texture~=nil)
     check(sdl.SDL_UpdateTexture(texture,nil,bytes,4096)==0)
     check(sdl.SDL_SetTextureBlendMode(texture,1)==0)
     return texture
 end
 local function viewport(q) return q.r.x,q.r.y,q.r.w,q.r.h end
+local regions={}
 function G.newQuad(x,y,w,h,sw,sh)
     assert(x>=0 and y>=0 and x+w<=sw and y+h<=sh)
-    return {r=ffi.new("Rect",x,y,w,h),getViewport=viewport}
+    for _,q in ipairs(regions) do
+        assert(x+w<=q.x or q.x+q.w<=x or y+h<=q.y or q.y+q.h<=y,"overlapping sprites")
+    end
+    local r=ffi.new("Rect",x,y,w,h)
+    regions[#regions+1]=r
+    return {r=r,getViewport=viewport}
 end
 function G.push() Host.draws=0 end
 function G.pop() sdl.SDL_RenderPresent(renderer) end
@@ -131,8 +137,8 @@ local function labels(name)
         -- The sleeping sun sits behind the last three walkable stones.
         local peak=require "peak"
         local cam=math.floor(Host.app.game.camera+.5)
-        for id=peak.top-3,peak.top-1 do
-            local p=peak.ledges[id]
+        for id=peak.routes[1].top-3,peak.routes[1].top-1 do
+            local p=peak.routes[1].ledges[id]
             for x=p.x+3,p.x+p.w-4 do
                 assert(rgb(x,p.y+2-cam)==0xfff6b0,"hidden summit stone "..id)
             end

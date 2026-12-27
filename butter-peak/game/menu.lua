@@ -78,6 +78,8 @@ local function icon(name,x,y,c)
             line(x,y-3,x+6,y+3,0xff7869,2)
             line(x+6,y-3,x,y+3,0xff7869,2)
         end
+    elseif name=="peaks" then
+        I.poly({x-9,y+5,x-3,y-5,x+1,y,x+5,y-3,x+10,y+5},c)
     elseif name=="stats" then
         for i=1,3 do rect(x-8+i*4,y+5-i*3,2,i*3,c) end
     elseif name=="on" or name=="off" then
@@ -106,11 +108,116 @@ local function panel()
 end
 
 local choices={
-    {"play","RESUME"},{"again","REPLAY"},{"door","SAVE + EXIT"},
+    {"play","RESUME"},{"again","REPLAY"},{"peaks","CLIMBS"},{"door","SAVE + EXIT"},
     {"again","TRY AGAIN"},{"back","BACK"},{"discard","QUIT UNSAVED"},
 }
 font["+"]={8,8,62,8,8}
+local function map()
+    I.sprite("map1",820,1024,90,74)
+    for y=0,73 do rect(0,y,90,1,I.mix(0x173561,0x4af9ca,y/73)) end
+    oval(45,34,24,24,0x5de9c1)
+    oval(45,34,18,18,0xffef97)
+    for i=0,4 do
+        local x=i*18+9
+        local y=({23,42,29,39,14})[i+1]
+        rect(x-7,y,14,55,0x194765)
+        for k=0,2 do rect(x-10+k*2,y-k*4,20-k*4,3,0x286675) end
+        rect(x-8,y-9,16,2,0x89e898)
+        if i==2 then
+            I.poly({35,y-9,45,y-20,55,y-9},0x194765)
+            for u=x-4,x+4,4 do rect(u,y+4,2,6,gold) end
+        else
+            rect(x-4,y+3,6,56,0x52e6f4)
+            rect(x-3,y+3,2,32,0xc0fff0)
+        end
+    end
+    rect(0,59,90,15,0x154065)
+    for i=1,36 do rect(i*17%90,59+i*i%15,3+i%6,1,0x41bdbc) end
+    for i=0,14 do oval(i*7,74,7,i%5+3,0x11223e) end
+
+    I.sprite("frame",640,1100,98,156)
+    round(0,0,98,156,6,0x615174)
+    round(2,2,94,152,5,navy)
+    I.sprite("active",740,1100,98,156)
+    round(0,0,98,156,6,gold)
+    round(2,2,94,152,5,ink)
+    rect(3,78,92,1,gold)
+    for i,name in ipairs{"SUNKEN RUINS","FROST RIDGE","EMBER CHASM"} do
+        I.sprite("name"..i,840,1100+i*22,90,21)
+        text(name,45-#name*3,2,cream)
+        local c=({0x65efbb,0x70deff,0xff8865})[i]
+        for j=1,i do
+            local x=45+(2*j-i-1)*8
+            I.poly({x-7,21,x,12,x+7,21},c)
+            I.poly({x-3,16,x,12,x+3,16},cream)
+        end
+    end
+    I.sprite("select",840,1190,176,26)
+    for _,x in ipairs{8,41} do
+        local d=x==8 and 1 or -1
+        line(x,12,x+d*5,7,gold,2)
+        line(x,12,x+d*5,17,gold,2)
+    end
+    rect(17,10,16,5,muted)
+    rect(23,5,5,15,muted)
+    text("CHOOSE",52,9,cream)
+    cap("A",108,12)
+    text("CLIMB",135,9,cream)
+    I.sprite("summit",840,1217,60,10)
+    I.star(5,5,gold)
+    text("SUMMIT",14,2,gold)
+    I.star(55,5,gold)
+    I.sprite("climb",905,1217,60,10)
+    text("HEIGHT",0,2,0xbeb3d2)
+    I.sprite("total",840,1230,20,9)
+    line(0,7,3,1,gold)
+    text("12",6,1,cream)
+    I.sprite("banner",840,1242,170,13)
+    line(0,6,32,6,muted)
+    line(138,6,169,6,muted)
+    text("CHOOSE A CLIMB",44,3,gold)
+end
+
+function Menu.choose(a,draw)
+    local Peak=require "peak"
+    draw("dim",0,0)
+    for i=1,18 do
+        local x=i*67%61
+        draw("tiny",i%2==0 and x or 317-x,i*29%240,false,.45)
+    end
+    draw("title",68,6)
+    draw("banner",75,31)
+    for i,data in ipairs(a.saves) do
+        local x=9+(i-1)*102
+        local selected=data==a.data
+        local y=selected and 46 or 51
+        draw(selected and "active" or "frame",x,y)
+        draw("map"..i,x+4,y+4)
+        draw("name"..i,x+4,y+82)
+        local count=0
+        local route=Peak.routes[i]
+        for j=1,#route.berries do
+            if Peak.hasBerry(data,j) then count=count+1 end
+        end
+        draw("berry",x+22,y+110)
+        draw("glyph"..math.floor(count/10),x+41,y+113)
+        draw("glyph"..(count%10),x+47,y+113)
+        draw("total",x+54,y+112)
+        if data.id==route.top then
+            draw("summit",x+19,y+133)
+        else
+            local n=1+math.floor((14400-route.ledges[data.id].y)/240)
+            draw("climb",x+22,y+133)
+            draw("glyph"..math.floor(n/10),x+64,y+135)
+            draw("glyph"..(n%10),x+70,y+135)
+        end
+    end
+    draw("select",72,211)
+    if webLetter then Menu.letter(draw,"A",180,223) end
+end
+
 function Menu.paint()
+    map()
     I.sprite("title",640,500,184,25)
     badge(184)
     I.star(8,12,gold)
@@ -184,12 +291,12 @@ function Menu.paint()
     text("SAVE FAILED",19,1,0xff9e82,2)
     for i,row in ipairs(choices) do
         for j=0,1 do
-            I.sprite("row"..i..j,850,254+((i-1)*2+j)*27,168,25)
+            I.sprite("row"..i..j,850,254+((i-1)*2+j)*21,168,19)
             local c=j==1 and ink or cream
-            round(0,0,168,25,7,j==1 and gold or 0x392f50)
-            if j==1 then I.star(13,12,0xa74d2b) end
-            icon(row[1],35,12,c)
-            text(row[2],56,9,c)
+            round(0,0,168,19,6,j==1 and gold or 0x392f50)
+            if j==1 then I.star(13,9,0xa74d2b) end
+            icon(row[1],35,9,c)
+            text(row[2],56,6,c)
         end
     end
     I.sprite("actions",640,398,180,22)
@@ -246,8 +353,8 @@ function Menu.draw(a,draw,offset)
     end
     draw(a.mode,76,45)
     local failed=a.mode=="failed"
-    for i=1,3 do
-        draw("row"..(failed and i+3 or i)..(a.row==i and 1 or 0),76,66+28*(i-1))
+    for i=1,failed and 3 or 4 do
+        draw("row"..(failed and i+4 or i)..(a.row==i and 1 or 0),76,62+(failed and 28 or 21)*(i-1))
     end
     if not failed then
         draw("actions",70,175)

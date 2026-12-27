@@ -52,9 +52,9 @@ export const games = [
   },
   {
     id: 'butter-peak', title: 'Sunken Summit', color: '#ffba6b',
-    goal: 'Wake the sun above the ruins',
-    tip: 'Hold Jump to go higher. Land squarely on star stones for 12 berries. Jump before cracked stones crumble.',
-    folder: 'climb', saveVersion: 3, slots: ['summit0.dat', 'summit1.dat'], keys: 'ZCYX',
+    goal: 'Wake the sun on three climbs',
+    tip: 'Choose with left/right and Enter. Land on star stones for berries. Pause to switch climbs. Reset clears all three.',
+    folder: 'climb', saveVersion: 3, slots: ['summit0.dat', 'summit1.dat', 'frost0.dat', 'frost1.dat', 'ember0.dat', 'ember1.dat'], keys: 'ZCYX',
     move: 'Run', pause: 'Esc',
     aliases: { Space: 0, Enter: 1 },
     actions: [['Z', 0, 'Jump / back'], ['C', 1, 'Pick in menu'], ['X', 3, 'Stats in pause'], ['Y', 2, 'Sound in pause']],

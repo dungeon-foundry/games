@@ -24,7 +24,7 @@ Use the **D-pad or left stick** to move and choose. The letters in these instruc
 
 | Button | Position | SDL / LÖVE button | Duck & Cover | Sprout Spout | Sunken Summit |
 |---|---|---|---|---|---|
-| **A** | East · right | `b` | Egg / Pick | Put / Pick | Choose in Pause |
+| **A** | East · right | `b` | Egg / Pick | Put / Pick | Choose climb / Pick |
 | **B** | South · bottom | `a` | Kick / Back | Undo / Back | Jump / Back / Replay |
 | **X** | North · top | `y` | — | Turn | Frame meter in Pause |
 | **Y** | West · left | `x` | Pop with remote | Test / replay / skip | Sound in Pause |
@@ -111,7 +111,7 @@ Butter Peak.sh
 butterpeak/ButterPeak-0.4.0.love
 ```
 
-Run right and tap **B** to hop. Hold **B** to reach the first stone pillar. Climb all 60 screens to wake the sun. For narrow stones, jump from the edge facing the target. Pause for the berry key. Steer back to a gold edge during a fall or press toward a pillar and tap **B** to kick off it. **Select** toggles sound. **Start → ↑ → A** saves and exits. Relaunch and check the last safe landing, berries and sound. Once the sun smiles, tap **B** to play again. See the [picture guide](butter-peak/).
+Choose a climb with left or right and **A**. **Start → Climbs → A** saves and returns to the chooser. Run right and tap **B** to hop. Hold **B** to reach the first stone pillar. Climb all 60 screens to wake the sun. For narrow stones, jump from the edge facing the target. Pause for the berry key. Steer back to a gold edge during a fall or press toward a pillar and tap **B** to kick off it. **Select** toggles sound. **Start → ↑ → A** saves and exits. Relaunch and check the last safe landing, berries and sound. Once the sun smiles, tap **B** to play again. See the [picture guide](butter-peak/).
 
 The [launcher](butter-peak/packaging/portmaster/Butter%20Peak.sh) uses the [same PortMaster runtime](#tiny-dungeon-runtime-details) and controller fallback as Duck & Cover. Check `butterpeak/log.txt` if launch fails. The stick engages at 52% and releases at 32%. Test D-pad takeover with stick drift. Use **Start → X → Start** to show the frame meter. [Handheld performance](butter-peak/TESTING.md#still-to-verify) remains untested.
 

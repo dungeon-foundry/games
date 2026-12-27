@@ -15,11 +15,27 @@ The [check script](tests/check.sh) builds the package twice and runs its extract
 
 The ordinary check compares the two controls' frames byte for byte and exports PNGs under `butter-peak/build/frames/`, including `room1.png` through `room60.png`. On the main route the test stops on landing 380 to capture `approach.png`. It reads the 640×480 composite and checks the bright top across stones 380–382. Before the draw-order fix this failed on 381. The test also checks the hunter’s headlamp in the rendered `apex.png` frame at the top of the final jump. The victory picture shows the sun and berry ring with the approach stones hidden. Use `--capture` to refresh the five source pictures.
 
-## 0.4.0 landings
+## Three climbs
+
+The [SDL sessions](tests/session.lua) start in the chooser. Each control drives all three climbs from shore using direction and jump, checks the pickup on each landing and rejoins permanent ground. These are simulation ticks at 60 Hz. The Frost driver waits out warnings on stable ground.
+
+| Climb | 0 berries | 12 berries | Successful screen 45 takeoff ticks |
+|---|---:|---:|---:|
+| Sunken Ruins | 15,986 | 14,728 | 8 |
+| Frost Ridge | 24,072 | 23,050 | 7 |
+| Ember Chasm | 16,472 | 15,537 | 6 |
+
+The [ledge checks](tests/ledges.lua) vary the run from rest at the preceding center before holding toward the narrow target at y=3661. From full speed, releasing on stone stops in 5 ticks over 5.2 pixels. Ice takes 30 ticks and 37.7 pixels. Countersteering reverses in 5 ticks. Snow warns for 60 ticks before each 60-tick gust. The first pivot gives 60 ticks before slipping, later ones give 42 and 30. Tests check both gust directions, waiting, tilt, slip, recovery and reset.
+
+For the lantern fork, collect the first two berries, bypass the third, walk left off 82 and turn back to 79. From rest at x=169.56, steer a full jump toward x=259. Previously landing at x=247.735 canceled the four-frame check. Even at x=258.995 the counter stayed at 02/12. The same landing now gives 03/12 immediately. The SDL sessions also reload the miss before jumping, then check the award after switching and relaunching. The arcade tests exercise the same fork from an old BP3 checkpoint with keyboard and virtual D-pad.
+
+The original 12 forks now admit 142 successful takeoff delays in the sweep below, up from 81. No walk-off reached a berry in 221,358 Ruins, 194,001 Frost or 189,921 Ember departures. An additional sweep starting in each gust direction blocked 388,002 Frost departures. These are sampled trajectories. At every harder fork, a short tap and a late overshoot both reach a permanent bank, 40 pixels below launch on Frost and 120 on Ember. Each retry climbs back, collects and returns.
+
+## Historical 0.4.0 landings
 
 The [ledge checks](tests/ledges.lua) run the packaged simulation at 60 ticks per second. To reproduce the old airborne pickup on 0.3.0, start at rest at the center of landing 15. Run left for two ticks, jump holding for nine ticks and reverse after 39 jump ticks. Berry 1 registers in the air on tick 42 without landing on 17. For a drop, walk left off 19 from its center, release on leaving the stone and coast. No jump is needed. The old collision awarded berries on both kinds of approach at all 12 forks.
 
-The current climb uses one widened stone and eleven new sections of stone as cover. Each original main stone retains its previous landing area. The new sections follow the altar in save order and share the vertical collision index. An earlier layout still allowed two running drops. From rest on 113 at x=159, holding right caught 112 at x=249.30 on tick 38. From 144 at x=162 it caught 143 at x=247 on tick 36. Both let the hunter step to the star and hop in place. Raising the fourth and fifth berry stones by three and one pixels leaves the hunter 8.545 pixels below the top at those same ticks, beyond the four-pixel lip catch.
+That climb used one widened stone and eleven new sections of stone as cover. Each original main stone retains its previous landing area. The new sections follow the altar in save order and share the vertical collision index. An earlier layout still allowed two running drops. From rest on 113 at x=159, holding right caught 112 at x=249.30 on tick 38. From 144 at x=162 it caught 143 at x=247 on tick 36. Both let the hunter step to the star and hop in place. Raising the fourth and fifth berry stones by three and one pixels leaves the hunter 8.545 pixels below the top at those same ticks, beyond the four-pixel lip catch.
 
 The packaged test starts at every playable integer x on each platform up to 260 pixels higher, including the four pixels of support past either edge. It tests rest and starting velocities of ±1.2 and ±2.65 pixels per tick in both input directions. It holds direction or reverses immediately or after four more ticks in the air. From the center, safe edge and visible edge it also coasts or reverses after 0–50 ticks. None of the 221,358 departures touched a berry ledge. Separate vertical drops start 120 pixels up. A one-off sweep extended the full delay range to all these integer positions and speeds with zero catches in 5,736,684 departures. Counts include repeated trajectories. These checks do not exhaust subpixel positions or arbitrary steering.
 

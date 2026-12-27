@@ -61,15 +61,15 @@ Sync verifies transfers before installing game files, screenshots and then launc
 
 KNULLI uses `<image>` for the gameplay PNG under `./images/`. Sync leaves any existing `<screenshot>` field untouched. It updates a reference to an older sync PNG for the same game if the file is missing or still matches the 16-character SHA-256 prefix in its filename. Custom paths and replacement pictures stay selected. Sync keeps earlier files and stops on symlinks (even dangling ones) or access errors.
 
-Sunken Summit starts all three climbs at 0/12 in a [new save folder](sunken-summit/#saves-and-recovery). Use `sunken-summit` for fresh installs and upgrades. Sync recognizes the exact launchers from releases 0.1.0 through 0.4.0. It keeps the old filename as the only menu path, points it at the new cartridge and preserves favorites, custom descriptions and play history. The old game folder and saves stay untouched. Keep a backup of the launcher and gamelist for rollback.
+**Sunken Summit** uses `Sunken Summit.sh` for fresh installs and upgrades. The normal sync handles the exact 0.1.0 through 0.4.0 launchers and the 1.0.0 launcher previously installed under the old filename. Preview shows the new launcher and a backup. Apply moves the verified previous script to `Sunken Summit.sh.sync-knulli.bak` before installing the new launcher. It updates the existing menu path, stock title, description and artwork while preserving favorites, custom fields and play history. Refresh gamelists and check for one entry in Ports.
 
-If sync reports an unrecognized old launcher, inspect it first. To keep a custom copy, move that launcher outside Ports after backup and preview again. If both launchers exist, keep the current one and move the older launcher outside Ports. Resolve duplicate entries in the backed-up gamelist before retrying.
+The [new save folder](sunken-summit/#saves-and-recovery) starts each climb at 0/12 on first play. Existing progress in either folder stays untouched. If interrupted, keep the launcher backup in place, preview and apply again. If sync reports a custom script, two launchers, a backup collision or conflicting menu paths, back up both launchers and the list before inspecting them. Keep custom copies outside Ports and reconcile duplicate entries without losing history before retrying.
 
 For Pocket Digger, sync replaces the exact previous stock description about gems with the rabbit rescue goal. Custom descriptions stay in place. Keep the whole `pocketdigger/conf/` folder for both adventures.
 
 Sync preserves other ports, nonempty user fields, favorites, play history, custom data, saves, logs, configuration and runtimes. When upgrading Tiny Dungeon from 1.1.1, sync installs the 1.2.0 archive before switching the launcher and leaves the previous archive in place.
 
-To test from a Git checkout, run `/bin/zsh tests/sync-knulli.sh`. It builds from a disposable source copy and simulates mount discovery and sign-in. It can run offline if the pinned packages are already in `build/knulli-native/deb/`.
+To test from a Git checkout, run `/bin/zsh tests/sync-knulli.sh`. It builds from a disposable source copy and simulates mount discovery and sign-in. The upgrade tests also build the previous cartridges from commit `7e50a17`, which must be present locally. It can run offline if the pinned packages are already in `build/knulli-native/deb/`.
 
 ## Recovery
 

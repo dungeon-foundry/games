@@ -193,6 +193,8 @@ local function tick(g,dt)
         end
     end
     if r.treasure and not g.clear and (h.x-160)^2+(h.y-129)^2<36^2 and h.swing>0 then
+        -- The opening strike ends at the chest, including its recovery.
+        h.swing,h.reload=0,0
         menu(g,'treasure')
     elseif g.clear then
         for d,id in pairs(r.links) do

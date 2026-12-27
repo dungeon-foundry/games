@@ -28,8 +28,9 @@ my %stock = (
     'Crate Quay.sh' => {
         desc => 'Join a puffin in a yellow rain hat and deliver cargo across twenty little piers.',
     },
-    'Butter Peak.sh' => {
+    'Sunken Summit.sh' => {
         name => 'Butter Peak',
+        title => 'Butter Peak',
         desc => 'Carry butter up a mountain of bread and make a giant waffle smile.',
     },
     'Pocket Digger.sh' => {
@@ -37,11 +38,12 @@ my %stock = (
     },
 );
 
+my $migrate = @ARGV && $ARGV[0] eq '--migrate-summit';
+shift @ARGV if $migrate;
 my (%wanted, @launchers);
 while (@ARGV) {
     my ($launcher, $image) = splice @ARGV, 0, 2;
     (my $title = $launcher) =~ s/\.sh$//;
-    $title = 'Sunken Summit' if $launcher eq 'Butter Peak.sh';
     my ($genre, $desc, $developer) = @{$games{$title} or die "No metadata for $launcher\n"};
     push @launchers, $launcher;
     $wanted{$launcher} = {
@@ -50,6 +52,8 @@ while (@ARGV) {
     };
 }
 
+my @paths = @launchers;
+push @paths, 'Butter Peak.sh' if exists $wanted{'Sunken Summit.sh'};
 my @keys = qw(path name desc genre players developer family image);
 my $xml = do { local $/; <STDIN> };
 die "Expected UTF-8 gamelist.xml\n" if $xml =~ /\0/;
@@ -102,15 +106,15 @@ sub index_entry {
     $name =~ tr{\\}{/};
     $name = File::Spec->canonpath($name);
     $name =~ s{^/userdata/roms/ports/}{};
-    for my $launcher (@launchers) {
+    for my $launcher (@paths) {
         next unless $name =~ m{(?:^|/)\Q$launcher\E$}i;
         die "Ambiguous path for $launcher in gamelist.xml\n"
             if $name =~ m{(?:^|/)\.\./} || (lc($name) eq lc($launcher) && $name ne $launcher);
     }
-    if ($name eq 'Sunken Summit.sh' && exists $wanted{'Butter Peak.sh'}) {
-        die "Conflicting Sunken Summit entries in gamelist.xml\n";
+    if ($name eq 'Butter Peak.sh' && exists $wanted{'Sunken Summit.sh'}) {
+        die "Unverified previous launcher in gamelist.xml\n" unless $migrate;
+        $name = 'Sunken Summit.sh';
     }
-    $name = 'Sunken Summit.sh' if $name eq 'Butter Peak.sh' && exists $wanted{'Sunken Summit.sh'};
     return unless exists $wanted{$name};
     die "Duplicate or conflicting path for $name in gamelist.xml\n"
         if $entry->{tag} ne 'game' || exists $entries{$name};
@@ -157,14 +161,19 @@ for my $launcher (@launchers) {
     my $entry = $entries{$launcher};
     my $values = $wanted{$launcher};
     my $missing = '';
-    for my $key (@keys) {
+    my @fields = @keys;
+    if ($launcher eq 'Sunken Summit.sh' && $entry && $entry->{fields}{title}) {
+        push @fields, 'title';
+        $values->{title} = $values->{name};
+    }
+    for my $key (@fields) {
         my $old = $entry && field($entry, $key);
         my $value = $values->{$key};
         next unless defined $value;
         next if $old && ($old->{annotated} || $old->{text} eq $value);
         if ($old && $old->{text} =~ /\S/ && $key ne 'path') {
             my $original = $stock{$launcher}{$key};
-            if ($launcher eq 'Butter Peak.sh' && $key eq 'desc' &&
+            if ($launcher eq 'Sunken Summit.sh' && $key eq 'desc' &&
                 $old->{text} eq 'Climb the sunken ruins with a pat of butter and wake the sleeping sun.') {
                 $original = $old->{text};
             }

@@ -266,12 +266,16 @@ plan() {
     if [[ $f == *.sh ]]; then scripts+=("$f"); else payloads+=("$f"); fi
 }
 
-# Only replace a stock predecessor. Keep its menu path, favorites and
-# play history, but launch the new cartridge with its own save root.
+# The previous sync also installed the 1.0.0 launcher under the old name.
 legacy='Butter Peak.sh'
+summit='Sunken Summit.sh'
+saved_launcher=$summit.sync-knulli.bak
+released=fc5c0f71697c3d4de2de2317755bb5e853fa6cc0eebe0862ab40ce3ffa869fad
+# The original 1.0.0 cartridge predates the movement update under the same filename.
+released_cart=d8f6dea093c457015bfbbb3099b55aa6506137de66f70255b48eb9e1f161eb93
 stock_summit() {
-    # SHA-256 of the four released launchers, 0.1.0 through 0.4.0.
-    case ${original[$1]} in
+    case $1 in
+        "$released"|\
         ea8af764d50cc75fc630d1da3e144b298dab7f26c35c32e248aaeebdae113456|\
         ade828561449f7bf7fb57a70c6028e0e484c48672dc9a169e392155968bafa45|\
         523ca2d8fabb5e01b143fd1b04b6ad717481377eafb303b91c6b3378b24a5d00|\
@@ -328,21 +332,37 @@ for launcher in "${launchers[@]}"; do
     before=$#payloads
     plan "$program" valid_program "${launcher:r}"
     if [[ $program == *.aarch64 ]]; then plan "$game/SDL3-LICENSE.txt" valid_notice; fi
-    if [[ $game == sunken-summit && ( -e $legacy || -L $legacy ) ]]; then
-        [[ ! -e $launcher ]] || fail "Two launchers for Sunken Summit. See SYNC.md."
-        if [[ -d $game && $#payloads != $before ]]; then
-            [[ -f $legacy && ! -L $legacy ]] && cmp -s "$src/$launcher" "$legacy" ||
-                fail "Unrecognized install: $game has no matching launcher"
+    if [[ $launcher == "$summit" ]]; then
+        for candidate in *.[sS][hH](N); do
+            if [[ ${candidate:l} == ${legacy:l} || ${candidate:l} == ${summit:l} ]]; then
+                [[ $candidate == "$legacy" || $candidate == "$summit" ]] ||
+                    fail "Ambiguous launcher: $candidate"
+                [[ ! -L $candidate && -f $candidate && $(stat -f %l "$candidate") == 1 ]] ||
+                    fail "Unsafe launcher: $candidate"
+            fi
+        done
+        if [[ -e $legacy || -L $legacy ]]; then
+            [[ ! -e $launcher ]] || fail "Two launchers for Sunken Summit. See SYNC.md."
+            [[ ! -e $saved_launcher && ! -L $saved_launcher ]] || fail "Backup already exists: $saved_launcher"
+            original[$legacy]=$(version "$legacy")
+            stock_summit "$original[$legacy]" || fail "Unrecognized install: $legacy"
+            [[ $original[$legacy] != "$released" || -d $game ]] || fail "Missing install: $game"
+        elif [[ ! -e $launcher && -d $game && ( -e $saved_launcher || -L $saved_launcher ) ]]; then
+            # Retry between retiring the old launcher and installing the new one.
+            stock_summit "$(version "$saved_launcher")" || fail "Unrecognized backup: $saved_launcher"
         fi
-        cp -X "$src/$launcher" "$src/$legacy"
-        metadata=("${metadata[@]/#Sunken Summit.sh/$legacy}")
-        plan "$legacy" stock_summit
+        # A similar-looking custom script is not evidence for a path migration.
+        plan "$launcher" false
+        if [[ -e $legacy || -e $launcher || ( -d $game && -e $saved_launcher ) ]]; then
+            metadata=(--migrate-summit "${metadata[@]}")
+        fi
     else
-        # An interrupted first install can need just the launcher. Never repair unknown data.
-        if [[ -d $game && ! -e $launcher && $#payloads != $before ]]; then
-            fail "Unrecognized install: $game has no launcher and does not match the build"
-        fi
         plan "$launcher" valid_launcher "$installed"
+    fi
+    # The previous sync installed the exact 1.0.0 cartridge before switching launchers.
+    if [[ -d $game && ! -e $launcher && $#payloads != $before ]]; then
+        [[ $launcher == "$summit" && ${original[$program]-} == "$released_cart" ]] ||
+            fail "Unrecognized install: $game has no launcher and does not match the build"
     fi
 done
 
@@ -382,6 +402,7 @@ planned=$(render_list "$xml" | digest) || fail "Cannot merge $xml. See SYNC.md."
 print -r -- "$mode $PWD"
 files=("${payloads[@]}" "${scripts[@]}")
 changes=("${files[@]}")
+if [[ -n ${original[$legacy]-} ]]; then print "  Back up previous Sunken Summit launcher"; fi
 if [[ $planned != "$original[$xml]" ]]; then
     changes+=("$xml")
     print -r -- "  Ports metadata for $titles"
@@ -435,6 +456,18 @@ fi
 
 for f in "${moves[@]}"; do
     check_target "$f"
+    if [[ $f == "$summit" && -n ${original[$legacy]-} ]]; then
+        # Keep the original outside staging so even an interrupted move is recoverable.
+        check_target "$xml"
+        check_target "$legacy"
+        [[ $(stat -f %l "$legacy") == 1 ]] || fail "Unsafe launcher: $legacy"
+        check_target "$saved_launcher"
+        mv -nh "$legacy" "$saved_launcher"
+        [[ ! -e $legacy && ! -L $legacy && $(version "$saved_launcher") == "$original[$legacy]" ]] ||
+            fail "Cannot verify backup: $saved_launcher"
+        print -r -- "  Backup $saved_launcher"
+        check_target "$f"
+    fi
     if [[ $f == "$xml" && $original[$xml] != missing ]]; then
         backup=$xml.sync-knulli-${stage##*.}.bak
         [[ ! -e $backup && ! -L $backup ]] || fail "Backup already exists: $backup"
@@ -445,6 +478,13 @@ for f in "${moves[@]}"; do
         # An old image may have been replaced while the new files were moving.
         render_list "$backup" | cmp -s - "$stage/$xml" || fail 'Artwork changed. Preview again.'
         check_target "$xml"
+    fi
+    if [[ $f == "$summit" || ( $f == "$xml" && -n ${programs[$summit]-} ) ]]; then
+        [[ ! -L $legacy && ! -e $legacy ]] || fail "Previous launcher appeared. Preview again."
+        if [[ $f == "$xml" ]]; then
+            [[ ! -L $summit && -f $summit ]] && cmp -s "$src/$summit" "$summit" ||
+                fail "Target changed: $summit. Preview again."
+        fi
     fi
     if [[ ${original[$f]-missing} == missing ]]; then
         mv -nh "$stage/$f" "$f"

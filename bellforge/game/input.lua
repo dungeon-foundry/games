@@ -57,8 +57,13 @@ function I.new(g,waitForCenter)
                 tap={g.dx,g.dy}
             end
         else
-            if g.panel or key=='pause' then locked=locked or active end
-            if key=='slash' and not g.panel then repeatSlash=id end
+            if g.panel or key=='pause' then
+                -- A menu can open and close between input updates.
+                locked=locked or active
+                repeatSlash=nil
+            elseif key=='slash' then
+                repeatSlash=id
+            end
             move()
             game.press(g,key)
         end

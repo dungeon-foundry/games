@@ -163,44 +163,154 @@ for script in "$src"/*.sh; do
 done
 print 'PASS direct apply from source, nine byte-stable rebuilds, common controller fallback and no repeat writes'
 
-# A previous release keeps its one menu path, with a new payload and
-# fresh saves. Verify the default nine-game update and a repeat.
+# Exercise the exact released scripts and the previous sync's 1.0.0 alias.
 cp -R "$ports" fresh-nine
+old_title='Butter Peak.sh'
+saved="$summit_title.sync-knulli.bak"
+node="/gameList/game[path='./$summit_title']"
 mv "$ports/sunken-summit" "$ports/butterpeak"
 mkdir -p "$ports/butterpeak/conf/love/butter-peak/climb"
 print old > "$ports/butterpeak/conf/love/butter-peak/climb/summit0.dat"
 mv "$ports/butterpeak/SunkenSummit-1.0.0.love" "$ports/butterpeak/ButterPeak-0.4.0.love"
 cp -R "$ports/butterpeak" dormant
-old_title='Butter Peak.sh'
 mv "$ports/$summit_title" "$ports/$old_title"
 sed -i '' 's/sunken-summit/butterpeak/g;s/SunkenSummit-1.0.0/ButterPeak-0.4.0/' "$ports/$old_title"
-sed -i '' 's/Sunken Summit.sh/Butter Peak.sh/;s|<name>Sunken Summit</name>|&<favorite>true</favorite>|;s|Light three beacons[^<]*|Climb the sunken ruins with a pat of butter and wake the sleeping sun.|' "$list"
+sed -i '' 's/Sunken Summit.sh/Butter Peak.sh/;s|<name>Sunken Summit</name>|<name>Butter Peak</name><title>Butter Peak</title><favorite>true</favorite><playcount>42</playcount><custom id="1">mine</custom>|;s|Light three beacons[^<]*|Climb the sunken ruins with a pat of butter and wake the sleeping sun.|;s/sunken-summit-gameplay/butterpeak-gameplay/' "$list"
 cp -X "$ports/$old_title" stock
+cp -X "$list" old-list
+cp -R "$ports" previous-summit
+run_sync sunken-summit > output
+[[ $(<output) == *"Add $summit_title"* && $(<output) != *"$old_title"* && ! -s moves ]]
+diff -r previous-summit "$ports"
+
 print '# customized' >> "$ports/$old_title"
 reject 'Unrecognized install' run_sync --apply sunken-summit
-[[ ! -s moves ]]
+mv "$ports/$old_title" customized
+ln -s "$work/stock" "$ports/$old_title"
+reject 'Unsafe launcher' run_sync --apply sunken-summit
+rm "$ports/$old_title"
+reject 'Unverified previous launcher' run_sync --apply sunken-summit
 cp -X stock "$ports/$old_title"
-run_sync --apply > output
-node="/gameList/game[path='./$old_title']"
-[[ ! -e "$ports/$summit_title" && $(xpath "count(/gameList/game)") == 9 &&
-   $(xpath "string($node/favorite)") == true && $(xpath "string($node/desc)") == *beacons* ]]
-cmp "$ports/$old_title" "$src/$summit_title"
-cmp "$ports/$summit" "$src/$summit"
-diff -r dormant "$ports/butterpeak"
-: > moves
-run_sync --apply > output
-grep -q 'Already up to date' output
+ln "$ports/$old_title" linked
+reject 'Unsafe launcher' run_sync --apply sunken-summit
+rm linked
+ln -s missing "$ports/$summit_title"
+reject 'Symlink' run_sync --apply sunken-summit
+rm "$ports/$summit_title"
+ln -s missing "$ports/$saved"
+reject 'Backup already exists' run_sync --apply sunken-summit
+rm "$ports/$saved"
+for conflict in 'Sunken Summit.sh' 'Butter Peak.sh' 'butter peak.sh' '../Butter Peak.sh'; do
+    sed "s|</gameList>|<game><path>./$conflict</path></game></gameList>|" old-list > "$list"
+    reject 'Cannot merge gamelist.xml' run_sync --apply sunken-summit
+done
+cp -X old-list "$list"
 [[ ! -s moves ]]
+diff -r previous-summit "$ports"
+
+check_summit() {
+    [[ ! -e "$ports/$old_title" && -x "$ports/$summit_title" && $(<output) != *'Butter Peak'* &&
+       $(xpath 'count(/gameList/game)') == 9 && $(xpath "count($node)") == 1 &&
+       $(xpath "string($node/name)") == 'Sunken Summit' && $(xpath "string($node/favorite)") == true &&
+       $(xpath "string($node/playcount)") == 42 && $(xpath "string($node/custom[@id='1'])") == mine &&
+       $(<"$list") != *'Butter Peak'* && $(<"$list") != *butterpeak-gameplay* ]]
+    cmp "$ports/$summit_title" "$src/$summit_title"
+    cmp "$ports/$summit" "$src/$summit"
+    cmp "$ports/$(xpath "string($node/image)")" sunken-summit/screenshots/gameplay.png
+    cmp "$ports/$saved" "$1"
+    cmp "$ports"/gamelist.xml.sync-knulli-*.bak "$2"
+    diff -r dormant "$ports/butterpeak"
+    : > moves
+    run_sync --apply sunken-summit > output
+    [[ $(<output) == *'Already up to date'* && ! -s moves ]]
+}
+
+for release in 4 3 2 1; do
+    sed -i '' "s/ButterPeak-0.4.0/ButterPeak-0.$release.0/" "$ports/$old_title"
+    if [[ $release == 1 ]]; then
+        sed -i '' 's/Sunken Summit/Butter Peak/' "$ports/$old_title"
+        sed -i '' 's/Climb the sunken ruins[^<]*/Carry butter up a mountain of bread and make a giant waffle smile./' "$list"
+    fi
+    cp -X "$ports/$old_title" released
+    cp -X "$list" prior-list
+    if [[ $release == 4 ]]; then
+        run_sync --apply > output
+    else
+        if [[ $release == 3 || $release == 2 ]]; then
+            stop=$saved
+            if [[ $release == 2 ]]; then stop=$summit_title; fi
+            fault="stop:$stop" reject "Add $summit_title" run_sync --apply sunken-summit
+            cmp prior-list "$list"
+            cmp released "$ports/$saved"
+            [[ ! -e "$ports/$old_title" ]]
+        fi
+        run_sync --apply sunken-summit > output
+    fi
+    check_summit released prior-list
+    [[ $(xpath "string($node/desc)") == *beacons* ]]
+    mv "$ports" "upgrade-$release"
+    cp -R previous-summit "$ports"
+done
+print 'PASS four direct upgrades, safe preview, launcher and XML conflicts, interrupted moves and retry'
+
+# Build the actual releases. Both cartridges changed without changing filenames.
+mkdir base
+git -C "$repo" archive 7e50a17d16842e3f1b89bc4d17210d2112f14788 \
+    {sunken-summit,bellforge}/{game,packaging/portmaster} | tar -xf - -C base
+for dir in sunken-summit bellforge; do
+    KNULLI_BUILD_PORTS="$work/base/ports" /bin/bash "base/$dir/packaging/portmaster/build.sh" > output
+done
+for cart in "$summit" "$forge"; do
+    if cmp -s "base/ports/$cart" "fresh-nine/$cart"; then exit 1; fi
+done
+
+# The previous sync could stop after installing the cartridge but before switching scripts.
+cp -R base/ports/sunken-summit "$ports/"
+print changed >> "$ports/$summit"
+reject 'Unrecognized install' run_sync --apply sunken-summit
+[[ ! -s moves ]]
+cp -X "base/ports/$summit" "$ports/$summit"
+run_sync --apply sunken-summit > output
+check_summit stock old-list
+mv "$ports" resumed
+cp -R previous-summit "$ports"
+print 'PASS interrupted 1.0.0 upgrade resumes only with an exact cartridge'
+
+# The previous sync finished, leaving the 1.0.0 script under its old name.
+cp -R base/ports/sunken-summit "$ports/"
+cp -X "base/ports/$forge" "$ports/$forge"
+cp -X "base/ports/$summit_title" "$ports/$old_title"
+sed -i '' 's|<name>Butter Peak</name>|<name>Sunken Summit</name>|;s/Climb the sunken ruins[^<]*/Custom description/;s/butterpeak-gameplay/sunken-summit-gameplay/' "$list"
+cp -X "$list" prior-list
+mkdir -p "$ports/sunken-summit/conf/love/sunken-summit/climb"
+for slot in {summit,frost,ember}{0,1}.dat; do
+    print "$slot" > "$ports/sunken-summit/conf/love/sunken-summit/climb/$slot"
+done
+cp -R "$ports/sunken-summit/conf" active-saves
+cp -X "$src/$summit_title" "$ports/$summit_title"
+reject 'Two launchers' run_sync --apply sunken-summit
+mv "$ports/$old_title" alias-script
+print '# custom' >> "$ports/$summit_title"
+reject 'Unrecognized install' run_sync --apply sunken-summit
+mv "$ports/$summit_title" custom-script
+mv alias-script "$ports/$old_title"
+[[ ! -s moves ]]
+run_sync --apply > output
+check_summit "base/ports/$summit_title" prior-list
+[[ $(xpath "string($node/desc)") == 'Custom description' ]]
+diff -r active-saves "$ports/sunken-summit/conf"
+diff -r -x gamelist.xml -x 'gamelist.xml.*.bak' -x "$saved" -x butterpeak -x conf fresh-nine "$ports"
 print -- '-- changed cartridge' >> sunken-summit/game/main.lua
 run_sync --apply sunken-summit > output
 cmp "$ports/$summit" "$src/$summit"
+diff -r active-saves "$ports/sunken-summit/conf"
 diff -r dormant "$ports/butterpeak"
 cp -X "$repo/sunken-summit/game/main.lua" sunken-summit/game/main.lua
 mv "$ports" upgraded-nine
 mv fresh-nine "$ports"
 run_sync --apply > output
 : > moves
-print 'PASS previous launcher alias, dormant saves, nine-game update and repeat'
+print 'PASS managed 1.0.0 alias, both save roots, other games, nine-game update and repeat'
 
 # A broken build must never reach mount discovery, even with usable old files.
 rm read-mounts

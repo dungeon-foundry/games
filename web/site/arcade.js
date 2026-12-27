@@ -4,7 +4,12 @@ import { start } from './runtime.js'
 
 const byId = id => document.getElementById(id)
 const focused = () => !document.hidden && document.hasFocus()
-const selected = new URLSearchParams(location.search).get('play')
+const url = new URL(location.href)
+if (url.searchParams.get('play') === 'butter-peak') {
+  url.searchParams.set('play', 'sunken-summit')
+  history.replaceState(history.state, '', url)
+}
+const selected = url.searchParams.get('play')
 const game = games.find(item => item.id === selected)
 if (game) player(game)
 else gallery()

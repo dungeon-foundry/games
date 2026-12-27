@@ -15,8 +15,8 @@ The check builds twice, verifies the extracted cartridge, runs an offscreen SDL 
 | Climb | 60 Hz empty | 60 Hz all 12 | 30 Hz empty | 30 Hz all 12 |
 |---|---:|---:|---:|---:|
 | Ruins | 16,463 | 15,796 | 16,788 | 16,296 |
-| Frost | 24,211 | 23,896 | 26,278 | 26,362 |
-| Ember | 16,706 | 16,530 | 19,818 | 19,672 |
+| Frost | 24,211 | 23,896 | 26,008 | 26,096 |
+| Ember | 16,693 | 16,518 | 19,802 | 19,654 |
 
 The reverse-order run lights all three beacons with no fireflies before replaying each climb with all 12. It checks the harbor signals, the boat’s arrival and the saved lights. Replays retain the lights. A separate controller run confirmed the boat reached home with zero rescues in all six climb orders. Tests also cover a missed third firefly, relaunch, damaged records, unwritable saves and explicit unsaved exit.
 
@@ -35,6 +35,8 @@ Frost has four consecutive outbound ticks and Ember three (67 and 50 ms). Return
 For less precise inputs, try 2, 4 and 6 ticks of run-up and steer every other tick toward a point three pixels short. Count a failure if either end leaves the visible top. Ruins missed 125 of 1,104 attempts, Frost 178 of 1,083 and Ember 243 of 1,083. The longest sequence of steps with at least one failure was 5, 5 and 13 respectively. Before the final Ember redesign it was 5, with 213 misses, 236 immediate jumps and 13 skips. These are scripted comparisons, not human success rates.
 
 ## Recovery
+
+At 30 and 60 Hz the controller tests brake in the air and release four ticks before landing on ice. The hunter keeps sliding after pause and resume, stops, then jumps straight up without drifting. In separate full-speed D-pad trials, releasing on touchdown carried the hunter off the first ice ledge after 36.75–47.62 pixels, compared with a 5.2-pixel stop on the matching Ruins stone.
 
 [Ledge checks](tests/ledges.lua) sampled 194,796 Ruins, 146,790 Frost and 125,028 Ember walk-offs from above. None reached a star. Repeating Frost with each gust direction at departure blocked another 293,580 attempts. Standing jumps from the visible edge reached all 24 harder stars before the spacing changes and none afterward. Coasting through a running landing earns no credit. Turning on touchdown counts.
 

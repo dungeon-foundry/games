@@ -108,7 +108,7 @@ The [launcher](sprout-spout/packaging/portmaster/Sprout%20Spout.sh) uses the [sa
 
 ## Sunken Summit
 
-For a local preview run `/bin/bash sunken-summit/packaging/portmaster/build.sh`. For a transfer, follow [Copy and play](#copy-and-play) with `sunken-summit` in both commands. Fresh installs use these paths under `roms/ports/`. [Updates](SYNC.md) can retain the original launcher name.
+For a local preview run `/bin/bash sunken-summit/packaging/portmaster/build.sh`. For a transfer, follow [Copy and play](#copy-and-play) with `sunken-summit` in both commands. Fresh installs and [verified upgrades](SYNC.md#what-changes) use these paths under `roms/ports/`.
 
 ```text
 Sunken Summit.sh

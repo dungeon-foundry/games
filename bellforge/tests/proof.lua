@@ -309,28 +309,65 @@ for _,hp in ipairs{1,3,4} do
 end
 
 -- Gifts preserve existing wounds, including at a single remaining heart.
-for _,case in ipairs{{1,'down',3,4,1},{1,'up',2,5,1},{2,'down',2,4,2}} do
-    local seed,step,power,max,roll=unpack(case)
+for _,case in ipairs{
+    {1,'dpdown',3,4,1,'tap'}, {1,'dpup',2,5,1,'hold'},
+    {2,'dpdown',2,4,2,'pad'}, {1,'dpdown',3,4,1,'mixed'},
+} do
+    local seed,step,power,max,roll,mode=unpack(case)
     local map=R.generate(seed,1)
-    local state=G.new{depth=1,seed=seed,room=#map,entry=next(map[#map].links),hp=1,mute=true,
-        base='-',marks=string.rep('1',map.goal-1)..'000'}
-    G.press(state,'slash')
-    state.hero.x,state.hero.y=160,129
-    G.press(state,'slash')
-    G.update(state,.05)
-    assert(state.panel=='treasure' and state.cursor==0)
-    G.press(state,step)
-    G.press(state,'slash')
-    local h=state.hero
+    local store=require('save').new(root..'/gift/forge')
+    store.read()
+    assert(store.write({s={depth=1,seed=seed,room=#map,entry=next(map[#map].links),hp=1,mute=true,
+        base='-',marks=string.rep('1',map.goal-1)..'000'}}))
+    launch('gift')
+    tap('b') tick()
+    local h=g.hero
+    h.x,h.y=160,129
+    love.keypressed('c') tick()
+    assert(g.panel=='treasure' and g.cursor==0 and h.serial==1)
+    -- In the mixed case, confirm on the pad with C still held before the next update.
+    if mode~='mixed' then love.keyreleased('c') tick() end
+    tap(step)
+    local other={}
+    love.gamepadpressed(other,'b') love.gamepadreleased(other,'b')
+    -- The launcher maps zero-based button 3 to b. LÖVE raw buttons start at 1.
+    if love.joystickpressed then love.joystickpressed(pad,4) end
+    assert(g.panel=='treasure')
+    local mapped=mode=='pad' or mode=='mixed'
+    local function confirm(down)
+        if mapped then button('b',down)
+        elseif down then love.keypressed('c') else love.keyreleased('c') end
+    end
+    confirm(true)
+    if mode=='tap' then confirm(false) end
+    assert(g.clear and not g.panel)
     assert(h.power==power and h.max==max and h.rollPower==roll)
-    assert(h.hp==max-3 and state.s.hp==h.hp)
-    state=G.new(state.s)
-    G.press(state,'slash')
-    G.press(state,'slash')
-    G.update(state,.1)
-    assert(state.clear and not state.panel and state.hero.hp==h.hp)
+    assert(h.hp==max-3 and g.s.hp==h.hp)
+    local function idle()
+        assert(h.swing<=0 and h.serial==1 and g.slash<=0 and not g.hold and not g.roll,mode)
+    end
+    idle()
+    if mode~='tap' then
+        confirm(true)
+        if love.joystickpressed then love.joystickpressed(pad,4) end
+        for _=1,24 do tick() idle() end
+        tap('start') tick() assert(g.panel=='pause')
+        tap('start') tick() assert(not g.panel) idle()
+        confirm(false)
+        if mode=='mixed' then love.keyreleased('c') end
+    end
+    if love.joystickreleased then love.joystickreleased(pad,4) end
+    tick() idle()
+    confirm(true) tick()
+    assert(h.swing>0 and h.serial==2)
+    for _=1,12 do tick() end
+    assert(h.serial==3)
+    confirm(false)
+    launch('gift')
+    tap('b') tap('b') tick(.1)
+    assert(not g.warning and g.clear and not g.panel and g.hero.hp==h.hp)
 end
-print('one-time fight healing and depleted gift choices passed')
+print('one-time fight healing, depleted gifts, confirmation and held attack passed')
 
 -- A dormant vent must give a new warning before dealing damage.
 local ventRoom=G.new{depth=2,seed=12,room=2,entry=4,hp=4,mute=true,

@@ -317,6 +317,33 @@ local function choose()
     assert(a.mode=="choose")
 end
 
+-- Ease off after six ticks of countersteering. The last four ticks of
+-- descent used to erase the remaining speed before the ice took over.
+local function iceLanding(from,dir,flight,hz)
+    local function step(d,j) frame(d,j,hz) end
+    Route.climb(a,step,false,from,hz)
+    local g=a.game
+    local function hold(d,n)
+        for _=1,n*hz/60 do step(d,true) end
+    end
+    hold(0,8)
+    hold(dir,flight-18)
+    hold(-dir,6)
+    local approach=g.vx*dir
+    hold(0,4)
+    assert(g.ground==from+1 and g.route.ledges[g.ground].kind=="ice")
+    local x,v=g.x,g.vx*dir
+    assert(v>0 and v<approach)
+    tap("start") ticks(10) resume("start")
+    assert(g.x==x and g.vx*dir==v)
+    for _=1,hz/2 do step(0,false) end
+    assert(g.ground==from+1 and g.vx==0 and (g.x-x)*dir>1)
+    x=g.x
+    hold(0,60)
+    assert(g.ground==from+1 and g.vx==0 and g.x==x)
+    replay()
+end
+
 local function climbs()
     -- Collect 1 and 2, bypass 3, then walk back down from 82.
     Route.climb(a,frame,true,49)
@@ -341,6 +368,10 @@ local function climbs()
     for i=2,3 do
         tap("right") tap("A")
         assert(a.data.level==i and a.game.ground==1 and a.game.fireflies==0)
+        for _,hz in ipairs{30,60} do
+            iceLanding(2,1,42,hz)
+            if i==2 then iceLanding(32,-1,38,hz) end
+        end
         for _,skip in ipairs{false,true} do
             local run=a.game
             Route.climb(a,frame,skip)

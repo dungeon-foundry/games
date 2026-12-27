@@ -97,6 +97,6 @@ Version 1.0.0 starts every climb at **0/12**. Previous saves stay untouched and 
 
 Sunken Ruins uses `summit0.dat` and `summit1.dat`. Frost Ridge and Ember Chasm use separate alternating pairs named `frost0.dat` / `frost1.dat` and `ember0.dat` / `ember1.dat` in the same folder. A damaged record can fall back to the last good one. Unknown formats, unreadable files or a damaged pair block writes. On a save error choose the circular arrow to retry, **B** to go back, or the crossed door to quit without saving. Check free space and storage access. Reopen after restoring access.
 
-Quit before backing up or restoring. Keep the old folder aside and restore a known-good pair together. Preserve `conf/` on updates. To remove the port after backup, remove only the active launcher (an upgrade can reuse the previous filename) and `sunken-summit/`. Keep the shared runtime, menu and artwork.
+Quit before backing up or restoring. Keep the old folder aside and restore a known-good pair together. Preserve `conf/` on updates. After [sync](../SYNC.md#what-changes), the active launcher is `Sunken Summit.sh`. To remove the port after backup, remove only that launcher and `sunken-summit/`. Keep the shared runtime, menu, artwork and backups.
 
 See the [local checks and remaining handheld work](TESTING.md).

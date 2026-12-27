@@ -159,6 +159,20 @@ function Peak.slope(p,x,tilt)
     return math.floor(((x-p.x)/p.w-.5)*tilt*2+.5)
 end
 
+-- Ease off neutral braking on the final descent over ice. Waiting until
+-- contact can erase a slow approach, and restoring speed then gives a kick.
+local function onIce(g,p)
+    if p then return p.kind=="ice" end
+    if g.vy<=0 or g.vx==0 or g.route.level==1 then return false end
+    local below=g.y+20
+    local terrain=g.route.terrain
+    for i=g.route.near(below),#terrain do
+        local top=terrain[i]
+        if top.y<g.y then break end
+        if top.y<=below and top.kind=="ice" and g.x>=top.x and g.x<=top.x+top.w then return true end
+    end
+end
+
 function Peak.tick(g, dir, pressed, held, sound)
     g.age, g.land = g.age+1, math.max(0, g.land-1)
     if g.win then
@@ -190,7 +204,7 @@ function Peak.tick(g, dir, pressed, held, sound)
         if dir~=0 then g.face=dir end
         local accel
         if dir==0 then
-            accel = not p and .16 or p.kind=="ice" and .025 or .54
+            accel = onIce(g,p) and .025 or p and .54 or .16
         elseif dir*g.vx<0 then accel = g.ground and .55 or .37
         else accel = g.ground and .30 or .265 end
         g.vx = g.vx + clamp(dir*2.65-g.vx, -accel, accel)

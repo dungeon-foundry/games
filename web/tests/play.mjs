@@ -158,6 +158,33 @@ async function play(page, game) {
   await page.locator('#' + game.id).click()
   await ready(page)
   await paused(page, false)
+  if (game.id === 'crate-quay') {
+    const current = async () => Object.values(JSON.parse(await read())).map(s => atob(s).split('#')[0])
+      .sort((a, b) => +b.split(' ')[1] - +a.split(' ')[1])[0]
+    await key(page, 'd')
+    assert.match(await current(), / 1 2 R$/)
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await frames(page)
+    assert.match(await current(), / 1  $/)
+    await pad(page, 0, 0)
+    await tap(page, 15)
+    await tap(page, 1)
+    assert.match(await current(), / 2 2 $/)
+    await tap(page, 16, .95)
+    assert.match(await current(), / 2 2 R$/)
+    await tap(page, 0)
+    assert.match(await current(), / 2 2 $/)
+    await tap(page, 9)
+    await paused(page, true)
+    await tap(page, 9)
+    await paused(page, false)
+    await resetSave(page, game)
+    await key(page, 'Escape')
+    await key(page, 'ArrowUp')
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('#crate-quay:focus')
+    return
+  }
   const playKey = game.actions[0][0]
   if (game.id === 'duck-and-cover') {
     const keys = await page.locator('#controls kbd').allTextContents()
@@ -326,7 +353,7 @@ async function gallery(page) {
     assert.equal((await page.request.get(url + name)).status(), 404)
   }
   assert.deepEqual(await page.locator('.game strong').allTextContents(), games.map(g => g.title))
-  assert.equal(new Set(games.map(game => game.id)).size, 7)
+  assert.equal(new Set(games.map(game => game.id)).size, 8)
   assert.ok(await page.locator('.game img').evaluateAll(imgs => imgs.every(i => i.naturalWidth === 640 && i.naturalHeight === 480)))
   for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]) {
     await page.setViewportSize({ width, height })
@@ -1068,7 +1095,7 @@ async function touchChecks(browser) {
 }
 
 for (const name of engines) {
-  const browser = await ({ chromium, firefox, webkit })[name].launch({ headless: true })
+  const browser = await ({ chromium, firefox, webkit })[name].launch({ headless: true, args: name === 'chromium' ? ['--mute-audio'] : [] })
   console.log(name, browser.version())
   try {
     const context = await browser.newContext()

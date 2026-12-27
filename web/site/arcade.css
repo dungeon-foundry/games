@@ -159,6 +159,11 @@ footer span { margin: 0 6px }
 }
 #back { justify-self: start }
 #back span { font-size: 22px; line-height: 1 }
+.bar:has(#undo:not([hidden])) { grid-template-columns: auto 1fr auto auto }
+@media (max-width: 470px) {
+  .bar:has(#undo:not([hidden])) { grid-template-columns: 1fr auto auto }
+  .bar:has(#undo:not([hidden])) h1 { display: none }
+}
 #pause { justify-self: end; min-width: 106px }
 #pause::before { content: ""; height: 14px; width: 4px; border-inline: 5px solid var(--gold) }
 #pause.play-icon::before { width: 0; height: 0; border: 8px solid transparent; border-left: 12px solid var(--gold); border-right: 0 }

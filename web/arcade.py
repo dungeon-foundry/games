@@ -24,6 +24,7 @@ NATIVE = {
 }
 LUA = {
     "duck-and-cover": "app art brain conf draw game icons ink input main menu save sound worlds",
+    "crate-quay": "board conf game input main pixel rooms save view",
     "sprout-spout": "beds board conf friends game gardens hose input main menu pixel save scenery sound ui view",
     "butter-peak": "app art conf draw hunter ink input main menu peak ruins save scenery sound",
     "tiny-dungeon": "actors art conf game ink main routes save sound view",

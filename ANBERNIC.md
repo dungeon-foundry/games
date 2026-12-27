@@ -29,7 +29,7 @@ Use the **D-pad or left stick** to move and choose. The letters in these instruc
 | **X** | North · top | `y` | — | Turn | Frame meter in Pause |
 | **Y** | West · left | `x` | Pop with remote | Test / replay / skip | Sound in Pause |
 
-For all seven games, match the icon and action word to the printed letter. Check gameplay, help, menus, pause, retry and exit with the default controls and any available in-game swaps. Confirm that the displayed letter changes with the action. Arrow prompts indicate movement or selection.
+For all eight games, match the icon and action word to the printed letter. Check gameplay, help, menus, pause, retry and exit with the default controls and any available in-game swaps. Confirm that the displayed letter changes with the action. Arrow prompts indicate movement or selection.
 
 KNULLI normally confirms with A. For **Tiny Dungeon** with default controls, try these checks.
 
@@ -81,6 +81,12 @@ After launching and exiting, look in `roms/ports/duckandcover/log.txt` for the l
 
 On the handheld, enable **Pause → Frame time → A**, then resume. The footer shows FPS, average frame time in milliseconds and the longest frame since enabling the meter. Switch it off and on to reset. Record results for walking, a chain with three rivals and a boss fight. Check input latency separately. See the [required device checks](NEW-GAME-CHECKLIST.md#verify-on-the-device). RG40XX H performance is untested.
 
+## Crate Quay
+
+Build with `./crate-quay/packaging/portmaster/build.sh` and use selector `cratequay` in the [sync guide](SYNC.md). Keep `Crate Quay.sh` beside `cratequay/CrateQuay-0.1.0.love`. This port uses the same LÖVE 11.5 runtime and controller mapping as Sprout Spout.
+
+Use **B** for undo or back, **X** for restart and **A** to choose or advance. **Start** pauses or resumes. **Start → ↑ → A** saves and exits. Check that the board and undo history return on launch. See [the device checklist](crate-quay/#device-checklist--untested).
+
 ## Sprout Spout
 
 Build locally with `./sprout-spout/packaging/portmaster/build.sh`. For a transfer, follow [Copy and play](#copy-and-play) with `sproutspout` in both commands. Keep these two paths together under `roms/ports/`.
@@ -111,7 +117,7 @@ The [launcher](butter-peak/packaging/portmaster/Butter%20Peak.sh) uses the [same
 
 ## Pocket Digger, Monster Garden and Boom Caves
 
-Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.md](SYNC.md) to build and transfer all seven games with `./sync-knulli.sh --apply`, or append one selector from the table. Select the title in **Ports** and verify controls and saves on your KNULLI version.
+Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.md](SYNC.md) to build and transfer all eight games with `./sync-knulli.sh --apply`, or append one selector from the table. Select the title in **Ports** and verify controls and saves on your KNULLI version.
 
 | Game | Launcher | Selector |
 |---|---|---|
@@ -137,6 +143,7 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 |---|---|
 | [Tiny Dungeon](tiny-dungeon/game/save.lua) | `conf/love/tiny-dungeon/trails/` holds `trail0.dat` and `trail1.dat`. The launcher sets `XDG_DATA_HOME` to `tinydungeon/conf/`. |
 | [Duck & Cover](duck-and-cover/game/save.lua) | `conf/love/duck-and-cover/pond/` holds `nest0.dat` and `nest1.dat`. Keep both together. |
+| [Crate Quay](crate-quay/game/save.lua) | Keep both `quay0.sav` and `quay1.sav` in `conf/love/crate-quay/pier/`. |
 | [Sprout Spout](sprout-spout/game/save.lua) | `conf/love/sprout-spout/beds/` holds `bed0.sav` and `bed1.sav`. Keep both together. |
 | [Sunken Summit](butter-peak/game/save.lua) | `conf/love/butter-peak/climb/` holds `summit0.dat` and `summit1.dat`. Keep both together. See [save recovery](butter-peak/#saves-and-recovery). |
 | [Pocket Digger](pocket-digger/src/storage.h) | Keep the port’s entire `conf/` folder. Version 2 uses `rescue-v1-1.sav` through `rescue-v1-3.sav` and leaves `flight-*.sav`, `dawn.sav` and `dusk.sav` alone. |

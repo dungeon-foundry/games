@@ -27,6 +27,8 @@ Monster Garden or place in Sprout Spout, and **Space** or **Enter** to
 toss in Boom Caves. In Tiny Dungeon, press either **Shift** key or **X**
 to dash or go back.
 
+In Crate Quay, **Z** or **Undo** takes back a step. **R** restarts, **Esc** pauses and **Enter** picks or advances. The confirmed **Reset save** clears only Crate Quay in this browser.
+
 In Sprout Spout, press **Z** or left-click to fit the first bend. Water flows automatically when the pipes reach the pot. **X** or right-click turns a pipe. **Y** tests a route or skips a pour. After a bloom, **B** returns to editing and **Z** advances. Press **Y** to replay a connected route.
 
 In Tiny Dungeon, walk through each fifth exit to save and advance automatically. After the last beacon, dawn persists until you choose **Play Again → Start Again**. Stars and secrets carry over.
@@ -45,7 +47,7 @@ tabs pauses play. Clearing site data removes the saves. There is no cloud sync.
 ## What ships
 
 The three SDL games use Emscripten 7.0.5 and its hash-checked SDL3 port.
-The other four share a single-threaded love.js build of LÖVE 11.5 with
+The other five share a single-threaded love.js build of LÖVE 11.5 with
 SDL2, Lua 5.1 and Web Audio. Tiny Dungeon uses the LÖVE pixel and sample
 APIs on the web. The handheld runtime keeps LuaJIT and its original labels.
 The games generate their sound effects directly. No music is added.

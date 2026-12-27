@@ -5,7 +5,7 @@ build_path=$PATH
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C COPYFILE_DISABLE=1
 
 fail() { print -ru2 -- "sync-knulli: $*"; exit 1; }
-usage='Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon|duckandcover|sproutspout|butterpeak]'
+usage='Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon|duckandcover|sproutspout|butterpeak|cratequay]'
 if [[ $# == 1 && ( $1 == -h || $1 == --help ) ]]; then
     print -r -- "$usage"
     print 'Build locally and preview changes. Use --apply to write to the share.'
@@ -35,7 +35,7 @@ typeset -A programs folders
 launchers=()
 required=()
 need_native=0
-for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Butter Peak'; do
+for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Butter Peak' 'Crate Quay'; do
     stem=${${title:l}//&/and}
     game=${stem// /}
     [[ $# == 0 || $1 == "$game" ]] || continue
@@ -49,6 +49,8 @@ for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck 
         programs[$launcher]=$game/DuckAndCover-1.0.2.love
     elif [[ $game == sproutspout ]]; then
         programs[$launcher]=$game/SproutSpout-1.0.2.love
+    elif [[ $game == cratequay ]]; then
+        programs[$launcher]=$game/CrateQuay-0.1.0.love
     elif [[ $game == butterpeak ]]; then
         programs[$launcher]=$game/ButterPeak-0.3.0.love
     else
@@ -158,6 +160,8 @@ for launcher in "${launchers[@]}"; do
                  "$dir"/game/{routes,save,sound,view}.lua)
         elif [[ $launcher == 'Sprout Spout.sh' ]]; then
             lua=("$dir"/game/{beds,board,conf,friends,game,gardens,hose,input,main,menu,pixel,save,scenery,sound,ui,view}.lua)
+        elif [[ $launcher == 'Crate Quay.sh' ]]; then
+            lua=("$dir"/game/{board,conf,game,input,main,pixel,rooms,save,view}.lua)
         elif [[ $launcher == 'Butter Peak.sh' ]]; then
             lua=("$dir"/game/{app,art,conf,draw,hunter,ink,input,main,menu,peak,ruins,save,scenery,sound}.lua)
         else

@@ -141,6 +141,7 @@ function player(game) {
   const startLabels = game.start || { '-1': 'Select', 0: 'Pause', 1: 'Resume' }
   const canvas = byId('canvas')
   const cover = byId('cover')
+  const undo = byId('undo')
   const pause = byId('pause')
   const sound = byId('sound')
   const reset = byId('reset')
@@ -148,7 +149,8 @@ function player(game) {
   byId('player').hidden = false
   byId('player').style.setProperty('--accent', game.color)
   byId('game-title').textContent = game.title
-  byId('tip').textContent = game.tip
+  byId('tip').hidden = !game.tip
+  byId('tip').textContent = game.tip || ''
   document.title = game.title + ' · Pixel Arcade'
   canvas.setAttribute('aria-label', game.title)
   back.href = './#' + game.id
@@ -195,6 +197,7 @@ function player(game) {
     if (mode !== state || swap !== swapped) {
       state = mode
       const label = startLabels[state]
+      undo.textContent = state === 1 ? 'Back' : 'Undo'
       pause.disabled = !label
       pause.textContent = label || 'Start'
       pause.setAttribute('aria-pressed', state === 1)
@@ -321,7 +324,14 @@ function player(game) {
   // Chromium can lose capture while the second button is still down.
   for (const type of ['pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(type, mouseButtons)
   sound.addEventListener('click', () => { unlock(); focus() })
-  for (const button of [pause, sound, reset]) button.addEventListener('pointerdown', e => e.preventDefault())
+  undo.hidden = game.id !== 'crate-quay'
+  undo.addEventListener('click', () => {
+    if (!ready()) return
+    focus()
+    button('undo', 0, true)
+    button('undo', 0, false)
+  })
+  for (const button of [pause, sound, reset, undo]) button.addEventListener('pointerdown', e => e.preventDefault())
   reset.addEventListener('click', () => {
     if (!ready()) return
     if (held.size) blur() // The native dialog can swallow key releases.

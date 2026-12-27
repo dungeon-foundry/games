@@ -139,6 +139,11 @@ valid_launcher() {
     local script=$1 program=$2
     if [[ $program == *.pck ]]; then
         local hash=${${program:t:r}#QuiverDeep-}
+        # The first release used a different button map. Only the verified pack hash varies.
+        if [[ $script == 'Quiver Deep.sh' &&
+              $(sed "s/^hash=$hash$/hash=@sha256@/" "$script" | digest) == 30c6efbcd4f064a5287b4969e9107c8612944d4b9f635e4a31bca70660e8e151 ]]; then
+            return 0
+        fi
         sed "s/@sha256@/$hash/" "$quiver/Quiver Deep.sh" | cmp -s - "$script" && /bin/bash -n "$script"
         return
     fi

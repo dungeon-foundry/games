@@ -154,17 +154,21 @@ async function mute(page, game) {
   } else await key(page, 'm')
 }
 
-// Inspect the orange bow on the painted canvas, including after stick release.
-async function bow(page, dx, dy) {
-  await page.waitForFunction(([dx, dy]) => {
+// Read the player and chest markers from a painted minimap.
+async function quiverMap(page, needChest = false) {
+  const markers = await page.waitForFunction(needChest => {
     const ctx = document.createElement('canvas').getContext('2d')
-    ctx.drawImage(document.querySelector('canvas'), 310 + dx * 22, 230 + dy * 22, 20, 20, 0, 0, 20, 20)
-    const pixels = ctx.getImageData(0, 0, 20, 20).data
+    ctx.drawImage(document.querySelector('canvas'), 544, 12, 84, 68, 0, 0, 84, 68)
+    const pixels = ctx.getImageData(0, 0, 84, 68).data
+    let hero, chest
     for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i] > 250 && Math.abs(pixels[i + 1] - 167) < 3 && Math.abs(pixels[i + 2] - 53) < 3) return true
+      if (pixels[i] !== 255) continue
+      if (pixels[i + 1] === 228) hero = i / 4
+      if (pixels[i + 1] === 156) chest = i / 4
     }
-    return false
-  }, [dx, dy])
+    if (hero && (chest || !needChest)) return { hero, chest }
+  }, needChest)
+  return markers.jsonValue()
 }
 
 async function play(page, game) {
@@ -177,26 +181,14 @@ async function play(page, game) {
   if (game.id === 'quiver-deep') {
     assert.ok(await page.locator('#reset').isHidden())
     const top = await page.evaluate(() => scrollY)
-    // Defeat the opening bat, then follow the orange minimap marker off the trail.
-    await page.keyboard.down('c')
-    const direction = await page.waitForFunction(() => {
-      const ctx = document.createElement('canvas').getContext('2d')
-      ctx.drawImage(document.querySelector('canvas'), 544, 12, 84, 68, 0, 0, 84, 68)
-      const pixels = ctx.getImageData(0, 0, 84, 68).data
-      let hero, chest
-      for (let i = 0; i < pixels.length; i += 4) {
-        if (pixels[i] !== 255) continue
-        if (pixels[i + 1] === 228) hero = i / 4
-        if (pixels[i + 1] === 156) chest = i / 4
-      }
-      if (hero && chest) {
-        if (Math.abs(hero - chest) > 84 * 4) return chest < hero ? 'w' : 's'
-        return chest % 84 < hero % 84 ? 'a' : 'd'
-      }
-    })
-    const toward = await direction.jsonValue()
-    await page.keyboard.up('c')
+    // The opening slime takes two hits. Holding C through several reloads fires only once.
+    await key(page, 'c', 1100)
+    assert.equal((await quiverMap(page)).chest, undefined)
     await page.keyboard.down('Space')
+    const { hero, chest } = await quiverMap(page, true)
+    const toward = Math.abs(hero - chest) > 84 * 4
+      ? (chest < hero ? 'w' : 's')
+      : (chest % 84 < hero % 84 ? 'a' : 'd')
     await page.keyboard.down(toward)
     await page.locator('#pause:disabled').waitFor()
     await page.keyboard.up(toward)
@@ -223,44 +215,27 @@ async function play(page, game) {
     await paused(page, true)
     await key(page, 'Space')
     await paused(page, false)
-    await page.keyboard.down('d')
-    await page.keyboard.down('c')
-    await frames(page) // Sample the press before reversing.
-    await page.keyboard.up('d')
-    await key(page, 'a')
-    await bow(page, 1, 0)
-    await page.keyboard.down('w')
-    await frames(page)
-    await bow(page, 1, 0)
-    await page.keyboard.up('c')
-    await bow(page, 0, -1)
-    await page.keyboard.up('w')
-    await key(page, 'Enter')
-    await paused(page, true)
     await key(page, 'Escape')
+    await paused(page, true)
+    await key(page, 'z')
+    await paused(page, false)
+    // Face back into the open meadow. A stationary dodge must move the marker.
+    await key(page, { w: 's', s: 'w', a: 'd', d: 'a' }[toward])
+    const before = await quiverMap(page)
+    await key(page, 'z', 250)
+    assert.notEqual((await quiverMap(page)).hero, before.hero)
     await paused(page, false)
     await pad(page, 0, 0, 'Nintendo Switch Pro Controller')
-    assert.equal(await page.locator('#controls .lit').first().textContent(), 'A')
-    await tap(page, 14)
-    await bow(page, -1, 0)
-    await pad(page, 1, 1)
-    await pad(page, 17, .9)
-    await bow(page, -1, 0)
-    await pad(page, 1, 0)
-    await pad(page, 17, 0)
-    await bow(page, 0, 1)
+    assert.deepEqual(await page.locator('#controls .lit').allTextContents(), ['A', 'B'])
     await tap(page, 9)
     await paused(page, true)
-    await tap(page, 13) // Select Benchmark with the D-pad.
-    await tap(page, 1)
-    const benchmark = page.getByRole('button', { name: 'End test' })
-    await benchmark.waitFor()
     await tap(page, 0)
     await paused(page, false)
-    await key(page, 't')
-    await benchmark.waitFor()
-    await page.getByRole('button', { name: 'Back', exact: true }).waitFor({ timeout: 45000 })
-    await key(page, 'Space')
+    await tap(page, 9)
+    await paused(page, true)
+    await tap(page, 13)
+    await tap(page, 12)
+    await tap(page, 1)
     await paused(page, false)
     await page.locator('canvas').blur()
     await paused(page, true)
@@ -1428,12 +1403,13 @@ async function touchChecks(browser) {
   await page.waitForSelector('#pocket-digger:focus')
   await page.goto(url + '?play=quiver-deep')
   await ready(page)
-  assert.deepEqual(await page.locator('#face button:visible').allTextContents(), ['X', 'A', 'B'])
+  assert.deepEqual(await page.locator('#face button:visible').allTextContents(), ['A', 'B'])
+  await page.locator('[data-pad="0"]').tap()
+  await paused(page, false)
   await page.locator('#pause').tap()
   await paused(page, true)
-  await page.locator('[data-pad="13"]').tap()
   await page.locator('[data-pad="1"]').tap()
-  await page.getByRole('button', { name: 'End test' }).waitFor()
+  await paused(page, false)
   await page.locator('canvas').blur()
   await paused(page, true)
   await page.close()

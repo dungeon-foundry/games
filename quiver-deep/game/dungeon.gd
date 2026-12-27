@@ -65,11 +65,6 @@ func clear_disk(p: Vector2i, radius: int) -> bool:
 				return false
 	return true
 
-func carve(center: Vector2i, radius: Vector2i):
-	for y in range(center.y - radius.y, center.y + radius.y + 1):
-		for x in range(center.x - radius.x, center.x + radius.x + 1):
-			tiles[y * SIZE.x + x] = 1
-
 func open(p: Vector2i) -> bool:
 	return p.x >= 0 and p.y >= 0 and p.x < SIZE.x and p.y < SIZE.y and tiles[p.y * SIZE.x + p.x] == 1
 

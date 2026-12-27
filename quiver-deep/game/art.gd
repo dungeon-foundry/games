@@ -20,7 +20,6 @@ static func sprite(rows: Array) -> Texture2D:
 
 var menu_icons := [
 	sprite([".t.......",".ttt.....",".ttttt...",".ttttttt.",".ttttt...",".ttt.....",".t......."]),
-	sprite([".......yy",".......yy","....gg.yy","....gg.yy",".ll.gg.yy",".ll.gg.yy",".ll.gg.yy"]),
 	sprite(["aaaaaa...","a....a...","a....a.w.","a..wwwwww","a....a.w.","a....a...","aaaaaa..."]),
 ]
 var retry := sprite(["...tttt..",".tt....t.","tt......t","t.....ttt","t......t.","tt.......",".tt....t.","...tttt.."])
@@ -57,33 +56,77 @@ var slime := sprite([
 	".#mPPPPPPPPPPmm#.",
 	".#PmmmPPPPmmmPm#.",
 	"..#############."])
-var bat := sprite([
-	"#.................#",
-	"##...#.......#...##",
-	"#l###v#.....#v###l#",
-	"#vlvvvl#####lvvvlv#",
-	".#vVV#vvvlvvv#VVv#.",
-	".#VV#V#######V#VV#.",
-	"..#V#V#yw#wy#V#V#..",
-	"..##.#Vrr#rrV#.##..",
-	"......#wVVVw#......",
-	".......#####......."])
-var mage := sprite([
-	".....#####.....",
-	"...##wwwww##...",
-	"..#wwwwwwwww#..",
-	"..#wwwwwwwww#..",
-	"..#w###w###w#..",
-	"..#s#r###r#s#..",
-	"...#ssw#wss#...",
-	"..#V#wswsw#V#..",
-	".#vlV##y##Vlv#.",
-	"#VVvvV#a#VvvVV#",
-	"#ll#Vv#y#vV#ll#",
-	".##Vvv#r#vvV##.",
-	"..#VVv#a#vVV#..",
-	".#VVV##y##VVV#.",
-	".####..#..####."])
+var wolf := sprite([
+	"....#.......#....",
+	"...#l#.....#l#...",
+	"...#lw#####wl#...",
+	"...#lpdllldpl#...",
+	"..#lldddllddll#..",
+	".#ld##ddddd##dl#.",
+	"#blday#ddd#yadlb#",
+	".#ld###www###dl#.",
+	"..#dlww###wwld#..",
+	".#dlwww#r#wwwld#.",
+	"#bdld#wwwww#dldb#",
+	".##dld#www#dld##.",
+	"...#bbd#w#dbb#...",
+	"..#ll###d###ll#..",
+	"..####.###.####.."])
+var knight := sprite([
+	"......######.....",
+	".....#rraaRr#....",
+	".....#RR###R#....",
+	"...###aa###.#....",
+	"..#wlllylld##....",
+	".#wllddylddb#....",
+	".#lldddydddb#....",
+	".#b####a####b#...",
+	".#bwrr#a#rrwb#...",
+	".#dl###a###ld#...",
+	"..#ldbdadbdb#....",
+	".##bbddaddbb##...",
+	"#lld#RrrrR#dll#..",
+	"#ddb#bbybb#bdd#..",
+	".##blddadldb##...",
+	"..#ddbb#bbdd#....",
+	".#llld#.#dlll#...",
+	".######.######..."])
+var archer := sprite([
+	"....#####......##..",
+	"..##wwwww##...#a#..",
+	".#wwwwwwwww#..#ya#.",
+	".#wwwwwwwww#..#wa#.",
+	".#w###w###w#..#s#a#",
+	".#s#r###r#s#..#s#a#",
+	"..#ssw#wss#...#s#y#",
+	"...#wwwww#....#s#y#",
+	"..#G#w#w#G####wwwy#",
+	".#wgGgggGgwwww#s#y#",
+	".#s##w#w#######s#a#",
+	"..##wwwww#....#s#a#",
+	"...##w#w##....#wa#.",
+	"...#s###s#....#ya#.",
+	"..#ww#.#ww#....#a#.",
+	"..####.####....##.."])
+var summoner := sprite([
+	".........#.........",
+	"........#w#........",
+	".......#lyl#.......",
+	"....###vvvvv###....",
+	"...#llvvvvvvvll#...",
+	".##vVVVvvvVVVVvv##.",
+	"#llvvvVVVVVvvvlllv#",
+	".#####aaaaaaa#####.",
+	"....#Vo#####oV#....",
+	"....#V#gy#yg#V#....",
+	".##.#v#######v#.##.",
+	"#gt##lvVVaVVvl##tg#",
+	"#kg#VlVvayaVvVv#gk#",
+	".##VVvVVVaVVVvVV##.",
+	"..##VvVvVaVvVvV##..",
+	"...#lvVVVaVVVvl#...",
+	"..#lVvv##y##vvVl#..",
+	"..#####..#..#####.."])
 var flame := sprite([
 	"....y..",
 	"...ya..",
@@ -130,7 +173,7 @@ var portal := sprite([
 	"#ds#wwwwwwwwwwww#sd#",
 	"##dssssssssssssssd##",
 	".##################."])
-var foes := [slime, bat, mage]
+var foes := [slime, wolf, knight, archer, summoner]
 var banner := sprite([
 	"aaaaaaaaaaa",
 	".#PPPPPPR#.",

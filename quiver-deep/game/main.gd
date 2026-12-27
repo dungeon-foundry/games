@@ -13,21 +13,13 @@ var camera: Vector2
 
 var choice := 0
 var menu_held := false
-var wait_release := false
 var retry_ready := false
 var preview := 0.0
-var saved: Run
-var results := []
-var started := 0
-var previous := 0
-var sample_start := 0
-var intervals := PackedInt64Array()
-var slow := 0
-var accumulator := 0.0
+var taps := {}
+var fire_key_down := false
 
 func _ready():
 	preload("res://controls.gd").setup()
-	RenderingServer.frame_post_draw.connect(frame_drawn)
 	start(Run.new(randi()))
 
 func start(next: Run):
@@ -37,139 +29,86 @@ func start(next: Run):
 	camera = CENTER - run.hero.round()
 	queue_redraw()
 
-func benchmark(count: int):
-	if not saved:
-		saved = run
-		results.clear()
-	start(Run.new(713, 1, count))
-	started = 0
-	sample_start = 0
-	accumulator = 0
-	slow = 0
-	intervals.clear()
-
-# Time completed render intervals, independent of simulation steps and delta clamping.
-func frame_drawn():
-	if not saved or results.size() == 2 or (results.size() == 1 and run.load_count == 5):
-		return
-	var now := Time.get_ticks_usec()
-	if not started:
-		started = now
-	if now - started < 3000000:
-		return
-	if not sample_start:
-		sample_start = now
-		previous = now
-		return
-	var elapsed := now - previous
-	previous = now
-	if elapsed > 33300:
-		slow += 1
-	intervals.append(elapsed)
-	if now - sample_start >= 10000000 or intervals.size() == 65536:
-		intervals.sort()
-		var n := intervals.size()
-		results.append([n * 1000000.0 / (now - sample_start),
-			intervals[ceili(n * 0.95) - 1] / 1000.0, slow * 100.0 / n])
-		queue_redraw()
-
 func menu(axis: float, accept: bool):
 	if absf(axis) < 0.25:
 		menu_held = false
 	elif not menu_held and absf(axis) > 0.45:
 		if choice < 0:
 			choice = 0 if axis < 0 else 1
-			accept = false
 		else:
-			choice = posmod(choice + int(signf(axis)), 3)
+			choice = posmod(choice + int(signf(axis)), 2 if paused else 3)
 		menu_held = true
 		preview = 0.0
 		queue_redraw()
+		return
 	if accept and choice >= 0:
-		wait_release = true
 		if run.offers:
 			run.equip(choice)
-			return
-		match choice:
-			0: paused = false
-			1: benchmark(5)
-			2: get_tree().quit()
+		elif choice == 0:
+			paused = false
+		else:
+			get_tree().quit()
 		queue_redraw()
 
+# FRT can deliver both edges between updates. The web pad uses action_press
+# directly, so it only appears in the frame snapshot.
+func _input(event):
+	if event is InputEventJoypadMotion or event is InputEventMouseMotion:
+		return
+	if event is InputEventKey and event.is_action("fire"):
+		if event.pressed and fire_key_down:
+			return
+		fire_key_down = event.pressed
+	for action in ["fire", "back", "pause", "west", "east", "north", "south"]:
+		if event.is_action_pressed(action):
+			taps[action] = true
+
 func _process(delta):
-	var back := Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("back")
-	var test := Input.is_action_just_pressed("benchmark")
-	var fresh_fire := Input.is_action_just_pressed("fire")
-	var pressed := fresh_fire or Input.is_action_pressed("fire")
-	var confirm := Input.is_action_just_pressed("confirm")
-	var space_held := confirm or Input.is_action_pressed("confirm")
-	var held := pressed or space_held
-	# Release and re-press can both arrive before the next rendered frame.
-	if not held or (fresh_fire and not space_held) or (confirm and not pressed):
-		wait_release = false
-	var accept := not wait_release and (fresh_fire or confirm)
+	var back := taps.has("back") or Input.is_action_just_pressed("back")
+	var accept := taps.has("fire") or Input.is_action_just_pressed("fire") or Input.is_action_just_pressed("confirm")
+	var pause := taps.has("pause") or Input.is_action_just_pressed("pause")
 	var move := Input.get_vector("west", "east", "north", "south")
+	if not move:
+		move = Vector2(int(taps.has("east")) - int(taps.has("west")),
+			int(taps.has("south")) - int(taps.has("north"))).normalized()
+	taps.clear()
 	if run.offers:
 		preview += delta
 		menu(move.x, accept)
 		queue_redraw()
 		return
-	if fresh_fire or back or test:
-		run.aim_locked = false
-	if saved:
-		if back or test or (accept and results.size() == 2):
-			wait_release = true
-			start(saved)
-			saved = null
-			return
-		if results.size() == 2:
-			return
-		if results.size() == 1 and run.load_count == 5:
-			benchmark(48)
-		accumulator += minf(delta, 0.25)
-		while accumulator >= 1.0 / 60:
-			run.tick(1.0 / 60, Vector2.ZERO, true)
-			accumulator -= 1.0 / 60
-	elif test:
-		benchmark(5)
-		return
-	elif back:
-		wait_release = held
+	if pause or (back and paused):
+		run.cancel_actions()
 		paused = not paused
 		menu_held = move.length() > 0.25
 		choice = 0
 		queue_redraw()
 		return
-	elif paused:
+	if paused:
 		menu(move.y, accept)
 		return
-	elif run.health <= 0:
+	if run.health <= 0:
 		if absf(move.x) < 0.25:
 			menu_held = false
 		if not retry_ready and not menu_held and absf(move.x) > 0.45:
 			retry_ready = true
 			queue_redraw()
 		elif retry_ready and accept:
-			wait_release = true
 			start(Run.new(randi()))
 		return
-	else:
-		var fire := pressed and not wait_release
-		# Let the player read the first cue before enemies move.
-		if run.depth == 1 and run.clock == 0 and not move and not fire:
-			return
-		run.tick(minf(delta, 0.05), move, fire)
-		if run.health <= 0:
-			retry_ready = false
-			menu_held = absf(move.x) > 0.25
-			wait_release = held
-		elif run.hero.distance_to(run.map.pixel(run.map.exit)) < 12:
-			start(run.next_floor(randi()))
-		elif run.offers:
-			choice = -1
-			preview = 0
-			menu_held = absf(move.x) > 0.25
-			wait_release = held
+	if run.depth == 1 and run.clock == 0 and not move and not accept and not back:
+		return
+	run.tick(minf(delta, 0.05), move, accept, back)
+	if run.health <= 0:
+		run.cancel_actions()
+		retry_ready = false
+		menu_held = absf(move.x) > 0.25
+	elif run.hero.distance_to(run.map.pixel(run.map.exit)) < 12:
+		start(run.next_floor(randi()))
+	elif run.offers:
+		choice = -1
+		preview = 0
+		menu_held = absf(move.x) > 0.25
 	camera = CENTER - run.hero.round()
 	queue_redraw()
 
@@ -179,28 +118,33 @@ func sprite(texture: Texture2D, p: Vector2, tint := Color.WHITE):
 func line(a: Vector2, b: Vector2, color: Color, width := 1):
 	draw_line(a.round(), b.round(), color, width)
 
-func arrow(p: Vector2, dir: Vector2):
+func arrow(p: Vector2, dir: Vector2, tail := MINT):
 	var side := dir.orthogonal()
 	line(p - dir * 7, p + dir * 4, Art.INK, 3)
 	line(p - dir * 7, p + dir * 4, GOLD)
 	for sign_x in [-1, 1]:
 		line(p + dir * 5, p + side * 2 * sign_x + dir, Color.WHITE, 2)
-		line(p - dir * 4, p - dir * 7 + side * 2 * sign_x, MINT)
+		line(p - dir * 4, p - dir * 7 + side * 2 * sign_x, tail)
 
-func draw_hero():
+func draw_hero(mark: Run.Enemy):
 	var p := CENTER
+	if run.dodge_time > 0:
+		for i in [-1, 0, 1]:
+			var start: Vector2 = p + run.dodge_dir.orthogonal() * i * 5
+			line(start, start - run.dodge_dir * (28 - absi(i) * 7), Art.INK, 4)
+			line(start, start - run.dodge_dir * (28 - absi(i) * 7), MINT, 2)
 	draw_rect(Rect2(p + Vector2(-8, 6), Vector2(16, 4)), Art.INK)
 	if run.moving:
 		var foot := -3 if int(run.clock * 12) % 2 else 2
 		draw_rect(Rect2(p + Vector2(foot, 8), Vector2(3, 2)), Color("bb8c65"))
-	var dir := run.facing
+	var dir := run.aim_at(mark)
 	if dir.x < 0:
 		draw_set_transform(p + Vector2.RIGHT, 0, Vector2(-1, 1))
 		sprite(art.hood, Vector2.ZERO)
 		draw_set_transform(Vector2.ZERO)
 	else:
 		sprite(art.hood, p)
-	if run.immune > 0 and int(run.clock * 12) % 2:
+	if run.dodge_time > 0 or (run.immune > 0 and int(run.clock * 12) % 2):
 		draw_arc(CENTER, 12, 0, TAU, 16, Color.WHITE)
 	var side := dir.orthogonal()
 	var bow := p + dir * 12
@@ -216,6 +160,51 @@ func draw_hero():
 	else:
 		for n in [-1, 1]:
 			line(bow + dir * 5, bow + dir * 2 + side * n * 2, GOLD, 2)
+
+func draw_target(p: Vector2):
+	draw_arc(p, 14, 0, TAU, 32, Art.INK, 5)
+	draw_arc(p, 14, 0, TAU, 32, Color.WHITE, 2)
+	for dir in [Vector2.LEFT, Vector2.RIGHT, Vector2.DOWN]:
+		line(p + dir * 14, p + dir * 19, Art.INK, 5)
+		line(p + dir * 14, p + dir * 19, GOLD, 2)
+
+func draw_enemy(e: Run.Enemy):
+	var p := camera + e.pos.round()
+	draw_rect(Rect2(p + Vector2(-6, 5), Vector2(12, 3)), Art.INK)
+	if e.windup > 0:
+		if e.kind == Run.SUMMONER:
+			for side in [-1, 1]:
+				sprite(art.spark, p + Vector2.from_angle(run.clock * 5) * 21 * side)
+		else:
+			var reach := 101 if e.kind == Run.WOLF else 158
+			var end := p + e.aim * reach
+			line(p, end, Art.INK, 3)
+			line(p, end, RED)
+			for i in range(24, reach, 12):
+				line(p + e.aim * i, p + e.aim * (i + 4), GOLD, 2)
+		draw_rect(Rect2(p + Vector2(-3, -34), Vector2(6, 12)), Art.INK)
+		draw_rect(Rect2(p + Vector2(-1, -33), Vector2(2, 6)), GOLD)
+		draw_rect(Rect2(p + Vector2(-1, -25), Vector2(2, 2)), GOLD)
+	var bar := p + Vector2(-7, -21)
+	draw_rect(Rect2(bar, Vector2(14, 4)), Art.INK)
+	draw_rect(Rect2(bar + Vector2.ONE, Vector2(12, 2)), Color("632448"))
+	draw_rect(Rect2(bar + Vector2.ONE, Vector2(ceili(12.0 * e.hp / e.max_hp), 2)), Color("ff8680"))
+	var tint := Color(2, 2, 2) if e.flash > 0 else Color.WHITE
+	if e.kind == Run.WOLF and e.windup > 0:
+		draw_texture_rect(art.wolf, Rect2(p + Vector2(-10, -3), Vector2(21, 10)), false, tint)
+	else:
+		sprite(art.foes[e.kind], p, tint)
+	if e.kind == Run.KNIGHT and e.dash > 0:
+		var angle := e.aim.angle()
+		draw_arc(p, 10, angle - PI / 3, angle + PI / 3, 10, Art.INK, 6)
+		draw_arc(p, 10, angle - PI / 3, angle + PI / 3, 10, GOLD, 3)
+		var hub := p + e.aim * 10
+		draw_circle(hub, 3, Art.INK)
+		draw_circle(hub, 1, GOLD)
+		if e.block_flash > 0:
+			sprite(art.spark, hub)
+	if e.frost > 0 or e.ticks:
+		sprite(art.effects[Run.FROST if e.frost > 0 else Run.EMBER], p + Vector2(10, -9))
 
 func _draw():
 	if not run:
@@ -240,32 +229,19 @@ func _draw():
 		var chest := run.map.chest
 		sprite(art.chest, chest + camera)
 		sprite(art.spark, chest + camera + Vector2(0, -13 + round(sin(run.clock * 5) * 2)))
+	var mark := run.target()
 	for e in run.enemies:
-		if not view.has_point(e.pos):
-			continue
-		var p := camera + e.pos.round()
-		draw_rect(Rect2(p + Vector2(-6, 5), Vector2(12, 3)), Art.INK)
-		if e.windup > 0:
-			line(p, p + e.aim * 32, RED)
-		if e.kind != Run.SLIME:
-			p.y -= 3 + round(sin(run.clock * 9 + e.pos.x * 0.05) * 2)
-		var bar := p + Vector2(-7, -15)
-		draw_rect(Rect2(bar, Vector2(14, 4)), Art.INK)
-		draw_rect(Rect2(bar + Vector2.ONE, Vector2(12, 2)), Color("632448"))
-		draw_rect(Rect2(bar + Vector2.ONE, Vector2(ceili(12.0 * e.hp / e.max_hp), 2)), Color("ff8680"))
-		if e.windup > 0:
-			line(p + Vector2(0, -23), p + Vector2(0, -20), GOLD, 3)
-			draw_rect(Rect2(p + Vector2(-1, -18), Vector2(2, 2)), GOLD)
-		sprite(art.foes[e.kind], p, Color(2, 2, 2) if e.flash > 0 else Color.WHITE)
-		if e.frost > 0 or e.ticks:
-			sprite(art.effects[Run.FROST if e.frost > 0 else Run.EMBER], p + Vector2(10, -9))
-	draw_hero()
+		if view.has_point(e.pos):
+			draw_enemy(e)
+	if mark:
+		draw_target(camera + mark.pos.round())
+	draw_hero(mark)
 	for shot in run.shots:
 		var p := shot.pos.round() + camera
 		if shot.hostile:
-			draw_circle(p, 5, RED)
-			draw_circle(p, 3, GOLD)
-			draw_circle(p, 1, Color.WHITE)
+			draw_circle(p, 5, Art.INK)
+			draw_circle(p, 4, RED)
+			arrow(p, shot.velocity.normalized(), RED)
 		else:
 			var dir := shot.velocity.normalized()
 			line(p - dir * 12, p - dir * 6, Art.HUES[shot.bow.kind], 2)
@@ -276,7 +252,13 @@ func _draw():
 	sprite(art.effects[run.bow.kind], Vector2(76, 12))
 	for i in run.bow.tier:
 		sprite(art.star, Vector2(87 + i * 10, 12))
-	draw_hud()
+	draw_rect(Rect2(117, 5, 23, 15), Art.INK)
+	if run.cooldown <= 0:
+		sprite(art.speed, Vector2(128, 12))
+	else:
+		draw_rect(Rect2(120, 11, 17, 3), Color("514678"))
+		draw_rect(Rect2(120, 11, floor(17 * (1 - run.cooldown / Run.DODGE_COOLDOWN)), 3), MINT)
+	draw_hud(mark)
 
 func label(x: int, y: int, text: String, color := Color.WHITE, size := 12):
 	draw_string(ThemeDB.fallback_font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
@@ -292,8 +274,10 @@ func button_hint(x: int, y: int, text: String, east: bool):
 		draw_circle(Vector2(x, y) + offset * 5, 3 if active else 2, GOLD if active else Color("787395"))
 	label(x + 11, y + 4, text, GOLD)
 
-func draw_hud():
+func draw_hud(mark: Run.Enemy):
 	var corner := Vector2(272, 6)
+	if mark and Rect2(250, -20, 90, 84).has_point(camera + mark.pos):
+		corner.y = 200
 	draw_rect(Rect2(corner - Vector2(2, 2), Vector2(46, 38)), Art.INK)
 	draw_texture(art.chart, corner)
 	draw_rect(Rect2(corner + (Vector2(run.map.exit) / 2).floor() - Vector2.ONE, Vector2(3, 3)), MINT)
@@ -301,39 +285,20 @@ func draw_hud():
 		var chest := run.map.chest
 		draw_rect(Rect2(corner + (chest / 32).floor() - Vector2.ONE, Vector2(2, 2)), Color("ff9c40"))
 	draw_rect(Rect2(corner + (run.hero / 32).floor() - Vector2.ONE, Vector2(3, 3)), GOLD)
-	if saved:
-		if results.size() == 2:
-			panel(Rect2(19, 51, 282, 138))
-			label(32, 74, "BENCHMARK", GOLD, 15)
-			label(32, 95, "Foes      FPS        P95 ms      >33.3 ms", MINT)
-			for i in 2:
-				var y := 115 + i * 18
-				label(32, y, str([5, 48][i]))
-				label(82, y, "%.1f" % results[i][0])
-				label(144, y, "%.2f" % results[i][1])
-				label(222, y, "%.1f%%" % results[i][2])
-			button_hint(40, 168, "B Back", false)
-		else:
-			draw_rect(Rect2(0, 216, 320, 24), Art.INK)
-			var phase := "Sample" if sample_start else "Warm up"
-			label(8, 232, "%s    %d foes    %s" % ["Normal" if run.load_count == 5 else "Stress", run.load_count, phase], MINT)
-			button_hint(258, 228, "B Back", false)
-			if started:
-				draw_rect(Rect2(0, 216, minf(320, (Time.get_ticks_usec() - started) * 320.0 / 13000000), 2), GOLD)
-	elif run.offers:
+	if run.offers:
 		draw_cards()
 	elif paused:
-		panel(Rect2(83, 46, 154, 148))
+		panel(Rect2(83, 46, 154, 122))
 		label(100, 70, "PAUSE     %02d" % run.depth, GOLD, 15)
-		for i in 3:
+		for i in 2:
 			var y := 91 + i * 26
 			if choice == i:
 				draw_rect(Rect2(91, y - 10, 138, 23), Color("363752"))
 				arrow(Vector2(102, y + 1), Vector2.RIGHT)
 			sprite(art.menu_icons[i], Vector2(118, y + 1))
-			label(129, y + 5, ["Resume", "Benchmark", "Quit"][i], MINT if i == choice else Color.WHITE)
-		button_hint(101, 178, "A Pick", true)
-		button_hint(170, 178, "B Back", false)
+			label(129, y + 5, ["Resume", "Quit"][i], MINT if i == choice else Color.WHITE)
+		button_hint(101, 152, "A Pick", true)
+		button_hint(170, 152, "B Back", false)
 	elif run.health <= 0:
 		panel(Rect2(89, 84, 142, 72))
 		label(108, 111, "DEPTH   %02d" % run.depth, GOLD, 15)
@@ -344,10 +309,13 @@ func draw_hud():
 			arrow(Vector2(155, 134), Vector2.LEFT)
 			arrow(Vector2(182, 134), Vector2.RIGHT)
 	elif run.clock == 0 and run.depth == 1:
-		draw_rect(Rect2(93, 202, 134, 30), Art.INK)
-		button_hint(105, 217, "A Hold", true)
-		arrow(Vector2(170, 217), Vector2.RIGHT)
-		sprite(art.portal, Vector2(207, 217))
+		draw_rect(Rect2(60, 202, 200, 30), Art.INK)
+		button_hint(74, 217, "A Tap", true)
+		arrow(Vector2(133, 217), Vector2.RIGHT)
+		button_hint(159, 217, "B", false)
+		sprite(art.speed, Vector2(188, 217))
+		arrow(Vector2(213, 217), Vector2.RIGHT)
+		sprite(art.portal, Vector2(240, 217))
 
 func icon(texture: Texture2D, x: int, y: int, scale: int):
 	var size := texture.get_size() * scale

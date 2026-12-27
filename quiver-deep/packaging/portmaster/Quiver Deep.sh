@@ -52,9 +52,8 @@ left_analog_right = d
 deadzone_x = 9800
 deadzone_y = 9800
 b = c
-a = esc
+a = z
 start = enter
-y = t
 KEYS
 "$pm/gptokeyb" -c "$tmp/controls.gptk" &
 mapper=$!

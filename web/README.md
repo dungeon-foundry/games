@@ -36,19 +36,18 @@ In Bellforge, hold **C**, **Space**, **Enter** or left-click to slash. **Z** or 
 
 In Crate Quay, **Z** or **Undo** takes back a step. **R** restarts, **Esc** pauses and **Enter** picks or advances. The confirmed **Reset save** clears only Crate Quay in this browser.
 
-Quiver Deep lasts one session. Move to aim, then hold **C**, the left mouse
-button or the right face button to shoot in that direction while backing up
-or sidestepping. Release to turn. Each arrow can adjust by up to 15° toward
-the nearest visible foe in that cone. Use **Enter** or Start to pause and **B**, **Esc** or the
-bottom button to go back. Press **T** or choose **Benchmark** in the pause
-menu to compare frame times with 5 and 48 foes. Go back to resume your run.
-Beat a foe to reveal an optional chest off the trail. Walk to the orange
-square or skip it. A choice skips the next floor’s chest. Release fire and movement, then choose a
-[bow](../quiver-deep/#choose-a-bow) with **← →**. The checked card keeps your
-bow. **C** or **Space** confirms cards, pause choices, results and retry.
-Press **←** or **→** before confirming a bow or retry. Space has no combat action. Gear lasts until the run ends.
-The game's A and B prompts use handheld positions. Follow the arcade's
-button diagrams if your controller has different letters.
+Quiver Deep lasts one session. Walk in any direction. Tap **C**, **Space**,
+left click or the right face button once per shot. The ring marks the nearest
+visible foe in range, even while you run away. **Z**, right click or the
+bottom button dodges during play and backs out of pause. **Esc**, **Enter**
+or Start pauses and resumes. On touch screens, **A** shoots and **B** dodges.
+
+Defeat the first slime with two shots to reveal an optional chest. Follow the
+orange square and choose a [bow](../quiver-deep/#choose-a-bow) with **← →**.
+The checked card keeps your bow. Taking a card skips the next floor’s chest.
+Press **←** or **→** before confirming a bow or retry. **C** or **Space**
+confirms bows, pause choices and retry. The in-game prompts use handheld
+positions. Follow the arcade’s button diagrams if your controller has different letters.
 
 In Sprout Spout, press **Space**, **Z** or left-click to fit the first bend. Water flows automatically when the pipes reach the pot. **X** or right-click turns a pipe. **Y** tests a route or skips a pour. After a bloom, press **Space** again or **Z** to advance, or **B** to return to editing. Press **Y** to replay a connected route.
 

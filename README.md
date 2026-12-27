@@ -14,7 +14,7 @@ Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters
 | **[Sunken Summit](sunken-summit/)** | **[Crate Quay](crate-quay/)** |
 | ![A lantern-bearing hunter jumps toward a firefly beside the falls.](sunken-summit/screenshots/gameplay.png)<br>Relight three beacons and guide a boat home through the fog. | ![A puffin in a rain hat beside cargo on an icy pier.](crate-quay/screenshots/gameplay.png)<br>Dock the cargo across twenty little piers. |
 | **[Bellforge](bellforge/)** | **[Quiver Deep](quiver-deep/)** |
-| ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | ![A hooded archer fires beside a ruined amethyst shrine.](quiver-deep/screenshots/gameplay.png)<br>Choose a bow, dodge monsters and find the glowing arch. |
+| ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | ![A hooded archer shoots at a knight inside a white ring while a wolf and skeleton archer approach.](quiver-deep/screenshots/gameplay.png)<br>Choose a bow, dodge monsters and find the glowing arch. |
 
 ## Play in a browser
 
@@ -26,7 +26,7 @@ From the project root on a Mac, run `./sync-knulli.sh` to build all ten games an
 
 ## Play on Mac
 
-Run `godot --path quiver-deep/game` with Godot 4.1.3 to play [Quiver Deep](quiver-deep/). Press **T** for the [benchmark](quiver-deep/#benchmark).
+Run `godot --audio-driver Dummy --path quiver-deep/game` with Godot 4.1.3 to play [Quiver Deep](quiver-deep/).
 
 [Duck & Cover](duck-and-cover/#build-and-play), [Sprout Spout](sprout-spout/#build-and-play), [Crate Quay](crate-quay/), [Bellforge](bellforge/) and [Sunken Summit](sunken-summit/#build-and-launch) run in LÖVE 11.5. Open the game's `.love` file or run `love duck-and-cover/game`, `love sprout-spout/game`, `love crate-quay/game`, `love bellforge/game` or `love sunken-summit/game` from the repository root.
 
@@ -56,7 +56,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Sunken Summit](sunken-summit/README.md) | Choose with the arrows and Return. Tap Space to hop or hold it for a high jump. | Esc → ↑ → Return to save and quit |
 | [Crate Quay](crate-quay/) | Arrows or WASD move. Z undoes, R restarts and Enter picks. | Esc → ↑ → Enter to save and exit |
 | [Bellforge](bellforge/) | Move with arrows or WASD. Hold C to slash. Tap Z to roll through foes. M toggles sound. | Esc → ↑ → Enter to save and exit |
-| [Quiver Deep](quiver-deep/) | Aim with arrows or WASD. Hold C to shoot while backing up or strafing. Release to turn. Pick a bow or retry with ← → then C. Press B or Esc to go back. | Enter → ↑ → C to quit without saving |
+| [Quiver Deep](quiver-deep/) | Move with arrows or WASD. Tap C once per shot at the ringed foe. Z dodges or backs out of pause. Pick a bow or retry with ← → then C. | Esc → ↑ → C to quit without saving |
 
 ## Saves and removal
 

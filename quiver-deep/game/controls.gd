@@ -5,11 +5,10 @@ static func setup():
 	bind("east", [KEY_RIGHT, KEY_D], JOY_BUTTON_DPAD_RIGHT, JOY_AXIS_LEFT_X, 1)
 	bind("north", [KEY_UP, KEY_W], JOY_BUTTON_DPAD_UP, JOY_AXIS_LEFT_Y, -1)
 	bind("south", [KEY_DOWN, KEY_S], JOY_BUTTON_DPAD_DOWN, JOY_AXIS_LEFT_Y, 1)
-	InputMap.add_action("confirm") # Web Space is separate from fire.
+	InputMap.add_action("confirm")
 	bind("fire", [KEY_C], JOY_BUTTON_B)
-	bind("pause", [KEY_ENTER, KEY_KP_ENTER], JOY_BUTTON_START)
-	bind("back", [KEY_ESCAPE, KEY_B], JOY_BUTTON_A)
-	bind("benchmark", [KEY_T], JOY_BUTTON_Y)
+	bind("pause", [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE], JOY_BUTTON_START)
+	bind("back", [KEY_Z], JOY_BUTTON_A)
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	InputMap.action_add_event("fire", click)

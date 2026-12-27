@@ -15,7 +15,7 @@ my %games = (
     'Duck & Cover'   => ['Action', 'Lay popping eggs, dodge the blasts and lead little ducklings home in a silly hat.'],
     'Bellforge'      => ['Action', 'Help a tiny knight wake three sleeping bells. Swing your sword, roll through foes and choose gifts from treasure chests!'],
     'Crate Quay'     => ['Puzzle-Game', 'Join a puffin in a yellow rain hat and deliver cargo across twenty little piers. Earn a star for every clear and three for the fewest pushes.'],
-    'Quiver Deep'    => ['Shooter', 'Explore a dungeon with your bow. Dodge monsters and find the way down.'],
+    'Quiver Deep'    => ['Shooter', 'Tap A to shoot the ringed foe and B to dodge. Find a new bow and reach the glowing arch.'],
     'Sprout Spout'   => ['Puzzle-Game', 'Help an otter join the pipes, water sleepy sprouts and grow silly flowers.'],
     'Sunken Summit'    => ['Platform', 'Light three beacons, rescue fireflies and guide a boat home through the fog.'],
     'Tiny Dungeon'   => ['Action', 'Cut through vines, dodge monsters and rescue your friends in a tiny dungeon.', 'Tiny Dungeon contributors'],
@@ -23,6 +23,9 @@ my %games = (
 
 # Match each original field independently so custom names and descriptions survive.
 my %stock = (
+    'Quiver Deep.sh' => {
+        desc => 'Explore a dungeon with your bow. Dodge monsters and find the way down.',
+    },
     'Bellforge.sh' => {
         desc => 'Help a tiny knight wake three sleeping bells. Swing your sword, roll past danger and send out a mighty chime!',
     },

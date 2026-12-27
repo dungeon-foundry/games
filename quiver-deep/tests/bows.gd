@@ -102,21 +102,23 @@ func progression():
 		check(run.tier == tier, "tier cap")
 		var heavy := Run.Bow.new(Run.FROST, 3, 1, tier)
 		for e in run.enemies:
-			var hp: int = [16, 8, 12][e.kind] + 2 * (tier - 1)
+			var hp: int = [8, 12, 16, 10, 14][e.kind] + 2 * (tier - 1)
 			check(e.hp == hp and e.max_hp == hp, "enemy health")
 			var shot := Run.Shot.new(run.hero, Vector2.RIGHT, run.bow)
 			run.impact(shot, e)
 			check(e.hp == hp - 4 and e.hp > 0 and not e.ticks, "one starter hit")
 			e.hp = hp
 			run.impact(Run.Shot.new(run.hero, Vector2.RIGHT, heavy), e)
-			check((e.hp == 0) == (e.kind == Run.BAT), "only light enemies fall to heavy impact")
+			check((e.hp == 0) == (e.kind == Run.SLIME), "only light enemies fall to heavy impact")
 
 func reward(run):
 	var start: Vector2 = run.hero
 	var side: Vector2 = start.direction_to(run.map.chest)
 	check(run.chest == Run.HIDDEN, "unearned")
-	for i in 60:
-		run.tick(1.0 / 60, Vector2.ZERO, true)
+	for i in 360:
+		run.tick(1.0 / 60, Vector2.ZERO, i % 15 == 0)
+		if run.chest == Run.READY:
+			break
 	check(run.chest == Run.READY and not run.offers, "first kill unlocks")
 	for i in 100:
 		run.tick(1.0 / 60, side, false)
@@ -160,9 +162,9 @@ func _init():
 		bypass.tick(0.01, Vector2.ZERO, false)
 		check(not bypass.offers and bypass.chest == Run.HIDDEN, "no early choice")
 		# Reveal while standing on the chest or stepping from 15 to 13.3 px.
-		var bat := bypass.enemies[0]
-		bat.hp = bypass.bow.impact()
-		bypass.shots.append(Run.Shot.new(bat.pos - dir * 4, dir, bypass.bow))
+		var foe := bypass.enemies[0]
+		foe.hp = bypass.bow.impact()
+		bypass.shots.append(Run.Shot.new(foe.pos - dir * 4, dir, bypass.bow))
 		bypass.tick(1.0 / 60, dir if distance else Vector2.ZERO, false)
 		check(not bypass.offers and bypass.chest == Run.READY, "no surprise on unlock")
 		for i in 18:

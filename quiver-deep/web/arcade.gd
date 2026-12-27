@@ -3,7 +3,7 @@ extends Node
 # Use the arcade's virtual pad so raw controller events cannot bypass
 # its focus, neutral-on-connect and button-release handling.
 const ACTIONS = {
-	0: "back", 1: "fire", 3: "benchmark", 9: "pause", 10: "confirm",
+	0: "back", 1: "fire", 9: "pause", 10: "confirm",
 	12: "north", 13: "south", 14: "west", 15: "east",
 }
 var host = JavaScriptBridge.get_interface("arcade")
@@ -57,17 +57,14 @@ func _process(_delta):
 			if Input.is_action_just_pressed(action) and not Input.is_action_pressed(action):
 				Input.action_press(action)
 				Input.action_release.call_deferred(action)
-	# On blur, leave a benchmark first and then pause the restored run.
 	if pause_requested:
 		if not game.paused:
 			Input.action_press("pause")
 			Input.action_release("pause")
-		pause_requested = game.saved != null
+		pause_requested = false
 	var mode := int(game.paused)
 	if game.run.offers:
 		mode = 4 # Already paused. Disable the host pause button.
-	elif game.saved:
-		mode = 3 if game.results.size() == 2 else 2
 	if mode != state:
 		state = mode
 		host.onFrame(state, false, false)

@@ -9,6 +9,12 @@ Design for young players on a small retro handheld. A player should be able to p
 - **Show the choice.** Reuse the same pictures on pickups, in the menu and during play. Bellforge shows current swords, hearts or rolls, an arrow and one extra icon. Leave wounds visible. Let the player point first and confirm separately so the last attack cannot spend the reward.
 - **Make mistakes legible.** Mark an incoming hit before it lands. Show the lost heart and give time to react. Bellforge restores one missing heart the first time a fight is cleared. Of the three gifts, only the heart adds a filled heart. A new floor or either retry refills health. Use distinct pictures for retrying the room, restarting the floor and leaving.
 
+## Teach one enemy at a time
+
+[Quiver Deep](quiver-deep/) starts each of its first five floors with one foe in an open clearing. A player can try backing away from a slime while tapping **A**. The bright ring stays on the slime, and each hit shortens its health bar. The next floor gives the player room to spot a crouching wolf and dodge across its charge with **B**. A trail shows the dodge and a meter fills before the speed icon returns.
+
+Give each new threat a different answer. Circle the knight’s shield, put stone between the archer and the player, then interrupt the summoner by defeating it before more slimes arrive. Check that the warning lines, shield and targeting ring remain distinct when those enemies appear together.
+
 ## Handheld legibility check
 
 - [ ] Inspect a real frame at the game's native resolution and at handheld size. For Bellforge, check 320×240 and the doubled 640×480 image.

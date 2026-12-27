@@ -115,7 +115,7 @@ check_all() {
                $(xpath "string($node/desc)") == *otter* ]]
         elif [[ $title == 'Quiver Deep' ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Shooter &&
-               $(xpath "string($node/desc)") == *bow* ]]
+               $(xpath "string($node/desc)") == *'B to dodge'* ]]
         elif [[ $title == Bellforge ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Action &&
                $(xpath "string($node/desc)") == *'sleeping bells'* ]]
@@ -647,6 +647,24 @@ for dir in sprout-spout sunken-summit crate-quay bellforge; do
 done
 # The launcher points to one immutable pack. A retry can finish an interrupted update.
 mv unselected/quiver-deep .
+git -C "$repo" archive 0705378f16f7a8cd122ab0651ca03ec18180a55b \
+    quiver-deep/{game,packaging/portmaster} | tar -xf - -C base
+KNULLI_BUILD_PORTS="$work/base/ports" /bin/bash base/quiver-deep/packaging/portmaster/build.sh > output
+rm "$ports"/quiverdeep/*.pck
+cp -X "base/ports/$quiver_title" "$ports/$quiver_title"
+cp -X base/ports/quiverdeep/*.pck "$ports/quiverdeep/"
+quiver_desc="string(/gameList/game[path='./$quiver_title']/desc)"
+sed -i '' '/<name>Quiver Deep<\/name>/,/<\/game>/s|<desc>.*</desc>|<desc>Explore a dungeon with your bow. Dodge monsters and find the way down.</desc>|' "$list"
+[[ $(xpath "$quiver_desc") == 'Explore a dungeon'* ]]
+print '# custom' >> "$ports/$quiver_title"
+reject 'Unrecognized install' run_sync --apply quiverdeep
+cp -X "base/ports/$quiver_title" "$ports/$quiver_title"
+run_sync --apply quiverdeep > output
+cmp "built/$quiver_title" "$ports/$quiver_title"
+[[ $(xpath "$quiver_desc") == *'B to dodge'* ]]
+[[ $(grep -E '^(a|b|x|y|start) = ' "$ports/$quiver_title") == $'b = c\na = z\nstart = enter' ]]
+: > moves
+print 'PASS Quiver Deep released launcher upgrade, custom edit rejection, buttons and description'
 cp -X quiver-deep/game/main.gd pristine.gd
 packs=(built/quiverdeep/*.pck)
 quiver=${packs[1]#built/}

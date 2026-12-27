@@ -1,9 +1,11 @@
 extends RefCounted
 
 const Dungeon = preload("res://dungeon.gd")
-const ASSIST = deg_to_rad(15.0)
+const RANGE = 160
+const DODGE_TIME = 0.16
+const DODGE_COOLDOWN = 0.75
 const VIEW = Vector2(160, 120)
-enum { SLIME, BAT, MAGE }
+enum { SLIME, WOLF, KNIGHT, ARCHER, SUMMONER }
 
 enum { FROST, NEEDLE, ECHO, EMBER }
 
@@ -38,17 +40,20 @@ class Enemy:
 	var ticks := 0
 	var pulse := 0.0
 	var flash := 0.0
+	var block_flash := 0.0
 	var wait: float
 	var windup := 0.0
 	var dash := 0.0
 	var aim := Vector2.ZERO
 	var pursuing := false
+	var summoned := false
+	var summons := 0
 
 	func _init(p, type, delay, tier := 1):
 		pos = p
 		kind = type
 		wait = delay
-		max_hp = [16, 8, 12][kind] + 2 * (tier - 1)
+		max_hp = [8, 12, 16, 10, 14][kind] + 2 * (tier - 1)
 		hp = max_hp
 
 class Shot:
@@ -74,7 +79,10 @@ var map: Dungeon
 var hero: Vector2
 var facing := Vector2.RIGHT
 var moving := false
-var aim_locked := false
+var pending_shot := false
+var dodge_dir: Vector2
+var dodge_time := 0.0
+var cooldown := 0.0
 var shots: Array[Shot] = []
 var enemies: Array[Enemy] = []
 var health := 5
@@ -83,41 +91,30 @@ var reload := 0.0
 var clock := 0.0
 var depth: int
 var tier: int
-var load_count: int
-var origin: Vector2
 
-func _init(layout_seed: int, floor_number := 1, workload := 0):
+func _init(layout_seed: int, floor_number := 1):
 	depth = floor_number
 	tier = mini(3, (depth + 1) / 2)
 	map = Dungeon.new(layout_seed)
 	hero = map.pixel(map.entrance)
-	load_count = workload
-	if workload:
-		chest = SKIP
-		map.ruins.clear()
-		var middle := Dungeon.SIZE / 2
-		map.carve(middle, Vector2i(12, 9))
-		origin = map.pixel(middle)
-		hero = origin
-		for i in workload:
-			spawn(i)
-		return
-	enemies.append(Enemy.new(hero + Vector2(128, 0), BAT, 0.7, tier))
-	enemies.append(Enemy.new(hero + Vector2(-112, 72), SLIME, 0.4, tier))
+	# Teach one new foe alone in the open meadow before mixing it into patrols.
+	var kinds := mini(depth, SUMMONER + 1)
+	enemies.append(Enemy.new(hero + Vector2(128, 0), (depth - 1) % kinds, 0.7, tier))
 	for attempt in 240:
 		var cell := Vector2i(map.rng.randi_range(1, Dungeon.SIZE.x - 2), map.rng.randi_range(1, Dungeon.SIZE.y - 2))
 		var p := map.pixel(cell)
-		if p.distance_to(hero) < 225 or not map.clear_disk(cell, 2):
+		if p.distance_to(hero) < 360 or not map.clear_disk(cell, 2):
 			continue
 		if enemies.any(func(e): return e.pos.distance_squared_to(p) < 64 * 64):
 			continue
-		enemies.append(Enemy.new(p, enemies.size() % 3, 0.7, tier))
+		enemies.append(Enemy.new(p, enemies.size() % kinds, 0.7, tier))
 		if enemies.size() == 36:
 			break
 
 func next_floor(layout_seed: int):
 	var next = get_script().new(layout_seed, depth + 1)
 	next.bow = bow
+	next.facing = facing
 	if chest == TAKEN:
 		next.chest = SKIP
 	return next
@@ -126,7 +123,7 @@ func open_chest(previous: Vector2):
 	if hero.distance_squared_to(map.chest) >= 196 or previous.distance_squared_to(map.chest) < 196:
 		return
 	chest = TAKEN
-	aim_locked = false
+	cancel_actions()
 	offers.append(bow)
 	var kinds := [FROST, NEEDLE, ECHO, EMBER]
 	kinds.erase(bow.kind)
@@ -142,35 +139,34 @@ func equip(index: int):
 	bow = offers[index]
 	offers.clear()
 
-func spawn(i: int):
-	var angle := TAU * i / load_count + clock
-	var offset := Vector2.from_angle(angle) * Vector2(112, 80)
-	enemies.append(Enemy.new(origin + offset, i % 3, map.rng.randf_range(0.1, 1.0)))
+func cancel_actions():
+	pending_shot = false
+	dodge_time = 0
 
-func target() -> Vector2:
+func target() -> Enemy:
 	var best := INF
-	var dir := facing
+	var nearest: Enemy
 	for e in enemies:
 		var diff := e.pos - hero
-		if e.hp <= 0 or absf(diff.x) > VIEW.x or absf(diff.y) > VIEW.y:
-			continue
 		var distance := diff.length_squared()
-		# Keep spawn order on ties. Allow for float rounding at the cone edge.
-		if distance == 0 or distance >= best or absf(facing.angle_to(diff)) > ASSIST + 0.000001:
+		if e.hp <= 0 or distance >= best or distance > RANGE * RANGE:
 			continue
-		if map.clear_ray(hero, e.pos):
+		if absf(diff.x) < VIEW.x and absf(diff.y) < VIEW.y and map.clear_ray(hero, e.pos):
 			best = distance
-			dir = diff.normalized()
-	return dir
+			nearest = e
+	return nearest
+
+func aim_at(mark: Enemy) -> Vector2:
+	return hero.direction_to(mark.pos) if mark and mark.pos != hero else facing
 
 func hurt():
 	if immune <= 0:
 		immune = 1.1
-		if not load_count:
-			health -= 1
+		health -= 1
 
 func update_enemy(e: Enemy, delta: float):
 	e.flash -= delta
+	e.block_flash -= delta
 	if e.ticks:
 		e.pulse -= delta
 		if e.pulse <= 0:
@@ -188,33 +184,54 @@ func update_enemy(e: Enemy, delta: float):
 	if dist > (336 if e.pursuing else 240):
 		e.pursuing = false
 		return
-	# Keep the entire warning in view before committing an attack.
-	var visible := absf(e.pos.x - hero.x) < 150 and absf(e.pos.y - hero.y) < 101
+	var visible := absf(e.pos.x - hero.x) < 150 and absf(e.pos.y - hero.y) < 96
+	var clear := map.clear_ray(e.pos, hero)
 	if e.dash > 0:
-		e.pos = map.slide(e.pos, e.aim * 158 * delta)
+		# Wolf charge and shield advance both commit to a fixed bearing.
+		var speed := 240 if e.kind == WOLF else 44
+		e.pos = map.slide(e.pos, e.aim * speed * minf(delta, e.dash))
 		e.dash -= delta
+		if e.dash <= 0:
+			e.wait = 1.2
 	elif e.windup > 0:
-		if not visible or not map.clear_ray(e.pos, hero):
+		if not visible or not clear:
 			e.windup = 0
 			return
 		e.windup -= delta
 		if e.windup <= 0:
-			if e.kind == MAGE:
-				shots.append(Shot.new(e.pos, e.aim, null))
-			else:
-				e.dash = 0.34
-			e.wait = 1.35
-	elif map.clear_ray(e.pos, hero):
+			match e.kind:
+				WOLF: e.dash = 0.42
+				ARCHER:
+					shots.append(Shot.new(e.pos, e.aim, null))
+					e.wait = 1.35
+				SUMMONER:
+					summon(e)
+					e.wait = 2.5
+	elif clear:
 		e.pursuing = true
 		var dir := e.pos.direction_to(hero)
-		if visible and e.wait <= 0 and dist < [62, 70, 145][e.kind]:
-			e.windup = 0.46
+		var ranged := e.kind == ARCHER or (e.kind == SUMMONER and e.summons < 2)
+		if visible and e.kind == KNIGHT and e.wait <= 0:
 			e.aim = dir
-		elif not visible or e.kind != MAGE or dist > 115:
-			var speed: int = [43, 82, 36][e.kind]
+			e.dash = 1.7
+		elif visible and e.wait <= 0 and ((e.kind == WOLF and dist < 92) or (ranged and dist < 145)):
+			e.windup = 0.9 if e.kind == SUMMONER else 0.65
+			e.aim = dir
+		elif not visible or not ranged or dist > 115:
+			var speed: int = [43, 68, 26, 36, 32][e.kind]
 			e.pos = map.slide(e.pos, dir * speed * delta)
 	if e.pos.distance_squared_to(hero) < 121 and map.clear_ray(e.pos, hero):
 		hurt()
+
+func summon(e: Enemy):
+	for side in [1, -1]:
+		var p: Vector2 = e.pos + e.aim.orthogonal() * side * 24
+		if map.walkable(p) and map.clear_ray(e.pos, p) and p.distance_to(hero) >= 24:
+			var minion := Enemy.new(p, SLIME, 0, tier)
+			minion.summoned = true
+			enemies.append(minion)
+			e.summons += 1
+			break
 
 func impact(s: Shot, e: Enemy):
 	e.flash = 0.12
@@ -259,6 +276,9 @@ func update_shot(s: Shot, delta: float) -> bool:
 	for e in enemies:
 		if e.hp <= 0 or e.pos.distance_squared_to(next) >= 81 or e in s.hit or not map.clear_ray(next, e.pos):
 			continue
+		if e.kind == KNIGHT and e.dash > 0 and e.aim.dot(-s.velocity.normalized()) > 0.5:
+			e.block_flash = 0.12
+			return false
 		impact(s, e)
 		s.hit.append(e)
 		if echo and not s.returning:
@@ -273,32 +293,42 @@ func update_shot(s: Shot, delta: float) -> bool:
 			return false
 	return true
 
-func tick(delta: float, move: Vector2, fire: bool):
+func tick(delta: float, move: Vector2, fire: bool, dodge := false):
+	# Keep each arrow step under the hit radius even on a slow frame.
+	var steps := maxi(1, ceili(delta * 40))
+	for i in steps:
+		step(delta / steps, move, fire and i == 0, dodge and i == 0)
+		if health <= 0 or offers:
+			break
+
+func step(delta: float, move: Vector2, fire: bool, dodge: bool):
 	var previous := hero
 	clock += delta
 	immune -= delta
 	reload -= delta
-	if load_count:
-		var next := origin + Vector2(sin(clock * 1.6) * 55, sin(clock * 3.2) * 32)
-		move = next - hero
-		hero = next
+	cooldown -= delta
+	moving = move != Vector2.ZERO
+	if moving:
+		facing = move.normalized()
+	if dodge and cooldown <= 0:
+		dodge_dir = facing
+		dodge_time = DODGE_TIME
+		cooldown = DODGE_COOLDOWN
+		immune = maxf(immune, 0.24)
+	# Buffer one tap during reload. Acquire from the same position as the ring.
+	if fire:
+		pending_shot = true
+	if pending_shot and reload <= 0:
+		shots.append(Shot.new(hero, aim_at(target()), bow))
+		reload = bow.interval()
+		pending_shot = false
+	if dodge_time > 0:
+		hero = map.slide(hero, dodge_dir * 300 * minf(delta, dodge_time))
+		dodge_time -= delta
 	else:
 		hero = map.slide(hero, move * 100 * delta)
-	moving = move != Vector2.ZERO
-	if moving and (not fire or not aim_locked):
-		facing = move.normalized()
-	# The benchmark follows its scripted path while firing.
-	aim_locked = fire and not load_count
-	if fire and reload <= 0:
-		var aim := target()
-		shots.append(Shot.new(hero, aim, bow))
-		reload = bow.interval()
-		if load_count == 48:
-			for angle in [-1.4, -0.7, 0.7, 1.4]:
-				shots.append(Shot.new(hero, aim.rotated(angle), bow))
-			reload = 0.08
-	for e in enemies:
-		update_enemy(e, delta)
+	for i in enemies.size():
+		update_enemy(enemies[i], delta)
 	for i in range(shots.size() - 1, -1, -1):
 		if not update_shot(shots[i], delta):
 			shots.remove_at(i)
@@ -307,8 +337,6 @@ func tick(delta: float, move: Vector2, fire: bool):
 		open_chest(previous)
 	for i in range(enemies.size() - 1, -1, -1):
 		if enemies[i].hp <= 0:
-			enemies.remove_at(i)
-			if load_count:
-				spawn(map.rng.randi_range(0, load_count - 1))
-			elif chest == HIDDEN:
+			if chest == HIDDEN and not enemies[i].summoned:
 				chest = READY
+			enemies.remove_at(i)

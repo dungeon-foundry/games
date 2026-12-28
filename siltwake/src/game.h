@@ -1,7 +1,7 @@
 #pragma once
 #include <stdint.h>
 
-enum { W = 480, H = 330, SCALE = 256, RADIUS = 10, MOTES = 144 };
+enum { W = 960, H = 660, SCALE = 256, RADIUS = 10, MOTES = 144 };
 enum { AIR, WATER, SAND, ROCK, RIM };
 enum { LEFT=1, RIGHT=2, UP=4, DOWN=8, FIRE=16, JET=32, START=64, BRACE=128 };
 enum { PLAY, PAUSED, RETRY, WON, EXIT };
@@ -9,6 +9,7 @@ typedef struct { int x, y; } Point;
 typedef struct { int x, y, vx, vy, life, kind; } Mote;
 typedef struct {
     uint8_t cell[H][W];
+    int left[H], right[H]; // inclusive bounds of unsettled cells per row
     int x, y, vx, vy; // center of diver, in 1/256 cells
     int dx, dy, facing, jet, cooldown, wet, grounded;
     int mode, choice, neutral, found, winDelay, blocked;

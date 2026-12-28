@@ -3,7 +3,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 #define main portMain
 #include "../src/main.c"
 #undef main
@@ -67,13 +66,13 @@ static void route(void) {
     drive(100,LEFT|FIRE);
     drive(70,DOWN|FIRE);
     assert(game.found==1);
-    drive(325,RIGHT|FIRE);
-    drive(20,UP|FIRE|JET);
+    drive(219,RIGHT|FIRE);
+    drive(406,DOWN|FIRE);
     assert(game.found==5);
-    drive(314,RIGHT|FIRE|JET);
-    drive(239,UP|FIRE|JET);
+    drive(1240,RIGHT|FIRE|JET);
+    drive(880,DOWN|FIRE);
     assert(game.found==7 && swam>10 && game.mode==PLAY);
-    drive(42,RIGHT|FIRE);
+    drive(22,RIGHT|FIRE);
     for (int i=0;i<350 && game.mode==PLAY;i++) drive(1,DOWN|FIRE);
     printf("%s victory tick %u, %d wet ticks\n",stick ? "Stick" : "D-pad",game.tick,swam);
     assert(game.mode==WON && game.winDelay==35 && count(WATER)==water);
@@ -224,21 +223,21 @@ static void physics(void) {
     assert(py(&game)<90 && game.cell[81][194]!=ROCK && count(WATER)==water);
     // Water and sand far beyond the viewport continue to fall and exchange.
     dive(&game);
-    for (int y=200;y<=260;y++) {
-        memset(&game.cell[y][320],ROCK,32);
-        if (y<260) memset(&game.cell[y][321],y<205 ? SAND : y<225 ? WATER : AIR,30);
+    for (int y=H-62;y<H-2;y++) {
+        memset(&game.cell[y][W-40],ROCK,32);
+        memset(&game.cell[y][W-39],y<H-57 ? SAND : y<H-37 ? WATER : AIR,30);
     }
     sand=count(SAND); water=count(WATER);
     drive(100,0);
-    assert(game.cell[259][335]==SAND && game.cell[250][335]==WATER);
+    assert(game.cell[H-3][W-25]==SAND && game.cell[H-12][W-25]==WATER);
     assert(count(SAND)==sand && count(WATER)==water);
     // A flat seam with no alternative route. Drill a vertical shaft, then
     // climb back out with repeated boosts, even without ground contact.
     dive(&game);
     for (int y=2;y<H-2;y++) memset(&game.cell[y][2],y>=64 ? ROCK : AIR,W-4);
-    drive(510,DOWN|FIRE);
+    drive(2*H,DOWN|FIRE);
     assert(py(&game)==H-6);
-    drive(650,UP|JET);
+    drive(2*H,UP|JET);
     assert(py(&game)<20);
 
     // Pool in a closed test tank. A single shot breaks its floor.
@@ -250,7 +249,7 @@ static void physics(void) {
     }
     water=count(WATER); sand=count(SAND);
     drive(1,DOWN|FIRE);
-    drive(480,0);
+    drive(2*H,0);
     assert(water==count(WATER) && sand==count(SAND));
     assert(game.cell[67][60]==SAND && game.cell[H-3][102]==WATER);
     assert(game.cell[62][102]==AIR);
@@ -269,9 +268,53 @@ static void physics(void) {
     assert(py(&game)<12);
 }
 
-static int order(const void *a,const void *b) {
-    double x=*(const double*)a,y=*(const double*)b;
-    return (x>y)-(x<y);
+// Walk across the untouched dock from either side. Only a lit bell wins.
+static void dock(void) {
+    for (int dir=-1;dir<=1;dir+=2) for (int lit=0;lit<=1;lit++) {
+        dive(&game);
+        game.x=(bell.x-dir*18)*SCALE;
+        game.y=598*SCALE;
+        game.found=lit ? 7 : 6;
+        for (int i=0;i<60 && game.mode==PLAY;i++) drive(1,dir>0 ? RIGHT : LEFT);
+        assert(game.grounded && py(&game)==598);
+        assert(lit ? game.mode==WON : game.mode==PLAY && (px(&game)-bell.x)*dir>0);
+        drive(1,0);
+    }
+}
+
+static int command(int tick,int busy) {
+    if (busy) return (tick<160 ? RIGHT|JET : DOWN)|FIRE;
+    return tick<100 ? LEFT|FIRE : tick<170 ? DOWN|FIRE : RIGHT|FIRE;
+}
+
+// Compare every tick against an otherwise identical full-width scan.
+static void spans(int scenario) {
+    static Game full;
+    dive(&game);
+    if (scenario<0) {
+        // One outlet must wake even the far end of a sleeping lake.
+        for (int y=2;y<H-2;y++) memset(&game.cell[y][2],y==68 ? ROCK :
+                                      y>=58 && y<68 ? WATER : AIR,W-4);
+        settle(&game);
+        for (int y=2;y<H-2;y++) assert(game.left[y]>game.right[y]);
+    } else {
+        // A grain rests on the helmet until the diver moves out from under it.
+        game.cell[56][102]=SAND;
+    }
+    full=game;
+    for (int i=0;i<400;i++) {
+        int keys=scenario<0 ? (i<80 ? DOWN|FIRE : RIGHT|FIRE|JET) : command(i,scenario);
+        for (int y=2;y<H-2;y++) {
+            full.left[y]=2;
+            full.right[y]=W-3;
+        }
+        step(&game,keys,0);
+        step(&full,keys,0);
+        assert(!memcmp(game.cell,full.cell,sizeof game.cell));
+        assert(game.seed==full.seed && game.x==full.x && game.y==full.y);
+        // Before the next shot, the grain has rolled off and landed on the shelf.
+        if (scenario>=0 && i==12) assert(game.cell[63][scenario ? 101 : 103]==SAND && px(&game)!=102);
+    }
 }
 
 static void edges(void) {
@@ -285,6 +328,7 @@ static void edges(void) {
         for (int sub=0;sub<SCALE;sub+=127) {
             game.x=x*SCALE+sub; game.y=y*SCALE+sub;
             draw(&game,pixels,"BAYX",-1);
+            assert(pixels[26+y*41/H][7+x*60/W]==0xfffff7ce);
             // Red belt and gold suit stay on the same pixels.
             assert(pixels[120][160]==0xfff84651 && pixels[119][158]==0xffdf8736);
             int varied=0, i=160+u*100,j=120+v*80;
@@ -315,44 +359,6 @@ static void timing(void) {
     assert(!meter.active);
     presented(8000000000ULL);
     assert(meter.fps==-1 && !meter.frames);
-}
-
-static int command(int tick,int busy) {
-    if (busy) return (tick<160 ? RIGHT|JET : DOWN)|FIRE;
-    return tick<100 ? LEFT|FIRE : tick<170 ? DOWN|FIRE : RIGHT|FIRE;
-}
-
-static void benchmark(int scenario) {
-    enum { N=1200 };
-    static double sim[N],draws[N];
-    unsigned state=1;
-    const char *label=scenario==0 ? "route" : scenario==1 ? "flood" : "turbulence";
-    for (int k=0;k<N;k++) {
-        int keys=command(k%400,scenario);
-        if (!(k%400)) dive(&game);
-        // Keep the synthetic worst case separate from playable routes.
-        if (scenario==2 && !(k%8)) {
-            dive(&game);
-            for (int y=2;y<H-2;y++) for (int x=2;x<W-2;x++) {
-                if (abs(x-px(&game))<=2 && abs(y-py(&game))<=3) continue;
-                state=state*1664525u+1013904223u;
-                game.cell[y][x]=(int[]){SAND,WATER,WATER,AIR}[state>>30];
-            }
-        }
-        int water=count(WATER),sand=count(SAND);
-        uint64_t start=clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
-        step(&game,keys,0);
-        uint64_t mid=clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
-        draw(&game,pixels,"BAYX",-1);
-        sim[k]=(mid-start)/1e6;
-        draws[k]=(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)-mid)/1e6;
-        assert(count(WATER)==water && count(SAND)<=sand);
-        assert(clear(&game,px(&game),py(&game)));
-    }
-    qsort(sim,N,sizeof *sim,order);
-    qsort(draws,N,sizeof *draws,order);
-    printf("%s %d ticks, median/p95 ms: simulation %.3f/%.3f, draw %.3f/%.3f\n",
-           label,N,sim[N/2],sim[N*95/100],draws[N/2],draws[N*95/100]);
 }
 
 // Exercise the production presentation path on the dummy software renderer.
@@ -421,7 +427,8 @@ int main(void) {
         controls();
     }
     stick=0;
-    for (int i=0;i<3;i++) benchmark(i);
+    dock();
+    for (int i=-1;i<=1;i++) spans(i);
     for (int i=-1;i<=1;i++) paced(i);
     SDL_CloseGamepad(pad);
     SDL_JoystickClose(js);

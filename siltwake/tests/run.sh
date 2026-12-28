@@ -10,3 +10,6 @@ export PAD_MAP=$(sed -n "s/^    mapping='\(.*\)'/\1/p" handheld/native/launcher.
 clang -Dst_mtim=st_mtimespec -std=c11 -O2 -Wall -Wextra -Werror -Ihandheld/native siltwake/tests/play.c \
     siltwake/src/{game,art}.c $(pkg-config --cflags --libs sdl2) -o build/siltwake/test
 build/siltwake/test
+clang -std=c11 -O2 -Wall -Wextra -Werror -Isiltwake/src siltwake/tests/bench.c \
+    siltwake/src/{game,art}.c -o build/siltwake/bench
+for scenario in 0 1 2; do build/siltwake/bench "$scenario"; done

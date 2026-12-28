@@ -4,9 +4,11 @@ Blast through the cave, touch all three pink lamp cores and swim or jet into the
 
 ![The diver follows water through the blasted floor of the first reservoir.](screenshots/gameplay.png)
 
-The diver stays in the center. On the chart at upper left, **gold is you**, pink marks the remaining cores and the gray bell turns green when it opens. The chart shows directions through solid rock, so you can choose your own route.
+The diver stays in the center. On the chart at upper left, **gold is you**, pink marks the remaining cores and the gray bell turns green when it opens. The blue corners mark your view. The chart shows directions through solid rock, so you can choose your own route.
 
-Hold **→ + A** (web **→ + Space**) for three blasts to break through the shelf and spill sand onto the bridge below. Or head left through the broken arch to find a core above the western pool. Look for another between the two low arches at the bottom, and one in the high eastern lake. Jet over a lake to keep it intact, skim water off the top with a side cut or blast through the floor to flood the steps below. You can ride the water back up. There's no air limit or fall damage.
+Hold **→ + A** (web **→ + Space**) for three blasts to break through the shelf and spill sand onto the bridge below. Or head left through the broken arch to find a core above the western pool. Descend through the gaps in the broken arches to find a second core between the forks of the deep western lake. The third sits among three stone needles in the high eastern reservoir. Follow the staircase below the hanging lake to the bell in the southeast.
+
+Jet over a lake to keep it intact, skim water off the top with a side cut or blast through the floor to flood the steps below. You can ride the water back up. There's no air limit or fall damage.
 
 ## Controls
 
@@ -41,8 +43,8 @@ One cave per session. Pause freezes the entire cave. Retry, exit or a page reloa
 
 ## Implementation and checks
 
-The 480×330 byte grid spans three screens across and three down. Each cell covers 2×2 scene pixels, or 4×4 display pixels. The 320×240 scene doubles to 640×480, with 20 scene pixels reserved at the top for the HUD. The integer camera tracks the suit on both axes, even at the rim. Only nearby terrain is drawn. One bottom-up pass still simulates the entire cave, including distant sand falling through water and water spreading along connected rows. Blasts remove only earth and sand. Movement checks a five-by-seven-cell suit one axis at a time.
+The 960×660 byte grid spans six screens across and six down. Each cell covers 2×2 scene pixels, or 4×4 display pixels. The 320×240 scene doubles to 640×480, with 20 scene pixels reserved at the top for the HUD. The integer camera tracks the suit on both axes, even at the rim. Only nearby terrain is drawn. The first tick checks the whole cave. After that, a bottom-up pass visits unsettled spans of each row, including those offscreen. Blasts, movement of the suit and flowing material wake nearby cells. A connected row of water can still draw from a distant feed or drain at either end. Blasts remove only earth and sand. Movement checks a five-by-seven-cell suit one axis at a time.
 
 The handheld build uses the SDL3 adapter and SDL2 2.26.5 build libraries. The browser uses Emscripten 7.0.5 and SDL3 3.4.2. Both target 60 simulation ticks per second. The arcade can run up to six ticks in one callback.
 
-On Mac with SDL2, Clang and pkg-config, run `bash siltwake/tests/run.sh`. The silent dummy-driver test plays through with both virtual D-pad and stick, checks the rim, offscreen flow, collision, menus, replay and FPS timing, and writes raw frames under ignored `build/`. It times simulation and software drawing separately over 1,200 ticks per scenario, then measures paced software presentation loops. Device controls, performance, suspend and return to Ports remain untested.
+On Mac with SDL2, Clang and pkg-config, run `bash siltwake/tests/run.sh`. The silent dummy-driver test plays through with both virtual D-pad and stick, checks the rim, offscreen flow, collision, menus, replay and FPS timing, and writes raw frames under ignored `build/`. It compares a draining lake against full scans and measures paced software presentation. A separate optimized benchmark runs 1,200 ticks per process for the route, flood and synthetic full-grid turbulence. It reports process CPU time per tick, peak resident memory and elapsed simulation, draw and combined frame times. Frame times exclude setup and SDL presentation. Device controls, performance, suspend and return to Ports remain untested.

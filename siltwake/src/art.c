@@ -112,6 +112,9 @@ static void terrain(const Game *g,Point cam) {
             int seam=j+wave(i+8,32)/3+wave(i,8)/3;
             int chunk=hash((i+seam/3)/6,seam/4)%6;
             Color c=stone[chunk];
+            // Copper in the high east, blue slate below the broken floor.
+            if (i>480) c=mix(c,0x844347,i<640 ? (i-480)/2 : 80);
+            if (j>330) c=mix(c,0x124966,j<530 ? (j-330)/2 : 100);
             if (seam%5==1) c=mix(c,0x776284,48);
             if (g->cell[j][i-1]<SAND) c=0x665079;
             if (g->cell[j][i+1]<SAND || below<SAND) c=0x16132d;
@@ -134,7 +137,7 @@ static void terrain(const Game *g,Point cam) {
             box(x,y,2,2,above!=SAND ? 0xffe682 : dune[stripe]);
             dot(x+(noise&1),y+((noise>>1)&1),noise%3 ? 0xb65a28 : 0xffda73);
         } else {
-            int depth=24+j/2;
+            int depth=24+j/4;
             int ray=wave(i*2+j*2/3+t/2,16);
             Color c=mix(0x13c5f1,0x143393,depth);
             if (ray<3 || wave(i*2+j*2/5-t,32)<4) c=mix(c,0x85ffff,32);
@@ -175,8 +178,12 @@ static void core(int x,int y,int lit) {
     }
     box(x-2,y-5,5,1,GOLD); box(x-2,y+5,5,1,GOLD);
 }
-static void ship(int x,int y,int open) {
-    for (int j=y-60;j<y-11;j+=4) {
+static void ship(int x,int y,int anchor,int open) {
+    // Bolt the chain to the back wall under the hanging reservoir.
+    box(x-6,anchor-3,13,6,INK);
+    box(x-5,anchor-2,11,4,0x985139);
+    dot(x-4,anchor-1,GOLD); dot(x+4,anchor-1,GOLD);
+    for (int j=anchor;j<y-11;j+=4) {
         box(x-1,j,3,3,0x563e48); dot(x,j+1,INK);
         box(x,j+2,1,3,0xbf8556);
     }
@@ -314,15 +321,25 @@ static void chart(const Game *g) {
     box(4,23,66,47,INK);
     box(5,24,64,45,0x405372);
     box(6,25,62,43,0x17203d);
+    // Mark the current 160 x 110 view on the same scale as the objectives.
+    enum { width=60, height=41 };
+    int u=7+px(g)*width/W,v=26+py(g)*height/H;
+    for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2) {
+        int a=u+i*80*width/W,b=v+j*55*height/H;
+        if (a<7 || a>66 || b<26 || b>66) continue;
+        for (int k=0;k<2;k++) {
+            dot(a-i*k,b,0x6683a3);
+            dot(a,b-j*k,0x6683a3);
+        }
+    }
     for (int i=0;i<3;i++) if (!(g->found&(1<<i))) {
-        int x=7+cores[i].x/8,y=26+cores[i].y/8;
+        int x=7+cores[i].x*width/W,y=26+cores[i].y*height/H;
         star(x,y,2,PINK); dot(x,y,CREAM);
     }
-    int x=7+bell.x/8,y=26+bell.y/8;
+    int x=7+bell.x*width/W,y=26+bell.y*height/H;
     disk(x,y,2,g->found==7 ? MINT : 0x847b91);
     box(x-3,y+2,7,1,g->found==7 ? CREAM : 0x847b91);
-    x=7+px(g)/8; y=26+py(g)/8;
-    box(x-1,y-1,3,3,GOLD); dot(x,y,CREAM);
+    box(u-1,v-1,3,3,GOLD); dot(u,v,CREAM);
 }
 
 void draw(const Game *g,Color pixels[240][320],const char *buttons,int fps) {
@@ -333,9 +350,10 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons,int fps) {
     Point cam=camera(g);
     terrain(g,cam);
     int bx=bell.x*2+1+cam.x,by=bell.y*2+1+cam.y;
-    if (bx>-24 && bx<344 && by>-4 && by<300) {
+    int anchor=524*2+1+cam.y;
+    if (bx>-24 && bx<344 && by>-4 && anchor<243) {
         if (g->found==7) halo(bx,by,24,MINT);
-        ship(bx,by,g->found==7);
+        ship(bx,by,anchor,g->found==7);
     }
     for (int i=0;i<3;i++) if (!(g->found&(1<<i))) {
         int x=cores[i].x*2+1+cam.x,y=cores[i].y*2+1+cam.y+wave(g->tick/9+i,4)-2;

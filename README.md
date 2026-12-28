@@ -2,7 +2,7 @@
 
 **[Play in browser](https://games.klacan.sk/)**
 
-Dungeon Arcade is a collection of 12 small games built for the **Anbernic RG40XX H**.
+I built these 12 games for the **Anbernic RG40XX H** with my son as my design partner.
 We wanted kids to be able to pick up the handheld, work out what to do from the
 pictures and try again quickly.
 
@@ -19,8 +19,7 @@ and Quiver Deep uses Godot.
 
 [Browser build](web/README.md) · [Handheld setup](ANBERNIC.md) · [KNULLI sync](SYNC.md) · [Game design](GAME-DESIGN.md) · [New game checklist](NEW-GAME-CHECKLIST.md)
 
-<details>
-<summary>Screenshot gallery</summary>
+## Screenshot gallery
 
 | [Pocket Digger](pocket-digger/) | [Monster Garden](monster-garden/) |
 |:---:|:---:|
@@ -35,8 +34,6 @@ and Quiver Deep uses Godot.
 | ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | ![A hooded archer dodges across the Thorn Stag’s marked charge in Mosswood.](quiver-deep/screenshots/gameplay.png)<br>Find every crystal and hunt the Ash Dragon across nine stages. |
 | **[Cairn Key](cairn-key/)** | **[Siltwake](siltwake/)** |
 | ![A warrior faces the crowned guardian’s charge in the ruins.](cairn-key/screenshots/gameplay.png)<br>Choose a hero, cross the ruins and claim the Cairn King’s treasure. | ![A brass diver follows the waterfall from a breached lake into the caves.](siltwake/screenshots/gameplay.png)<br>Spill lakes across the caverns and swim for three lamp cores. |
-
-</details>
 
 <details>
 <summary>Controls, builds and save recovery</summary>

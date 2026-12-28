@@ -125,5 +125,5 @@ the secret `CLOUDFLARE_API_TOKEN`. Follow Cloudflare's
 for first creation and subsequent updates, with Workers Routes Write limited
 to the target zone. The `pixel-arcade` Worker uses
 [a custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
-at `games.amanda.sk`. Cloudflare provisions DNS and TLS. Both workers.dev and
+at `games.klacan.sk`. Cloudflare provisions DNS and TLS. Both workers.dev and
 version URLs are disabled.

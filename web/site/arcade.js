@@ -306,6 +306,11 @@ function player(game) {
     if (audio && audio.state !== 'running') audio.resume().catch(() => { sound.hidden = false })
   }
   addEventListener('pointerdown', unlock, true)
+  // A missed tap can synthesize a mousedown that blurs the canvas and pauses play.
+  byId('player').addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch' && document.activeElement === canvas &&
+        !event.target.closest('a, button, canvas')) event.preventDefault()
+  })
   const bindings = {
     ArrowUp: 12, KeyW: 12, ArrowDown: 13, KeyS: 13,
     ArrowLeft: 14, KeyA: 14, ArrowRight: 15, KeyD: 15,

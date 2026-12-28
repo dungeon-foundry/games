@@ -66,7 +66,7 @@ class Publication(unittest.TestCase):
     def test_config(self):
         publish = arcade.WEB / "publish"
         config = json.loads((publish / "wrangler.json").read_text())
-        self.assertEqual(config["routes"], [{"pattern": "games.amanda.sk", "custom_domain": True}])
+        self.assertEqual(config["routes"], [{"pattern": "games.klacan.sk", "custom_domain": True}])
         self.assertFalse(config["workers_dev"])
         self.assertFalse(config["preview_urls"])
         self.assertEqual(set(config), {"name", "compatibility_date", "workers_dev", "preview_urls", "routes", "assets"})

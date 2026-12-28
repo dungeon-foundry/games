@@ -1647,8 +1647,24 @@ async function monsterFinish(page) {
 
 async function touchChecks(browser) {
   console.log('Checking touch and landscape')
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  const page = await browser.newPage({ viewport: { width: 393, height: 680 }, hasTouch: true })
   page.setDefaultTimeout(10000)
+  await page.goto(url + '?play=siltwake')
+  await ready(page)
+  // Missed taps inside and just outside the pad must leave the game focused.
+  for (const gap of ['#face', '#touch', '#game-title']) await page.locator(gap).tap()
+  const boxBelow = await page.locator('#touch').boundingBox()
+  await page.touchscreen.tap(boxBelow.x + boxBelow.width / 2, boxBelow.y + boxBelow.height + 12)
+  await ready(page)
+  await paused(page, false)
+  await page.locator('#pause').tap()
+  await paused(page, true)
+  await page.locator('#face').tap()
+  await frames(page)
+  await paused(page, true)
+  await page.locator('#pause').tap()
+  await paused(page, false)
+
   await page.goto(url + '?play=duck-and-cover')
   await ready(page)
   assert.equal(await page.locator('#controls-title').textContent(), 'Touch controls')

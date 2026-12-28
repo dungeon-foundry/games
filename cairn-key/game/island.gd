@@ -1,25 +1,9 @@
 extends Node3D
 
-# Columns store the original surface. A cut exposes the soil one cube below it.
-const MAP = [
-	"     00000    ",
-	"   00112210   ",
-	"  0112233210  ",
-	" 01222222210  ",
-	"0122211111110 ",
-	"01121111111210",
-	" 0111111111210",
-	" 011111111110 ",
-	"011111111110  ",
-	" 01111111100  ",
-	"  00111110    ",
-	"    00000     ",
-]
-const TREES = [Vector2i(-4,-2), Vector2i(1,-4), Vector2i(4,-3), Vector2i(-5,2)]
-const ROCKS = [Vector2i(-5,0), Vector2i(5,1), Vector2i(1,4), Vector2i(-2,4)]
+# Use screen-aligned coordinates for combat and rotate the voxel grid below it.
+const TREES = [Vector2i(-7,1),Vector2i(-6,-2),Vector2i(-2,-6),Vector2i(1,-7),Vector2i(7,-2)]
+const ROCKS = [Vector2i(-7,3),Vector2i(4,-6),Vector2i(-2,7),Vector2i(6,3)]
 var heights := {}
-var cuts := {}
-var ground := MeshInstance3D.new()
 var paint := StandardMaterial3D.new()
 var batch := SurfaceTool.new()
 var faces := 0
@@ -28,37 +12,19 @@ func _ready():
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
-	for z in MAP.size():
-		for x in MAP[z].length():
-			var p := Vector2i(x-6,z-6)
-			if surface(p) >= 0:
-				heights[p] = surface(p)
-	add_child(ground)
-	ground.mesh = ArrayMesh.new()
+	for z in range(-9,10):
+		for x in range(-9,10):
+			var p := Vector2i(x,z)
+			var screen := Vector2(p).rotated(PI/4)
+			var coast := (screen/Vector2(7.25,5.94)).length()
+			if coast < 1 or p in TREES or p in ROCKS:
+				heights[p] = 1
+			elif coast < 1.14:
+				heights[p] = 0
 	scenery()
 
 func height(p: Vector2i) -> int:
-	return heights.get(p,-2) - int(cuts.has(p))
-
-static func surface(p: Vector2i) -> int:
-	var x := p.x + 6
-	var z := p.y + 6
-	if z < 0 or z >= MAP.size() or x < 0 or x >= MAP[z].length() or MAP[z][x] == " ":
-		return -2
-	return int(MAP[z][x])
-
-static func free_cell(p: Vector2i) -> bool:
-	return surface(p) >= 0 and p not in TREES and p not in ROCKS
-
-func toggle(p: Vector2i):
-	if not cuts.erase(p):
-		cuts[p] = true
-	rebuild()
-
-func reset():
-	if not cuts.is_empty():
-		cuts.clear()
-		rebuild()
+	return heights.get(p,-2)
 
 func begin():
 	faces = 0
@@ -93,18 +59,13 @@ func box(center: Vector3, size: Vector3, c: Color, right := true, front := true)
 	if front:
 		quad(p+z, y, x, c.darkened(0.15))
 
-func rebuild():
-	begin()
+func terrain():
 	for p in heights:
 		var h := height(p)
 		var r := height(p+Vector2i.RIGHT)
 		var f := height(p+Vector2i.DOWN)
 		var top := Vector3(p.x,h,p.y)
 		var c := Color("f6ce83") if h == 0 else Color("8fd754")
-		if cuts.has(p):
-			c = Color("ae6244")
-		elif h > 1:
-			c = Color("b3d951")
 		c = c.darkened(posmod(p.x*13+p.y*7,5)*0.018)
 		# Grass lip, then exposed cliff down to the next column or sea.
 		box(top-Vector3.UP*0.105, Vector3(1,0.21,1), c, r<h, f<h)
@@ -113,16 +74,18 @@ func rebuild():
 		if f < h:
 			quad(top+Vector3(-0.5,f-h,0.5),Vector3.UP*(h-f-0.21),Vector3.RIGHT,Color("d57d4f"))
 		# Tiny daisies and beach shells share the terrain batch.
-		if not cuts.has(p) and free_cell(p) and posmod(p.x*7+p.y*11,13) == 1:
+		if p not in ROCKS and p not in TREES and posmod(p.x*7+p.y*11,13) == 1:
 			var center := top+Vector3(0.22,0.06,0.16)
 			box(center, Vector3(0.21,0.12,0.21), Color("fff5d5"))
 			box(center+Vector3.UP*0.08, Vector3(0.10,0.06,0.10), Color("ff9f35"))
 			box(center-Vector3(0.32,0,0.12), Vector3(0.13,0.1,0.13), Color("fff5d5"))
-	ground.mesh.clear_surfaces()
-	batch.commit(ground.mesh)
+		elif h == 1 and posmod(p.x*5+p.y*3,7) < 2:
+			for i in 2:
+				box(top+Vector3(i*0.2,0.055,i*0.1),Vector3(0.09,0.11+i*0.06,0.11),Color("66bc54"))
 
 func scenery():
 	begin()
+	terrain()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 131
 	quad(Vector3(-32,-0.49,-32),Vector3.RIGHT*64,Vector3.BACK*64,Color("168eae"))
@@ -171,21 +134,76 @@ func explorer() -> MeshInstance3D:
 		box(Vector3(side*0.16,1.19,0.48),Vector3(0.10,0.21,0.06),Color("fffdd7"))
 	box(Vector3(0,1.54,0.35),Vector3(0.34,0.29,0.34),Color("714038"))
 	box(Vector3(0,1.54,0.52),Vector3(0.21,0.18,0.06),Color("fffed4"))
-	# Short spade with a pale cutting edge.
-	box(Vector3(0.53,0.68,0.24),Vector3(0.09,0.82,0.10),Color("643246"))
-	box(Vector3(0.53,1.05,0.24),Vector3(0.29,0.13,0.13),Color("ffc345"))
-	box(Vector3(0.53,0.29,0.24),Vector3(0.33,0.26,0.15),Color("9fcce4"))
-	box(Vector3(0.53,0.13,0.24),Vector3(0.20,0.09,0.15),Color("e9fffa"))
 	var hero := finish()
-	hero.rotation.y = 0.41
+	hero.rotation.y = 0.55
 	return hero
 
-func cursor() -> MeshInstance3D:
+func sword() -> MeshInstance3D:
 	begin()
-	for s in [-1,1]:
-		box(Vector3(0,0,s*0.46),Vector3(1,0.045,0.08),Color("fffbd3"))
-		box(Vector3(s*0.46,0,0),Vector3(0.08,0.045,0.84),Color("fffbd3"))
+	# Sword with a gold crossguard and a bright bevel.
+	box(Vector3(0.55,0.58,0.29),Vector3(0.11,0.46,0.12),Color("523457"))
+	box(Vector3(0.55,0.74,0.29),Vector3(0.46,0.13,0.18),Color("ffbb1a"))
+	box(Vector3(0.55,1.14,0.29),Vector3(0.19,0.72,0.13),Color("b1ecff"))
+	box(Vector3(0.62,1.15,0.35),Vector3(0.07,0.76,0.06),Color("ffffff"))
+	box(Vector3(0.55,1.55,0.29),Vector3(0.11,0.12,0.13),Color("ffffff"))
 	return finish()
+
+func shadow() -> MeshInstance3D:
+	begin()
+	quad(Vector3(-0.49,0,-0.44),Vector3.RIGHT*0.98,Vector3.BACK*0.88,Color("52934f"))
+	quad(Vector3(-0.37,0.01,-0.34),Vector3.RIGHT*0.74,Vector3.BACK*0.68,Color("456e50"))
+	return finish()
+
+func opponent(kind: int) -> MeshInstance3D:
+	begin()
+	var ink := Color("311e48")
+	var red := Color("ff4842")
+	var purple := Color("a65aff")
+	var stone := Color("52678d")
+	var moss := Color("2ab08a")
+	var gold := Color("ffbf23")
+	if kind == 0:
+		# Coral crab with two raised pincers.
+		box(Vector3(0,0.46,0),Vector3(1.02,0.58,0.78),red)
+		box(Vector3(0,0.68,0),Vector3(0.74,0.29,0.68),Color("ff7946"))
+		for s in [-1,1]:
+			for i in 3:
+				box(Vector3(s*0.48,0.15,i*0.28-0.28),Vector3(0.37,0.25,0.16),Color("bc2851"))
+			box(Vector3(s*0.7,0.55,0.25),Vector3(0.29,0.45,0.31),red)
+			box(Vector3(s*0.79,0.82,0.25),Vector3(0.15,0.24,0.31),Color("ff9042"))
+			box(Vector3(s*0.19,0.74,0.39),Vector3(0.21,0.33,0.17),ink)
+			box(Vector3(s*0.19,0.81,0.48),Vector3(0.11,0.12,0.06),Color.WHITE)
+	elif kind == 1:
+		# Violet tide squid with a bell-shaped hat and tubular snout.
+		box(Vector3(0,0.78,0),Vector3(0.97,0.84,0.84),purple)
+		box(Vector3(0,1.25,0),Vector3(0.71,0.3,0.61),Color("e88cff"))
+		box(Vector3(0,0.88,0.4),Vector3(0.92,0.34,0.16),ink)
+		box(Vector3(0,0.56,0.53),Vector3(0.41,0.35,0.39),Color("ff91bc"))
+		box(Vector3(0,0.56,0.74),Vector3(0.21,0.21,0.06),ink)
+		for s in [-1,1]:
+			box(Vector3(s*0.22,0.9,0.49),Vector3(0.12,0.2,0.05),Color.WHITE)
+			box(Vector3(s*0.54,0.42,0.1),Vector3(0.28,0.32,0.43),purple)
+			box(Vector3(s*0.31,0.23,0.16),Vector3(0.29,0.32,0.55),Color("693cc6"))
+	else:
+		# The cairn king. Stacked stones, moss brows and a sun crown.
+		box(Vector3(0,0.75,0),Vector3(1.36,0.91,1.03),stone)
+		box(Vector3(0,1.52,0),Vector3(1.67,1.08,1.33),Color("7188aa"))
+		box(Vector3(0,1.55,0.67),Vector3(1.41,0.59,0.15),ink)
+		box(Vector3(0,1.98,0),Vector3(1.82,0.34,1.42),moss)
+		box(Vector3(0,2.25,0.01),Vector3(1.36,0.32,1.07),gold)
+		for i in range(-1,2):
+			box(Vector3(i*0.54,2.51,0.39),Vector3(0.28,0.4 if i else 0.65,0.31),gold)
+		box(Vector3(0,2.35,0.61),Vector3(0.26,0.28,0.16),red)
+		for s in [-1,1]:
+			box(Vector3(s*0.42,0.25,0.15),Vector3(0.57,0.5,0.83),ink)
+			box(Vector3(s*1.08,0.82,0.25),Vector3(0.61,0.91,0.84),stone)
+			box(Vector3(s*1.08,1.21,0.25),Vector3(0.68,0.28,0.9),moss)
+			box(Vector3(s*1.08,0.85,0.25),Vector3(0.67,0.17,0.89),gold)
+			box(Vector3(s*0.32,1.56,0.76),Vector3(0.2,0.29,0.06),Color("ffef73"))
+			box(Vector3(s*0.24,1.15,0.7),Vector3(0.21,0.26,0.17),Color("fffae3"))
+	var part := finish()
+	part.rotation.y = 0.65
+	return part
 
 func chest(open: bool) -> MeshInstance3D:
 	begin()

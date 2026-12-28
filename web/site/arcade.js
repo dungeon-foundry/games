@@ -3,6 +3,7 @@ import { diagram, touchPad, watchPad } from './pad.js'
 import { start } from './runtime.js'
 
 const byId = id => document.getElementById(id)
+const topPicks = ['sunken-summit', 'duck-and-cover', 'bellforge', 'quiver-deep']
 const focused = () => !document.hidden && document.hasFocus()
 const url = new URL(location.href)
 if (url.searchParams.get('play') === 'butter-peak') {
@@ -24,17 +25,25 @@ function gallery() {
   byId('gallery').hidden = false
   const list = byId('games')
   const template = byId('card').content.firstElementChild
-  const cards = games.map(game => {
+  function addCard(game, pick) {
     const card = template.cloneNode(true)
-    card.id = game.id
-    card.href = '?play=' + game.id
+    card.id = pick ? 'pick-' + game.id : game.id
+    card.href = '?play=' + game.id + (pick ? '#top-picks' : '')
+    // Browser Back can reload the gallery without restoring its focused link.
+    card.addEventListener('click', event => {
+      if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+        history.replaceState(history.state, '', '#' + card.id)
+      }
+    })
     card.style.setProperty('--accent', game.color)
     card.querySelector('img').src = game.id + '.png'
     card.querySelector('strong').textContent = game.title
     card.querySelector('.goal').textContent = game.goal
-    list.append(card)
-    return card
-  })
+    byId(pick ? 'top-picks' : 'all-games').append(card)
+  }
+  for (const id of topPicks) addCard(games.find(game => game.id === id), true)
+  for (const game of games) addCard(game, false)
+  const cards = [...list.querySelectorAll('.game')]
   let current = cards.find(c => '#' + c.id === location.hash) || cards[0]
   list.addEventListener('focusin', event => { current = event.target })
   list.addEventListener('focusout', () => current.classList.remove('selected'))
@@ -162,13 +171,20 @@ function player(game) {
   const title = game.title + ' · ' + document.title
   document.title = title
   canvas.setAttribute('aria-label', game.title)
-  back.href = './#' + game.id
+  const fromPick = location.hash === '#top-picks' && topPicks.includes(game.id)
+  back.href = './#' + (fromPick ? 'pick-' : '') + game.id
 
   let runtime, audio, state, swapped, letters, stopped = false
   let gardenQuietSince = null
   let touch = matchMedia('(any-pointer: coarse)').matches
   const touchLetters = game.engine === 'godot' ? 'BAYX' : 'ABXY'
-  for (const button of byId('face').children) button.textContent = touchLetters[button.dataset.pad]
+  for (const button of byId('face').children) {
+    const index = Number(button.dataset.pad)
+    button.textContent = touchLetters[index]
+    if (game.engine === 'godot' || game.id === 'bellforge' || game.id === 'duck-and-cover') {
+      button.hidden = !game.actions.some(([, position]) => position === index)
+    }
+  }
   if (touch) letters = touchLetters
   function prompts(layout, tapping = false) {
     if (letters === layout && tapping === touch) return
@@ -386,9 +402,6 @@ function player(game) {
     runtime._webInput(9, 1)
     runtime._webInput(9, 0)
   })
-  const twoButtons = game.id === 'bellforge' || game.engine === 'godot'
-  if (twoButtons || game.id === 'duck-and-cover') byId('face').querySelector('[data-pad="3"]').hidden = true
-  if (twoButtons) byId('face').querySelector('[data-pad="2"]').hidden = true
   const resetTouch = touchPad(byId('touch'), () => {
     if (!ready()) return false
     focus()

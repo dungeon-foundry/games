@@ -92,10 +92,10 @@ export const games = [
   },
   {
     id: 'cairn-key', engine: 'godot', title: 'Cairn Key', color: '#62e4fd',
-    goal: 'Dig up three gems and open the chest',
-    tip: 'Stand by a sparkle and dig. Tap again to fill the hole. Take all three gems to the chest.',
-    move: 'Move / choose', pause: 'Enter', start: ['Menu', 'Resume', 'Back'],
+    goal: 'Beat the Cairn King and claim the treasure',
+    tip: 'Tap to swing or dodge. Shoot the nearest foe with an arrow. Sword hits refill your three arrows.',
+    move: 'Move / choose', pause: 'Enter',
     aliases: { Space: 1, Enter: 9, NumpadEnter: 9, Escape: 9 },
-    actions: [['C', 1, 'Dig / fill / pick'], ['Z', 0, 'Back']],
+    actions: [['C', 1, 'Swing / pick'], ['Z', 0, 'Dodge / back'], ['X', 3, 'Shoot']],
   },
 ]

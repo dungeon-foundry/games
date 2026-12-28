@@ -53,6 +53,7 @@ deadzone_x = 9800
 deadzone_y = 9800
 b = c
 a = z
+y = x
 guide = f8
 start = enter
 KEYS

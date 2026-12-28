@@ -3,6 +3,7 @@ extends RefCounted
 const Dungeon = preload("res://dungeon.gd")
 const Encounter = preload("res://boss.gd")
 const RANGE = 160
+const MAX_HEALTH = 3
 const DODGE_TIME = 0.16
 const DODGE_COOLDOWN = 0.75
 const VIEW = Vector2(160, 120)
@@ -113,7 +114,7 @@ var dodge_time := 0.0
 var cooldown := 0.0
 var shots: Array[Shot] = []
 var enemies: Array[Enemy] = []
-var health := 5
+var health := MAX_HEALTH
 var immune := 0.0
 var reload := 0.0
 var clock := 0.0
@@ -140,7 +141,11 @@ func _init(layout_seed: int, floor_number := 1):
 	map = Dungeon.new(layout_seed, stage)
 	hero = map.pixel(map.entrance)
 	map.explore(hero)
-	scatter_crystals()
+	# Reserve the original sites so fewer pickups never reshuffle seeded patrols.
+	var span := sqrt(map.tiles.count(1))
+	var landmarks := crystal_sites(ceili(span / 5.0))
+	crystals = landmarks.slice(0, ceili(span / 7.3))
+	crystal_goal = crystals.size()
 	var first: int = INTRO[stage - 1]
 	if first >= STAG:
 		boss = Enemy.new(map.arena.get_center(), first, 0)
@@ -163,18 +168,17 @@ func _init(layout_seed: int, floor_number := 1):
 		var p := map.pixel(cell)
 		if p.distance_to(hero) < 288 or not map.clear_disk(cell, 2):
 			continue
-		if p in crystals or enemies.any(func(e): return e.pos.distance_squared_to(p) < 64 * 64):
+		if p in landmarks or enemies.any(func(e): return e.pos.distance_squared_to(p) < 64 * 64):
 			continue
 		enemies.append(Enemy.new(p, enemies.size() % kinds, 0.7, tier))
 		if enemies.size() == 36:
 			break
 
-func scatter_crystals():
-	# Scale with playable span. Start with one visible example, then spread
-	# the rest across clear ground far from the other pickups.
-	crystal_goal = ceili(sqrt(map.tiles.count(1)) / 5.0)
+func crystal_sites(count: int) -> Array[Vector2]:
+	# Start with one visible example, then spread the rest across clear ground.
+	var picks: Array[Vector2] = []
 	var arena := map.arena.has_area()
-	crystals.append(hero + Vector2(16, -48) if arena else hero + Vector2(-96, -32))
+	picks.append(hero + Vector2(16, -48) if arena else hero + Vector2(-96, -32))
 	var sites: Array[Vector2] = []
 	var spacing := 1 if arena else 3
 	var clearance := 48 if arena else 96
@@ -189,17 +193,18 @@ func scatter_crystals():
 			if arena and p.distance_to(map.arena.get_center()) < 48:
 				continue
 			sites.append(p)
-	while crystals.size() < crystal_goal:
+	while picks.size() < count:
 		var best := -1.0
 		var next: Vector2
 		for p in sites:
 			var distance := p.distance_squared_to(hero)
-			for crystal in crystals:
+			for crystal in picks:
 				distance = minf(distance, p.distance_squared_to(crystal))
 			if distance > best:
 				best = distance
 				next = p
-		crystals.append(next)
+		picks.append(next)
+	return picks
 
 func next_floor(layout_seed: int):
 	if won:
@@ -496,7 +501,7 @@ func step(delta: float, move: Vector2, fire: bool, dodge: bool):
 		reload = bow.interval()
 		pending_shot = false
 	if dodge_time > 0:
-		hero = map.slide(hero, dodge_dir * 300 * minf(delta, dodge_time))
+		hero = map.slide(hero, dodge_dir * 345 * minf(delta, dodge_time))
 		dodge_time -= delta
 	else:
 		hero = map.slide(hero, move * 100 * delta)

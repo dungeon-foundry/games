@@ -71,7 +71,13 @@ int main(int argc,char **argv){
     mapPad(getenv("MAPPER_MAP"));
     SDL_GameController *padTest=SDL_GameControllerOpen(index);
     assert(padTest);
-    // Quiver's R3 channel must follow physical Menu, never the stick click.
+    // Printed X is raw 6, routed to SDL Y for Cairn's arrow.
+    button(6,1);
+    assert(SDL_GameControllerGetButton(padTest,SDL_CONTROLLER_BUTTON_Y));
+    assert(!SDL_GameControllerGetButton(padTest,SDL_CONTROLLER_BUTTON_X));
+    button(6,0);
+    assert(!SDL_GameControllerGetButton(padTest,SDL_CONTROLLER_BUTTON_Y));
+    // Both Godot launchers route physical Menu through R3, never the stick click.
     button(15,1);assert(!SDL_GameControllerGetButton(padTest,SDL_CONTROLLER_BUTTON_RIGHTSTICK));
     button(15,0);button(11,1);
     assert(SDL_GameControllerGetButton(padTest,SDL_CONTROLLER_BUTTON_RIGHTSTICK));

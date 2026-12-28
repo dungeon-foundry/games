@@ -21,13 +21,13 @@ From the repository root, run `godot --audio-driver Dummy --path quiver-deep/gam
 
 In the [browser](../web/#play-and-saves), **Space** also shoots and confirms. Right click dodges or goes back. On a controller use the right face button to shoot and the bottom one to dodge, whatever the letters say.
 
-**Shoot while retreating.** Try walking left as the first slime approaches from the right. Tap **A** to fire at it behind you. The white ring marks the nearest enemy on screen within 160 pixels with a clear line of sight. With no ring, you shoot in the last direction you moved. Walls stop arrows. Each tap fires once. You can queue one shot during reload. Holding the button never repeats.
+**Shoot while retreating.** Try walking left as the first slime approaches from the right. Tap **A** to fire at it behind you. The thin ring marks the nearest enemy on screen within 160 pixels with a clear line of sight. With no ring, you shoot in the last direction you moved. Walls stop arrows. Each tap fires once. You can queue one shot during reload. Holding the button never repeats.
 
-**Dodge.** Tap **B** to dash up to 48 pixels in the direction you’re moving or last moved. The mint trail follows a 0.16-second dash. Protection lasts 0.24 seconds from the tap. Watch the meter above the action. The speed icon returns after 0.75 seconds.
+**Dodge.** Tap **B** to dash up to 55.2 pixels in the direction you’re moving or last moved. The mint trail follows a 0.16-second dash. Protection lasts 0.24 seconds from the tap. Watch the meter above the action. The speed icon returns after 0.75 seconds.
 
 ## Nine stages
 
-**Clear the fight and collect every crystal**, even in boss arenas. Walk over crystals to pick them up. The crystal counter shows how many you’ve found out of the total for this map. Larger stretches of walkable ground can hold more crystals. The target counter shows how many foes are left to defeat. Summoned slimes don’t count.
+**Clear the fight and collect every crystal.** Walk over crystals to pick them up. The crystal counter shows how many you’ve found out of the total for this map. Larger islands can hold more crystals. Each boss arena has two. The target counter shows how many foes are left to defeat. Summoned slimes don’t count.
 
 **Explore the dark gaps on the map.** The gold dot is you. Follow winding trails between clearings and loop back to familiar ground if a group chases you. The map remembers the ground you’ve seen. Crystals and the arch appear only after you spot them. Collected crystals disappear from the map.
 
@@ -36,7 +36,7 @@ In the [browser](../web/#play-and-saves), **Space** also shoots and confirms. Ri
 | Region | First fight | Second fight | Boss arena |
 | --- | --- | --- | --- |
 | Mosswood | **1** · Defeat 3 slimes. Back away as you shoot. | **2** · Defeat 5 foes. Sidestep when a wolf crouches. | **3** · Thorn Stag |
-| Frost Keep | **4** · Defeat 7 foes. Circle the knight’s shield as it advances. | **5** · Defeat 9. Use a wall to stop an archer’s shot. | **6** · Frost Warden |
+| Frost Keep | **4** · Defeat 7 foes. Circle the knight’s shield as it advances. | **5** · Defeat 9. When an archer glows gold, sidestep or duck behind a wall. | **6** · Frost Warden |
 | Ember Rift | **7** · Defeat 11. Stop the summoner before it calls more slimes. | **8** · Defeat 14. Draw the mixed patrols apart. | **9** · Ash Dragon |
 
 **Thorn Stag.** Watch the antlers and the charge line. Step sideways once the line locks. When the stag hits the wall, turn the opening into several shots. In the second phase, step out of the stamp circle under your feet.
@@ -76,7 +76,7 @@ The first card offers Frost or Needle. The second offers Echo or Ember. One hits
 
 ## Saves and recovery
 
-Retry or resume at the start of your stage with your chosen bow. The layout stays the same. Hearts, enemies, crystals and exploration reset. A chest you already claimed stays spent. Checkpoints from the previous nine-stage campaign keep your stage and bow, though the new trails can change the layout.
+You start each stage with **three hearts**, including on retry or resume. You keep your chosen bow and the same layout. Enemies, crystals and exploration reset. A chest you already claimed stays spent. Checkpoints from the previous nine-stage campaign keep your stage and bow, though the new trails can change the layout.
 
 Godot keeps two checkpoints in `user://`, named `quiver-1.sav` and `quiver-2.sav`. Quit before copying both to a backup. The temporary file `quiver.tmp` is never a checkpoint.
 
@@ -103,6 +103,10 @@ These numbers measure engine render cadence. Display refresh, browser scheduling
 
 ## Reproduce the checks
 
+We counted actual pickups on seeds 0–255 for each of the nine stages in `5ca1b61` and this build. Islands went from 16,218 to 11,424 crystals (10–12 to 7–8 per island in this sample). Boss arenas went from 2,304 to 1,536 (3 to 2 each). Together that’s 18,522 to 12,960, down 30.03%. The count is `ceil(sqrt(walkable tiles) / 7.3)`. The original placement order keeps the first crystal visible and patrols in the same places.
+
+On seed 7, a single open-floor dash traveled 48 pixels before and 55.2 now (+15%), both straight and diagonally at 60 and 20 steps per second. A one-tile wall stopped the dash even with a 0.2-second update. With three starting hearts (down from five), the starter bow simulation still finished the three bosses in 10, 15 and 28 attacks without losing a heart, walking or dashing.
+
 From the repository root with Godot 4.1.3 on PATH, run the following in order.
 
 ```sh
@@ -112,6 +116,7 @@ godot --headless --audio-driver Dummy --script ../tests/combat.gd
 godot --headless --audio-driver Dummy --script ../tests/bows.gd
 godot --headless --audio-driver Dummy --script ../tests/campaign.gd
 godot --headless --audio-driver Dummy --script ../tests/save.gd
+godot --headless --audio-driver Dummy --fixed-fps 60 --script ../tests/hotkey.gd
 godot --headless --audio-driver Dummy --fixed-fps 60 --script ../tests/render.gd
 ```
 

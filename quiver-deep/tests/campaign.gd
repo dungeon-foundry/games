@@ -16,12 +16,13 @@ func retry(run: Run) -> Run:
 	check(restored != null, "JSON round trip %s" % str(data))
 	if restored:
 		check(restored.snapshot() == run.snapshot(), "same stage, gear and chest")
-		check(restored.health == 5 and not restored.shots and restored.clock == 0, "fresh encounter")
+		check(restored.health == 3 and not restored.shots and restored.clock == 0, "fresh encounter")
 		check(restored.map.tiles == run.map.tiles and restored.hero == run.map.pixel(run.map.entrance), "same layout")
 	return restored
 
 func collect(run: Run):
 	while run.crystals:
+		check(not run.won and not run.exit_open, "locked through the last crystal")
 		var count := run.crystals.size()
 		run.hero = run.crystals[0]
 		run.tick(STEP, Vector2.ZERO, false)
@@ -32,7 +33,7 @@ func collect(run: Run):
 func checkpoints():
 	var run := Run.new(4294967295)
 	for stage in range(1, 10):
-		check(run.stage == stage and not run.exit_open and run.health == 5, "stage start")
+		check(run.stage == stage and not run.exit_open and run.health == 3, "stage start")
 		check(run.next_floor(0) == run, "cannot bypass objective")
 		check(run.goal == [3, 5, 1, 7, 9, 1, 11, 14, 1][stage - 1], "escalating objectives")
 		run.tick(0.1, Vector2.UP, true, true)
@@ -71,6 +72,7 @@ func checkpoints():
 			check(run.chest == Run.SKIP, "no extra chest")
 		check(run.exit_open, "gate opens once everything is done")
 		var gear := run.bow
+		run.health = 1
 		run = run.next_floor(stage + 70)
 		check(run.bow == gear, "carry bow")
 	check(run.won and not run.exit_open and not run.enemies and not run.shots, "dragon ends campaign")
@@ -80,7 +82,7 @@ func checkpoints():
 	run.tick(1, Vector2.LEFT, true, true)
 	check(run.won and not run.boss and not run.shots and run.clock == 0, "reopen celebration")
 	run = run.next_floor(99)
-	check(not run.won and run.stage == 1 and run.bow.kind == Run.FROST and run.chest == Run.HIDDEN, "fresh replay")
+	check(not run.won and run.stage == 1 and run.health == 3 and run.bow.kind == Run.FROST and run.chest == Run.HIDDEN, "fresh replay")
 
 func crystals_first():
 	for stage in range(1, 10):
@@ -175,7 +177,7 @@ func arena(stage: int, second: bool, turn: int, action: String, step: float):
 			break
 	var context := str([stage, second, turn, action, step])
 	check(fight.exposed() == (action != "idle") and fight.timer > 0.9, "recovery " + context)
-	check(run.health == (4 if action == "idle" else 5), "single hit or escape " + context)
+	check(run.health == (2 if action == "idle" else 3), "single hit or escape " + context)
 	check(action != "dodge" or dodged, "actual dodge " + context)
 	check(action != "walk" or walked, "walking escape " + context)
 	if fight.move == Fight.CHARGE:
@@ -229,6 +231,7 @@ func play(stage: int, weapon: Run.Bow, evade: bool, dash := false):
 		check(not run.boss and run.health > 0 and saw_second, "moving player wins after two phases " + context)
 		check(run.clock >= 8 and run.clock < 110, "boss pacing " + context)
 		if weapon.stats() == Run.Bow.new().stats():
+			check(run.health == 3, "starter clears both phases without damage " + context)
 			check(fight.turn >= 3 * [3, 5, 9][stage / 3 - 1], "starter cycles vs baseline")
 			print("Starter ", "dash" if dash else "walk", " ", stage, " in ", fight.turn, " attacks, %.2fs, " % run.clock, run.health, " hearts")
 	else:

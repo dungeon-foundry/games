@@ -31,6 +31,11 @@ check_controls() (
     for binding in 'guide = f8' 'start = enter' 'b = c' 'a = z'; do
         grep -Fxq "$binding" "$tmp/controls.gptk"
     done
+    if [[ $launcher == */'Cairn Key.sh' ]]; then
+        [[ $(grep -E '^[xy] = ' "$tmp/controls.gptk") == 'y = x' ]]
+    else
+        ! grep -Eq '^[xy] = ' "$tmp/controls.gptk" || exit 1
+    fi
     if [[ $2 == stock ]]; then
         grep -qx 'r3 = f8' "$tmp/controls.gptk"
         [[ $controls == *,rightstick:b11,* && $controls != *,rightstick:b15,* &&
@@ -43,6 +48,7 @@ check_controls() (
 )
 echo "$PAD_MAP" > "$work/db"
 for launcher in "$work/ports/Quiver Deep.sh" "$work/ports/Cairn Key.sh"; do
+    grep -Fq "$PAD_MAP" "$launcher"
     grep -Fxq 'HOTKEY=guide "$pm/gptokeyb" -c "$tmp/controls.gptk" &' "$launcher"
     # Extract only the mapper configuration. Require both boundaries before sourcing.
     awk '/^cat > .*controls.gptk/ {start=1}

@@ -228,6 +228,13 @@ local function title(g)
     actors.draw('hero',0,0,g.clock,0,false,false,0)
     lg.pop()
 end
+local function giftRow(id,x,y,n,columns,filled,after)
+    for i=0,n-1 do
+        local u,v=x+i%columns*12,y+math.floor(i/columns)*16
+        icon(id,u,v,i>=filled)
+        if after and i==filled-1 then rect(u-4,v+6,9,2,gold) end
+    end
+end
 local function gifts(g)
     local h=g.hero
     local stats={0,h.power,h.max,h.rollPower}
@@ -248,17 +255,14 @@ local function gifts(g)
         icon(id,0,0)
         lg.pop()
         text(label,64,y+19,cream)
-        local dy=n>6 and -5 or 0
-        local filled=id==3 and h.hp
-        row(id,96,y+dy,n,6,filled)
-        line(158,y,174,y,2,gold)
-        line(168,y-6,174,y,2,gold) line(168,y+6,174,y,2,gold)
-        row(id,187,y+dy,n,6,filled)
-        text('+',251,y,gold,3)
-        lg.push()
-        lg.translate(274,y) lg.scale(2,2)
-        icon(id,0,0)
-        lg.pop()
+        local filled=id==3 and h.hp or n
+        -- Balance both sides of the arrow when the result needs two lines.
+        local columns=n>=7 and math.ceil((n+1)/2) or 7
+        local top=n>=7 and y-8 or y
+        giftRow(id,166-(math.min(n,columns)-1)*12,top,n,columns,filled,false)
+        line(179,y,195,y,2,gold)
+        line(189,y-6,195,y,2,gold) line(189,y+6,195,y,2,gold)
+        giftRow(id,208,top,n+1,columns,filled+1,true)
     end
 end
 local function menuIcon(label,x,y,c)

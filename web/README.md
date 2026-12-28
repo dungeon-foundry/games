@@ -37,7 +37,7 @@ In Bellforge, hold **C**, **Space**, **Enter** or left-click to slash. **Z** or 
 In Crate Quay, **Z** or **Undo** takes back a step. **R** restarts, **Esc** pauses and **Enter** picks or advances. The confirmed **Reset save** clears only Crate Quay in this browser.
 
 In Quiver Deep, clear each fight and collect every crystal across nine stages.
-Explore to reveal crystals and the arch on the map. Boss arenas have crystals too.
+Explore to reveal crystals and the arch on the map. Each boss arena has two crystals.
 Tap **C**, **Space**, left click or the right face button once per shot.
 The ring marks the nearest visible foe in range, even while you run away.
 Use **Z**, right click or the bottom button to dodge or go back in menus.
@@ -50,11 +50,13 @@ to review. Tap again to confirm or press **Z** to go back. The checked card
 keeps your bow. After defeat, release and tap **C** or **Space** to retry with your gear.
 After victory, wait for the replay prompt before starting over.
 
-In [Cairn Key](../cairn-key/), move to a sparkle and press **C**, **Space**,
-the right face button or left click to dig. Dig again to fill the hole.
-Find three gems and open the chest. **Enter** opens the menu. **Z** or
-the bottom button goes back. The optional speed trial leaves your hunt intact.
-Use **Enter → ↑ → C** to save and exit. Reopen to resume on the island.
+In [Cairn Key](../cairn-key/), tap **C**, **Space**, left click or the right
+face button to swing or confirm. **Z**, right click or the bottom button dodges
+or goes back. Tap **X** or the top button to shoot the nearest foe. Sword hits
+refill up to three arrows. On touch screens use **A** to swing, **B** to dodge
+and **X** to shoot. **Enter** pauses. Use **Enter → ↑ → C** to save and exit.
+Reopen to restart the current encounter with full hearts and arrows.
+The new `quest0.sav` and `quest1.sav` checkpoints leave digging saves untouched.
 
 Cairn Key and Quiver Deep use separate IndexedDB databases. You can play
 both at once, with one tab per game. To finish saving, quit through

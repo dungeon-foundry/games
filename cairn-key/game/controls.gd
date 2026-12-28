@@ -9,6 +9,7 @@ static func setup():
 	bind("south", [KEY_DOWN, KEY_S], JOY_BUTTON_DPAD_DOWN, JOY_AXIS_LEFT_Y, 1)
 	InputMap.add_action("confirm")
 	bind("fire", [KEY_C, KEY_SPACE], JOY_BUTTON_B)
+	bind("shoot", [KEY_X], JOY_BUTTON_Y)
 	bind("pause", [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE], JOY_BUTTON_START)
 	if not OS.has_feature("web"):
 		# Distinguish the launcher's Start from Escape and the other pause inputs.

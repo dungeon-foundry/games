@@ -1,8 +1,8 @@
 extends RefCounted
 
 const Run = preload("res://run.gd")
-const SLOTS = ["cairn-1.sav", "cairn-2.sav"]
-const TEMP = "cairn.tmp"
+const SLOTS = ["quest0.sav", "quest1.sav"]
+const TEMP = "quest.tmp"
 const MAX_SEQUENCE = 2147483647
 const MAX_BYTES = 16384
 

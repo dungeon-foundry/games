@@ -87,7 +87,9 @@ On the handheld, enable **Pause → Frame time → A**, then resume. The footer 
 
 Preview with `./sync-knulli.sh cairnkey`. [Back up and check the destination](SYNC.md) before `./sync-knulli.sh --apply cairnkey`. Cairn Key and [Quiver Deep](#quiver-deep) share the FRT runtime and controller helper. Each has its own launcher and can be installed alone. For a local build run `/bin/bash cairn-key/packaging/portmaster/build.sh`. Keep `Cairn Key.sh` beside `cairnkey/CairnKey-<SHA-256>.pck`. Check `cairnkey/log.txt` if launch fails.
 
-Move with the D-pad or left stick. Tap **A** to dig at a sparkle, fill a hole or open the chest with all three gems. Tap **A** again at the replay prompt. **Start** opens the menu, **A** confirms and **B** goes back. **Speed trial** compares walking and digging separately from your hunt. Use **Start → ↑ → A** or hold **M** and tap **Start** to save and exit. Check position, holes and gems on relaunch. Hardware controls and performance remain untested.
+Move with the D-pad or left stick. Tap **A** to swing, **B** to dodge or **X** to shoot the nearest foe. Sword hits refill up to three arrows. The [stock PortMaster map](https://github.com/PortsMaster/PortMaster-GUI/blob/ab303d33da28a2a3d32882e20fc3bef882bbb9eb/PortMaster/knulli/gamecontrollerdb.txt) routes printed **X** (top, raw 6) to SDL `y`. The launcher maps it to keyboard X. Defeat the crab and squid to power up your sword, dodge the Cairn King’s charge and tap **A** by the chest.
+
+**Start** pauses, **A** confirms or retries and **B** goes back. Use **Start → ↑ → A** or hold **M** and tap **Start** to save and exit. Relaunch to check the [encounter checkpoint](handheld/HOTKEY.md#what-comes-back). Combat performance and controls still need a handheld test.
 
 ## Quiver Deep
 
@@ -108,7 +110,7 @@ For a local build only, run `/bin/bash quiver-deep/packaging/portmaster/build.sh
 
 Move freely with the D-pad or left stick. Tap **A** once per shot. The ring marks the nearest visible foe in range, even behind you. Tap **B** to dodge in your movement direction. The speed icon returns when you can dodge again. The helper sends **C** for printed **A** (east), **Z** for **B** (south), **F8** for **M** and **Enter** for **Start**.
 
-Clear the fight and collect every crystal, even in boss arenas. Explore the dark parts of the map to find missing crystals and the arch. Open the [bow chest](quiver-deep/#choose-a-bow) on stages 1, 3, 5, 6 and 8. Release movement and **A**, choose with **← →** and tap **A** to review. Tap **A** again to confirm or **B** to go back. The checked bow keeps your gear.
+Clear the fight and collect every crystal. Each boss arena has two. Explore the dark parts of the map to find missing crystals and the arch. Open the [bow chest](quiver-deep/#choose-a-bow) on stages 1, 3, 5, 6 and 8. Release movement and **A**, choose with **← →** and tap **A** to review. Tap **A** again to confirm or **B** to go back. The checked bow keeps your gear.
 
 After defeat, release **A** and tap it again to retry the same stage with your gear. After victory, wait for the replay prompt and tap **A** to start over. **Start** pauses or resumes. **B** backs out of pause. To quit, press **Start → ↑ → A**. Relaunch and check the same stage and bow. [Device launch, saves, controls and performance](NEW-GAME-CHECKLIST.md#verify-on-the-device) remain untested.
 
@@ -176,7 +178,7 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 
 | Game | Save location |
 |---|---|
-| [Cairn Key](cairn-key/) | Keep `cairn-1.sav` and `cairn-2.sav` together under `conf/godot/app_userdata/Cairn Key/`. After backup, removal needs only `Cairn Key.sh` and `cairnkey/`. Keep the shared helper and FRT. |
+| [Cairn Key](cairn-key/) | Back up `quest0.sav` and `quest1.sav` together under `cairnkey/conf/godot/app_userdata/Cairn Key/`. Keep the old digging files `cairn-1.sav` and `cairn-2.sav` there too. After backup, removal needs only `Cairn Key.sh` and `cairnkey/`. Keep the shared helper and FRT. |
 | [Quiver Deep](quiver-deep/) | Keep `quiver-1.sav` and `quiver-2.sav` together under `conf/godot/app_userdata/Quiver Deep/`. The launcher sets `XDG_DATA_HOME` to `quiverdeep/conf/`. See [recovery](quiver-deep/#saves-and-recovery). |
 | [Tiny Dungeon](tiny-dungeon/game/save.lua) | `conf/love/tiny-dungeon/trails/` holds `trail0.dat` and `trail1.dat`. The launcher sets `XDG_DATA_HOME` to `tinydungeon/conf/`. |
 | [Duck & Cover](duck-and-cover/game/save.lua) | `conf/love/duck-and-cover/pond/` holds `nest0.dat` and `nest1.dat`. Keep both together. |

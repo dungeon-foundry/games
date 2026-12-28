@@ -100,6 +100,27 @@ func collect_crystals():
 		await frame
 	check(not game.run.crystals, "all collected")
 
+func windup_frames():
+	# Both opening foes approach from the right. Only the wolf marks the floor.
+	var lane := Rect2i(190, 118, 22, 4)
+	for stage in [2, 5]:
+		game.start(game.Run.new(7, stage))
+		await key(KEY_RIGHT, true)
+		await key(KEY_RIGHT, false)
+		var before := root.get_texture().get_image().get_region(lane)
+		for i in 50:
+			await frame
+		check(game.run.enemies[0].windup > 0, "windup visible")
+		var during := root.get_texture().get_image().get_region(lane)
+		check((before.get_data() == during.get_data()) == (stage == 5), "only wolf draws a path")
+		capture("wolf-charge" if stage == 2 else "archer-windup")
+	await key(KEY_UP, true)
+	for i in 44:
+		await frame
+	await key(KEY_UP, false)
+	check(game.run.shots.size() == 1 and game.run.shots[0].hostile, "archer fired")
+	capture("archer-shot")
+
 func campaign():
 	for stage in range(3, 10):
 		game.start(game.Run.new(7, stage))
@@ -326,17 +347,32 @@ func test():
 	await key(KEY_Z, false)
 	await pad(JOY_BUTTON_B, false)
 	check(game.run.snapshot() == checkpoint, "same stage, map and earned bow")
-	check(game.run.health == 5 and game.run.depth == 2 and game.run.clock == 0, "retry ignores held buttons")
+	check(game.run.health == 3 and game.run.depth == 2 and game.run.clock == 0, "retry ignores held buttons")
 	await key(KEY_RIGHT, true)
 	game.run.health = 1
 	game.run.immune = 0 # A random patrol may have touched the locked arch.
 	game.run.enemies[0].pos = game.run.hero
 	await frame
 	await tap(KEY_C)
-	check(game.run.snapshot() == checkpoint and game.run.health == 5, "A retries with direction held")
+	check(game.run.snapshot() == checkpoint and game.run.health == 3, "A retries with direction held")
 	check(game.run.clock == 0, "holding movement does not start the retry")
 	await key(KEY_RIGHT, false)
 	await campaign()
+	if captures and not headless:
+		game.start(game.Run.new(7, 3))
+		await key(KEY_RIGHT, true)
+		for i in 25:
+			await frame
+		await key(KEY_RIGHT, false)
+		for i in 30:
+			await frame
+		await key(KEY_UP, true)
+		await tap(KEY_Z)
+		await key(KEY_UP, false)
+		for i in 4:
+			await frame
+		capture("gameplay")
+		await windup_frames()
 	game.start(game.Run.new(7))
 	var original = game.run
 	await tap(KEY_T)
@@ -370,7 +406,7 @@ func test():
 	capture("dodge")
 	for i in 55:
 		await frame
-	check(is_equal_approx(original.hero.y - at.y, 48) and original.cooldown <= 0, "hold B once")
+	check(is_equal_approx(original.hero.y - at.y, 55.2) and original.cooldown <= 0, "hold B once")
 	await pad(JOY_BUTTON_A, false)
 	await tap(KEY_Z)
 	check(original.dodge_time > 0, "short Z tap")

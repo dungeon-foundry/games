@@ -24,7 +24,7 @@ func _initialize():
 			[6, [0,2,2,1,3]], [8, [3,1,3,1,3]]]:
 		var data := {"version": 1, "seed": -42, "stage": pair[0], "taken": true, "won": false, "bow": pair[1]}
 		var legacy = Run.from_snapshot(JSON.parse_string(JSON.stringify(data)))
-		check(legacy and legacy.snapshot() == data and legacy.chest == Run.TAKEN, "legacy bow and spent chest")
+		check(legacy and legacy.snapshot() == data and legacy.chest == Run.TAKEN and legacy.health == 3, "legacy bow and spent chest")
 	var saves := Save.new(folder)
 	var run := Run.new(7)
 	check(saves.restore() == null and not saves.locked, "empty install")
@@ -38,7 +38,7 @@ func _initialize():
 	var next := Save.new(folder)
 	var restored := next.restore()
 	check(restored != null and restored.snapshot() == run.snapshot(), "latest gear, chest and seed")
-	check(restored != null and restored.health == 5 and restored.clock == 0, "fresh fight")
+	check(restored != null and restored.health == 3 and restored.clock == 0, "fresh fight")
 	var directory := DirAccess.open(folder)
 	directory.make_dir(Save.TEMP)
 	var before = saves.read_slot(Save.SLOTS[0])

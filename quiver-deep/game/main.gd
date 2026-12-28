@@ -293,12 +293,12 @@ func draw_hero(mark: Run.Enemy):
 			line(bow + dir * 5, bow + dir * 2 + side * n * 2, GOLD, 2)
 
 func draw_target(p: Vector2):
-	var radius := 24 if run.boss else 14
-	draw_arc(p, radius, 0, TAU, 40, Art.INK, 4)
-	draw_arc(p, radius, 0, TAU, 40, Color.WHITE, 2)
+	var radius := 22 if run.boss else 12
+	draw_arc(p, radius, 0, TAU, 40, Art.INK, 3)
+	draw_arc(p, radius, 0, TAU, 40, Color("b6c8c5"), 1)
 	for dir in [Vector2.LEFT, Vector2.RIGHT, Vector2.DOWN]:
-		line(p + dir * radius, p + dir * (radius + 5), Art.INK, 5)
-		line(p + dir * radius, p + dir * (radius + 5), GOLD, 2)
+		line(p + dir * radius, p + dir * (radius + 3), Art.INK, 4)
+		line(p + dir * radius, p + dir * (radius + 3), Color("dab871"), 2)
 
 func draw_enemy(e: Run.Enemy):
 	var p := camera + e.pos.round()
@@ -307,8 +307,11 @@ func draw_enemy(e: Run.Enemy):
 		if e.kind == Run.SUMMONER:
 			for side in [-1, 1]:
 				sprite(art.spark, p + Vector2.from_angle(run.clock * 5) * 21 * side)
-		else:
-			var reach := 101 if e.kind == Run.WOLF else 158
+		elif e.kind == Run.ARCHER:
+			draw_circle(p, 14 + sin(run.clock * 16), Color(1, 0.46, 0.12, 0.38))
+			draw_circle(p, 10, GOLD)
+		elif e.kind == Run.WOLF:
+			var reach := 101
 			var end := p + e.aim * reach
 			line(p, end, Art.INK, 3)
 			line(p, end, RED)
@@ -495,8 +498,8 @@ func draw_goal():
 
 func draw_hud(mark: Run.Enemy):
 	draw_rect(Rect2(5, 4, 108, 17), Art.INK)
-	for i in 5:
-		sprite(art.heart, Vector2(12 + i * 12, 12), Color.WHITE if i < run.health else Color("444464"))
+	for i in Run.MAX_HEALTH:
+		sprite(art.heart, Vector2(16 + i * 18, 12), Color.WHITE if i < run.health else Color("444464"))
 	sprite(art.effects[run.bow.kind], Vector2(76, 12))
 	for i in run.bow.tier:
 		sprite(art.star, Vector2(87 + i * 10, 12))

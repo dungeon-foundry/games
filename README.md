@@ -16,7 +16,7 @@ Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters
 | **[Bellforge](bellforge/)** | **[Quiver Deep](quiver-deep/)** |
 | ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | ![A hooded archer dodges across the Thorn Stag’s marked charge in Mosswood.](quiver-deep/screenshots/gameplay.png)<br>Find every crystal and hunt the Ash Dragon across nine stages. |
 | **[Cairn Key](cairn-key/)** | |
-| ![An explorer faces a sparkling cross on a little island beneath a locked chest.](cairn-key/screenshots/gameplay.png)<br>Dig up three gems to open the treasure chest. | |
+| ![An explorer swings a sword at the crowned stone guardian beside a treasure chest.](cairn-key/screenshots/gameplay.png)<br>Dodge the Cairn King’s charge and claim the treasure. | |
 
 ## Play in a browser
 
@@ -58,7 +58,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Sunken Summit](sunken-summit/README.md) | Choose with the arrows and Return. Tap Space to hop or hold it for a high jump. | Esc → ↑ → Return to save and quit |
 | [Crate Quay](crate-quay/) | Arrows or WASD move. Z undoes, R restarts and Enter picks. | Esc → ↑ → Enter to save and exit |
 | [Bellforge](bellforge/) | Move with arrows or WASD. Hold C to slash. Tap Z to roll through foes. M toggles sound. | Esc → ↑ → Enter to save and exit |
-| [Cairn Key](cairn-key/) | Move with arrows or WASD. C or Space digs, fills and confirms. Z goes back. Enter opens the menu. | Enter → ↑ → C to save and exit |
+| [Cairn Key](cairn-key/) | Move with arrows or WASD. Tap C or Space to swing or confirm, Z to dodge or go back and X to shoot. Enter pauses. | Enter → ↑ → C to save and exit |
 | [Quiver Deep](quiver-deep/) | Move with arrows or WASD. Tap C once per shot. Z dodges or goes back. Choose a bow with ← →, tap C to review and tap C again to confirm. Tap C to retry. | Esc → ↑ → C to quit. Resume at the stage entrance. |
 
 ## Saves and removal
@@ -72,7 +72,7 @@ Quit first. Copy each complete save folder separately and keep the original file
 - **Duck & Cover** — Keep both checkpoints together in [the pond folder](duck-and-cover/#saves-and-recovery). Save and exit restarts Adventure at the selected stage with full health.
 - **Sprout Spout** — Keep both [bed checkpoints](sprout-spout/#saves-and-recovery) together. The game restores your pipes, tray, cursor, best stars and sound.
 - **Bellforge** — Back up both room checkpoints in `~/Library/Application Support/LOVE/bellforge/forge/` on Mac. See [handheld backups](ANBERNIC.md#backups-and-removal).
-- **Cairn Key** — Keep both `cairn-*.sav` files in `~/Library/Application Support/Godot/app_userdata/Cairn Key/` on Mac.
+- **Cairn Key** — Back up `quest0.sav` and `quest1.sav` together in `~/Library/Application Support/Godot/app_userdata/Cairn Key/` on Mac. Version 0.2.0 starts a separate adventure and leaves the digging saves intact.
 - **Quiver Deep** — Keep [both stage checkpoints](quiver-deep/#saves-and-recovery) together in `~/Library/Application Support/Godot/app_userdata/Quiver Deep/` on Mac.
 - **Crate Quay** — Keep [both pier checkpoints](crate-quay/#saves-and-removal) for progress and undo history.
 - **Sunken Summit** — Keep the [rotating saves](sunken-summit/#saves-and-recovery) for all three climbs together. The game restores the last safe landing, lit beacons, strawberries and sound setting.

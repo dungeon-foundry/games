@@ -121,7 +121,7 @@ check_all() {
                $(xpath "string($node/desc)") == *otter* ]]
         elif [[ $title == 'Cairn Key' ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Adventure &&
-               $(xpath "string($node/desc)") == *'three gems'* ]]
+               $(xpath "string($node/desc)") == *'A to swing, B to dodge and X to shoot'* ]]
         elif [[ $title == 'Quiver Deep' ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Shooter &&
                $(xpath "string($node/desc)") == *'B to dodge'* ]]
@@ -359,6 +359,64 @@ grep -q 'Already up to date' output
 mv "$ports" campaign/upgraded
 mv current-eleven "$ports"
 print 'PASS ten released packages upgraded to eleven, saves preserved and no repeat writes'
+
+# The first island release shared its launcher template with Quiver Deep.
+mkdir island
+git -C "$repo" archive 5ca1b61ee1e62e88f2e463eac9d11077cbecd4b0 handheld/{godot,gamelist.pl} \
+    {quiver-deep,cairn-key}/{game,packaging/portmaster,screenshots/gameplay.png} | tar -xf - -C island
+mv "$ports" current-eleven
+mkdir -p "$ports/images"
+entries=()
+for title in 'Cairn Key' 'Quiver Deep'; do
+    folder=${${title:l}// /-}
+    id=${folder//-/}
+    KNULLI_BUILD_PORTS="$ports" /bin/bash "island/$folder/packaging/portmaster/build.sh" > output
+    shot="island/$folder/screenshots/gameplay.png"
+    image_hash=$(shasum -a 256 < "$shot" | cut -c1-16)
+    png=images/$id-gameplay-$image_hash.png
+    cp -X "$shot" "$ports/$png"
+    entries+=("$title.sh" "$png")
+    print history > "$ports/$id/log.txt"
+    saves="$ports/$id/conf/godot/app_userdata/$title"
+    mkdir -p "$saves"
+    if [[ $id == cairnkey ]]; then
+        for file in cairn-{1,2}.sav cairn.tmp quest{0,1}.sav; do print "$file" > "$saves/$file"; done
+    else
+        for file in quiver-{1,2}.sav; do print "$file" > "$saves/$file"; done
+    fi
+done
+print '<gameList/>' | /usr/bin/perl island/handheld/gamelist.pl "${entries[@]}" > "$list"
+sed -i '' 's|<name>Cairn Key</name>|&<favorite>true</favorite><playcount>17</playcount>|' "$list"
+cp -R "$ports" island/previous
+: > moves
+run_sync quiverdeep > output
+run_sync cairnkey > output
+diff -r island/previous "$ports"
+print '# custom' >> "$ports/$cairn_title"
+reject 'Unrecognized install' run_sync --apply cairnkey
+cp -X "island/previous/$cairn_title" "$ports/$cairn_title"
+run_sync --apply quiverdeep > output
+run_sync --apply cairnkey > output
+node="/gameList/game[path='./$cairn_title']"
+[[ $(xpath "string($node/desc)") == *'X to shoot'* && $(xpath "string($node/favorite)") == true &&
+   $(xpath "string($node/playcount)") == 17 ]]
+cmp "$ports/$(xpath "string($node/image)")" cairn-key/screenshots/gameplay.png
+for title in "$cairn_title" "$quiver_title"; do
+    cmp "$ports/$title" "current-eleven/$title"
+done
+for f in current-eleven/{quiverdeep,cairnkey}/*.pck; do cmp "$f" "$ports/${f#current-eleven/}"; done
+cmp <(sed '/^hash=/d' "island/previous/$quiver_title") <(sed '/^hash=/d' "$ports/$quiver_title")
+for f in island/previous/**/*(.D); do
+    [[ ${f:t} == "$cairn_title" || ${f:t} == "$quiver_title" || ${f:t} == gamelist.xml ]] || cmp "$f" "$ports/${f#island/previous/}"
+done
+sed -i '' '/<name>Cairn Key<\/name>/,/<\/game>/s|<desc>.*</desc>|<desc>My island</desc>|' "$list"
+: > moves
+run_sync --apply quiverdeep > output
+run_sync --apply cairnkey > output
+[[ ! -s moves && $(xpath "string($node/desc)") == 'My island' ]]
+mv "$ports" island/upgraded
+mv current-eleven "$ports"
+print 'PASS 5ca1b61 Godot upgrades, unchanged Quiver bindings, old and new saves, logs, artwork and metadata'
 
 # Exercise the exact released scripts and the previous sync's 1.0.0 alias.
 cp -R "$ports" fresh-eleven

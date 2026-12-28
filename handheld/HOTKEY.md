@@ -10,7 +10,7 @@ If a save fails, stay in the game. A second chord must never choose an unsaved e
 | --- | --- |
 | Bellforge | Room entrance, entry hearts, seed, cleared rooms, gifts, bells and sound. An unfinished fight restarts at wave one. |
 | Boom Caves | Settled board, aim, undo history, records and options. A toss or chain in progress rewinds to the pre-toss board. |
-| Cairn Key | Position, facing, dug holes, collected gems and opened chest. The performance trial is separate. |
+| Cairn Key | Start of the current encounter with full hearts and arrows, the sword upgrade from the boss encounter onward, unlocked chest or victory. |
 | Crate Quay | Room, board, successful steps, undo history, best stars and result. |
 | Duck & Cover | Stage selection, clears, stars, hat, rivals, records and sound. Stages and arcade rounds restart. |
 | Monster Garden | Current wave at full hearts, goal progress at its checkpoint, powers, unlocks, medals and options. A pending seed choice or ending returns. |

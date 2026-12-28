@@ -11,7 +11,7 @@ game=${folder//-/}
 ports=${KNULLI_BUILD_PORTS:-"$PWD/build/knulli/ports"}
 dir=handheld/godot
 launcher="$title.sh"
-for path in build build/knulli "$ports" "$ports/$game" "$dir/pack.pl" "$dir/launcher.sh"; do
+for path in build build/knulli "$ports" "$ports/$game" "$dir/pack.pl" "$dir/launcher.sh" "$dir/render.sh"; do
     [[ ! -L $path ]] || { echo "Refusing symlink at $path" >&2; exit 1; }
 done
 mkdir -p build/knulli
@@ -23,7 +23,7 @@ pack="$game/$name-$hash.pck"
 for path in "$ports/$pack" "$ports/$launcher"; do
     [[ ! -L $path && ( ! -e $path || -f $path ) ]] || exit 1
 done
-sed "s/@sha256@/$hash/;s/@game@/$game/g;s/@title@/$title/;s/@pack@/$name/" "$dir/launcher.sh" > "$stage/$launcher"
+/bin/bash "$dir/render.sh" "$title" "$hash" > "$stage/$launcher"
 /bin/bash -n "$stage/$launcher"
 mkdir -p "$ports/$game"
 install -m 644 "$stage/game.pck" "$ports/$pack"

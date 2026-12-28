@@ -38,6 +38,19 @@ func loops(map, lane: Dictionary) -> bool:
 						seen[q] = true
 	return true
 
+func landmarks(run: Run, reachable: Dictionary) -> bool:
+	var map := run.map
+	if run.crystals.size() != run.crystal_goal or not map.discovered(run.crystals[0]):
+		return false
+	for p in run.crystals:
+		if not reachable.has(Vector2i(p / map.CELL)) or run.crystals.count(p) != 1:
+			return false
+		if p in [run.hero, map.pixel(map.exit), map.chest] or run.enemies.any(func(e): return e.pos == p):
+			return false
+		if not run.boss and p != run.crystals[0] and map.discovered(p):
+			return false
+	return true
+
 func connected(run) -> bool:
 	var map = run.map
 	var reached := flood(map, 0)
@@ -52,12 +65,9 @@ func connected(run) -> bool:
 	if map.ruins.size() < 2 or not loops(map, flood(map, 1)):
 		printerr("loops ", map.ruins)
 		return false
-	if run.crystal_goal != ceili(sqrt(reached.size()) / 5.0) or run.crystals.size() != run.crystal_goal:
+	if run.crystal_goal != ceili(sqrt(reached.size()) / 7.3) or not landmarks(run, wide):
 		return false
-	for p in run.crystals:
-		if not wide.has(Vector2i(p / map.CELL)) or run.crystals.count(p) != 1:
-			return false
-	if not map.clear_disk(map.entrance, 11) or not map.discovered(run.crystals[0]) or map.explored.has(map.exit):
+	if not map.clear_disk(map.entrance, 11) or map.explored.has(map.exit):
 		return false
 	if run.enemies.size() < run.goal + 4:
 		return false
@@ -139,6 +149,8 @@ func arenas() -> bool:
 		var map := run.map
 		var reached := flood(map, 0)
 		shapes[reached.size()] = true
+		if run.crystal_goal != 2 or not landmarks(run, reached):
+			return false
 		if reached.size() != map.tiles.count(1) or not reached.has(map.exit) or not reached.has(Vector2i(map.chest / map.CELL)):
 			return false
 		for tile in reached:

@@ -54,7 +54,7 @@ for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck 
     elif [[ $game == quiverdeep || $game == cairnkey ]]; then
         godot=$root/handheld/godot
         folder=$folders[$launcher]
-        for entry in "$root/$folder" "$root/handheld" "$godot" "$godot"/{build.sh,pack.pl,launcher.sh}; do
+        for entry in "$root/$folder" "$root/handheld" "$godot" "$godot"/{build.sh,pack.pl,launcher.sh,render.sh}; do
             [[ ! -L $entry ]] || fail "Symlink in builder: $entry"
         done
         hash=$(/usr/bin/perl "$godot/pack.pl" "$folder" | digest) || fail "Cannot pack $title"
@@ -140,14 +140,15 @@ valid_launcher() {
     local script=$1 program=$2
     if [[ $program == *.pck ]]; then
         local hash=${${program:t:r}##*-} title=${script:t:r}
-        # Original and pre-Guide button maps. Only the verified pack hash varies.
-        if [[ $script == 'Quiver Deep.sh' ]]; then
-            case $(sed "s/^hash=$hash$/hash=@sha256@/" "$script" | digest) in
-                30c6efbcd4f064a5287b4969e9107c8612944d4b9f635e4a31bca70660e8e151|\
-                488be8c4a359e6ea9dbf8eeccc3c60bd9fb0415c0292bd108bb8b2dc58ebe096) return 0 ;;
+        # Installed releases only. Normalize the verified pack hash, nothing else.
+        if [[ $script == ${script:t} ]]; then
+            case "$title:$(sed "s/^hash=$hash$/hash=@sha256@/" "$script" | digest)" in
+                'Cairn Key:21a23d3a8fb8f5d44af014ef978a2d77bd71214aa94db2badba67917a7f4ce0e'|\
+                'Quiver Deep:30c6efbcd4f064a5287b4969e9107c8612944d4b9f635e4a31bca70660e8e151'|\
+                'Quiver Deep:488be8c4a359e6ea9dbf8eeccc3c60bd9fb0415c0292bd108bb8b2dc58ebe096') return 0 ;;
             esac
         fi
-        sed "s/@sha256@/$hash/;s/@game@/${program:h}/g;s/@title@/$title/;s/@pack@/${title// /}/" "$godot/launcher.sh" |
+        /bin/bash "$godot/render.sh" "$title" "$hash" |
             cmp -s - "$script" && /bin/bash -n "$script"
         return
     fi

@@ -2,7 +2,7 @@ extends Node
 
 # Use the arcade's virtual pad so raw controller events cannot bypass
 # its focus, neutral-on-connect and button-release handling.
-const ACTIONS = {
+var actions := {
 	0: "back", 1: "fire", 9: "pause", 10: "confirm",
 	12: "north", 13: "south", 14: "west", 15: "east",
 }
@@ -15,7 +15,9 @@ var stick := Vector2.ZERO
 
 func _ready():
 	await get_tree().process_frame
-	for action in ACTIONS.values():
+	if InputMap.has_action("shoot"):
+		actions[3] = "shoot"
+	for action in actions.values():
 		InputMap.action_erase_events(action)
 	host._webInput = callback
 	if not OS.is_userfs_persistent():
@@ -27,13 +29,13 @@ func web_input(args):
 	if key < 0:
 		held.clear()
 		stick = Vector2.ZERO
-		for action in ACTIONS.values():
+		for action in actions.values():
 			Input.action_release(action)
 		pause_requested = true
 		return
 	if key >= 16:
 		stick[key - 16] = value
-	elif ACTIONS.has(key):
+	elif actions.has(key):
 		held[key] = value
 		if key < 12:
 			update_action(key, value)
@@ -46,9 +48,9 @@ func web_input(args):
 func update_action(key, strength):
 	strength = maxf(held.get(key, 0), strength)
 	if strength > 0:
-		Input.action_press(ACTIONS[key], strength)
+		Input.action_press(actions[key], strength)
 	else:
-		Input.action_release(ACTIONS[key])
+		Input.action_release(actions[key])
 
 func _process(_delta):
 	var game = get_tree().current_scene
@@ -66,8 +68,6 @@ func _process(_delta):
 			Input.action_release("pause")
 		pause_requested = false
 	var mode := int(game.paused)
-	if "status" in game and game.status != "":
-		mode = 2 # Performance trial. Start returns to the menu.
 	if offers:
 		mode = 4 # Already paused. Disable the host pause button.
 	if mode != state:

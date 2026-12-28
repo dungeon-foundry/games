@@ -71,7 +71,7 @@ func cover():
 	check(not run.update_shot(Run.Shot.new(hidden.pos, Vector2.LEFT, null), 0.38), "orb blocked")
 	for i in 15:
 		run.tick(STEP, Vector2.RIGHT, false, i == 0)
-	check(run.health == 5 and run.hero.x < 92 and map.walkable(run.hero), "dodge stops at wall")
+	check(run.health == Run.MAX_HEALTH and run.hero.x < 92 and map.walkable(run.hero), "dodge stops at wall")
 	check(hidden.pos == Vector2(120, 92) and not hidden.windup, "occluded enemy idle")
 	var graze := Vector2(90, 77)
 	for i in 12:
@@ -87,14 +87,16 @@ func dodge():
 	run.shots.append(Run.Shot.new(start + Vector2.RIGHT * 13, Vector2.LEFT, null))
 	for i in 12:
 		run.tick(STEP, Vector2.RIGHT if i == 0 else Vector2.ZERO, false, i == 0)
-	check(run.health == 5 and not run.shots and run.hero.x > slime.pos.x, "protected through contact and projectile")
+		if i == 0:
+			check(is_equal_approx(run.dodge_time + STEP, 0.16) and run.cooldown == 0.75 and run.immune == 0.24, "dash timing")
+	check(run.health == Run.MAX_HEALTH and not run.shots and run.hero.x > slime.pos.x, "protected through contact and projectile")
 	run.tick(STEP, Vector2.ZERO, false, true)
-	check(is_equal_approx(run.hero.x - start.x, 48), "cooldown")
+	check(is_equal_approx(run.hero.x - start.x, 55.2), "cooldown")
 	for i in 6:
 		run.tick(STEP, Vector2.ZERO, false)
 	slime.pos = run.hero
 	run.tick(STEP, Vector2.ZERO, false)
-	check(run.health == 4, "protection expires")
+	check(run.health == Run.MAX_HEALTH - 1, "protection expires")
 	run.hero = run.map.chest + Vector2.LEFT * 16
 	run.chest = Run.READY
 	run.reload = 0.2
@@ -110,6 +112,26 @@ func dodge():
 	next.tick(STEP, Vector2.ZERO, false, true)
 	check(next.hero.x < start.x, "resting dodge follows last heading across floors")
 
+func dash_distance():
+	for delta in [STEP, 0.05, 0.2]:
+		for dir in [Vector2.RIGHT, Vector2.ONE.normalized()]:
+			var run := Run.new(7)
+			var start := run.hero
+			run.facing = dir
+			for i in ceili(0.2 / delta):
+				run.tick(delta, Vector2.ZERO, false, i == 0)
+			check(run.hero.distance_to(start + dir * 55.2) < 0.001, "open floor dash")
+			# One tile of wall with open ground on the far side, even on a slow frame.
+			run = Run.new(7)
+			run.facing = dir
+			for y in range(-5, 6):
+				var wall := run.map.entrance + Vector2i(1, y)
+				run.map.tiles[wall.y * run.map.SIZE.x + wall.x] = 0
+			check(run.map.walkable(start + dir * 55.2), "unobstructed landing beyond wall")
+			for i in ceili(0.2 / delta):
+				run.tick(delta, Vector2.ZERO, false, i == 0)
+				check(run.hero.x < start.x + 8 and run.map.walkable(run.hero), "no dash through wall")
+
 func introductions(seed_number: int):
 	for kind in 5:
 		var run := Run.new(seed_number, [1, 2, 4, 5, 7][kind])
@@ -123,7 +145,7 @@ func introductions(seed_number: int):
 		check(kinds.size() == kind + 1, "mix all known foes")
 		for i in 30:
 			run.tick(STEP, Vector2.ZERO, false)
-		check(run.health == 5 and not e.windup and not run.shots, "safe opening")
+		check(run.health == Run.MAX_HEALTH and not e.windup and not run.shots, "safe opening")
 		match kind:
 			Run.SLIME:
 				check(e.pos.x < run.hero.x + 110 and not e.dash, "pursuit")
@@ -137,7 +159,7 @@ func introductions(seed_number: int):
 				check(e.pos == at, "time to sidestep")
 				for i in 30:
 					run.tick(STEP, Vector2.ZERO, false)
-				check(e.pos.x < run.hero.x and e.pos.y == at.y and run.health == 5, "committed charge misses")
+				check(e.pos.x < run.hero.x and e.pos.y == at.y and run.health == Run.MAX_HEALTH, "committed charge misses")
 			Run.KNIGHT:
 				for i in 16:
 					run.tick(STEP, Vector2.ZERO, false)
@@ -164,7 +186,7 @@ func introductions(seed_number: int):
 				run.map.tiles[run.map.entrance.y * run.map.SIZE.x + run.map.entrance.x + 4] = 0
 				for i in 35:
 					run.tick(STEP, Vector2.ZERO, false)
-				check(not run.shots and run.health == 5, "cover absorbs incoming fire")
+				check(not run.shots and run.health == Run.MAX_HEALTH, "cover absorbs incoming fire")
 			Run.SUMMONER:
 				for i in 540:
 					run.tick(STEP, Vector2.ZERO, false)
@@ -185,6 +207,7 @@ func _init():
 	point_blank()
 	cover()
 	dodge()
+	dash_distance()
 	for n in 16:
 		introductions(n)
 	print("Combat ", "FAIL" if failed else "PASS")

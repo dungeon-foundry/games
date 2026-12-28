@@ -293,13 +293,18 @@ function player(game) {
       runtime._webInput(16, 0)
       runtime._webInput(17, 0)
     }
-    resetTouch()
+    pad.reset()
     // Navigation can close the context while suspend is pending.
     if (!focused() && audio?.state === 'running') {
       audio.suspend().catch(() => {})
     }
   }
-  canvas.addEventListener('blur', blur)
+  canvas.addEventListener('blur', event => {
+    // A pad tap can blur the canvas even with pointerdown canceled.
+    if (pad.touching && focused() && (!event.relatedTarget || byId('touch').contains(event.relatedTarget))) {
+      queueMicrotask(() => { if (pad.touching && focused()) focus() })
+    } else blur()
+  })
   onBlur(blur)
 
   function unlock() {
@@ -406,7 +411,7 @@ function player(game) {
     runtime._webInput(9, 1)
     runtime._webInput(9, 0)
   })
-  const resetTouch = touchPad(byId('touch'), () => {
+  const pad = touchPad(byId('touch'), () => {
     if (!ready()) return false
     focus()
     prompts(touchLetters, true)

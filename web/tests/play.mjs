@@ -1645,12 +1645,58 @@ async function monsterFinish(page) {
   assert.equal(navigations, 1)
 }
 
+async function siltwakeArrows(page) {
+  await page.locator('#dpad [data-pad="15"]').tap()
+  await frames(page)
+  await paused(page, false)
+  await page.evaluate(() => {
+    scrollTo(0, 40)
+    window.arrowEvents = []
+    const pad = document.querySelector('#dpad')
+    pad.addEventListener('pointerdown', event => {
+      // Simulate focus loss despite cancellation, including after capture ends.
+      window.arrowEvents.push(event.defaultPrevented)
+      document.querySelector('canvas').blur()
+      pad.addEventListener('pointerup', () => {
+        event.target.focus()
+        event.target.click()
+      }, { once: true })
+    })
+    document.querySelector('#touch').addEventListener('click', event => {
+      if (!event.defaultPrevented) window.arrowEvents.push('click')
+    })
+  })
+  const scroll = await page.evaluate(() => scrollY)
+  assert.ok(scroll > 0)
+  for (const key of [15, 15, 15, 14, 12, 13]) {
+    await page.locator('#dpad [data-pad="' + key + '"]').tap()
+    await frames(page)
+    assert.equal(await page.locator('#pause').getAttribute('aria-pressed'), 'false')
+    assert.equal(await page.locator('canvas:focus').count(), 1)
+    assert.equal(await page.locator('#touch .held').count(), 0)
+    assert.equal(await page.evaluate(() => scrollY), scroll)
+  }
+  assert.deepEqual(await page.evaluate(() => window.arrowEvents), Array(6).fill(true))
+  await page.evaluate(() => {
+    scrollTo(0, 0)
+    document.querySelector('#dpad').addEventListener('pointerdown', () => {
+      window.dispatchEvent(new Event('pagehide'))
+    }, { once: true })
+  })
+  await page.locator('#dpad [data-pad="15"]').tap()
+  await paused(page, true)
+  assert.equal(await page.locator('#touch .held').count(), 0)
+  await page.locator('#pause').tap()
+  await paused(page, false)
+}
+
 async function touchChecks(browser) {
   console.log('Checking touch and landscape')
   const page = await browser.newPage({ viewport: { width: 393, height: 680 }, hasTouch: true })
   page.setDefaultTimeout(10000)
   await page.goto(url + '?play=siltwake')
   await ready(page)
+  await siltwakeArrows(page)
   // Missed taps inside and just outside the pad must leave the game focused.
   for (const gap of ['#face', '#touch', '#game-title']) await page.locator(gap).tap()
   const boxBelow = await page.locator('#touch').boundingBox()

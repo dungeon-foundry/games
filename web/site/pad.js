@@ -73,16 +73,21 @@ export function watchPad(active, change, connected) {
 // One captured thumb slides around the D-pad. Each face button can be held
 // independently, even when another finger moves or is cancelled.
 export function touchPad(root, begin, change) {
+  // Pointer events drive these controls. Cancel any compatibility click too.
+  for (const type of ['touchstart', 'click']) {
+    root.addEventListener(type, event => event.preventDefault(), { passive: false })
+  }
   const dpad = root.querySelector('#dpad')
   const [up, left, right, down] = dpad.children
   const fingers = new Map()
+  let endingTap = false
   function press(button, down) {
     if (button.classList.contains('held') === down) return
     button.classList.toggle('held', down)
     change(Number(button.dataset.pad), Number(down))
   }
   function slide(event) {
-    if (fingers.get(dpad) !== event.pointerId) return
+    if (fingers.get(dpad)?.pointerId !== event.pointerId) return
     const box = dpad.getBoundingClientRect()
     const x = (event.clientX - box.left) / box.width
     const y = (event.clientY - box.top) / box.height
@@ -97,21 +102,30 @@ export function touchPad(root, begin, change) {
     area.addEventListener('pointerdown', event => {
       event.preventDefault()
       if (fingers.has(area) || !begin()) return
-      fingers.set(area, event.pointerId)
+      fingers.set(area, event)
       area.setPointerCapture(event.pointerId)
       if (area === dpad) slide(event)
       else press(area, true)
     })
     function release(event) {
-      if (fingers.get(area) !== event.pointerId) return
+      if (fingers.get(area)?.pointerId !== event.pointerId) return
       fingers.delete(area)
+      // The tap's default focus change can follow pointerup.
+      if (event.pointerType === 'touch' && event.type === 'pointerup') {
+        endingTap = true
+        requestAnimationFrame(() => { endingTap = false })
+      }
       if (area === dpad) for (const button of dpad.children) press(button, false)
       else press(area, false)
     }
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) area.addEventListener(type, release)
   }
-  return () => {
-    fingers.clear()
-    for (const button of root.querySelectorAll('.held')) button.classList.remove('held')
+  return {
+    get touching() { return endingTap || [...fingers.values()].some(event => event.pointerType === 'touch') },
+    reset() {
+      endingTap = false
+      fingers.clear()
+      for (const button of root.querySelectorAll('.held')) button.classList.remove('held')
+    },
   }
 }

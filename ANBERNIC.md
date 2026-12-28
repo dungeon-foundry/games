@@ -87,7 +87,7 @@ On the handheld, enable **Pause → Frame time → A**, then resume. The footer 
 
 Preview with `./sync-knulli.sh cairnkey`. [Back up and check the destination](SYNC.md) before `./sync-knulli.sh --apply cairnkey`. Cairn Key and [Quiver Deep](#quiver-deep) share the FRT runtime and controller helper. Each has its own launcher and can be installed alone. For a local build run `/bin/bash cairn-key/packaging/portmaster/build.sh`. Keep `Cairn Key.sh` beside `cairnkey/CairnKey-<SHA-256>.pck`. Check `cairnkey/log.txt` if launch fails.
 
-Choose Warrior, Archer or Mage with **← →** and **A**. Release, then hold **A** to attack. Move with the D-pad or left stick. Tap **B** to dodge. Follow the gold arrows across six bridges, strike the King when his shield drops and tap **A** beside the chest.
+Choose Warrior, Archer or Mage with **← →** and **A**. Release, then hold **A** to attack the nearest foe. Move with the D-pad or left stick, even while firing. Tap **B** to dodge. Red arrows point to foes out of view. Follow gold arrows across six bridges. Time the Mage’s bolts to hit while the King’s shield is down. Tap **A** beside the chest.
 
 **Start** pauses, **A** confirms or retries and **B** goes back. Use **Start → ↑ → A** or hold **M** and tap **Start** to exit. Relaunch at hero choice. Retries last only for this session. Combat performance and controls still need a handheld test.
 

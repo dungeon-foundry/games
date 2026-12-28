@@ -18,6 +18,7 @@ var mode := WALK
 var timer := 0.0
 var warning := 0.0
 var flash := 0.0
+var block := 0.0
 var aim := Vector2.DOWN
 var slam := false
 var phase := 0.0
@@ -35,6 +36,7 @@ func step(run, dt: float):
 	phase += dt
 	timer -= dt
 	flash = maxf(0,flash-dt)
+	block = maxf(0,block-dt)
 	var distance := pos.distance_to(run.pos)
 	match mode:
 		WALK:
@@ -43,7 +45,16 @@ func step(run, dt: float):
 			if kind == KING and slam and timer < -0.85 and distance > 2.6:
 				slam = false
 			var reach: float = 2.25 if kind == KING and slam else [1.25,5.6,6.8,6.1][kind]
-			if distance > reach:
+			# Walk around a blocked charge lane. If still blocked at
+			# melee range, telegraph a slam instead of hitting the wall.
+			if kind == KING and not slam and distance>CHARGE_RADIUS and distance<=reach:
+				var contact := pos.move_toward(run.pos,distance-CHARGE_RADIUS)
+				var near := Geometry2D.get_closest_point_to_segment(run.CHEST,pos,contact)
+				if not contact.is_equal_approx(run.bound(contact,0.55)) or not near.is_equal_approx(run.bound(near,0.55)):
+					reach = RADIUS[KING]+run.HERO_RADIUS
+					slam = distance<=reach
+			# Close into view below the HUD before committing to a lane.
+			if distance > reach or absf(pos.y-run.pos.y)>6.0:
 				pos = run.bound(pos.move_toward(run.pos,dt*(3.25 if kind == KING else 2.1)),0.55)
 				return
 			if timer <= 0:

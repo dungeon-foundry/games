@@ -7,13 +7,14 @@ const BRASS := Color("efad54")
 var paint := StandardMaterial3D.new()
 var batch := SurfaceTool.new()
 var faces := 0
+var rotating := false
 
 func _ready():
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
 	begin()
-	quad(Vector3(-135,-0.49,-135),Vector3.RIGHT*190,Vector3.BACK*190,Color("193845"))
+	quad(Vector3(-135,-0.49,-135),Vector3.RIGHT*190,Vector3.BACK*190,Color("123646"))
 	finish()
 	# One static batch per court, culled as the camera crosses each bridge.
 	for stage in Run.ROUTE.size():
@@ -24,13 +25,13 @@ func begin():
 	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
 	batch.set_material(paint)
 
-func finish() -> MeshInstance3D:
+func finish(parent: Node3D = self) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.mesh = batch.commit()
-	add_child(part)
+	parent.add_child(part)
 	return part
 
-# The fixed camera only sees the top, +X and +Z. One color per quad.
+# Static scenery only needs the top, +X and +Z.
 func quad(p: Vector3, u: Vector3, v: Vector3, color: Color):
 	batch.set_color(color)
 	batch.add_vertex(p)
@@ -51,12 +52,17 @@ func box(center: Vector3, size: Vector3, c: Color, right := true, front := true)
 		quad(p+x, z, y, c.darkened(0.31))
 	if front:
 		quad(p+z, y, x, c.darkened(0.15))
+	if rotating:
+		quad(p,y,z,c.darkened(0.22))
+		quad(p,x,y,c.darkened(0.16))
+		quad(p,z,x,c.darkened(0.4))
 
 func ground(screen: Vector2) -> Vector3:
 	var p := screen.rotated(-PI/4)
 	return Vector3(p.x,1,p.y)
 
 func pillar(p: Vector3, n: int, lit := false):
+	box(p+Vector3.UP*0.055,Vector3(1.58,0.04,1.58),Color("40474a"))
 	box(p+Vector3.UP*0.15,Vector3(1.34,0.3,1.34),STONE.darkened(0.27))
 	for i in n:
 		box(p+Vector3(0,0.5+i*0.42,0),Vector3(1,0.405,1),STONE.darkened((i%3)*0.07))
@@ -64,9 +70,28 @@ func pillar(p: Vector3, n: int, lit := false):
 	box(cap,Vector3(1.15,0.20,1.15),STONE.lightened(0.12))
 	box(cap+Vector3(0.32,0.08,-0.33),Vector3(0.52,0.14,0.52),Color("64704d"))
 	if lit:
+		box(cap+Vector3.DOWN*0.23,Vector3(1.04,0.13,1.04),BRASS)
 		box(cap+Vector3.UP*0.24,Vector3(0.8,0.29,0.8),Color("553f34"))
 		box(cap+Vector3.UP*0.51,Vector3(0.55,0.36,0.55),Color("ff782e"))
 		box(cap+Vector3.UP*0.81,Vector3(0.31,0.53,0.31),Color("ffde82"))
+
+func bridge(gate: Vector2):
+	# Span both jagged shorelines with a single deck in combat coordinates.
+	var across := ground(Vector2.RIGHT)-ground(Vector2.ZERO)
+	var along := ground(Vector2.DOWN)-ground(Vector2.ZERO)
+	var corner := ground(gate-Vector2(1.95,2.52))
+	quad(corner+Vector3.UP*0.02,across*3.9,along*5.04,Color("422e2d"))
+	quad(corner+along*5.04,Vector3.DOWN*0.54,across*3.9,Color("664337"))
+	quad(corner+across*3.9,along*5.04,Vector3.DOWN*0.54,Color("563838"))
+	for i in 12:
+		var p := corner+along*i*0.42+Vector3.UP*0.04
+		quad(p,across*3.9,along*0.38,Color("b8784e").darkened((i*7%5)*0.043))
+		for side in [0.19,3.71]:
+			var stud: Vector3 = p+across*side+along*0.18
+			box(stud,Vector3(0.13,0.035,0.13),BRASS)
+			if i%4==1:
+				box(stud,Vector3(0.31,0.64,0.31),Color("61413a"))
+				box(stud+Vector3.UP*0.31,Vector3(0.34,0.09,0.34),BRASS)
 
 func terrain(stage: int):
 	begin()
@@ -77,22 +102,35 @@ func terrain(stage: int):
 		for x in range(-13,14):
 			var top := offset+Vector3(x,0,z)
 			var p := Vector2(top.x,top.z).rotated(PI/4)-center
-			var bridge := stage < Run.BOSS and p.y < -5.9 and p.y >= -9.1 and absf(p.x-(Run.ROUTE[stage+1].x-center.x)/2) < 2.25
 			var seed_value := posmod(x*31+z*13+x*z+stage,17)
-			if not bridge and (absf(p.x)>7.8 or absf(p.y)>5.9):
-				if seed_value == 3:
+			if absf(p.x)>7.8 or absf(p.y)>5.9:
+				if absf(p.x)<9 and absf(p.y)<7:
+					quad(top+Vector3(-0.5,-1.48,-0.5),Vector3.RIGHT,Vector3.BACK,Color("205465"))
+				if seed_value in [3,8]:
 					quad(top+Vector3.DOWN*1.46,Vector3(0.68,0,-0.68),Vector3(0.09,0,0.09),Color("45717a"))
 				continue
-			var road := bridge or absf(p.x)<1.9 or absf(p.y)<1.3
+			var road := absf(p.x)<1.9 or absf(p.y)<1.3
 			var tile := stone.lightened(0.13) if road else stone
 			if not road and seed_value<5:
-				tile = tile.blend(Color("49573788"))
-			box(top-Vector3.UP*0.77,Vector3(1,1.46,1),Color("454750"))
+				tile = tile.blend(Color("415f3f99"))
+			box(top-Vector3.UP*0.77,Vector3(1,1.46,1),Color("3c4353"))
+			if absf(p.x)>7 or absf(p.y)>5.1:
+				box(top-Vector3.UP*0.53,Vector3(1.01,0.58,1.01),stone.darkened(0.24))
+				box(top-Vector3.UP*1.35,Vector3(1.09,0.14,1.09),Color("386875"))
+				if seed_value<6:
+					box(top+Vector3(0.42,-0.54,0.44),Vector3(0.32,0.98,0.34),Color("316051"))
 			box(top-Vector3.UP*0.11,Vector3(0.985,0.245,0.985),tile.darkened(seed_value*0.009))
 			if seed_value<3:
 				box(top+Vector3(0.19,0.025,0),Vector3(0.33,0.025,0.13),tile.darkened(0.26))
+			if not road and absf(p.x)>4.4 and seed_value<4:
+				box(top+Vector3(0.2,0.1,0.3),Vector3(0.16,0.26,0.11),Color("95b454"))
+				box(top+Vector3(0,0.14,0.32),Vector3(0.12,0.36,0.12),Color("619247"))
+				if seed_value==1:
+					box(top+Vector3(0,0.36,0.32),Vector3(0.18,0.15,0.18),Color("ffc863"))
 			if absf(p.x)>7.1 and seed_value<7:
 				box(top+Vector3.UP*0.21,Vector3(0.91,0.42,0.89),STONE.darkened(0.15))
+	if stage < Run.BOSS:
+		bridge(center.lerp(Run.ROUTE[stage+1],0.5))
 	# Stone inlays mark the shrine, keep and royal court.
 	if stage in [2,4,6]:
 		var radius := 2.0 if stage == 2 else 3.2
@@ -125,40 +163,72 @@ func terrain(stage: int):
 	finish()
 
 func explorer(role: int) -> MeshInstance3D:
+	rotating = true
 	begin()
-	var cloak: Color = [Color("c13f28"),Color("15906a"),Color("7550be")][role]
+	var cloak: Color = [Color("dc402b"),Color("0ba376"),Color("8853dd")][role]
 	var trim: Color = [Color("c8d6dd"),Color("82db8b"),Color("b1a2fc")][role]
 	var ink := Color("19212a")
 	for side in [-1,1]:
-		box(Vector3(side*0.16,0.21,0.06),Vector3(0.25,0.42,0.4),ink)
+		box(Vector3(side*0.17,0.44,0),Vector3(0.26,0.34,0.32),ink)
+		box(Vector3(side*0.16,1.34,0.46),Vector3(0.105,0.14,0.055),Color("fff1bd"))
 		box(Vector3(side*0.4,0.8,0.03),Vector3(0.2,0.56,0.35),cloak)
+		box(Vector3(side*0.43,0.77,0.23),Vector3(0.21,0.23,0.41),trim.darkened(0.26))
 		box(Vector3(side*0.4,1.02,0.03),Vector3(0.28,0.22,0.45),trim)
 	box(Vector3(0,0.75,0),Vector3(0.6,0.78,0.45),cloak)
-	box(Vector3(0,0.57,-0.23),Vector3(0.83,0.99,0.21),cloak.darkened(0.18))
+	box(Vector3(0,0.68,-0.26),Vector3(0.76,0.96,0.2),cloak.darkened(0.14))
+	box(Vector3(0,0.32,-0.32),Vector3(0.82,0.11,0.16),BRASS)
+	box(Vector3(0,0.85,-0.37),Vector3(0.12,0.41,0.06),trim)
+	box(Vector3(0,0.91,-0.37),Vector3(0.32,0.12,0.06),trim)
 	box(Vector3(0,0.64,0),Vector3(0.66,0.12,0.52),BRASS)
 	box(Vector3(0,1.39,0),Vector3(0.63,0.56,0.6),trim)
-	box(Vector3(0,1.37,0.31),Vector3(0.51,0.24,0.08),ink)
-	box(Vector3(0,1.39,0.36),Vector3(0.33,0.055,0.05),Color("fff1bd"))
+	box(Vector3(0,1.35,0.33),Vector3(0.68,0.31,0.24),ink)
+	box(Vector3(0,1.15,0),Vector3(0.76,0.15,0.72),cloak)
 	if role == Run.WARRIOR:
-		box(Vector3(0,1.65,0),Vector3(0.14,0.29,0.72),cloak)
-		box(Vector3(0,1.38,0.39),Vector3(0.08,0.4,0.08),trim)
-		box(Vector3(0.56,0.84,0.29),Vector3(0.55,0.14,0.18),BRASS)
-		box(Vector3(0.56,1.36,0.29),Vector3(0.18,0.95,0.15),Color("edfcff"))
-		box(Vector3(-0.49,0.83,0.29),Vector3(0.42,0.73,0.18),BRASS)
-		box(Vector3(-0.49,0.83,0.39),Vector3(0.31,0.6,0.08),cloak)
+		box(Vector3(0,1.74,-0.06),Vector3(0.17,0.34,0.75),cloak)
+		box(Vector3(0,1.55,-0.45),Vector3(0.17,0.36,0.22),cloak.darkened(0.25))
+		box(Vector3(0,1.38,0.48),Vector3(0.08,0.4,0.08),trim)
+		box(Vector3(-0.57,0.83,0.28),Vector3(0.51,0.74,0.2),BRASS)
+		box(Vector3(-0.57,0.83,0.4),Vector3(0.4,0.59,0.09),cloak)
+		box(Vector3(-0.57,0.85,0.46),Vector3(0.21,0.21,0.08),trim)
 	elif role == Run.ARCHER:
-		box(Vector3(0,1.68,-0.08),Vector3(0.49,0.2,0.5),cloak)
-		box(Vector3(0.53,0.94,0.32),Vector3(0.04,1.36,0.05),Color.WHITE)
-		for i in range(-3,4):
-			box(Vector3(0.76-i*i*0.027,0.94+i*0.21,0.32),Vector3(0.13,0.23,0.13),BRASS)
-	else:
-		box(Vector3(0,1.57,0),Vector3(0.94,0.1,0.82),cloak)
+		box(Vector3(0,1.55,-0.13),Vector3(0.75,0.54,0.55),cloak)
+		box(Vector3(-0.26,1.79,-0.23),Vector3(0.13,0.41,0.16),BRASS)
+		box(Vector3(-0.26,1.97,-0.39),Vector3(0.13,0.22,0.29),Color("fff3bf"))
+		box(Vector3(0,1.83,-0.22),Vector3(0.46,0.18,0.41),cloak)
+		box(Vector3(0,1.6,0.27),Vector3(0.74,0.16,0.33),cloak)
+		box(Vector3(-0.42,0.97,-0.4),Vector3(0.32,0.82,0.26),Color("703a2c"))
 		for i in 3:
-			box(Vector3(-i*0.07,1.68+i*0.17,0),Vector3(0.59-i*0.18,0.2,0.59-i*0.18),cloak)
-		box(Vector3(0.62,0.92,0.22),Vector3(0.12,1.76,0.12),BRASS)
-		box(Vector3(0.62,1.88,0.22),Vector3.ONE*0.32,Color("73ffff"))
+			box(Vector3(-0.56+0.13*i,1.55+0.09*i,-0.4),Vector3(0.09,0.42,0.1),Color("fff5d8"))
+	else:
+		box(Vector3(0,1.62,-0.08),Vector3(1.07,0.11,0.91),cloak)
+		box(Vector3(0,1.72,-0.08),Vector3(0.68,0.13,0.63),BRASS)
+		for i in 3:
+			box(Vector3(-i*0.09,1.83+i*0.17,-0.08),Vector3(0.59-i*0.18,0.2,0.59-i*0.18),cloak)
+		box(Vector3(-0.24,2.28,0),Vector3.ONE*0.16,BRASS)
 	var hero := finish()
-	hero.rotation.y = 0.55
+	for side in [-1,1]:
+		begin()
+		box(Vector3(side*0.17,0.18,0.06),Vector3(0.27,0.36,0.44),ink)
+		box(Vector3(side*0.17,0.28,0.06),Vector3(0.29,0.09,0.46),trim)
+		finish(hero)
+	# Weapon vertices are relative to the grip.
+	begin()
+	box(Vector3.ZERO,Vector3(0.23,0.19,0.25),ink)
+	if role == Run.WARRIOR:
+		box(Vector3(0,0.14,0),Vector3(0.55,0.14,0.18),BRASS)
+		box(Vector3(0,0.71,0),Vector3(0.2,1.04,0.18),Color("edfcff"))
+		box(Vector3(-0.09,0.67,0),Vector3(0.08,0.93,0.16),Color("7ab6da"))
+	elif role == Run.ARCHER:
+		box(Vector3(0,0.15,0),Vector3(0.05,1.36,0.05),Color("fff5d8"))
+		for i in range(-3,4):
+			box(Vector3(0.29-i*i*0.032,0.15+i*0.21,0.29-i*i*0.032),Vector3(0.19,0.24,0.19),BRASS)
+	else:
+		box(Vector3(0,0.21,0),Vector3(0.12,1.73,0.12),BRASS)
+		box(Vector3(0,1.01,0),Vector3(0.4,0.16,0.33),BRASS)
+		box(Vector3(0,1.25,0),Vector3.ONE*0.34,Color("3bfbea"))
+		box(Vector3(0,1.46,0),Vector3.ONE*0.18,Color("fff5d8"))
+	finish(hero)
+	rotating = false
 	return hero
 
 func shadow() -> MeshInstance3D:

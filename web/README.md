@@ -52,7 +52,9 @@ After victory, wait for the replay prompt before starting over.
 
 In [Cairn Key](../cairn-key/), choose Warrior, Archer or Mage with **← →**.
 Tap **Space**, **C**, left click or the right face button to confirm. Release,
-then hold to attack. Use **Z**, right click or the bottom button to dodge
+then hold to attack the nearest foe while moving. The Mage’s glowing bolt
+bursts on contact. Look for red arrows pointing to foes and gold arrows
+pointing to the next bridge. Use **Z**, right click or the bottom button to dodge
 or go back. On touch screens use **A** to attack and **B** to dodge.
 **Enter** pauses. **Enter → ↑ → Space** exits. Retry the current court
 after defeat. Each launch starts fresh and leaves older saves alone.

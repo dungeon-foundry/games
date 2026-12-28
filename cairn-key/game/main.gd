@@ -43,10 +43,10 @@ func _ready():
 	opened.position = chest.position
 	add_child(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 13.35
+	camera.size = 14.0
 	camera.rotation_degrees = Vector3(-46,45,0)
 	add_child(hud)
-	place(Vector2.ZERO)
+	place()
 
 func surface(p: Vector2, height := 0.0) -> Vector3:
 	var world := p.rotated(-PI/4)
@@ -55,21 +55,31 @@ func surface(p: Vector2, height := 0.0) -> Vector3:
 func project(p: Vector2, height := 0.0) -> Vector2:
 	return camera.unproject_position(surface(p,height))
 
-func place(dir: Vector2):
-	var center: Vector2 = Run.ROUTE[run.stage]
-	if run.stage < Run.BOSS and run.enemies.is_empty():
-		center = center.lerp(Run.ROUTE[run.stage+1],clampf((center.y-run.pos.y-4)/6,0,1))
-	camera.position = surface(center,-0.15)+camera.basis.z*24
-	shade.position = surface(run.pos,0.015)
+func place():
+	camera.position = surface(run.pos,0.88)+camera.basis.z*24
+	shade.position = surface(run.pos,0.065)
 	var hero = heroes[run.role]
 	for model in heroes:
 		model.visible = model == hero
-	var bounce := absf(sin(clock*11))*0.16 if dir else 0.0
+	var step := sin(run.stride) if run.walking and run.roll<=0 else 0.0
+	var tuck := sin(PI*run.roll/Run.ROLL)
+	var action := sin(PI*run.swing/Run.SWING)
+	if run.role != Run.WARRIOR:
+		var age := (Run.CAST if run.role==Run.MAGE else Run.DRAW)-run.reload
+		action = sin(PI*minf(1,age/(0.3 if run.role==Run.MAGE else Run.DRAW)))
+	# Local +Z is the face. Apply the same grid rotation as surface().
+	var forward := run.facing.rotated(-PI/4)
+	hero.rotation = Vector3(0.1*absf(step)+0.87*tuck,atan2(forward.x,forward.y),0.07*step)
+	hero.scale.y = 0.54 if run.hp==0 else 1.0-0.36*tuck
 	# Orthographic depth offset keeps the hero visible behind the King.
-	hero.position = surface(run.pos,bounce + (0.25 if run.roll>0 else 0.0))+camera.basis.z*3
-	hero.rotation.z = sin(clock*18)*0.08 if dir else 0.0
-	hero.rotation.z += -0.5*run.facing.x if run.roll>0 else 0.0
-	hero.scale.y = 0.62 if run.roll>0 or run.hp==0 else 1.0
+	hero.position = surface(run.pos,0.075*absf(step)+0.29*tuck)+camera.basis.z*3
+	for i in 2:
+		var gait := step if i else -step
+		hero.get_child(i).position = Vector3(0,0.13*maxf(0,gait),0.24*gait)
+	var weapon = hero.get_child(2)
+	weapon.position = Vector3(0.54,0.78+action*0.18,0.54+action*0.16-step*0.1)
+	weapon.rotation.x = 0.16+1.15*action if run.role==Run.WARRIOR else 0.1+0.36*action+0.09*step
+	weapon.rotation.z = -0.17-0.18*action
 	chest.visible = not run.won
 	opened.visible = run.won
 	for i in models.size():
@@ -81,9 +91,12 @@ func place(dir: Vector2):
 		var shadow = shadows[index]
 		body.visible = true
 		shadow.visible = true
-		shadow.position = surface(foe.pos,0.02)
-		body.position = surface(foe.pos,absf(sin(foe.phase*6))*0.12 + foe.flash)
-		body.scale.y = 0.8 if foe.mode == Enemy.WINDUP else 1.0
+		shadow.position = surface(foe.pos,0.06)
+		var wind: float = 1.0-foe.timer/foe.warning if foe.mode==Enemy.WINDUP else 0.0
+		var hop := absf(sin(foe.phase*7))*0.11 if foe.mode==Enemy.WALK else 0.0
+		body.position = surface(foe.pos,hop+foe.flash)
+		body.scale.y = 1.0-0.28*wind
+		body.rotation.x = 0.35 if foe.mode==Enemy.RUSH else -0.15*wind
 		body.rotation.z = sin(foe.phase*30)*0.13 if foe.flash>0 else 0
 
 func _notification(what):
@@ -143,7 +156,7 @@ func menu(dir: Vector2, accept: bool):
 			choice = 1-choice
 		else:
 			run.role = posmod(run.role+int(signf(axis)),3)
-			place(Vector2.ZERO)
+			place()
 		return
 	if accept:
 		if paused:
@@ -193,7 +206,7 @@ func _process(delta):
 			choosing = run.won
 			run = Run.new(run.role,0 if choosing else run.stage)
 			menu_held = dir.length() > 0.25
-			place(Vector2.ZERO)
+			place()
 		return
 	if accept and run.can_open_chest():
 		run.won = true
@@ -202,4 +215,4 @@ func _process(delta):
 		run.tick(delta,dir,accept or (firing and not block_fire),back)
 		if run.hp == 0:
 			result_delay = 0.35
-	place(dir)
+	place()

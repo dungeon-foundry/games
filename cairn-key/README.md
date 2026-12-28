@@ -2,7 +2,7 @@
 
 Choose a hero, cross six bridges and take the Cairn King’s key to the chest.
 
-![A warrior faces the Cairn King’s marked charge lane in the ruined court](screenshots/gameplay.png)
+![A warrior steps sideways across the Cairn King’s marked charge lane](screenshots/gameplay.png)
 
 | Action | RG40XX H | Keyboard |
 | --- | --- | --- |
@@ -15,9 +15,11 @@ Choose a hero, cross six bridges and take the Cairn King’s key to the chest.
 
 You can hold a direction as you choose a hero, resume or retry. Release **A** after confirming, then tap or hold it to attack the closest foe while moving. The first crab waits for your first move, dodge or attack.
 
+You stay in the middle of the screen, even on bridges. Your hero looks where you move and keeps aiming at the nearest foe. Watch for red arrows at the edges when foes fall out of view.
+
 - **Warrior** swings a sword in a wide arc. Close in and catch two foes with one slash.
 - **Archer** fires fast, straight arrows. Keep moving and let enemies chase you. Arrows can miss a moving target.
-- **Mage** blasts a group around one foe at medium range. Let foes bunch together between bursts.
+- **Mage** fires a glowing bolt at medium range. It bursts on the first foe it hits and hurts nearby foes too. Let them bunch up before you cast.
 
 Tap **B** to dodge in the direction you’re moving or the last direction you walked. The dash protects you. Watch the bar below the double arrow refill.
 
@@ -26,7 +28,7 @@ Tap **B** to dodge in the direction you’re moving or the last direction you wa
 1. At **Breakwater**, slash or shoot the crab. Leave the red circle before it snaps. Follow the gold arrow between the torches to **Pine Watch** and fight a pair.
 2. At **Tide Shrine**, step across the squid’s line before it shoots. At **Ram Gate**, watch the chevrons. Move sideways once the ram locks its path.
 3. At **Old Keep** and **Twin Spires**, circle mixed groups. Clearing a court restores one missing heart and opens the way north.
-4. In **King’s Court**, dodge the striped charge lane or leave the slam circle. The shield blocks every weapon. Strike when you see the gold star. Follow the key and press **A** beside the chest to win.
+4. In **King’s Court**, dodge the striped charge lane or leave the slam circle. Strike when you see the gold star. The shield blocks every weapon, even a bolt already in the air when the shield rises. Follow the key and press **A** beside the chest to win.
 
 Each launch starts at hero choice. After defeat, release **A** and tap it again to retry the same court with full hearts and the same hero. After victory, **Again** returns to hero choice. Exiting ends the run. The game leaves earlier quest and digging files untouched.
 
@@ -44,4 +46,4 @@ for version in 4.1.3 4.7.2; do
 done
 ```
 
-The checks drive all three classes through defeat, retry, both boss attacks, victory and replay. They also cover class selection, held controls, splash damage, dodge immunity, pause, exit and preservation of old files. Physical controls, performance and return to Ports still need a handheld test.
+The checks drive all three classes through defeat, retry, both boss attacks, victory and replay. They check camera centering, eight-way facing, held controls, bolt travel, shield timing, splash damage, dodge immunity, pause, exit and preservation of old files. Physical controls, performance and return to Ports still need a handheld test.

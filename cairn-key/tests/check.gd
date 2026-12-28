@@ -84,6 +84,8 @@ func action(button):
 func unload_game():
 	# Release mesh references before the 4.1 dummy renderer tears down RIDs.
 	for part in game.island.get_children():
+		for child in part.get_children():
+			child.mesh = null
 		part.mesh = null
 	game.free()
 
@@ -163,11 +165,150 @@ func controls():
 	unload_game()
 	load_game()
 
-func mechanics():
+func framing():
+	var run: Run = game.run
+	var center: Vector2 = game.project(run.pos,0.88)
+	check(center.distance_to(Vector2(320,240))<0.01,"center on hero")
+	var right: Vector2 = game.project(run.pos+Vector2.RIGHT,0.88)-center
+	var down: Vector2 = game.project(run.pos+Vector2.DOWN,0.88)-center
+	check(right.distance_to(Vector2(480.0/14,0))<0.01 and down.distance_to(Vector2(0,480.0/14*sin(deg_to_rad(46))))<0.01,"fixed isometric axes")
+	var front: Vector3 = game.heroes[run.role].basis.z
+	check(Vector2(front.x,front.z).normalized().rotated(PI/4).dot(run.facing)>0.999,"model heading")
+
+func movement():
+	for role in 3:
+		for i in 8:
+			var run := Run.new(role)
+			game.run = run
+			run.pos = Vector2.ZERO
+			run.enemies.clear()
+			var dir := Vector2.from_angle(i*PI/4)
+			run.tick(0.12,dir,false,false)
+			game.place()
+			framing()
+			run.tick(0.1,Vector2.ZERO,false,false)
+			check(run.facing.is_equal_approx(dir),"retain heading")
+			run.tick(0.1,Vector2.ZERO,false,true)
+			run.tick(0.02,-dir,false,false)
+			check(run.facing.is_equal_approx(dir),"dodge keeps heading")
+			game.place()
+			framing()
+			run.pos = Run.SPAN*Vector2(signf(dir.x),signf(dir.y))
+			game.place()
+			framing()
+	game.run = Run.new()
+	game.place()
+
+func motion_frame(dir: Vector2, dodge: bool, max_step: float):
+	var run: Run = game.run
+	var before := run.pos
+	run.tick(1.0/60,dir,false,dodge)
+	game.place()
+	framing()
+	# Measure the world moving under the camera, not just the hero's anchor.
+	var shift: Vector2 = game.project(before)-game.project(run.pos)
+	check(shift.length()<=max_step*480/14+0.01,"continuous camera motion")
+	check(run.pos.distance_to(Run.CHEST)>=1.049 and run.pos.y>=-95,"clear chest and wall")
+
+func boss_motion():
+	for distance in [2.05,2.77]:
+		var run := Run.new(Run.WARRIOR,Run.BOSS)
+		game.run = run
+		var king := run.nearest()
+		king.mode = Enemy.REST
+		king.timer = 1.65
+		run.pos = king.pos+Vector2.LEFT*distance
+		for i in 40:
+			motion_frame(Vector2.RIGHT if i==0 else Vector2.ZERO,i==0,0.2 if i<14 else 0.101)
+		check(run.pos.x>king.pos.x+1.53 and is_equal_approx(run.pos.y,king.pos.y),"roll through resting King")
+		king.pos = Run.ROUTE[Run.BOSS]+Vector2(6.15,0)
+		run.pos = Run.ROUTE[Run.BOSS]+Vector2(6.7,2)
+		for i in 20:
+			motion_frame(Vector2.UP,false,0.078 if i<10 else 0.0)
+		king.pos = Run.ROUTE[Run.BOSS]+Vector2(6.15,-4.45)
+		run.pos = Run.ROUTE[Run.BOSS]+Vector2(6.7,-5)
+		for i in 36:
+			motion_frame(Vector2.ZERO,false,0.101)
+		check(run.pos.distance_to(king.pos)>1.53,"escape corner")
+		run.enemies.clear()
+		run.pos = Run.CHEST+Vector2(-distance,-0.5)
+		for i in 38:
+			motion_frame(Vector2.RIGHT,false,0.078)
+		check(run.can_open_chest() and run.pos.x<0,"stop beside chest")
+		for i in 30:
+			motion_frame(Vector2(1,1).normalized(),false,0.078)
+		check(run.pos.y>Run.CHEST.y+1,"slide around chest")
+	game.run = Run.new()
+	game.place()
+
+func king_at_chest():
+	for side in [-1,1]:
+		for x in [1.3,2.0]:
+			for role in [Run.ARCHER,Run.MAGE]:
+				var run := Run.new(role,Run.BOSS)
+				var king := run.nearest()
+				king.pos = Vector2(-1.725*side,-94.45)
+				king.slam = true
+				run.pos = Vector2(x*side,-95)
+				run.awake = true
+				for frame in 1800:
+					run.tick(1.0/60,Vector2.ZERO,true,false)
+					if frame==59:
+						check(king.pos.distance_to(run.pos)<=2.25,"round chest into slam range")
+					if frame==125:
+						check(run.hp<Run.HEARTS and not king.guarded(),"slam then opening")
+					if not run.hp or run.enemies.is_empty():
+						break
+				check(run.hp==0 and king.hp>0,"stationary attack beside chest loses")
+
+func magic():
 	var mage := Run.new(Run.MAGE,4)
 	mage.pos = Run.ROUTE[4]+Vector2(-2,1)
 	mage.tick(0.02,Vector2.ZERO,true,false)
+	check(mage.enemies[0].hp==6 and mage.shots.size()==1,"bolt in flight")
+	mage.tick(0.23,Vector2.ZERO,false,false)
 	check(mage.enemies[0].hp==2 and mage.enemies[1].hp==2 and mage.enemies[2].hp==8,"splash radius")
+	check(mage.shots.is_empty() and mage.blast_time>0,"impact consumes bolt")
+	mage.tick(0.4,Vector2.ZERO,false,false)
+	check(mage.blast_time==0 and mage.enemies[0].hp==2,"no repeated damage")
+	for guarded in [true,false]:
+		var run := Run.new(Run.MAGE,Run.BOSS)
+		var king := run.nearest()
+		run.pos = king.pos+Vector2.DOWN*4
+		king.mode = Enemy.REST if guarded else Enemy.WALK
+		run.tick(0.1,Vector2.DOWN,true,false)
+		check(run.shots.size()==1 and run.shots[0].velocity.y<0 and run.facing==Vector2.DOWN,"kite and cast")
+		king.mode = Enemy.WALK if guarded else Enemy.REST
+		run.tick(0.28,Vector2.ZERO,false,false)
+		check(run.shots.is_empty() and king.hp==Enemy.HEALTH[Enemy.KING]-(0 if guarded else 4),"shield sampled at contact")
+	var sweep := Run.new(Run.MAGE,1)
+	sweep.enemies[0].pos = sweep.pos+Vector2.RIGHT*4.6
+	sweep.enemies[1].pos = sweep.pos+Vector2.RIGHT*1.6
+	sweep.strike()
+	sweep.projectiles(1)
+	check(sweep.enemies[0].hp==6 and sweep.enemies[1].hp==2,"first crossing on long step")
+	sweep.strike()
+	sweep.enemies[1].pos += Vector2.UP
+	sweep.enemies[0].pos += Vector2.RIGHT
+	sweep.projectiles(1)
+	check(sweep.shots.is_empty() and sweep.enemies[0].hp==6 and sweep.enemies[1].hp==2,"miss expires at max range")
+
+	var clear := Run.new(Run.MAGE)
+	clear.nearest().hp = 4
+	clear.launch(clear.pos+Vector2.UP,Vector2.DOWN,false)
+	clear.strike()
+	clear.projectiles(0.18)
+	check(clear.enemies.is_empty() and clear.shots.is_empty() and clear.hp==Run.HEARTS,"last hit clears pending shots")
+
+func mechanics():
+	magic()
+	king_at_chest()
+	var distant := Run.new(Run.WARRIOR,Run.BOSS)
+	distant.pos.y += 1.2
+	distant.nearest().pos.y -= 0.6
+	distant.nearest().timer = 0
+	distant.tick(0.02,Vector2.ZERO,true,false)
+	check(distant.nearest().mode==Enemy.WALK,"approach before offscreen charge")
 	var bow := Run.new(Run.ARCHER,Run.BOSS)
 	bow.pos = Run.ROUTE[Run.BOSS]+Vector2(6,4)
 	bow.tick(0.05,Vector2.ZERO,true,false)
@@ -175,6 +316,12 @@ func mechanics():
 	bow.pos = Run.ROUTE[Run.BOSS]+Vector2(0,2)
 	bow.tick(0.3,Vector2.ZERO,true,false)
 	check(bow.nearest().hp==Enemy.HEALTH[Enemy.KING] and not bow.can_open_chest(),"guard and locked chest")
+	# The newer arrow hits first. The older miss must stay in flight.
+	var volley := Run.new(Run.ARCHER)
+	volley.launch(volley.pos,Vector2.RIGHT,true)
+	volley.launch(volley.pos,Vector2.UP,true)
+	volley.projectiles(0.13)
+	check(volley.nearest().hp==5 and volley.shots.size()==1 and volley.shots[0].velocity.x>0,"independent arrow targets")
 	var melee := Run.new()
 	melee.tick(0.016,Vector2.ZERO,false,true)
 	melee.hurt()
@@ -226,6 +373,9 @@ func play(role: int):
 	for frame in 4200:
 		var run: Run = game.run
 		var stage := run.stage
+		framing()
+		if not visited.has(stage):
+			check(run.shots.is_empty() and run.blast_time==0,"clean arrival")
 		visited[stage] = true
 		var target := run.pos
 		var dodge := false
@@ -253,6 +403,7 @@ func play(role: int):
 			await process_frame
 			var x = game.run.pos.x
 			frames(1)
+			check(game.run.shots.is_empty() and game.run.blast_time==0,"clean retry")
 			check(game.run.stage==stage and game.run.role==role and game.run.hp==Run.HEARTS,"local retry")
 			check(game.run.pos.x>x and game.run.swing==0 and game.run.reload==0,"retry moves without firing")
 			Input.action_release("fire")
@@ -363,6 +514,8 @@ func test():
 		return
 	await snap("start")
 	await controls()
+	movement()
+	boss_motion()
 	for role in 3:
 		await play(role)
 		unload_game()

@@ -9,6 +9,7 @@ zip="dist/Pocket-Digger-$version-$(uname -m)-macOS.zip"
 unzip -tq "$zip"
 unzip -q "$zip" -d "$work"
 cmp PLAY.md "$work/PLAY.md"
+cmp LICENSE "$work/$app/Contents/Resources/LICENSE"
 cmp "${SDL_LICENSE:-SDL3-LICENSE.txt}" "$work/$app/Contents/Resources/SDL3-LICENSE.txt"
 (
   cd "$work"
@@ -24,7 +25,7 @@ cmp "${SDL_LICENSE:-SDL3-LICENSE.txt}" "$work/$app/Contents/Resources/SDL3-LICEN
   test -s "$app/Contents/Resources/Pocket.icns"
   test -s PLAY.md
   grep -q 'misrepresented' "$app/Contents/Resources/SDL3-LICENSE.txt"
-  test "$(find . -type f | wc -l)" -eq 7
+  test "$(find . -type f | wc -l)" -eq 8
   for f in "$exe" "$lib" "$app/Contents/Info.plist" PLAY.md; do
     if strings "$f" | grep -Eq '/(Users/|home/|opt/homebrew|private/tmp|Cellar/)'; then
       echo "unexpected private or build path" >&2

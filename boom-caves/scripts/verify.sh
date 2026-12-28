@@ -10,11 +10,13 @@ unzip -tq "$archive"
 unzip -qq "$archive"
 cmp README.md ../../README.md
 cmp NOTES.md ../../NOTES.md
+cmp LICENSE ../../LICENSE
 app="Boom Caves.app"
 bin="$app/Contents/MacOS/BoomCaves"
 lib="$app/Contents/Frameworks/libSDL3.0.dylib"
 codesign --verify --deep --strict "$app"
 test -x "$bin"
+cmp LICENSE "$app/Contents/Resources/LICENSE"
 test -s "$app/Contents/Resources/SDL3-LICENSE.txt"
 otool -L "$bin" "$lib" > deps.log
 if grep -E '^[[:space:]]+/' deps.log | grep -Ev '^[[:space:]]+/(usr/lib|System/Library)/'; then exit 1; fi

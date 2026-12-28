@@ -48,7 +48,7 @@ To back up, restore or reset, quit first and copy, replace or move the save fold
 
 ## Source build on macOS
 
-Copy `src/`, `scripts/`, `tests/`, this README and [NOTES.md](NOTES.md) into a writable folder. Paths with spaces work. No parent build system or downloads are required.
+Copy `src/`, `scripts/`, `tests/`, this README, [LICENSE](LICENSE) and [NOTES.md](NOTES.md) into a writable folder. Paths with spaces work. No parent build system or downloads are required.
 
 ```sh
 sh scripts/package.sh

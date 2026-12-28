@@ -1,7 +1,8 @@
 Dungeon Arcade · Credits and licenses
 
-The following notices cover third-party software. The games, artwork,
-screenshots and sound effects remain the property of their creators.
+Games contributors offer the original code, artwork, screenshots and sound
+effects under the MIT License to the extent they hold the rights to license
+them. Third-party software, fonts and other materials retain their own terms.
 
 This arcade uses a modified single-threaded build of the love.js port
 of LÖVE 11.5 with Lua 5.1, browser input, local saves and Web Audio.

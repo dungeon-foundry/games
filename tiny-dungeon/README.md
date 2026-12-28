@@ -38,7 +38,7 @@ Quit before backing up the whole folder. The game loads the newest valid one of 
 
 ## From source
 
-Use this folder alone. Bring `game/`, `packaging/`, `tests/`, `build.sh` and the guides. Generated `dist/`, `build/` and `evidence/` are ignored.
+Use this folder alone. Bring `game/`, `packaging/`, `tests/`, `build.sh`, [LICENSE](LICENSE) and the guides. Generated `dist/`, `build/` and `evidence/` are ignored.
 
 Build on arm64 macOS 26 with Apple developer tools and the system commands clang, install_name_tool, vtool, lipo, plutil, codesign, perl, iconutil, sips, zip and unzip. The tested runtime set is **LuaJIT 2.1.1795877850, sdl2-compat 2.32.76 and SDL3 3.4.22**. All three native dependencies target macOS 26.0. The build checks LuaJIT and both SDL package version files. Notices correspond to those versions.
 

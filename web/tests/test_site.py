@@ -74,9 +74,16 @@ class Publication(unittest.TestCase):
         self.assertEqual(config["name"], "pixel-arcade")
         self.assertEqual((publish / config["assets"]["directory"]).resolve(), arcade.DIST)
 
+    def test_standalone_licenses(self):
+        notice = (arcade.ROOT / "LICENSE").read_bytes()
+        for game in ("monster-garden", "tiny-dungeon", "boom-caves", "pocket-digger"):
+            with self.subTest(game=game):
+                self.assertEqual((arcade.ROOT / game / "LICENSE").read_bytes(), notice)
+
     def test_notices(self):
         text = (arcade.DIST / "notices.txt").read_text()
         self.assertTrue(text.startswith("Dungeon Arcade · Credits and licenses\n"))
+        self.assertIn((arcade.ROOT / "LICENSE").read_text(), text)
         for credit in ("Godot Engine contributors", "Godot third-party notices", "Juan Linietsky, Ariel Manzur",
                        "Bitstream Vera", "PhysicsFS", "Lua 5.1.5", "SDL 2.", "SDL 3.", "Emscripten", "FreeType",
                        "Adrien Descamps", "NVIDIA Corporation", "ARM Limited", "The ANGLE Project Authors",

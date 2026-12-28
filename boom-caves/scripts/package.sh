@@ -11,7 +11,7 @@ compile scripts/icon.cpp build/icon
 build/icon
 iconutil -c icns -o "$dest/Resources/Caves.icns" build/Caves.iconset
 cp src/Info.plist "$dest/"
-cp README.md NOTES.md "$dest/Resources/"
+cp README.md NOTES.md LICENSE "$dest/Resources/"
 cp build/BoomCaves "$dest/MacOS/"
 cat "$SDL_LIB/$lib" > "$dest/Frameworks/$lib"
 old=$(otool -D "$SDL_LIB/$lib" | tail -1)
@@ -27,6 +27,6 @@ codesign --force -s - "$app"
 codesign --verify --deep --strict "$app"
 archive="Boom-Caves-1.1.2-macOS-$(uname -m).zip"
 (cd dist && COPYFILE_DISABLE=1 zip -q -X -r "../build/$archive" "Boom Caves.app")
-COPYFILE_DISABLE=1 zip -q -X "build/$archive" README.md NOTES.md
+COPYFILE_DISABLE=1 zip -q -X "build/$archive" README.md NOTES.md LICENSE
 mv -f "build/$archive" dist/
 printf '%s\n' "Created $app and dist/$archive"

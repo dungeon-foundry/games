@@ -19,7 +19,7 @@ sh package.sh
 sh tests/unpack.sh
 ```
 
-The versioned Mac app and ZIP land in `dist/`. Packaging bundles SDL and uses a local ad hoc signature. For other targets see the [arcade](../web/README.md) and [ARM64 port](../handheld/native/NATIVE.md). Keep the launcher and game folder names unchanged across upgrades.
+The versioned Mac app and ZIP land in `dist/`. Packaging includes the [MIT License](LICENSE), SDL and its separate notice, and uses a local ad hoc signature. For other targets see the [arcade](../web/README.md) and [ARM64 port](../handheld/native/NATIVE.md). Keep the launcher and game folder names unchanged across upgrades.
 
 ## Checks
 

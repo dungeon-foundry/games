@@ -103,3 +103,11 @@ Run the command for your game in Terminal from the repository root. For a standa
 | [Siltwake handheld pack](siltwake/) | `bash handheld/native/build.sh siltwake` |
 | [Cairn Key handheld pack](ANBERNIC.md#cairn-key) | `/bin/bash cairn-key/packaging/portmaster/build.sh` |
 | [Quiver Deep handheld pack](ANBERNIC.md#quiver-deep) | `/bin/bash quiver-deep/packaging/portmaster/build.sh` |
+
+## License
+
+The [MIT License](LICENSE) covers the original code, documentation and assets
+(including artwork, screenshots and sound effects) to the extent the contributors
+hold the rights to license them. Third-party software, fonts and other materials
+retain their own terms. When redistributing a game or build, include the MIT
+notice and the applicable third-party notices.

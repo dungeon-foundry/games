@@ -97,8 +97,9 @@ two games load the shared engine. It needs WebGL 2 and uses the browser's Decomp
 within the [Workers file limit](https://developers.cloudflare.com/workers/platform/limits/#static-assets).
 
 `toolchain.py` pins the SDK and source archives with SHA-256. The public
-`notices.txt` combines `credits.txt` with licenses from those sources. The
-additional font notice comes from LÖVE's embedded Vera font. The PhysicsFS
+`notices.txt` combines `credits.txt`, the [Games license](../LICENSE) and
+licenses from those sources. The additional font notice comes from LÖVE's
+embedded Vera font. The PhysicsFS
 notice is from 3.2.0 and the love.js notice is from the
 [upstream port](https://github.com/Davidobot/love.js/tree/c4f04e185033a7c9fbefa9be3bec88c41a90421b).
 
@@ -110,8 +111,10 @@ excludes private source trees, toolchains, tests, launchers and debug maps.
 ## Delivery
 
 Pushes to `pixel/web-arcade` run the build and Chromium checks only.
-On `main`, the same checks gate a separately queued publish job. It uses
-the exact artifact ID from the successful build, without a checkout.
+On `main`, the same checks gate a separately queued publish job. Only pushes
+by the designated owner to the original repository can upload and publish a
+build. Only that owner can publish on a rerun. The publish job uses the exact
+artifact ID from the successful build, without a checkout.
 Only `dist/` is served. Its sibling `publish/` supplies the locked Wrangler
 CLI and static config. If the artifact has expired, rerun the full build.
 

@@ -19,6 +19,7 @@ for binary in "$app"/Contents/MacOS/* "$app"/Contents/Frameworks/*; do
 done
 diff -r game "$app/Contents/Resources/game"
 test ! -d "$app/Contents/Resources/tests"
+cmp LICENSE "$app/Contents/Resources/Licenses/LICENSE"
 for license in LuaJIT SDL2-compat SDL3; do
  cmp "packaging/licenses/$license.txt" "$app/Contents/Resources/Licenses/$license.txt"
 done

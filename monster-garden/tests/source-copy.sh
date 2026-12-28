@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p build
 copy="$(mktemp -d "$PWD/build/New checkout.XXXXXX")/monster-garden"
 mkdir "$copy"
-cp -R src tests tools README.md PLAY.md SDL3-LICENSE.txt build.sh test.sh package.sh "$copy/"
+cp -R src tests tools README.md PLAY.md LICENSE SDL3-LICENSE.txt build.sh test.sh package.sh "$copy/"
 (
     cd "$copy"
     test ! -e dist && test ! -e build && test ! -e evidence

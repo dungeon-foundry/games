@@ -28,6 +28,7 @@ fi
 notice="${SDL_LICENSE:-SDL3-LICENSE.txt}"
 grep -q 'misrepresented' "$notice"
 cat "$libdir/$lib" > "$base/Frameworks/$lib"
+cp LICENSE "$base/Resources/"
 cp "$notice" "$base/Resources/SDL3-LICENSE.txt"
 original=$(otool -D "$base/Frameworks/$lib" | tail -1)
 install_name_tool -id "@rpath/$lib" "$base/Frameworks/$lib"

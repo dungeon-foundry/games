@@ -14,7 +14,7 @@ app="dist/Monster Garden.app"
 d="$app/Contents"
 mkdir -p "$d/MacOS" "$d/Frameworks" "$d/Resources"
 cp src/Info.plist "$d/"
-cp build/Garden.icns "$d/Resources/"
+cp build/Garden.icns LICENSE "$d/Resources/"
 cp "$license" "$d/Resources/SDL3-LICENSE.txt"
 cp build/garden "$d/MacOS/"
 dylib=libSDL3.0.dylib
@@ -27,7 +27,7 @@ codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict "$app"
 version=$(plutil -extract CFBundleShortVersionString raw "$d/Info.plist")
 archive="dist/Monster-Garden-$version-mac-$(uname -m).zip"
-cp README.md PLAY.md dist/
-(cd dist && zip -q -X -r "../build/archive-$$.zip" 'Monster Garden.app' README.md PLAY.md)
+cp README.md PLAY.md LICENSE dist/
+(cd dist && zip -q -X -r "../build/archive-$$.zip" 'Monster Garden.app' README.md PLAY.md LICENSE)
 mv "build/archive-$$.zip" "$archive"
 printf '%s\n' "$archive"

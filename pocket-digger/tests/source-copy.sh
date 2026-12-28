@@ -5,7 +5,7 @@ mkdir -p build
 work=$(mktemp -d "$PWD/build/Space Check.XXXXXX")
 game="$work/A Different Parent/pocket-digger"
 mkdir -p "$game"
-cp -R .gitignore src packaging tests build.sh package.sh README.md PLAY.md SDL3-LICENSE.txt "$game/"
+cp -R .gitignore src packaging tests build.sh package.sh README.md PLAY.md LICENSE SDL3-LICENSE.txt "$game/"
 (
   cd "$game"
   test ! -e dist && test ! -e build && test ! -e evidence

@@ -36,7 +36,7 @@ cp packaging/Info.plist "$app/Contents/"
 # Keep only relative module defaults in the bundled interpreter, preserving offsets.
 /usr/bin/perl -0777 -pe 's{(\./\?\.(?:lua|so));/[^\0]+}{$1 . ("\0" x (length($&) - length($1)))}ge' "$prefix/bin/luajit" > "$bin/luajit"
 chmod 755 "$bin/luajit"
-cp packaging/licenses/*.txt "$res/Licenses/"
+cp LICENSE packaging/licenses/*.txt "$res/Licenses/"
 clang -arch arm64 -mmacosx-version-min=26.0 -Os -Wall -o "$bin/Tiny Dungeon" packaging/launch.c
 for name in libSDL2.dylib libSDL3.dylib; do
  cat "$prefix/lib/$name" > "$fw/$name"

@@ -95,7 +95,7 @@ def screenshot(game):
 
 
 def notices():
-    parts = [(WEB / "credits.txt").read_text().strip()]
+    parts = [(WEB / "credits.txt").read_text().strip(), (ROOT / "LICENSE").read_text().strip()]
     libs = ENGINE / "libs"
     bundled = ENGINE / "love/src/libraries"
     system = EM / "system/lib"

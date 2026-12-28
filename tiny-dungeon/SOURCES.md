@@ -1,6 +1,6 @@
 # Source and license notes
 
-All game logic, pixel shapes, bitmap lettering, scenes, icon and sound effects were authored for this project. The effects use short, synthesized noise and pitch envelopes. No music, downloaded media, third-party fonts or game assets are included. No publishing or open-source license has been assigned to the original project.
+All game logic, pixel shapes, bitmap lettering, scenes, icon and sound effects were authored for this project. The effects use short, synthesized noise and pitch envelopes. No music, downloaded media, third-party fonts or game assets are included. The [MIT License](LICENSE) covers original code and assets to the extent the contributors hold the rights to license them.
 
 The Mac build copies three installed runtime components and their notices from [packaging/licenses](packaging/licenses/) into the generated app. Original notices are under `Contents/Resources/Licenses/`. LuaJIT carries MIT-style terms. Both SDL components carry the zlib license. The build adjusts the library identifiers, redirects the SDL3 search path to the app's Frameworks folder and signs the bundled copies locally. The installed LuaJIT has absolute package search paths in two compiled strings. The build keeps the relative defaults and zeroes the rest of those strings in the bundled copy before signing. It leaves the installed files alone.
 

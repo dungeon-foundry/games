@@ -37,7 +37,7 @@ See the [play guide](PLAY.md) for all eight gardens, powers and optional mastery
 
 ## Source and verification
 
-Copy `src/`, `tools/`, `tests/`, the three root shell scripts, `README.md`, `PLAY.md` and `SDL3-LICENSE.txt` into any folder. Generated `build/`, `dist/` and `evidence/` are disposable. No parent project is required. Run from the game folder, including when its parent name contains spaces.
+Copy `src/`, `tools/`, `tests/`, the three root shell scripts, `README.md`, `PLAY.md`, `LICENSE` and `SDL3-LICENSE.txt` into any folder. Generated `build/`, `dist/` and `evidence/` are disposable. No parent project is required. Run from the game folder, including when its parent name contains spaces.
 
 ```sh
 sh build.sh                 # development binary in build/
@@ -58,4 +58,4 @@ The campaign tests replay fixed sequences of direction, jump and shoot inputs th
 
 The cards test plays Sunpatch with a virtual controller and mutes sound from the pause menu. It reproduces both images in `screenshots/` under `evidence/1.2.0/`. It also captures the choices and gameplay without lettering. These tests run offscreen. Human playing time, handheld performance, physical controls, display latency, speaker output and downloaded-app Gatekeeper behavior remain untested.
 
-Game code, pixel art, lettering, icon and synthesized effects are original to this project. No music or external art. No separate redistribution license is granted for the game. SDL3 is from [Simple DirectMedia Layer](https://www.libsdl.org/) under the zlib license. The complete upstream notice is in `Monster Garden.app/Contents/Resources/SDL3-LICENSE.txt`.
+Game code, pixel art, lettering, icon and synthesized effects are original to this project. No music or external art. The [MIT License](LICENSE) covers original code and assets to the extent the contributors hold the rights to license them. SDL3 is from [Simple DirectMedia Layer](https://www.libsdl.org/) under the zlib license. The complete upstream notice is in `Monster Garden.app/Contents/Resources/SDL3-LICENSE.txt`.

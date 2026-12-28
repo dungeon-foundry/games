@@ -180,7 +180,7 @@ function player(game) {
   for (const button of byId('face').children) {
     const index = Number(button.dataset.pad)
     button.textContent = touchLetters[index]
-    if (game.engine === 'godot' || game.id === 'bellforge' || game.id === 'duck-and-cover') {
+    if (!game.slots || game.id === 'bellforge' || game.id === 'duck-and-cover') {
       button.hidden = !game.actions.some(([, position]) => position === index)
     }
   }

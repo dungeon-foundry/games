@@ -6,7 +6,7 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C COPYFILE_DISABLE=1
 
 fail() { print -ru2 -- "sync-knulli: $*"; exit 1; }
 digest() { shasum -a 256 | cut -d ' ' -f 1; }
-usage='Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon|duckandcover|sproutspout|sunken-summit|cratequay|bellforge|quiverdeep|cairnkey]'
+usage='Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon|duckandcover|sproutspout|sunken-summit|cratequay|bellforge|quiverdeep|cairnkey|siltwake]'
 if [[ $# == 1 && ( $1 == -h || $1 == --help ) ]]; then
     print -r -- "$usage"
     print 'Build locally and preview changes. Use --apply to write to the share.'
@@ -36,7 +36,7 @@ typeset -A programs folders
 launchers=()
 required=()
 need_native=0
-for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Sunken Summit' 'Crate Quay' 'Bellforge' 'Quiver Deep' 'Cairn Key'; do
+for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Sunken Summit' 'Crate Quay' 'Bellforge' 'Quiver Deep' 'Cairn Key' Siltwake; do
     stem=${${title:l}//&/and}
     game=${stem// /}
     if [[ $title == "Sunken Summit" ]]; then game=sunken-summit; fi

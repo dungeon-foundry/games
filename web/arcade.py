@@ -19,6 +19,7 @@ from toolchain import BUILD, ENGINE, EM, HOST, WEB, run
 ROOT = WEB.parent
 DIST = WEB / "dist"
 NATIVE = {
+    "siltwake": ["main.c", "game.c", "art.c"],
     "monster-garden": ["main.c", "game.c", "art.c"],
     "pocket-digger": ["main.c"],
     "boom-caves": ["main.cpp"],

@@ -102,7 +102,7 @@ static inline int pollEvent(HandheldEvent *out) {
                 out->type = SDL_FIRSTEVENT;
             } else {
                 start = e.cbutton.which;
-                // All three games route close through their own guarded save.
+                // Use each game's normal close handler, including saves where supported.
                 if (menu == start) out->type = SDL_QUIT;
             }
         }

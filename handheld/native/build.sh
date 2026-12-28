@@ -4,8 +4,8 @@ CDPATH= cd -- "$(dirname "$0")/../.."
 work="$PWD/build/knulli-native"
 ports=${KNULLI_BUILD_PORTS:-"$PWD/build/knulli/ports"}
 
-usage() { echo 'Usage: bash handheld/native/build.sh [pocketdigger|monstergarden|boomcaves]' >&2; exit 1; }
-games=(pocketdigger monstergarden boomcaves)
+usage() { echo 'Usage: bash handheld/native/build.sh [pocketdigger|monstergarden|boomcaves|siltwake]' >&2; exit 1; }
+games=(pocketdigger monstergarden boomcaves siltwake)
 (( $# <= 1 )) || usage
 if (( $# )); then games=("$1"); fi
 for_each_game() {
@@ -15,6 +15,7 @@ for_each_game() {
             pocketdigger) "$1" "$game" 'Pocket Digger' POCKET_SAVE_DIR ;;
             monstergarden) "$1" "$game" 'Monster Garden' HOME '/Library/Application Support' ;;
             boomcaves) "$1" "$game" 'Boom Caves' BOOM_CAVES_SAVE ;;
+            siltwake) "$1" "$game" Siltwake XDG_DATA_HOME ;;
             *) usage ;;
         esac
     done
@@ -72,6 +73,7 @@ for game in "${games[@]}"; do
     case $game in
         pocketdigger) compile=(/usr/bin/clang "${cflags[@]}" pocket-digger/src/main.c) ;;
         monstergarden) compile=(/usr/bin/clang "${cflags[@]}" monster-garden/src/{main,art,game}.c) ;;
+        siltwake) compile=(/usr/bin/clang "${cflags[@]}" siltwake/src/{main,game,art}.c) ;;
         # LTO removes the unused screenshot path, keeping SDL2_image out of the game.
         boomcaves) compile=(/usr/bin/clang++ -std=c++17 -flto boom-caves/src/main.cpp) ;;
     esac

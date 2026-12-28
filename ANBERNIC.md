@@ -29,9 +29,9 @@ Use the **D-pad or left stick** to move and choose. The letters in these instruc
 | **X** | North · top | `y` | — | Turn | Frame meter in Pause |
 | **Y** | West · left | `x` | Pop with remote | Test / replay / skip | Sound in Pause |
 
-For all eleven games, match the icon and action word to the printed letter. Check gameplay, help, menus, pause, retry and exit with the default controls and any available in-game swaps. Confirm that the displayed letter changes with the action. Arrow prompts indicate movement or selection.
+For all twelve games, match the icon and action word to the printed letter. Check gameplay, help, menus, pause, retry and exit with the default controls and any available in-game swaps. Confirm that the displayed letter changes with the action. Arrow prompts indicate movement or selection.
 
-**M + Start** — Hold the handheld’s **M** (Menu) button, tap **Start**, then release both. This asks the game to save where supported and return to Ports. Cairn Key ends the run. If saving fails, check the warning and retry before leaving. **Start** alone still opens the game menu. Test both actions after a [full sync](SYNC.md), then relaunch to check your progress. The shortcut is unverified on hardware.
+**M + Start** — Hold the handheld’s **M** (Menu) button, tap **Start**, then release both. This asks the game to save where supported and return to Ports. Cairn Key and Siltwake end the run. If saving fails, check the warning and retry before leaving. **Start** alone still opens the game menu. Test both actions after a [full sync](SYNC.md), then relaunch to check your progress. The shortcut is unverified on hardware.
 
 KNULLI normally confirms with A. For **Tiny Dungeon** with default controls, try these checks.
 
@@ -154,20 +154,24 @@ The [launcher](sunken-summit/packaging/portmaster/Sunken%20Summit.sh) uses the [
 
 ## Pocket Digger, Monster Garden and Boom Caves
 
-Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.md](SYNC.md) to build and transfer up to eleven games with `./sync-knulli.sh --apply`, or append one selector from the table. Select the title in **Ports** and verify controls and saves on your KNULLI version.
+[Siltwake](siltwake/) uses the same native build.
+
+Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.md](SYNC.md) to build and transfer up to twelve games with `./sync-knulli.sh --apply`, or append one selector from the table. Select the title in **Ports** and verify controls and saves on your KNULLI version.
 
 | Game | Launcher | Selector |
 |---|---|---|
+| Siltwake | `Siltwake.sh` | `siltwake` |
 | Pocket Digger | `Pocket Digger.sh` | `pocketdigger` |
 | Monster Garden | `Monster Garden.sh` | `monstergarden` |
 | Boom Caves | `Boom Caves.sh` | `boomcaves` |
 
 The [RG40XX H](https://anbernic.com/products/rg40xx-h) runs 64-bit ARM Linux. Leave `Play/` shortcuts, Mac apps, Mac ZIPs, `.dylib` files and build scripts on the Mac.
 
-From normal play, press **Start**, tap **↑** once and confirm the highlighted save option. The letters below are the printed labels with default mappings. Arrows mean the D-pad or left stick.
+From normal play, press **Start**, tap **↑** once and confirm the highlighted exit option. The letters below are the printed labels with default mappings. Arrows mean the D-pad or left stick.
 
 | Game | First controller checks | Save and check after relaunch |
 |---|---|---|
+| [Siltwake](siltwake/) | Aim with the D-pad or stick. **A** blasts and confirms, **B** boosts or cancels and **X** lets you aim without walking. Swim with ↑/↓. | **Exit → A**. Every launch starts fresh. |
 | [Pocket Digger](pocket-digger/src/play.h) | Move to dig and watch **DIGS** count down. A whole carrot uses one. **B** tries again, confirms or continues. Hold **B** to restart the cave. **A** pauses or goes back. Pause can swap A/B. | **Save and Exit → B**. Check the tunnel, digs left and beds on reload. |
 | [Monster Garden](monster-garden/src/main.c) | Run with ←/→ and aim in eight directions. Center to shoot straight ahead. Tap or hold **A** or **Y** to shoot. **B** or **X** jumps. Hold for height or press ↓ + jump to drop through a bed. **A** confirms and **B** backs out. Retry and sound are in Pause. | **Save + Quit → A**. At seed choice use Select. Check for the same wave with full hearts or the seed choice. |
 | [Boom Caves](boom-caves/src/app.h) | ↑/↓ angle, ←/→ power. **B** tosses, skips flight or chain, and confirms. **A** undoes or backs out. **Y** cycles bounces or stays for stars. **X** restarts. Select toggles sound. | **Save and Quit → B**. Check the settled board. An unfinished toss rewinds. |
@@ -178,6 +182,7 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 
 | Game | Save location |
 |---|---|
+| [Siltwake](siltwake/) | No saves. After backup, remove only `Siltwake.sh` and `siltwake/`. |
 | [Cairn Key](cairn-key/) | No new saves. Preserve older `quest0.sav` and `quest1.sav` under `cairnkey/conf/godot/app_userdata/Cairn Key/`. Keep the old digging files `cairn-1.sav` and `cairn-2.sav` there too. After backup, removal needs only `Cairn Key.sh` and `cairnkey/`. Keep the shared helper and FRT. |
 | [Quiver Deep](quiver-deep/) | Keep `quiver-1.sav` and `quiver-2.sav` together under `conf/godot/app_userdata/Quiver Deep/`. The launcher sets `XDG_DATA_HOME` to `quiverdeep/conf/`. See [recovery](quiver-deep/#saves-and-recovery). |
 | [Tiny Dungeon](tiny-dungeon/game/save.lua) | `conf/love/tiny-dungeon/trails/` holds `trail0.dat` and `trail1.dat`. The launcher sets `XDG_DATA_HOME` to `tinydungeon/conf/`. |

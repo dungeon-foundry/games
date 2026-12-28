@@ -98,4 +98,13 @@ export const games = [
     aliases: { Space: 1, Enter: 9, NumpadEnter: 9, Escape: 9 },
     actions: [['C', 1, 'Attack / pick'], ['Z', 0, 'Dodge / back']],
   },
+  {
+    id: 'siltwake', title: 'Siltwake', color: '#61e8ed',
+    goal: 'Bring three lamp cores to the diving bell',
+    tip: 'Blast the gold sand or cut the lake open. Hold Z to jet up, swim down with ↓. Each dive starts fresh.',
+    move: 'Move / aim', pause: 'Esc', keys: 'ZC X',
+    start: ['Pause', 'Resume', 'Back', 'Exit'],
+    aliases: { Space: 1, Enter: 9, Escape: 9 },
+    actions: [['C', 1, 'Blast / pick'], ['Z', 0, 'Jet / back'], ['X', 3, 'Aim in place']],
+  },
 ]

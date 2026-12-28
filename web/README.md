@@ -19,7 +19,7 @@ under `web/build/`. No installed game engine or cross-origin isolation is needed
 
 ## Play and saves
 
-Top Picks lists Sunken Summit, Duck & Cover, Bellforge and Quiver Deep. Other Games lists the remaining seven. Use arrows to choose a game and **Enter** or **Space** to play. On a
+Top Picks lists Sunken Summit, Duck & Cover, Bellforge and Quiver Deep. Other Games lists the remaining eight. Use arrows to choose a game and **Enter** or **Space** to play. On a
 standard controller, use the D-pad or left stick and the bottom button.
 Press **Space** to confirm a menu choice, including resume, retry and gifts.
 
@@ -31,6 +31,8 @@ map, release **Space** for half a second or press **Z** to confirm immediately.
 Moving to a seed or map location also makes the next **Space** press immediate.
 Use **Space** or **Enter** to toss in Boom Caves. In Tiny Dungeon, press either
 **Shift** key or **X** to dash or go back.
+
+In [Siltwake](../siltwake/), walk and aim with the arrows. Hold **X** to aim without walking. **Space**, **C** or left click blasts and confirms. **Z** or right click boosts or cancels. Swim with ↑/↓. **Esc → ↑ → Space** exits. Each visit to `?play=siltwake` starts a fresh, silent dive.
 
 In Bellforge, hold **C**, **Space**, **Enter** or left-click to slash. **Z** or right-click rolls through foes and hot grates. Keep a sword’s reach from guardians to avoid contact damage. **Esc** pauses and **M** toggles sound. Confirming **Reset save** clears both Bellforge checkpoints and its settings in this browser.
 
@@ -72,7 +74,8 @@ Slide one thumb around the touch
 D-pad for diagonals and return to the center to stop. A key press or tap
 enables sound when the browser requires it.
 
-The other games keep their own checksummed, rotating checkpoints. The browser
+Cairn Key and Siltwake are session-only. The nine games using local storage
+keep their own checksummed, rotating checkpoints. The browser
 loads them before the first game tick and saves them to local storage
 when the game commits a file. If storage fills up, make space and retry
 before leaving. The game can load a valid backup even when a damaged
@@ -81,7 +84,7 @@ tabs pauses play. Clearing site data removes the saves. There is no cloud sync.
 
 ## What ships
 
-The three SDL games use Emscripten 7.0.5 and its hash-checked SDL3 port.
+The four SDL games use Emscripten 7.0.5 and its hash-checked SDL3 port.
 Six games share a single-threaded love.js build of LÖVE 11.5 with
 SDL2, Lua 5.1 and Web Audio. Tiny Dungeon uses the LÖVE pixel and sample
 APIs on the web. The handheld runtime keeps LuaJIT and its original labels.

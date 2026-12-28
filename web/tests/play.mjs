@@ -373,6 +373,48 @@ async function play(page, game) {
   assert.equal(page.url(), url + '?play=' + game.id)
   assert.equal(await page.title(), game.title + ' · Dungeon Arcade')
   await paused(page, false)
+  if (game.id === 'siltwake') {
+    assert.ok(await page.locator('#reset').isHidden())
+    // Compare the solid shelf under the first shot. Sand may refill the hole,
+    // but only a retry restores the original rock. Skip blank WebGL swaps.
+    const shelf = async () => (await page.waitForFunction(() => {
+      const sample = document.createElement('canvas')
+      sample.width = 24
+      sample.height = 12
+      const ctx = sample.getContext('2d')
+      ctx.drawImage(document.querySelector('canvas'), 112, 188, 24, 12, 0, 0, 24, 12)
+      const pixels = ctx.getImageData(0, 0, 24, 12).data
+      if (new Set(new Uint32Array(pixels.buffer)).size > 1) return sample.toDataURL()
+    })).jsonValue()
+    const intact = await shelf()
+    await key(page, 'Escape')
+    await paused(page, true)
+    await page.locator('canvas').hover()
+    await page.mouse.down()
+    await paused(page, false)
+    await frames(page, 35)
+    assert.equal(await shelf(), intact, 'holding Resume must not blast')
+    await page.mouse.up()
+    await key(page, 'Space')
+    await frames(page, 35)
+    assert.notEqual(await shelf(), intact, 'fresh blast must break the shelf')
+    await key(page, 'Escape')
+    await paused(page, true)
+    await key(page, 'ArrowDown')
+    await key(page, 'Space')
+    await page.keyboard.down('Space')
+    await paused(page, false)
+    await frames(page, 35)
+    assert.equal(await shelf(), intact, 'holding Retry must leave the new cave intact')
+    await page.keyboard.up('Space')
+    await pad(page, 9, 0)
+    await tap(page, 9)
+    await paused(page, true)
+    await tap(page, 17, -.9)
+    await key(page, 'Space')
+    await page.waitForSelector('#siltwake:focus')
+    return
+  }
   if (game.id === 'cairn-key') return cairnIsland(page)
   if (game.id === 'quiver-deep') {
     assert.ok(await page.locator('#reset').isHidden())
@@ -722,8 +764,8 @@ async function gallery(page) {
   assert.deepEqual(await page.locator('.game').evaluateAll(cards => cards.map(c => c.id).sort()), games.map(g => g.id).sort())
   const ids = await page.locator('[id]').evaluateAll(nodes => nodes.map(node => node.id))
   assert.equal(new Set(ids).size, ids.length)
-  assert.equal(games.length, 11)
-  assert.equal(new Set(games.map(game => game.id)).size, 11)
+  assert.equal(games.length, 12)
+  assert.equal(new Set(games.map(game => game.id)).size, 12)
   assert.ok(await page.locator('.game img').evaluateAll(imgs => imgs.every(i => i.naturalWidth === 640 && i.naturalHeight === 480)))
   for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]) {
     await page.setViewportSize({ width, height })

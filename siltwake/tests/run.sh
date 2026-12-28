@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+mkdir -p build/siltwake
+export HOME=$PWD/build/siltwake TMPDIR=$PWD/build/siltwake CFFIXED_USER_HOME=$PWD/build/siltwake
+export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy SDL_AUDIO_DRIVER=dummy ALSOFT_DRIVERS=null
+export SDL_JOYSTICK_HIDAPI=0 SDL_JOYSTICK_MFI=0 SDL_JOYSTICK_IOKIT=0 SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1
+unset SDL_GAMECONTROLLERCONFIG SDL_GAMECONTROLLERCONFIG_FILE
+export PAD_MAP=$(sed -n "s/^    mapping='\(.*\)'/\1/p" handheld/native/launcher.sh)
+clang -Dst_mtim=st_mtimespec -std=c11 -O2 -Wall -Wextra -Werror -Ihandheld/native siltwake/tests/play.c \
+    siltwake/src/{game,art}.c $(pkg-config --cflags --libs sdl2) -o build/siltwake/test
+build/siltwake/test

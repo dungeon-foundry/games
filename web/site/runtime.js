@@ -40,7 +40,7 @@ export async function start(game, canvas, letters, onFrame, warn, fail) {
     arguments: data ? ['game.love'] : [],
     preRun: [module => {
       module.ENV.SDL_EMSCRIPTEN_KEYBOARD_ELEMENT = '#canvas'
-      module.resetSave = mountSaves(module, game, warn)
+      if (game.slots) module.resetSave = mountSaves(module, game, warn)
       if (data) module.FS.writeFile('/game.love', data)
     }],
     onAbort: fail,

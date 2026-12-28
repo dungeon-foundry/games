@@ -9,6 +9,7 @@ use File::Spec;
 use XML::Parser;
 
 my %games = (
+    'Siltwake'       => ['Action', 'Blast tunnels, spill the lake and swim for three lamp cores. Bring them to the diving bell!'],
     'Pocket Digger'  => ['Adventure', 'Dig tunnels through carrots and soil so the little rabbits can run home to their mother.', 'Pocket Digger contributors'],
     'Monster Garden' => ['Shooter', 'Jump between flower beds, shoot in eight directions and pierce rows of garden monsters.', 'Monster Garden contributors'],
     'Boom Caves'     => ['Puzzle-Game', 'Aim a bouncing bomb and set off a chain of blasts to free the purple puffs.', 'Boom Caves contributors'],

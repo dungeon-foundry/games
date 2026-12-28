@@ -37,7 +37,7 @@ EMSCRIPTEN_KEEPALIVE void webInput(int index, double value) {
     if (index == -1) SDL_ResetKeyboard();
 }
 
-// requestAnimationFrame can run at 30, 60 or 120+ Hz. All three simulations
+// requestAnimationFrame can run at 30, 60 or 120+ Hz. All four simulations
 // consume fixed 60 Hz ticks, with at most six ticks after an interruption.
 static void webTick(void);
 static void webFrame(void) {

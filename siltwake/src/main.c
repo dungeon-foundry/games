@@ -1,0 +1,140 @@
+#include "game.h"
+#include <SDL3/SDL.h>
+#ifdef __EMSCRIPTEN__
+#include "browser.h"
+#endif
+
+static Game game;
+static SDL_Gamepad *pad;
+static SDL_Renderer *renderer;
+static SDL_Texture *texture;
+static uint32_t pixels[240][320];
+static int keys, buttons, axis[2], pressed;
+
+static int face(int id) {
+    switch (id) {
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return LEFT;
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return RIGHT;
+    case SDL_GAMEPAD_BUTTON_DPAD_UP: return UP;
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return DOWN;
+    case SDL_GAMEPAD_BUTTON_EAST: return FIRE;
+    case SDL_GAMEPAD_BUTTON_SOUTH: return JET;
+    case SDL_GAMEPAD_BUTTON_NORTH: return BRACE;
+    case SDL_GAMEPAD_BUTTON_START: return START;
+    default: return 0;
+    }
+}
+
+#ifndef __EMSCRIPTEN__ // The arcade maps keyboard, touch and mouse to a virtual pad.
+static int key(int code) {
+    switch (code) {
+    case SDL_SCANCODE_LEFT: case SDL_SCANCODE_A: return LEFT;
+    case SDL_SCANCODE_RIGHT: case SDL_SCANCODE_D: return RIGHT;
+    case SDL_SCANCODE_UP: case SDL_SCANCODE_W: return UP;
+    case SDL_SCANCODE_DOWN: case SDL_SCANCODE_S: return DOWN;
+    case SDL_SCANCODE_SPACE: case SDL_SCANCODE_C: return FIRE;
+    case SDL_SCANCODE_Z: return JET;
+    case SDL_SCANCODE_X: return BRACE;
+    case SDL_SCANCODE_ESCAPE: case SDL_SCANCODE_RETURN: return START;
+    default: return 0;
+    }
+}
+#endif
+
+static int held(void) { return keys|buttons|axis[0]|axis[1]; }
+
+static void input(void) {
+    SDL_Event e;
+    while (SDL_PollEvent(&e)) {
+        int before=held();
+        switch (e.type) {
+        case SDL_EVENT_QUIT: case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            game.mode=EXIT;
+            return;
+        case SDL_EVENT_GAMEPAD_ADDED:
+            if (!pad) pad=SDL_OpenGamepad(e.gdevice.which);
+            break;
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            if (pad && e.gdevice.which!=SDL_GetGamepadID(pad)) break;
+            if (pad) SDL_CloseGamepad(pad);
+            pad=NULL;
+            // fall through
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            keys=buttons=axis[0]=axis[1]=pressed=0;
+            if (game.mode==PLAY) pressed=START;
+            break;
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP:
+            if (pad && e.gbutton.which!=SDL_GetGamepadID(pad)) break;
+            if (e.gbutton.down) buttons|=face(e.gbutton.button);
+            else buttons&=~face(e.gbutton.button);
+            break;
+        case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+            if (pad && e.gaxis.which!=SDL_GetGamepadID(pad)) break;
+            if (e.gaxis.axis!=SDL_GAMEPAD_AXIS_LEFTX && e.gaxis.axis!=SDL_GAMEPAD_AXIS_LEFTY) break;
+            int y=e.gaxis.axis==SDL_GAMEPAD_AXIS_LEFTY, v=e.gaxis.value;
+            int dead=axis[y] ? 10000 : 15000;
+            axis[y]=v>dead ? (y ? DOWN : RIGHT) : v < -dead ? (y ? UP : LEFT) : 0;
+            break;
+        }
+#ifndef __EMSCRIPTEN__
+        case SDL_EVENT_KEY_DOWN: case SDL_EVENT_KEY_UP:
+            if (e.key.repeat) break;
+            if (e.key.down) keys|=key(e.key.scancode);
+            else keys&=~key(e.key.scancode);
+            break;
+#endif
+        }
+        pressed|=held()&~before;
+    }
+}
+
+static void webTick(void) {
+    input();
+    if (game.mode!=EXIT) step(&game,held(),pressed);
+    pressed=0;
+    char labels[]="BAYX";
+#ifdef __EMSCRIPTEN__
+    for (int i=0;i<4;i++) labels[i]=*webLabel(i);
+#endif
+    if (game.mode!=EXIT) {
+        draw(&game,pixels,labels);
+        SDL_UpdateTexture(texture,NULL,pixels,sizeof pixels[0]);
+        SDL_RenderClear(renderer);
+        SDL_RenderTexture(renderer,texture,NULL,NULL);
+        SDL_RenderPresent(renderer);
+    }
+#ifdef __EMSCRIPTEN__
+    webStatus(game.mode,0,game.mode==EXIT);
+#endif
+}
+
+int main(void) {
+    SDL_Window *window=NULL;
+    if (!SDL_Init(SDL_INIT_VIDEO)) return 1;
+#ifndef __EMSCRIPTEN__
+    SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+#endif
+    if (!SDL_CreateWindowAndRenderer("Siltwake",640,480,0,&window,&renderer)) return 1;
+    texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,320,240);
+    if (!texture) return 1;
+    SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
+    dive(&game);
+#ifdef __EMSCRIPTEN__
+    emscripten_set_main_loop(webFrame,0,1);
+#else
+    Uint64 next=SDL_GetTicksNS();
+    while (game.mode!=EXIT) {
+        webTick();
+        next+=1000000000/60;
+        Uint64 now=SDL_GetTicksNS();
+        if (next>now) SDL_DelayNS(next-now);
+        else if (now-next>100000000) next=now;
+    }
+    if (pad) SDL_CloseGamepad(pad);
+    SDL_DestroyTexture(texture);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+#endif
+    return 0;
+}

@@ -1,13 +1,13 @@
 # Sync games to KNULLI from a Mac
 
-From the project root, `./sync-knulli.sh --apply` builds all eleven games. It includes [missing Godot dependencies](#quiver-deep-dependencies) by default. Omit `--apply` to preview. Both commands build the selected games in a fresh temporary folder, verify the files and 640×480 gameplay PNGs, then refresh `build/knulli/ports/` before looking for the share. A failed or incomplete build stops sync and leaves the previous export intact. Use `./sync-knulli.sh --help` to see the syntax without building or connecting.
+From the project root, `./sync-knulli.sh --apply` builds all twelve games. It includes [missing Godot dependencies](#quiver-deep-dependencies) by default. Omit `--apply` to preview. Both commands build the selected games in a fresh temporary folder, verify the files and 640×480 gameplay PNGs, then refresh `build/knulli/ports/` before looking for the share. A failed or incomplete build stops sync and leaves the previous export intact. Use `./sync-knulli.sh --help` to see the syntax without building or connecting.
 
 Sync uses macOS tools including zsh, `shasum`, `xmllint` and the system Perl with `XML::Parser`, `Digest::SHA` and `Digest::MD5`. The [native games](handheld/native/NATIVE.md) also need Apple Clang, Clang++ and `ld.lld` on `PATH`. The first native build downloads about 11 MiB of pinned Debian packages. Later builds recheck and reuse those downloads. Selecting [Tiny Dungeon](ANBERNIC.md#prepare-tiny-dungeon-on-the-mac), [Duck & Cover](ANBERNIC.md#duck--cover), [Sprout Spout](ANBERNIC.md#sprout-spout), [Crate Quay](ANBERNIC.md#crate-quay), [Bellforge](ANBERNIC.md#bellforge) or [Sunken Summit](ANBERNIC.md#sunken-summit) alone needs only built-in Mac tools. All six use [PortMaster's LÖVE runtime](ANBERNIC.md#tiny-dungeon-runtime-details) on the handheld.
 
 ## Build and transfer
 
 1. Save and quit. Let scraping finish. On the handheld, use **Start → Game Settings → Update Gamelists** to save pending edits. Leave the menu idle. Playing, changing favorites, scraping or restarting during sync can overwrite external changes.
-2. **Preview** with `./sync-knulli.sh`. After building locally, it finds **`smb://knulli/share`** or asks macOS to connect. Sign in if prompted. Preview never writes to the share. An empty Ports folder shows 37 additions for eleven games (25 program files including launchers and notices, eleven PNGs and one `gamelist.xml`), plus up to two shared Godot dependencies outside Ports. An unchanged install reports `Already up to date.`
+2. **Preview** with `./sync-knulli.sh`. After building locally, it finds **`smb://knulli/share`** or asks macOS to connect. Sign in if prompted. Preview never writes to the share. An empty Ports folder shows 41 additions for twelve games (28 program files including launchers and notices, twelve PNGs and one `gamelist.xml`), plus up to two shared Godot dependencies outside Ports. An unchanged install reports `Already up to date.`
 3. Check the printed destination. [Back up saves](ANBERNIC.md#backups-and-removal), `roms/ports/gamelist.xml` and any custom artwork. **Apply** only if the list looks right.
 
    ```sh
@@ -23,6 +23,7 @@ Sync uses macOS tools including zsh, `shasum`, `xmllint` and the system Perl wit
 | `pocketdigger` | `Pocket Digger.sh` | `pocketdigger/pocketdigger.aarch64` |
 | `monstergarden` | `Monster Garden.sh` | `monstergarden/monstergarden.aarch64` |
 | `boomcaves` | `Boom Caves.sh` | `boomcaves/boomcaves.aarch64` |
+| `siltwake` | `Siltwake.sh` | `siltwake/siltwake.aarch64` |
 | `tinydungeon` | `Tiny Dungeon.sh` | `tinydungeon/TinyDungeon-1.2.0-provisional.love` |
 | `duckandcover` | `Duck & Cover.sh` | `duckandcover/DuckAndCover-1.0.2.love` |
 | `sproutspout` | `Sprout Spout.sh` | `sproutspout/SproutSpout-1.0.2.love` |
@@ -45,6 +46,8 @@ If a prerequisite fails inspection or a download fails, a full sync warns and sk
 The Mac uses system Perl to pack the text sources without launching Godot. The pack’s SHA-256 identifies the build. Sync recognizes the digging release of Cairn Key and earlier Quiver Deep releases by their exact launcher templates and verifies each installed pack against its launcher hash. It adds the new pack before switching launchers and keeps the old pack. A damaged pack or modified launcher stops the upgrade. Sync updates stock menu descriptions and preserves custom text. Back up [both Quiver Deep checkpoints and older Cairn Key files](ANBERNIC.md#backups-and-removal). Cairn Key now starts fresh. Sync leaves `quiverdeep/conf/` and `cairnkey/conf/` alone.
 
 ### Other games and mounts
+
+For [Siltwake](siltwake/), preview with `./sync-knulli.sh siltwake` and apply with `./sync-knulli.sh --apply siltwake`. Dives last one session. Sync leaves `siltwake/conf/` alone. See [safe removal](siltwake/#saves-and-removal).
 
 The [Duck & Cover](duck-and-cover/) launcher has a literal ampersand in its filename. Its XML path is `./Duck &amp; Cover.sh`. Preview with `./sync-knulli.sh duckandcover` and apply with `./sync-knulli.sh --apply duckandcover`. For an existing 1.0.0 or 1.0.1 pair, sync verifies the old archive, installs 1.0.2 and updates the launcher. The old archive and the entire `duckandcover/conf/` folder stay in place.
 
@@ -85,7 +88,7 @@ For Pocket Digger, sync replaces the exact previous stock description about gems
 
 Sync preserves other ports, nonempty user fields, favorites, play history, custom data, saves, logs, configuration and runtimes. When upgrading Tiny Dungeon from 1.1.1, sync installs the 1.2.0 archive before switching the launcher and leaves the previous archive in place.
 
-To test from a Git checkout, run `/bin/zsh tests/sync-knulli.sh`. It builds from a disposable source copy and simulates mount discovery and sign-in. Keep the release history available locally. The tests build all ten packages from `b7cdaf6` and check the upgrade to eleven games, earlier releases, save preservation and repeat syncs. They can run offline if the pinned packages are already in `build/knulli-native/deb/`.
+To test from a Git checkout, run `/bin/zsh tests/sync-knulli.sh`. It builds from a disposable source copy and simulates mount discovery and sign-in. Keep the release history available locally. The tests build all ten packages from `b7cdaf6` and check the upgrade to twelve games, earlier releases, save preservation and repeat syncs. They can run offline if the pinned packages are already in `build/knulli-native/deb/`.
 
 ## Recovery
 

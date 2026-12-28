@@ -24,7 +24,11 @@ jobs:
           package-manager-cache: false
       - run: python3 web/arcade.py test --browser chromium
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.ref == 'refs/heads/main'
+        if: &release >-
+          github.event_name == 'push' &&
+          github.repository == 'dungeon-foundry/games' &&
+          github.ref == 'refs/heads/main' && github.event.deleted == false &&
+          github.actor == 'reneklacan' && github.triggering_actor == github.actor
         id: bundle
         with:
           name: arcade-${{ github.run_attempt }}
@@ -37,7 +41,7 @@ jobs:
           retention-days: 1
 
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: *release
     needs: build
     permissions:
       contents: read

@@ -16,7 +16,14 @@ permissions: {}
 
 jobs:
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.artifact-id != ''
+    # The github context identifies the caller of this reusable workflow.
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'dungeon-foundry/games' &&
+      github.ref == 'refs/heads/main' && github.event.deleted == false &&
+      github.actor == 'reneklacan' && github.triggering_actor == github.actor &&
+      github.workflow_ref == 'dungeon-foundry/games/.github/workflows/arcade.yml@refs/heads/main' &&
+      inputs.artifact-id != ''
     permissions:
       contents: read
     # Keep a late rerun from evicting a newer pending deployment.

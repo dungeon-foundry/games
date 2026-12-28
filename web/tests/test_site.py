@@ -128,8 +128,14 @@ class Publication(unittest.TestCase):
         self.assertNotIn("CLOUDFLARE_", build)
         self.assertIn("github.run_attempt", build)
         self.assertIn("needs.build.outputs.artifact-id", caller)
-        self.assertIn("github.ref == 'refs/heads/main'", caller)
-        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", publish)
+        release = ("github.event_name == 'push' && github.repository == 'dungeon-foundry/games' && "
+                   "github.ref == 'refs/heads/main' && github.event.deleted == false && "
+                   "github.actor == 'reneklacan' && github.triggering_actor == github.actor")
+        self.assertIn(f"if: &release >- {release} id: bundle", " ".join(build.split()))
+        self.assertIn("if: *release\n", caller)
+        self.assertIn(f"if: >- {release} && github.workflow_ref == "
+                      "'dungeon-foundry/games/.github/workflows/arcade.yml@refs/heads/main' && "
+                      "inputs.artifact-id != '' permissions:", " ".join(publish.split()))
         self.assertIn("artifact-ids: ${{ inputs.artifact-id }}", publish)
         self.assertIn("queue: max", publish)
         self.assertNotIn("cancel-in-progress: true", publish)

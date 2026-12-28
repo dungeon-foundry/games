@@ -1,8 +1,26 @@
-# Games
+# Dungeon Arcade
 
-**[Anbernic RG40XX H setup](ANBERNIC.md)** · KNULLI with PortMaster · **[Sync games and screenshots](SYNC.md)** · **[Game design](GAME-DESIGN.md)** · **[New game checklist](NEW-GAME-CHECKLIST.md)**
+**[Play in browser](https://games.klacan.sk/)**
 
-Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden, Duck & Cover, Sprout Spout, Crate Quay, Bellforge, Sunken Summit, Quiver Deep, Cairn Key and Siltwake. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to quit. Or hold **M** and tap **Start** to [save and exit](handheld/HOTKEY.md). Quiver Deep remembers the start of your stage and your chosen bow. Cairn Key always starts at hero choice. Siltwake starts a fresh dive. The remaining games save on exit. Handheld support is experimental and untested on the device.
+Dungeon Arcade is a collection of 12 small games built for the **Anbernic RG40XX H**.
+We wanted kids to be able to pick up the handheld, work out what to do from the
+pictures and try again quickly.
+
+Dig tunnels to lead the bunnies home in **Pocket Digger**, or bend a stream of
+water around a corner to wake a flower in **Sprout Spout**.
+
+We designed for a 640×480 screen, a D-pad and a few buttons. In early builds of
+**Quiver Deep**, running away meant aiming the wrong way. Now a ring marks your
+target, so you can retreat and tap to shoot.
+
+We picked the ideas, playtested prototypes and gave feedback. AI wrote and
+revised the code. Pocket Digger uses C and SDL, Sprout Spout uses Lua and LÖVE,
+and Quiver Deep uses Godot.
+
+[Browser build](web/README.md) · [Handheld setup](ANBERNIC.md) · [KNULLI sync](SYNC.md) · [Game design](GAME-DESIGN.md) · [New game checklist](NEW-GAME-CHECKLIST.md)
+
+<details>
+<summary>Screenshot gallery</summary>
 
 | [Pocket Digger](pocket-digger/) | [Monster Garden](monster-garden/) |
 |:---:|:---:|
@@ -17,6 +35,13 @@ Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters
 | ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | ![A hooded archer dodges across the Thorn Stag’s marked charge in Mosswood.](quiver-deep/screenshots/gameplay.png)<br>Find every crystal and hunt the Ash Dragon across nine stages. |
 | **[Cairn Key](cairn-key/)** | **[Siltwake](siltwake/)** |
 | ![A warrior faces the crowned guardian’s charge in the ruins.](cairn-key/screenshots/gameplay.png)<br>Choose a hero, cross the ruins and claim the Cairn King’s treasure. | ![A brass diver follows the waterfall from a breached lake into the caves.](siltwake/screenshots/gameplay.png)<br>Spill lakes across the caverns and swim for three lamp cores. |
+
+</details>
+
+<details>
+<summary>Controls, builds and save recovery</summary>
+
+Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden, Duck & Cover, Sprout Spout, Crate Quay, Bellforge, Sunken Summit, Quiver Deep, Cairn Key and Siltwake. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to quit. Or hold **M** and tap **Start** to [save and exit](handheld/HOTKEY.md). Quiver Deep remembers the start of your stage and your chosen bow. Cairn Key always starts at hero choice. Siltwake starts a fresh dive. The remaining games save on exit. Handheld support is experimental. Testing on the device varies by game and build.
 
 ## Play in a browser
 
@@ -36,14 +61,14 @@ The four standalone Mac apps require **Apple silicon and macOS 26.0 or later**.
 
 **Before upgrading**, quit and [back up your saves](#saves-and-removal). Never run two copies at once or open shared saves with an older build.
 
-**Fresh clone** — [Build a game from source](#build-from-source) first. Git excludes the Mac apps and local `Play/` shortcuts.
+**Fresh clone.** [Build a game from source](#build-from-source) first. Git excludes the Mac apps and local `Play/` shortcuts.
 
-**Prebuilt games** — Open **Play** in Finder and double-click a game. Keep **Play** beside their game folders so the shortcuts work.
+**Prebuilt games.** Open **Play** in Finder and double-click a game. Keep **Play** beside their game folders so the shortcuts work.
 
 If a shortcut is missing or outdated, find the highest-version Mac ZIP in the game’s `dist/` folder.
 
-- **App** — Select the app and press ⌘I (Get Info). Double-click it if its version matches the ZIP. If several builds share that version, use the ZIP.
-- **ZIP** — Copy the ZIP to an empty folder, double-click it to extract it, then open the extracted app.
+- **App.** Select the app and press ⌘I (Get Info). Double-click it if its version matches the ZIP. If several builds share that version, use the ZIP.
+- **ZIP.** Copy the ZIP to an empty folder, double-click it to extract it, then open the extracted app.
 
 ## Mac keyboard controls
 
@@ -66,18 +91,18 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 
 Quit first. Copy each complete save folder separately and keep the original files together.
 
-- **Pocket Digger** — [Keep the rescue checkpoints together](pocket-digger/PLAY.md#saves-and-removal). Version 2 leaves the earlier adventure’s saves in place and starts a separate game.
-- **Monster Garden** — If the only post-upgrade checkpoint is damaged, back up the entire [save folder](monster-garden/README.md) with the game closed. To restore older progress, rename the original folder, recreate `Monster Garden/` and copy in only known-good `bed0.sav` or `bed1.sav` files. Reopen the current app.
-- **Tiny Dungeon** — If saves are locked, quit and restore read access before reopening. If both files are damaged, [restore a backup](tiny-dungeon/README.md#saves-and-removal) before playing further.
-- **Boom Caves** — Keep [both checkpoints](boom-caves/README.md#checkpoints) together. The game loads the highest valid checkpoint number across 1.0 and 1.1 saves.
-- **Duck & Cover** — Keep both checkpoints together in [the pond folder](duck-and-cover/#saves-and-recovery). Save and exit restarts Adventure at the selected stage with full health.
-- **Sprout Spout** — Keep both [bed checkpoints](sprout-spout/#saves-and-recovery) together. The game restores your pipes, tray, cursor, best stars and sound.
-- **Bellforge** — Back up both room checkpoints in `~/Library/Application Support/LOVE/bellforge/forge/` on Mac. See [handheld backups](ANBERNIC.md#backups-and-removal).
-- **Siltwake** — [Dives last one session](siltwake/#saves-and-removal). There is no checkpoint.
-- **Cairn Key** — Runs last one session. Older quest and digging saves stay untouched in `~/Library/Application Support/Godot/app_userdata/Cairn Key/` on Mac.
-- **Quiver Deep** — Keep [both stage checkpoints](quiver-deep/#saves-and-recovery) together in `~/Library/Application Support/Godot/app_userdata/Quiver Deep/` on Mac.
-- **Crate Quay** — Keep [both pier checkpoints](crate-quay/#saves-and-removal) for progress and undo history.
-- **Sunken Summit** — Keep the [rotating saves](sunken-summit/#saves-and-recovery) for all three climbs together. The game restores the last safe landing, lit beacons, strawberries and sound setting.
+- **Pocket Digger.** [Keep the rescue checkpoints together](pocket-digger/PLAY.md#saves-and-removal). Version 2 leaves the earlier adventure’s saves in place and starts a separate game.
+- **Monster Garden.** If the only post-upgrade checkpoint is damaged, back up the entire [save folder](monster-garden/README.md) with the game closed. To restore older progress, rename the original folder, recreate `Monster Garden/` and copy in only known-good `bed0.sav` or `bed1.sav` files. Reopen the current app.
+- **Tiny Dungeon.** If saves are locked, quit and restore read access before reopening. If both files are damaged, [restore a backup](tiny-dungeon/README.md#saves-and-removal) before playing further.
+- **Boom Caves.** Keep [both checkpoints](boom-caves/README.md#checkpoints) together. The game loads the highest valid checkpoint number across 1.0 and 1.1 saves.
+- **Duck & Cover.** Keep both checkpoints together in [the pond folder](duck-and-cover/#saves-and-recovery). Save and exit restarts Adventure at the selected stage with full health.
+- **Sprout Spout.** Keep both [bed checkpoints](sprout-spout/#saves-and-recovery) together. The game restores your pipes, tray, cursor, best stars and sound.
+- **Bellforge.** Back up both room checkpoints in `~/Library/Application Support/LOVE/bellforge/forge/` on Mac. See [handheld backups](ANBERNIC.md#backups-and-removal).
+- **Siltwake.** [Dives last one session](siltwake/#saves-and-removal). There is no checkpoint.
+- **Cairn Key.** Runs last one session. Older quest and digging saves stay untouched in `~/Library/Application Support/Godot/app_userdata/Cairn Key/` on Mac.
+- **Quiver Deep.** Keep [both stage checkpoints](quiver-deep/#saves-and-recovery) together in `~/Library/Application Support/Godot/app_userdata/Quiver Deep/` on Mac.
+- **Crate Quay.** Keep [both pier checkpoints](crate-quay/#saves-and-removal) for progress and undo history.
+- **Sunken Summit.** Keep the [rotating saves](sunken-summit/#saves-and-recovery) for all three climbs together. The game restores the last safe landing, lit beacons, strawberries and sound setting.
 
 To remove a shortcut, trash only its entry in **Play**. To uninstall, quit and trash the app and any downloaded ZIP. Keep all save folders to preserve progress.
 
@@ -103,6 +128,8 @@ Run the command for your game in Terminal from the repository root. For a standa
 | [Siltwake handheld pack](siltwake/) | `bash handheld/native/build.sh siltwake` |
 | [Cairn Key handheld pack](ANBERNIC.md#cairn-key) | `/bin/bash cairn-key/packaging/portmaster/build.sh` |
 | [Quiver Deep handheld pack](ANBERNIC.md#quiver-deep) | `/bin/bash quiver-deep/packaging/portmaster/build.sh` |
+
+</details>
 
 ## License
 

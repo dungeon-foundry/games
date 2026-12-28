@@ -16,7 +16,7 @@ Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters
 | **[Bellforge](bellforge/)** | **[Quiver Deep](quiver-deep/)** |
 | ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | ![A hooded archer dodges across the Thorn Stag’s marked charge in Mosswood.](quiver-deep/screenshots/gameplay.png)<br>Find every crystal and hunt the Ash Dragon across nine stages. |
 | **[Cairn Key](cairn-key/)** | **[Siltwake](siltwake/)** |
-| ![A warrior faces the crowned guardian’s charge in the ruins.](cairn-key/screenshots/gameplay.png)<br>Choose a hero, cross the ruins and claim the Cairn King’s treasure. | ![A brass diver blasts a shelf under a dune beside a blue lake.](siltwake/screenshots/gameplay.png)<br>Spill the lake and swim for three lamp cores. |
+| ![A warrior faces the crowned guardian’s charge in the ruins.](cairn-key/screenshots/gameplay.png)<br>Choose a hero, cross the ruins and claim the Cairn King’s treasure. | ![A brass diver follows the waterfall from a breached lake into the caves.](siltwake/screenshots/gameplay.png)<br>Spill lakes across the caverns and swim for three lamp cores. |
 
 ## Play in a browser
 

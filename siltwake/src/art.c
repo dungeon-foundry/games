@@ -88,14 +88,24 @@ static void background(void) {
         dot(hash(i,18)%320,hash(93,i)%240,i%5 ? 0x2a4660 : 0x477387);
 }
 
-static void terrain(const Game *g) {
+static void terrain(const Game *g,Point cam) {
     static const Color stone[]={0x201e39,0x2c2646,0x342f50,0x27233f,0x3d3657,0x26243e};
     static const Color dune[]={0xd77132,0xf59938,0xffbc47,0xef9336,0xc45c31,0xec8736};
     int t=g->tick/4;
-    for (int j=0;j<H;j++) for (int i=0;i<W;i++) {
-        int x=2*i,y=20+j*2,m=g->cell[j][i];
+    int left=px(g)-84,top=py(g)-53;
+    for (int j=top;j<=py(g)+66;j++) for (int i=left;i<=px(g)+84;i++) {
+        int x=2*i+cam.x,y=2*j+cam.y;
+        if (i<2 || j<2 || i>=W-2 || j>=H-2) {
+            // Continue the strata past the unbreakable rim.
+            int seam=j+80+wave(i+8,32)/3+wave(i,8)/3;
+            Color c=stone[hash((i+96+seam/3)/6,seam/4)%6];
+            box(x,y,2,2,mix(c,INK,seam%5==1 ? 92 : 150));
+            if (i>=0 && j>=0 && i<W && j<H && g->cell[j][i]==RIM)
+                box(x,y,2,2,INK);
+            continue;
+        }
+        int m=g->cell[j][i];
         if (m==AIR) continue;
-        if (m==RIM) { box(x,y,2,2,INK); continue; }
         unsigned noise=hash(i,j);
         int above=g->cell[j-1][i],below=g->cell[j+1][i];
         if (m==ROCK) {
@@ -124,15 +134,15 @@ static void terrain(const Game *g) {
             box(x,y,2,2,above!=SAND ? 0xffe682 : dune[stripe]);
             dot(x+(noise&1),y+((noise>>1)&1),noise%3 ? 0xb65a28 : 0xffda73);
         } else {
-            int depth=(j-14)*4;
-            int ray=wave(x+y/3+t/2,16);
-            Color c=mix(0x13c5f1,0x143393,depth>193 ? 193 : depth<0 ? 0 : depth);
-            if (ray<3 || wave(x+y/5-t,32)<4) c=mix(c,0x85ffff,32);
+            int depth=24+j/2;
+            int ray=wave(i*2+j*2/3+t/2,16);
+            Color c=mix(0x13c5f1,0x143393,depth);
+            if (ray<3 || wave(i*2+j*2/5-t,32)<4) c=mix(c,0x85ffff,32);
             if (above==AIR) c=0x8cfff9;
             if (above==WATER && g->cell[j-2][i]==AIR) c=0x24e6fb;
             box(x,y,2,2,c);
             if (above==AIR) box(x,y,2,1,CREAM);
-            else if ((y+wave(x+t,16)/3+wave(x-t,8)/2)%15==0)
+            else if ((j*2+wave(i*2+t,16)/3+wave(i*2-t,8)/2)%15==0)
                 box(x,y,2,1,mix(c,MINT,84));
             if (hash(i,(j+t/2)%H)%106==0) dot(x,y,0xa6fdff);
             if (above==WATER && hash(i,(j+t/2)%H)%195==0) {
@@ -141,9 +151,10 @@ static void terrain(const Game *g) {
         }
     }
     // Crystal fans grow only on surviving, exposed ledges.
-    for (int i=5;i<W-5;i++) for (int j=9;j<H-2;j++) {
+    for (int j=top;j<=py(g)+66;j++) for (int i=left;i<=px(g)+84;i++) {
+        if (i<2 || j<2 || i>=W-2 || j>=H-2) continue;
         if (g->cell[j][i]!=ROCK || g->cell[j-1][i]!=AIR || hash(i,j)%11) continue;
-        int x=i*2,y=j*2+19;
+        int x=i*2+cam.x,y=j*2+cam.y-1;
         for (int d=-1;d<=1;d++) {
             int h=4+hash(i+d,j)%7;
             for (int k=0;k<h;k++) {
@@ -165,7 +176,7 @@ static void core(int x,int y,int lit) {
     box(x-2,y-5,5,1,GOLD); box(x-2,y+5,5,1,GOLD);
 }
 static void ship(int x,int y,int open) {
-    for (int j=0;j<y-11;j+=4) {
+    for (int j=y-60;j<y-11;j+=4) {
         box(x-1,j,3,3,0x563e48); dot(x,j+1,INK);
         box(x,j+2,1,3,0xbf8556);
     }
@@ -182,7 +193,7 @@ static void ship(int x,int y,int open) {
     for (int i=-8;i<=8;i+=4) dot(x+i,y+8,0x894435);
 }
 
-static void diver(const Game *g) {
+static void diver(const Game *g,Point cam) {
     static const char *sprite[]={
         "......###......",
         "....##ggg##.##.",
@@ -203,8 +214,9 @@ static void diver(const Game *g) {
         "....######....."};
     static const char map[]="#gywbctr";
     static const Color colors[]={INK,0xdf8736,0xffce56,CREAM,0x884331,0x60ece8,0x113154,0xf84651};
-    int x=g->x/128+1,y=g->y/128+20,d=g->facing;
-    int tx=target(g).x*2+1,ty=target(g).y*2+21;
+    int x=g->x/128+1+cam.x,y=g->y/128+1+cam.y,d=g->facing;
+    Point aim=target(g);
+    int tx=aim.x*2+1+cam.x,ty=aim.y*2+1+cam.y;
     halo(x,y-4,23,0xffaa37);
     for (int i=0;i<=32;i++) {
         int u=x+(tx-x)*i/32,v=y-3+(ty-y+3)*i/32;
@@ -225,6 +237,8 @@ static void diver(const Game *g) {
         int a=x+i*g->dx,b=y+1+i*g->dy;
         disk(a,b,2,INK); disk(a,b,1,i==9 ? MINT : 0x83a1af);
     }
+    // At the rim the clamped impact can be inside the helmet.
+    if (abs(tx-x)<12 && abs(ty-y)<12) return;
     for (int i=0;i<4;i++) {
         int a=(int[]){1,0,-1,0}[i],b=(int[]){0,1,0,-1}[i];
         int r=5+((g->tick/24)&1);
@@ -242,10 +256,17 @@ static void text(int x,int y,const char *s,Color color) {
         {127,2,12,2,127},{127,2,12,16,127},{62,65,65,65,62},{127,9,9,9,6},
         {62,65,81,33,94},{127,9,25,41,70},{38,73,73,73,50},{1,1,127,1,1},
         {63,64,64,64,63},{31,32,64,32,31},{127,32,24,32,127},{99,20,8,20,99},
-        {3,4,120,4,3},{97,81,73,69,67}};
-    for (;*s;s++,x+=6) if (*s>='A' && *s<='Z')
+        {3,4,120,4,3},{97,81,73,69,67},
+        {62,81,73,69,62},{0,66,127,64,0},{98,81,73,73,70},{34,65,73,73,54},
+        {24,20,18,127,16},{39,69,69,69,57},{62,73,73,73,50},{1,113,9,5,3},
+        {54,73,73,73,54},{38,73,73,73,62},{8,8,8,8,8}};
+    for (;*s;s++,x+=6) {
+        int k=*s>='A' && *s<='Z' ? *s-'A' :
+              *s>='0' && *s<='9' ? 26+*s-'0' : *s=='-' ? 36 : -1;
+        if (k<0) continue;
         for (int i=0;i<5;i++) for (int j=0;j<7;j++)
-            if (glyphs[*s-'A'][i]&(1<<j)) dot(x+i,y+j,color);
+            if (glyphs[k][i]&(1<<j)) dot(x+i,y+j,color);
+    }
 }
 
 static void prompt(int x,int y,int pos,const char *buttons,const char *word) {
@@ -289,22 +310,41 @@ static void panel(const Game *g,const char *labels) {
     }
 }
 
-void draw(const Game *g,Color pixels[240][320],const char *buttons) {
+static void chart(const Game *g) {
+    box(4,23,66,47,INK);
+    box(5,24,64,45,0x405372);
+    box(6,25,62,43,0x17203d);
+    for (int i=0;i<3;i++) if (!(g->found&(1<<i))) {
+        int x=7+cores[i].x/8,y=26+cores[i].y/8;
+        star(x,y,2,PINK); dot(x,y,CREAM);
+    }
+    int x=7+bell.x/8,y=26+bell.y/8;
+    disk(x,y,2,g->found==7 ? MINT : 0x847b91);
+    box(x-3,y+2,7,1,g->found==7 ? CREAM : 0x847b91);
+    x=7+px(g)/8; y=26+py(g)/8;
+    box(x-1,y-1,3,3,GOLD); dot(x,y,CREAM);
+}
+
+void draw(const Game *g,Color pixels[240][320],const char *buttons,int fps) {
     static int ready;
     if (!ready) { background(); ready=1; }
     screen=pixels;
     memcpy(screen,cave,sizeof cave);
-    terrain(g);
-    int bx=bell.x*2+1,by=bell.y*2+21;
-    if (g->found==7) halo(bx,by,24,MINT);
-    ship(bx,by,g->found==7);
+    Point cam=camera(g);
+    terrain(g,cam);
+    int bx=bell.x*2+1+cam.x,by=bell.y*2+1+cam.y;
+    if (bx>-24 && bx<344 && by>-4 && by<300) {
+        if (g->found==7) halo(bx,by,24,MINT);
+        ship(bx,by,g->found==7);
+    }
     for (int i=0;i<3;i++) if (!(g->found&(1<<i))) {
-        int x=cores[i].x*2+1,y=cores[i].y*2+20+wave(g->tick/9+i,4)-2;
+        int x=cores[i].x*2+1+cam.x,y=cores[i].y*2+1+cam.y+wave(g->tick/9+i,4)-2;
+        if (x<-18 || x>=338 || y<2 || y>=258) continue;
         halo(x,y,18,PINK);core(x,y,1);
         star(x+6,y-6,1+wave(g->tick/6+i,2),CREAM);
     }
     if (g->cooldown>4) {
-        int x=g->hit.x*2+1,y=g->hit.y*2+21,r=(15-g->cooldown)*2;
+        int x=g->hit.x*2+1+cam.x,y=g->hit.y*2+1+cam.y,r=(15-g->cooldown)*2;
         halo(x,y,24,GOLD);
         for (int j=-r;j<=r;j++) for (int i=-r;i<=r;i++) {
             int a=i*i+j*j;
@@ -314,22 +354,30 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
     for (int i=0;i<MOTES;i++) {
         const Mote *p=&g->motes[i];
         if (!p->life) continue;
-        int x=p->x/128,y=p->y/128+20;
+        int x=p->x/128+cam.x,y=p->y/128+cam.y;
         Color c=(Color[]){CREAM,MINT,GOLD,0xb08cac}[p->kind];
         if (p->life>14) box(x,y,2,2,c);
         else dot(x,y,c);
     }
-    diver(g);
+    diver(g,cam);
     box(0,0,320,20,INK); box(0,19,320,1,0x425475);
     for (int i=0;i<3;i++) core(13+16*i,10,g->found&(1<<i));
     for (int j=-3;j<=3;j++) dot(58-abs(j),10+j,GOLD);
     disk(70,9,5,GOLD); box(65,9,11,5,GOLD); box(64,14,13,1,CREAM);
     disk(70,10,3,g->found==7 ? MINT : INK);
-    star(101,10,4,GOLD);disk(101,10,2,CREAM);
-    prompt(117,10,1,buttons,"BLAST");
-    for (int i=0;i<3;i++) box(184+i*3,7,2,5+(i%2)*3,g->jet>0 && g->jet<=12 ? 0x455679 : MINT);
-    prompt(203,10,0,buttons,"JET");
-    star(260,10,4,CREAM); disk(260,10,2,INK);dot(260,10,GOLD);
-    prompt(276,10,3,buttons,"AIM");
+    prompt(94,10,1,buttons,"BLAST");
+    for (int i=0;i<3;i++) box(148+i*3,7,2,5+(i%2)*3,g->jet>0 && g->jet<=12 ? 0x455679 : MINT);
+    prompt(168,10,0,buttons,"JET");
+    star(213,10,4,CREAM); disk(213,10,2,INK);dot(213,10,GOLD);
+    prompt(229,10,3,buttons,"AIM");
+    text(274,7,"FPS",MINT);
+    char digits[4]=" --";
+    if (fps>=0) {
+        digits[2]='0'+fps%10;
+        if (fps>=10) digits[1]='0'+fps/10%10;
+        if (fps>=100) digits[0]='0'+fps/100%10;
+    }
+    text(297,7,digits,CREAM);
+    chart(g);
     if (g->mode!=PLAY) panel(g,buttons);
 }

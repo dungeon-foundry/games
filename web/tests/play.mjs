@@ -382,11 +382,26 @@ async function play(page, game) {
       sample.width = 24
       sample.height = 12
       const ctx = sample.getContext('2d')
-      ctx.drawImage(document.querySelector('canvas'), 112, 188, 24, 12, 0, 0, 24, 12)
+      ctx.drawImage(document.querySelector('canvas'), 380, 258, 24, 12, 0, 0, 24, 12)
       const pixels = ctx.getImageData(0, 0, 24, 12).data
       if (new Set(new Uint32Array(pixels.buffer)).size > 1) return sample.toDataURL()
     })).jsonValue()
+    // Numeric glyphs have ink above the two warm-up dashes.
+    const fps = numeric => page.waitForFunction(numeric => {
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.drawImage(document.querySelector('canvas'), 606, 14, 22, 14, 0, 0, 22, 14)
+      const lit = height => ctx.getImageData(0, 0, 22, height).data.some((v, i) => i % 4 === 0 && v > 200)
+      return lit(14) && lit(6) === numeric
+    }, numeric)
     const intact = await shelf()
+    await fps(true)
+    await page.locator('canvas').blur()
+    await paused(page, true)
+    await page.locator('canvas').focus()
+    await key(page, 'Enter')
+    await paused(page, false)
+    await fps(false)
+    await fps(true)
     await key(page, 'Escape')
     await paused(page, true)
     await page.locator('canvas').hover()

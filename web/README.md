@@ -32,7 +32,7 @@ Moving to a seed or map location also makes the next **Space** press immediate.
 Use **Space** or **Enter** to toss in Boom Caves. In Tiny Dungeon, press either
 **Shift** key or **X** to dash or go back.
 
-In [Siltwake](../siltwake/), walk and aim with the arrows. Hold **X** to aim without walking. **Space**, **C** or left click blasts and confirms. **Z** or right click boosts or cancels. Swim with ↑/↓. **Esc → ↑ → Space** exits. Each visit to `?play=siltwake` starts a fresh, silent dive.
+In [Siltwake](../siltwake/), walk and aim with the arrows. Hold **X** to aim without walking. **Space**, **C** or left click blasts and confirms. **Z** or right click boosts or cancels. Swim with ↑/↓. **Esc → ↑ → Space** exits. Follow the pink marks on the chart, then head for the green bell. The [FPS counter and flood route](../siltwake/#frame-rate) help compare browser performance. Each visit to `?play=siltwake` starts a fresh, silent dive.
 
 In Bellforge, hold **C**, **Space**, **Enter** or left-click to slash. **Z** or right-click rolls through foes and hot grates. Keep a sword’s reach from guardians to avoid contact damage. **Esc** pauses and **M** toggles sound. Confirming **Reset save** clears both Bellforge checkpoints and its settings in this browser.
 

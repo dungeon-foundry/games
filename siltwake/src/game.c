@@ -2,8 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-const Point cores[] = {{65,32}, {135,25}, {26,90}};
-const Point bell = {125,89};
+const Point cores[] = {{42,148}, {406,60}, {228,293}};
+const Point bell = {430,276};
 
 static unsigned randomBits(Game *g) {
     g->seed = g->seed * 1664525u + 1013904223u;
@@ -14,42 +14,90 @@ static int clamp(int x, int lo, int hi) {
     return x < lo ? lo : x > hi ? hi : x;
 }
 
-// Piecewise-linear shelf edges. All shelves, including the tank, are earth.
-static int edge(int x, const Point *p) {
-    while (x > p[1].x) p++;
-    return p->y + (x-p->x)*(p[1].y-p->y)/(p[1].x-p->x);
+// Join vertical cross-sections to form a ledge, arch or spire.
+typedef struct { int x, top, bottom; } Slice;
+static void ridge(Game *g,const Slice *p) {
+    for (;p[1].x>p->x;p++) {
+        int span=p[1].x-p->x;
+        for (int i=0;i<=span;i++) {
+            int top=p->top+i*(p[1].top-p->top)/span;
+            int bottom=p->bottom+i*(p[1].bottom-p->bottom)/span;
+            for (int y=top;y<=bottom;y++) g->cell[y][p->x+i]=ROCK;
+        }
+    }
+}
+#define RIDGE(...) ridge(g,(const Slice[]){__VA_ARGS__,{0,0,0}})
+
+// Tapered cisterns have thin floors. A side cut skims the surface,
+// a low cut drains the whole column onto the ledges below.
+static void basin(Game *g,int left,int right,int top,int floor,int material) {
+    for (int y=top;y<floor+7;y++) {
+        int a=left+(y-top)/4, b=right-(y-top)/(3+left%5);
+        for (int x=a;x<=b;x++) {
+            if (material==SAND && y<top+abs(x-(left+right)/2)*2/3) continue;
+            int wall=x<a+6 || x>b-6 || y>=floor;
+            g->cell[y][x]=wall ? ROCK : material;
+        }
+    }
 }
 
 void dive(Game *g) {
-    static const Point roof[] = {{0,16},{10,8},{22,11},{30,5},{51,6},{61,12},{78,4},
-        {96,8},{111,4},{126,7},{144,4},{159,12}};
-    static const Point shelf[] = {{0,36},{28,36},{39,41},{54,43},{72,39},{79,44},
-        {88,46},{102,42},{116,48},{132,46},{148,38},{159,39}};
-    static const Point bed[] = {{0,89},{12,97},{39,99},{53,93},{68,98},{85,103},
-        {105,97},{116,100},{138,98},{152,94},{159,85}};
     memset(g,0,sizeof *g);
-    g->x=17*SCALE; g->y=32*SCALE; g->dx=g->facing=1;
-    for (int x=0;x<W;x++) {
-        int base=edge(x,shelf), top=edge(x,roof);
-        for (int y=0;y<H;y++) {
-            int m=AIR;
-            if (y<top || y>=edge(x,bed) || x<5 || x>155) m=ROCK;
-            if (y>=base && y<base+9+(x/5)%4 && (x<73 || x>83)) m=ROCK;
-            if (x>=29 && x<=51 && y>=9+abs(x-41)*2/3 && y<base)
-                m=x<33 || x>=49 || y>=base-3 ? ROCK : SAND;
-            int shore=abs(y-26)/3;
-            if (x>86-shore && x<156 && y>=14 && y<base)
-                m=x<=93+shore || x>=155-shore ? ROCK : WATER;
-            // A low arch, a broken central ridge and a second suspended dune.
-            if (x<53 && y>=65-x/6 && y<73-x/7) m=ROCK;
-            if (x>39 && x<54 && y>=62 && y<79-(x-40)/2) m=ROCK;
-            if (x>56 && x<76 && y>=62+abs(x-66) && y<100) m=ROCK;
-            if (x>84 && x<120 && y>=73-abs(x-102)/3 && y<83-abs(x-102)/3-x%3) m=ROCK;
-            if (x>=89 && x<=115 && y>=54+abs(x-102) && y<73-abs(x-102)/3) m=SAND;
-            if (x<2 || x>=W-2 || y<2 || y>=H-2) m=RIM;
-            g->cell[y][x]=m;
-        }
-    }
+    g->x=102*SCALE; g->y=60*SCALE; g->dx=g->facing=1;
+
+    RIDGE({0,0,36},{28,0,9},{56,0,20},{64,0,35},{73,0,12},{108,0,21},
+          {139,0,10},{178,0,18},{210,0,6},{244,0,41},{257,0,13},{294,0,9},
+          {308,0,27},{329,0,18},{341,0,38},{367,0,9},{420,0,17},{451,0,7},{479,0,33});
+    RIDGE({0,263,329},{30,312,329},{81,300,329},{97,317,329},{167,287,329},
+          {210,306,329},{253,311,329},{272,289,329},{308,319,329},{363,302,329},
+          {394,312,329},{419,286,329},{451,286,329},{479,266,329});
+
+    // Launch shelf. Cut the foot of the dune to bury the bridge below.
+    RIDGE({0,71,91},{26,53,78},{40,61,68},{62,58,66});
+    RIDGE({81,65,77},{94,64,73},{111,64,73},{130,69,76},{151,65,74});
+    basin(g,112,147,35,64,SAND);
+    basin(g,161,226,32,78,WATER);
+    RIDGE({190,80,85},{198,57,84},{202,77,83});
+    RIDGE({235,72,80},{268,49,66},{281,58,80},{287,64,72});
+    basin(g,274,325,41,68,SAND);
+    RIDGE({319,79,91},{355,53,64},{366,78,88});
+    basin(g,369,466,33,83,WATER);
+    RIDGE({422,81,92},{436,55,90},{447,83,91});
+
+    // West vault. A split aqueduct feeds a deep sump through two narrow throats.
+    RIDGE({12,119,135},{38,99,114},{64,101,119},{79,116,158},{88,120,166});
+    RIDGE({77,111,118},{115,99,108},{164,121,129},{181,113,118});
+    basin(g,7,82,161,196,WATER);
+    RIDGE({27,193,201},{32,174,197},{39,188,198},{43,195,200});
+    RIDGE({99,198,217},{116,133,202},{133,181,198},{154,174,193});
+    basin(g,135,187,144,177,SAND);
+    RIDGE({0,235,255},{41,218,229},{64,236,262},{76,227,249});
+    basin(g,37,96,247,271,SAND);
+
+    // Middle falls spill from the upper lake onto steps and into the hourglass.
+    RIDGE({201,103,114},{229,117,129},{262,96,116},{274,114,142});
+    RIDGE({178,146,153},{213,130,142},{234,137,157});
+    basin(g,228,306,155,192,WATER);
+    RIDGE({246,155,163},{254,147,168},{272,149,157},{278,156,160});
+    RIDGE({155,234,264},{191,205,214},{212,213,225},{221,226,252});
+    basin(g,172,211,183,208,SAND);
+    RIDGE({241,222,247},{267,211,221},{301,223,248},{308,232,248});
+    basin(g,251,299,204,222,SAND);
+    RIDGE({105,264,271},{133,238,266},{145,248,255});
+    RIDGE({156,268,283},{200,247,256},{214,268,278});
+    RIDGE({249,262,273},{270,247,261},{289,257,280});
+
+    // East organ pipes, hanging sand and a flooded return under the bell.
+    RIDGE({293,119,131},{315,94,185},{324,104,161},{345,118,127});
+    RIDGE({340,193,211},{355,144,206},{371,178,218},{398,172,193});
+    basin(g,366,415,130,168,SAND);
+    RIDGE({403,110,117},{430,100,122},{441,121,151},{459,109,138},{479,101,123});
+    basin(g,411,473,181,222,WATER);
+    RIDGE({319,284,305},{336,231,275},{347,251,267},{368,236,259});
+    RIDGE({375,227,241},{396,212,227},{424,238,248},{453,246,253});
+    basin(g,361,406,263,304,WATER);
+    for (int y=0;y<H;y++) for (int x=0;x<W;x++)
+        if (x<2 || x>=W-2 || y<2 || y>=H-2) g->cell[y][x]=RIM;
 }
 
 static void spray(Game *g,int x,int y,int kind) {
@@ -207,7 +255,7 @@ void step(Game *g,int held,int pressed) {
             else g->mode=(int[]){PLAY,RETRY,EXIT}[g->choice];
         }
         // Capture holds after dive() resets the world, including Start resumes.
-        if (g->mode==PLAY) g->blocked=held&(FIRE|JET);
+        if (g->mode==PLAY) g->blocked=held;
         return;
     }
     if (pressed&START) {

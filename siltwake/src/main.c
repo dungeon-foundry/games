@@ -11,6 +11,25 @@ static SDL_Texture *texture;
 static uint32_t pixels[240][320];
 static int keys, buttons, axis[2], pressed;
 
+// First completion anchors the window. Count subsequent completed intervals,
+// including all elapsed time when a frame is late.
+typedef struct { Uint64 start, frames; int active, fps; } Meter;
+static Meter meter;
+
+static void presented(Uint64 now) {
+    if (!meter.active) {
+        meter=(Meter){now,0,1,-1};
+        return;
+    }
+    Uint64 elapsed=now-meter.start;
+    meter.frames++;
+    if (elapsed>=1000000000) {
+        meter.fps=(int)((meter.frames*1000000000+elapsed/2)/elapsed);
+        meter.frames=0;
+        meter.start=now;
+    }
+}
+
 static int face(int id) {
     switch (id) {
     case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return LEFT;
@@ -92,16 +111,36 @@ static void webTick(void) {
     input();
     if (game.mode!=EXIT) step(&game,held(),pressed);
     pressed=0;
+    if (game.mode!=PLAY) meter=(Meter){0};
+}
+
+static void frame(void) {
+#ifdef __EMSCRIPTEN__
+    // Start halfway between tick boundaries so small variations in callback
+    // timing don't alternate skipped frames with double ticks at 60 Hz.
+    static double previous, debt=0.5;
+    double now=emscripten_get_now();
+    debt+=previous ? (now-previous)*0.06 : 1;
+    previous=now;
+    if (debt<1) return;
+    if (debt>6.5) debt=6.5; // At most six ticks, then one presentation.
+    while (debt>=1) {
+        debt-=1;
+        webTick();
+    }
+#else
+    webTick();
+#endif
     char labels[]="BAYX";
 #ifdef __EMSCRIPTEN__
     for (int i=0;i<4;i++) labels[i]=*webLabel(i);
 #endif
     if (game.mode!=EXIT) {
-        draw(&game,pixels,labels);
+        draw(&game,pixels,labels,meter.active ? meter.fps : -1);
         SDL_UpdateTexture(texture,NULL,pixels,sizeof pixels[0]);
         SDL_RenderClear(renderer);
         SDL_RenderTexture(renderer,texture,NULL,NULL);
-        SDL_RenderPresent(renderer);
+        if (SDL_RenderPresent(renderer) && game.mode==PLAY) presented(SDL_GetTicksNS());
     }
 #ifdef __EMSCRIPTEN__
     webStatus(game.mode,0,game.mode==EXIT);
@@ -120,11 +159,14 @@ int main(void) {
     SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
     dive(&game);
 #ifdef __EMSCRIPTEN__
-    emscripten_set_main_loop(webFrame,0,1);
+    // SDL3 applies the WebGL swap interval on the first event pump.
+    // Its default of zero would switch the arcade loop to setTimeout.
+    if (SDL_GL_GetCurrentContext()) SDL_GL_SetSwapInterval(1);
+    emscripten_set_main_loop(frame,0,1);
 #else
     Uint64 next=SDL_GetTicksNS();
     while (game.mode!=EXIT) {
-        webTick();
+        frame();
         next+=1000000000/60;
         Uint64 now=SDL_GetTicksNS();
         if (next>now) SDL_DelayNS(next-now);

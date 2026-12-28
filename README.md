@@ -6,9 +6,6 @@ I built these 12 games for the **Anbernic RG40XX H** with my son as my design pa
 We wanted kids to be able to pick up the handheld, work out what to do from the
 pictures and try again quickly.
 
-Dig tunnels to lead the bunnies home in **Pocket Digger**, or bend a stream of
-water around a corner to wake a flower in **Sprout Spout**.
-
 We designed for a 640×480 screen, a D-pad and a few buttons. In early builds of
 **Quiver Deep**, running away meant aiming the wrong way. Now a ring marks your
 target, so you can retreat and tap to shoot.

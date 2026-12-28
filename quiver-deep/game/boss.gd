@@ -67,11 +67,12 @@ func warn(body, hero: Vector2):
 		3:
 			if phase == 2 and special:
 				move = STAMP
-				marks.append(origin)
-				radius = 54
+				# Lock the shockwave under the archer, even at the wall.
+				marks.append(hero)
+				radius = 38
 			else:
 				move = CHARGE
-				radius = 14 if phase == 1 else 18
+				radius = 18 if phase == 1 else 22
 				var dir := origin.direction_to(hero)
 				if not dir:
 					dir = Vector2.RIGHT
@@ -86,15 +87,18 @@ func warn(body, hero: Vector2):
 			vertical = phase == 2 and special
 			var axis := Vector2.DOWN if vertical else Vector2.RIGHT
 			var half := arena.size.dot(axis) * 0.5
-			origin = center + axis * (half if special else -half)
+			# Sweep from both ends of each axis in the second phase.
+			var reverse := special if phase == 1 else (turn / 2) % 2 == 1
+			origin = center + axis * (half if reverse else -half)
 			end = center * 2 - origin
 			var side := hero.x - center.x if vertical else hero.y - center.y
 			gap = (center.x if vertical else center.y) + lane_offset(side)
-			radius = 24 if phase == 1 else 20
+			radius = 20 if phase == 1 else 16
 		9:
 			if not special:
 				move = ERUPT
-				radius = 25 if phase == 1 else 30
+				vertical = false
+				radius = 29 if phase == 1 else 35
 				marks.append(hero)
 				var axis := Vector2.RIGHT if phase == 1 else Vector2.DOWN
 				for sign_side in [-1, 1]:
@@ -105,8 +109,10 @@ func warn(body, hero: Vector2):
 				move = RING
 				# A broad break on both sides of the wave. Even from a
 				# corner, the nearer lane is within a short walk.
-				gap = center.y + lane_offset(hero.y - center.y)
-				radius = 26 if phase == 1 else 22
+				vertical = phase == 2
+				var lane := center.x if vertical else center.y
+				gap = lane + lane_offset((hero.x if vertical else hero.y) - lane)
+				radius = 22 if phase == 1 else 18
 				front = 0
 	turn += 1
 
@@ -123,9 +129,9 @@ func advance(body, hero: Vector2, delta: float) -> bool:
 		if timer > 0:
 			return false
 		match move:
-			CHARGE: enter(ACTIVE, origin.distance_to(end) / (265 if phase == 1 else 320))
-			SWEEP: enter(ACTIVE, origin.distance_to(end) / (112 if phase == 1 else 140))
-			RING: enter(ACTIVE, 1.3 if phase == 1 else 1.05)
+			CHARGE: enter(ACTIVE, origin.distance_to(end) / (290 if phase == 1 else 350))
+			SWEEP: enter(ACTIVE, origin.distance_to(end) / (135 if phase == 1 else 165))
+			RING: enter(ACTIVE, 1.15 if phase == 1 else 0.95)
 			_: enter(ACTIVE, 0.18)
 	var progress := 1.0 - maxf(timer, 0) / duration
 	var hit := false
@@ -145,7 +151,7 @@ func advance(body, hero: Vector2, delta: float) -> bool:
 			hit = absf(along - front) <= 7 and absf(across - gap) > radius
 		RING:
 			front = progress * arena.size.length() / 2
-			hit = absf(hero.distance_to(origin) - front) <= 7 and absf(hero.y - gap) > radius
+			hit = absf(hero.distance_to(origin) - front) <= 7 and absf((hero.x if vertical else hero.y) - gap) > radius
 	if timer <= 0:
 		enter(REST, 2.0 if move == CHARGE else 1.65)
 	if hit and not spent:
@@ -217,7 +223,7 @@ func draw_attack(c, offset: Vector2):
 				for i in 64:
 					var a := Vector2.from_angle(i * TAU / 64) * r
 					var b := Vector2.from_angle((i + 1) * TAU / 64) * r
-					if absf(origin.y + a.y - gap) > radius:
+					if absf((origin + a).dot(side) - gap) > radius:
 						stroke(c, p + a, p + b, pulse, 3 if wind else 9)
 
 func box(c, at: Vector2, x: int, y: int, w: int, h: int, color: Color):

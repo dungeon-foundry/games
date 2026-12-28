@@ -39,21 +39,25 @@ local function harbor(level,top,rock,shadow,bank,water,deep,light)
 end
 
 local function extras()
+    -- Keep the existing key for the strawberry in every view.
     I.sprite("firefly",660,81,15,14)
     I.stamp(0,0,{
-        ".kkk.......kkk.",
-        "kwwwk.k.k.kwwwk",
-        "kwwwwkkkkkwwwwk",
-        ".kmmkwwkwwkmmk.",
-        "..kkkwwkwwkkk..",
-        "....kkkkkkk....",
-        "...kkgggggkk...",
-        "...kgwwwwwgk...",
-        "...kgwwwwwgk...",
-        "...kgwwwwwgk...",
-        "....kgggggk....",
+        ".....kk..kk....",
+        "...kkggkkmgk...",
+        "..kmgmgmmggrkk.",
+        ".kkggggmggrrrk.",
+        "krrkmgkgmksssrk",
+        "krppkrrrkssysrk",
+        "krpprryrsssssrk",
+        "krprrssssysssrk",
+        ".krryssrssssdk.",
+        ".krrssrssyrddk.",
+        "..krsssyrrddk..",
+        "...kryrrrddk...",
+        "....krrdddk....",
         ".....kkkkk.....",
-    },{k=ink,m=mint,g=gold,w=0xffffde})
+    },{k=0x291832,m=0xaaed83,g=0x44b67c,r=0xe73050,s=0xff5151,
+       y=0xffec94,p=0xffbbb2,d=0x9e2949})
     I.sprite("aura",680,81,19,19)
     oval(9,9,9,9,0xffed70)
     I.sprite("lamp",704,81,13,18)

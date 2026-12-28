@@ -61,6 +61,9 @@ typedef struct {
 } HandheldEvent;
 
 static inline int pollEvent(HandheldEvent *out) {
+    // Each port opens one controller. SDL2 can hold a Guide release for
+    // 250 ms, so track its mapped joystick button in event order instead.
+    static SDL_JoystickID menu = -1, start = -1;
     SDL_Event e;
     if (!SDL_PollEvent(&e)) return 0;
     out->type = e.type;
@@ -68,10 +71,23 @@ static inline int pollEvent(HandheldEvent *out) {
     switch (e.type) {
     case SDL_WINDOWEVENT:
         out->type = e.window.event;
+        if (out->type == SDL_WINDOWEVENT_FOCUS_LOST) menu = start = -1;
         break;
     case SDL_CONTROLLERDEVICEADDED: case SDL_CONTROLLERDEVICEREMOVED:
         out->gdevice = e.cdevice;
+        if (e.type == SDL_CONTROLLERDEVICEREMOVED) {
+            if (menu == e.cdevice.which) menu = -1;
+            if (start == e.cdevice.which) start = -1;
+        }
         break;
+    case SDL_JOYBUTTONDOWN: case SDL_JOYBUTTONUP: {
+        SDL_GameController *pad = SDL_GameControllerFromInstanceID(e.jbutton.which);
+        if (!pad) break;
+        SDL_GameControllerButtonBind bind = SDL_GameControllerGetBindForButton(pad, SDL_CONTROLLER_BUTTON_GUIDE);
+        if (bind.bindType == SDL_CONTROLLER_BINDTYPE_BUTTON && bind.value.button == e.jbutton.button)
+            menu = e.type == SDL_JOYBUTTONDOWN ? e.jbutton.which : -1;
+        break;
+    }
     case SDL_CONTROLLERAXISMOTION:
         out->gaxis = e.caxis;
         break;
@@ -79,6 +95,17 @@ static inline int pollEvent(HandheldEvent *out) {
         out->gbutton.which = e.cbutton.which;
         out->gbutton.button = e.cbutton.button;
         out->gbutton.down = e.cbutton.state;
+        if (e.cbutton.button == SDL_CONTROLLER_BUTTON_START) {
+            if (e.type == SDL_CONTROLLERBUTTONUP) {
+                if (start == e.cbutton.which) start = -1;
+            } else if (start == e.cbutton.which) {
+                out->type = SDL_FIRSTEVENT;
+            } else {
+                start = e.cbutton.which;
+                // All three games route close through their own guarded save.
+                if (menu == start) out->type = SDL_QUIT;
+            }
+        }
         break;
     case SDL_KEYDOWN: case SDL_KEYUP:
         out->key.scancode = e.key.keysym.scancode;

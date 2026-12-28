@@ -54,7 +54,8 @@ func _process(_delta):
 	var game = get_tree().current_scene
 	# The menu samples the stick once per frame. Keep a complete tap
 	# between frames visible for that sample.
-	if game.paused or game.run.offers:
+	var offers: bool = "offers" in game.run and not game.run.offers.is_empty()
+	if game.paused or offers:
 		for action in ["west", "east"] if not game.paused else ["north", "south"]:
 			if Input.is_action_just_pressed(action) and not Input.is_action_pressed(action):
 				Input.action_press(action)
@@ -65,7 +66,9 @@ func _process(_delta):
 			Input.action_release("pause")
 		pause_requested = false
 	var mode := int(game.paused)
-	if game.run.offers:
+	if "status" in game and game.status != "":
+		mode = 2 # Performance trial. Start returns to the menu.
+	if offers:
 		mode = 4 # Already paused. Disable the host pause button.
 	if mode != state:
 		state = mode

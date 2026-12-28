@@ -1,14 +1,14 @@
 #!/bin/bash
 # KNULLI / RG40XX H. Use only the existing PortMaster runtime and input helper.
 set -e
-cd -- "$(dirname "$0")/quiverdeep"
-fail() { echo "Quiver Deep: $*" >&2; exit 1; }
+cd -- "$(dirname "$0")/@game@"
+fail() { echo "@title@: $*" >&2; exit 1; }
 [[ $(uname -sm) == 'Linux aarch64' ]] || fail 'Expected aarch64 Linux'
 exec >>log.txt 2>&1
 pm="${XDG_DATA_HOME:-$HOME/.local/share}/PortMaster"
 image="$pm/libs/frt_4.1.3.squashfs"
 hash=@sha256@
-pack="$PWD/QuiverDeep-$hash.pck"
+pack="$PWD/@pack@-$hash.pck"
 [[ -x $pm/gptokeyb && -w /dev/uinput ]] || fail 'PortMaster gptokeyb needs writable /dev/uinput'
 [[ -f $image && -r $image ]] || fail "Missing $image"
 [[ $(sha256sum < "$image") == 3f827fe66741b9cee45dd4808a9d4303ca1ced3a8820084754d99b653455d07b\ * ]] || fail 'Unexpected FRT runtime'
@@ -23,7 +23,7 @@ if [[ -z $SDL_GAMECONTROLLERCONFIG && -z $SDL_GAMECONTROLLERCONFIG_FILE ]]; then
     fi
 fi
 export XDG_DATA_HOME="$PWD/conf"
-tmp=$(mktemp -d /tmp/quiverdeep.XXXXXX)
+tmp=$(mktemp -d /tmp/@game@.XXXXXX)
 cleanup() {
     if [[ -n $mapper ]]; then
         kill "$mapper" 2>/dev/null || true
@@ -53,9 +53,27 @@ deadzone_x = 9800
 deadzone_y = 9800
 b = c
 a = z
+guide = f8
 start = enter
 KEYS
-"$pm/gptokeyb" -c "$tmp/controls.gptk" &
+# SDL2 stretches short Guide presses to 250 ms. For the built-in pad,
+# route its button through the unused R3 channel in the mapper alone.
+# Remove the physical stick binding first so clicking it cannot exit.
+controls=${SDL_GAMECONTROLLERCONFIG:-}
+if [[ -z $controls && -f $SDL_GAMECONTROLLERCONFIG_FILE && -r $SDL_GAMECONTROLLERCONFIG_FILE ]]; then
+    controls=$(head -n 2 "$SDL_GAMECONTROLLERCONFIG_FILE")
+fi
+if [[ $controls == 19000000010000000100000000010000,* && $controls != *$'\n'* &&
+      $controls == *,guide:b11,* && $controls == *,start:b10,* && $controls == *,back:b9,* ]]; then
+    controls=$(sed 's/,rightstick:[^,]*//g; s/,guide:b11,/,rightstick:b11,/' <<< "$controls")
+    echo 'r3 = f8' >> "$tmp/controls.gptk"
+else
+    controls=${SDL_GAMECONTROLLERCONFIG:-}
+fi
+# In mapping-only mode the pinned helper defers Guide until release unless
+# HOTKEY is set. Deliver both edges to FRT so the game can consume Start.
+SDL_GAMECONTROLLERCONFIG="$controls" \
+HOTKEY=guide "$pm/gptokeyb" -c "$tmp/controls.gptk" &
 mapper=$!
 # Let uinput register the keyboard before SDL enumerates input devices.
 sleep 0.3

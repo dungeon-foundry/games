@@ -20,6 +20,15 @@ func retry(run: Run) -> Run:
 		check(restored.map.tiles == run.map.tiles and restored.hero == run.map.pixel(run.map.entrance), "same layout")
 	return restored
 
+func collect(run: Run):
+	while run.crystals:
+		var count := run.crystals.size()
+		run.hero = run.crystals[0]
+		run.tick(STEP, Vector2.ZERO, false)
+		check(run.crystals.size() == count - 1, "one crystal at a time")
+		if run.crystals.size() == count:
+			return
+
 func checkpoints():
 	var run := Run.new(4294967295)
 	for stage in range(1, 10):
@@ -35,14 +44,16 @@ func checkpoints():
 			run.enemies[0].hp = 0
 			run.tick(STEP, Vector2.ZERO, false)
 			check(run.remaining == run.goal - i - 1, "one pip per kill")
+		check(not run.won and not run.exit_open and not run.boss and run.next_floor(0) == run, "missing crystals")
+		collect(run)
 		if stage == 9:
 			break
-		check(run.exit_open and not run.boss, "gate lights after goal")
 		if stage in [1, 3, 5, 6, 8]:
-			check(run.chest == Run.READY, "reward after objective")
+			check(run.chest == Run.READY and not run.exit_open and run.next_floor(0) == run, "chest required")
 			run.hero = run.map.chest + Vector2.LEFT * 15
 			run.tick(STEP, Vector2.RIGHT, false)
-			check(run.offers.size() == 3 and not run.snapshot().taken, "pending choice survives interruption")
+			check(run.offers.size() == 3 and not run.snapshot().taken and not run.exit_open, "pending choice survives interruption")
+			check(run.next_floor(0) == run, "pending choice blocks progression")
 			if not run.offers:
 				return
 			run.equip(1)
@@ -53,10 +64,12 @@ func checkpoints():
 			for i in again.goal:
 				again.enemies[0].hp = 0
 				again.tick(STEP, Vector2.ZERO, false)
+			collect(again)
 			check(again.chest == Run.TAKEN and again.exit_open, "cannot farm re-clears")
 			run = again
 		else:
 			check(run.chest == Run.SKIP, "no extra chest")
+		check(run.exit_open, "gate opens once everything is done")
 		var gear := run.bow
 		run = run.next_floor(stage + 70)
 		check(run.bow == gear, "carry bow")
@@ -68,6 +81,16 @@ func checkpoints():
 	check(run.won and not run.boss and not run.shots and run.clock == 0, "reopen celebration")
 	run = run.next_floor(99)
 	check(not run.won and run.stage == 1 and run.bow.kind == Run.FROST and run.chest == Run.HIDDEN, "fresh replay")
+
+func crystals_first():
+	for stage in range(1, 10):
+		var run := Run.new(17, stage)
+		collect(run)
+		check(not run.won and not run.exit_open and run.remaining == run.goal, "crystals alone never skip combat")
+		if stage == 9:
+			run.boss.hp = 0
+			run.tick(STEP, Vector2.ZERO, false)
+			check(run.won, "dragon last also wins")
 
 func corrupt():
 	var valid := Run.new(42, 2).snapshot()
@@ -163,14 +186,15 @@ func arena(stage: int, second: bool, turn: int, action: String, step: float):
 
 # Hold still and tap five times a second, then try three taps per second
 # and one cardinal move per warning after a quarter-second reaction delay.
-func play(stage: int, weapon: Run.Bow, evade: bool):
+func play(stage: int, weapon: Run.Bow, evade: bool, dash := false):
 	var run := Run.new(11, stage)
 	run.bow = weapon
 	var fight := run.encounter
+	check(run.boss.hp == [168, 300, 552][stage / 3 - 1], "triple boss health")
 	var move := Vector2.ZERO
 	var path := 0
 	var saw_second := false
-	for i in 60 * 75:
+	for i in 60 * 125:
 		if evade and fight.state == Fight.WARN and path != fight.turn and fight.duration - fight.timer >= 0.25:
 			path = fight.turn
 			var from_center := run.hero - run.map.arena.get_center()
@@ -184,7 +208,7 @@ func play(stage: int, weapon: Run.Bow, evade: bool):
 					else:
 						move = Vector2.LEFT if from_center.x > 0 else Vector2.RIGHT
 				Fight.STAMP:
-					move = Vector2.RIGHT if from_center.x >= 0 else Vector2.LEFT
+					move = Vector2.LEFT if from_center.x >= 0 else Vector2.RIGHT
 				Fight.ERUPT:
 					if fight.phase == 1:
 						move = Vector2.UP if from_center.y > 0 else Vector2.DOWN
@@ -194,14 +218,19 @@ func play(stage: int, weapon: Run.Bow, evade: bool):
 			move = Vector2.ZERO
 		if fight.state == Fight.WARN and fight.phase == 2:
 			saw_second = true
-		run.tick(STEP, move, i % (20 if evade else 12) == 0)
+		var dodge := dash and move != Vector2.ZERO
+		run.tick(STEP, move, i % (20 if evade else 12) == 0, dodge)
+		if dodge:
+			move = Vector2.ZERO
 		if not run.boss or run.health == 0:
 			break
 	var context := str([stage, weapon.stats(), evade, run.clock, run.health])
 	if evade:
 		check(not run.boss and run.health > 0 and saw_second, "moving player wins after two phases " + context)
-		check(run.clock >= 8 and run.clock < 55, "boss pacing " + context)
-		print("Evasive clear ", context)
+		check(run.clock >= 8 and run.clock < 110, "boss pacing " + context)
+		if weapon.stats() == Run.Bow.new().stats():
+			check(fight.turn >= 3 * [3, 5, 9][stage / 3 - 1], "starter cycles vs baseline")
+			print("Starter ", "dash" if dash else "walk", " ", stage, " in ", fight.turn, " attacks, %.2fs, " % run.clock, run.health, " hearts")
 	else:
 		check(run.health == 0 and run.boss and run.boss.hp == run.boss.max_hp, "parked rapid fire loses " + context)
 
@@ -209,18 +238,22 @@ func boss_pacing():
 	for stage in [3, 6, 9]:
 		play(stage, Run.Bow.new(), false)
 		play(stage, Run.Bow.new(), true)
+		play(stage, Run.Bow.new(), true, true)
 		for level in Run.REWARDS:
 			if level >= stage:
 				break
 			for kind in 4:
 				for style in 2:
 					var weapon := Run.reward_bow(level, kind, style)
+					if weapon.stats() == Run.Bow.new().stats():
+						continue
 					play(stage, weapon, false)
 					if level == stage - 1 or stage == 3:
 						play(stage, weapon, true)
 
 func _init():
 	checkpoints()
+	crystals_first()
 	phase_change()
 	boss_pacing()
 	corrupt()
@@ -229,7 +262,10 @@ func _init():
 			for stage in [3, 6, 9]:
 				for second in [false, true]:
 					arena(stage, second, 0, action, step)
-					if second or stage == 9:
+					if stage != 3 or second:
 						arena(stage, second, 1, action, step)
+					if stage == 6 and second:
+						arena(stage, second, 2, action, step)
+						arena(stage, second, 3, action, step)
 	print("Campaign ", "FAIL" if failed else "PASS")
 	quit(1 if failed else 0)

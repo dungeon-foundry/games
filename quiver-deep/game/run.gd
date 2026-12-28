@@ -14,9 +14,16 @@ const VERSION = 1
 
 enum { FROST, NEEDLE, ECHO, EMBER }
 
-# Power, speed, effect. Each row pairs a heavy shot with a quicker option.
-# Echo and Ember trade some impact or speed for repeat damage.
+# Power, speed, effect. Every chest pairs a harder hit with a faster bow.
 const BUILDS = [
+	[Vector3i(2,1,1), Vector3i(1,2,1)],
+	[Vector3i(2,1,2), Vector3i(1,2,2)],
+	[Vector3i(2,2,2), Vector3i(1,3,2)],
+	[Vector3i(2,2,2), Vector3i(1,3,2)],
+	[Vector3i(3,2,3), Vector3i(2,3,3)],
+]
+# Version 1 checkpoints may contain the original chest rolls.
+const LEGACY_BUILDS = [
 	[Vector3i(2,1,1), Vector3i(1,2,2), Vector3i(2,1,1), Vector3i(1,2,1)],
 	[Vector3i(2,1,2), Vector3i(1,2,1), Vector3i(2,1,1), Vector3i(1,2,1)],
 	[Vector3i(2,2,1), Vector3i(1,2,2), Vector3i(2,1,2), Vector3i(1,2,2)],
@@ -71,9 +78,9 @@ class Enemy:
 		pos = p
 		kind = type
 		wait = delay
-		max_hp = [8, 12, 16, 10, 14, 56, 100, 184][kind]
+		max_hp = [16, 24, 32, 20, 28, 168, 300, 552][kind]
 		if kind < STAG:
-			max_hp += 2 * (tier - 1)
+			max_hp += 4 * (tier - 1)
 		hp = max_hp
 
 class Shot:
@@ -116,8 +123,10 @@ var depth: int:
 var tier: int
 var goal: int
 var remaining: int
+var crystals: Array[Vector2] = []
+var crystal_goal: int
 var exit_open: bool:
-	get: return remaining == 0 and not won
+	get: return remaining == 0 and crystals.is_empty() and chest in [TAKEN, SKIP] and not won
 var won := false
 var boss: Enemy
 var encounter: Encounter
@@ -130,6 +139,8 @@ func _init(layout_seed: int, floor_number := 1):
 	chest = HIDDEN if stage in REWARDS else SKIP
 	map = Dungeon.new(layout_seed, stage)
 	hero = map.pixel(map.entrance)
+	map.explore(hero)
+	scatter_crystals()
 	var first: int = INTRO[stage - 1]
 	if first >= STAG:
 		boss = Enemy.new(map.arena.get_center(), first, 0)
@@ -152,16 +163,48 @@ func _init(layout_seed: int, floor_number := 1):
 		var p := map.pixel(cell)
 		if p.distance_to(hero) < 288 or not map.clear_disk(cell, 2):
 			continue
-		if enemies.any(func(e): return e.pos.distance_squared_to(p) < 64 * 64):
+		if p in crystals or enemies.any(func(e): return e.pos.distance_squared_to(p) < 64 * 64):
 			continue
 		enemies.append(Enemy.new(p, enemies.size() % kinds, 0.7, tier))
 		if enemies.size() == 36:
 			break
 
+func scatter_crystals():
+	# Scale with playable span. Start with one visible example, then spread
+	# the rest across clear ground far from the other pickups.
+	crystal_goal = ceili(sqrt(map.tiles.count(1)) / 5.0)
+	var arena := map.arena.has_area()
+	crystals.append(hero + Vector2(16, -48) if arena else hero + Vector2(-96, -32))
+	var sites: Array[Vector2] = []
+	var spacing := 1 if arena else 3
+	var clearance := 48 if arena else 96
+	for y in range(1, Dungeon.SIZE.y, spacing):
+		for x in range(1, Dungeon.SIZE.x, spacing):
+			var cell := Vector2i(x, y)
+			if not map.open(cell) or not map.clear_disk(cell, 2):
+				continue
+			var p := map.pixel(cell)
+			if p.distance_to(map.pixel(map.exit)) < clearance or p.distance_to(map.chest) < clearance:
+				continue
+			if arena and p.distance_to(map.arena.get_center()) < 48:
+				continue
+			sites.append(p)
+	while crystals.size() < crystal_goal:
+		var best := -1.0
+		var next: Vector2
+		for p in sites:
+			var distance := p.distance_squared_to(hero)
+			for crystal in crystals:
+				distance = minf(distance, p.distance_squared_to(crystal))
+			if distance > best:
+				best = distance
+				next = p
+		crystals.append(next)
+
 func next_floor(layout_seed: int):
 	if won:
 		return get_script().new(layout_seed)
-	if not exit_open or health <= 0 or offers:
+	if not exit_open or health <= 0:
 		return self
 	var next = get_script().new(layout_seed, stage + 1)
 	next.bow = bow
@@ -171,7 +214,7 @@ func next_floor(layout_seed: int):
 func snapshot() -> Dictionary:
 	return {
 		"version": VERSION, "seed": map.rng.seed, "stage": stage,
-		"won": won, "taken": chest == TAKEN and not offers,
+		"won": won, "taken": chest == TAKEN,
 		"bow": bow.stats(),
 	}
 
@@ -204,6 +247,9 @@ static func from_snapshot(data: Dictionary):
 			var candidate := reward_bow(reward, stats[0], style)
 			if candidate.stats() == stats:
 				weapon = candidate
+			var old: Vector3i = LEGACY_BUILDS[REWARDS.find(reward)][style + (2 if stats[0] in [ECHO, EMBER] else 0)]
+			if stats.slice(1) == [old.x, old.y, old.z, candidate.tier]:
+				weapon = Bow.new(stats[0], old.x, old.y, candidate.tier, old.z)
 	if weapon.stats() != stats:
 		return null
 	var restored = load("res://run.gd").new(int(data.seed), level)
@@ -216,6 +262,7 @@ static func from_snapshot(data: Dictionary):
 
 func finish():
 	won = true
+	crystals.clear()
 	remaining = 0
 	boss = null
 	encounter = null
@@ -225,27 +272,28 @@ func finish():
 
 static func reward_bow(level: int, kind: int, style: int) -> Bow:
 	var row := REWARDS.find(level)
-	var stats: Vector3i = BUILDS[row][style + (2 if kind in [ECHO, EMBER] else 0)]
+	var stats: Vector3i = BUILDS[row][style]
 	return Bow.new(kind, stats.x, stats.y, [1, 2, 2, 3, 3][row], stats.z)
 
 func open_chest(previous: Vector2):
-	if hero.distance_squared_to(map.chest) >= 196 or previous.distance_squared_to(map.chest) < 196:
+	if chest != READY or offers or hero.distance_squared_to(map.chest) >= 196 or previous.distance_squared_to(map.chest) < 196:
 		return
-	chest = TAKEN
 	cancel_actions()
-	offers.append(bow)
-	var kinds := [FROST, NEEDLE, ECHO, EMBER]
-	kinds.erase(bow.kind)
+	# Pair control or piercing with repeat damage. The latter beats even
+	# the previous chest's best single-target roll at sustained fire.
 	var heavy := map.rng.randi_range(0, 1)
-	for i in 2:
-		var kind = kinds.pop_at(map.rng.randi_range(0, kinds.size() - 1))
-		offers.append(reward_bow(stage, kind, int(i != heavy)))
+	for kinds in [[FROST, NEEDLE], [ECHO, EMBER]]:
+		kinds.erase(bow.kind)
+		var kind = kinds[map.rng.randi_range(0, kinds.size() - 1)]
+		offers.append(reward_bow(stage, kind, int(offers.size() != heavy)))
+	offers.append(bow)
 
 func draw_boss(canvas, offset: Vector2):
 	if boss:
 		encounter.draw(canvas, offset, boss, clock)
 
 func equip(index: int):
+	chest = TAKEN
 	bow = offers[index]
 	offers.clear()
 
@@ -452,6 +500,10 @@ func step(delta: float, move: Vector2, fire: bool, dodge: bool):
 		dodge_time -= delta
 	else:
 		hero = map.slide(hero, move * 100 * delta)
+	map.explore(hero)
+	for i in range(crystals.size() - 1, -1, -1):
+		if hero.distance_squared_to(crystals[i]) < 196:
+			crystals.remove_at(i)
 	for i in enemies.size():
 		update_enemy(enemies[i], delta)
 	for i in range(shots.size() - 1, -1, -1):
@@ -469,7 +521,6 @@ func step(delta: float, move: Vector2, fire: bool, dodge: bool):
 			if enemies[i] == boss:
 				boss = null
 				encounter = null
-				if stage == 9 and health > 0:
-					finish()
-					return
 			enemies.remove_at(i)
+	if stage == 9 and health > 0 and exit_open:
+		finish()

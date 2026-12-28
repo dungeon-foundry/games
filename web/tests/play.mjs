@@ -154,8 +154,8 @@ async function mute(page, game) {
   } else await key(page, 'm')
 }
 
-// Use a real first checkpoint in this disposable profile. Seed zero puts two
-// more slimes on the way east to the chest, with an open path back to spawn.
+// Use a real first checkpoint in this disposable profile. On seed zero,
+// head south past the chest site to draw two more slimes into range.
 async function quiverMeadow(page) {
   await key(page, 'Escape')
   await key(page, 'ArrowUp')
@@ -204,18 +204,18 @@ async function quiverMap(page, minHero = 0) {
       if (pixels[i + 1] === 156) chest = i / 4
     }
     if (hero >= minHero) {
-      return { hero, chest, map: ctx.canvas.toDataURL(), bow: crop(142, 14, 20, 20), goal: crop(10, 48, 96, 30) }
+      return { hero, chest, map: ctx.canvas.toDataURL(), bow: crop(142, 14, 20, 20), goal: crop(10, 48, 78, 30) }
     }
   }, minHero)
   return markers.jsonValue()
 }
 
-async function quiverBlockedStorage(browser) {
+async function godotBlockedStorage(browser, id) {
   const page = await browser.newPage()
   await page.addInitScript(() => {
     IDBFactory.prototype.open = () => { throw new DOMException('Blocked', 'SecurityError') }
   })
-  await page.goto(url + '?play=quiver-deep')
+  await page.goto(url + '?play=' + id)
   await ready(page)
   await page.locator('#warning').waitFor()
   await key(page, 'Escape')
@@ -225,6 +225,135 @@ async function quiverBlockedStorage(browser) {
   await page.close()
 }
 
+// A running game flushes asynchronously. Wait for the requested checkpoint in IndexedDB.
+async function godotSaves(page, title, minSeq = 0) {
+  const slots = () => page.evaluate(async title => {
+    const read = op => new Promise((resolve, reject) => {
+      op.onsuccess = () => resolve(op.result)
+      op.onerror = () => reject(op.error)
+    })
+    const folder = '/userfs/godot/app_userdata/' + title
+    const db = await read(indexedDB.open(title === 'Cairn Key' ? folder : '/userfs'))
+    const store = db.transaction('FILE_DATA').objectStore('FILE_DATA')
+    const name = title === 'Cairn Key' ? 'cairn' : 'quiver'
+    const rows = await Promise.all([1, 2].map(n => read(store.get(folder + '/' + name + '-' + n + '.sav'))))
+    db.close()
+    return rows.filter(Boolean).map(row => JSON.parse(new TextDecoder().decode(row.contents).split('\n')[1]))
+      .sort((a, b) => b.seq - a.seq)
+  }, title)
+  const deadline = Date.now() + 10000
+  let saves = await slots()
+  while ((saves[0]?.seq ?? 0) < minSeq) {
+    assert.ok(Date.now() < deadline, title + ' did not flush checkpoint ' + minSeq)
+    await frames(page)
+    saves = await slots()
+  }
+  return saves
+}
+
+async function exitGodot(page, id) {
+  await key(page, 'Enter')
+  await paused(page, true)
+  await key(page, 'ArrowUp')
+  await page.keyboard.press('c')
+  await page.waitForSelector('#' + id + ':focus')
+}
+
+async function godotTabs(browser) {
+  console.log('Checking simultaneous Godot saves in both tab orders')
+  for (const order of [['cairn-key', 'quiver-deep'], ['quiver-deep', 'cairn-key']]) {
+    const context = await browser.newContext()
+    async function open(id) {
+      const page = await context.newPage()
+      await page.goto(url + '?play=' + id)
+      await ready(page)
+      return page
+    }
+    async function focus(page) {
+      await page.bringToFront()
+      await page.locator('canvas').focus()
+      await frames(page)
+      if (await page.locator('#pause').getAttribute('aria-pressed') === 'true') await key(page, 'Enter')
+      await paused(page, false)
+    }
+    // Both mounts must be live before the dig. Each exit syncs its own snapshot again.
+    const tabs = {}
+    for (const id of order) {
+      tabs[id] = await open(id)
+      await godotSaves(tabs[id], games.find(game => game.id === id).title, 1)
+    }
+    const cairn = tabs['cairn-key']
+    const quiver = await godotSaves(cairn, 'Quiver Deep')
+    assert.ok(quiver.length)
+    await focus(cairn)
+    await key(cairn, 'Space')
+    let island = await godotSaves(cairn, 'Cairn Key', 2)
+    assert.equal(island[0].run.gems, 1)
+    assert.deepEqual(await godotSaves(cairn, 'Quiver Deep'), quiver)
+    for (const id of order) {
+      const page = tabs[id]
+      await focus(page)
+      await exitGodot(page, id)
+      if (page === cairn) {
+        const saved = await godotSaves(page, 'Cairn Key')
+        assert.deepEqual(saved[1], island[0])
+        island = saved
+      }
+      assert.deepEqual(await godotSaves(page, 'Quiver Deep'), quiver)
+      assert.deepEqual(await godotSaves(page, 'Cairn Key'), island)
+      await page.close()
+    }
+    const resumed = await open('quiver-deep')
+    await exitGodot(resumed, 'quiver-deep')
+    assert.deepEqual(await godotSaves(resumed, 'Quiver Deep'), quiver)
+    assert.deepEqual(await godotSaves(resumed, 'Cairn Key'), island)
+    const hunt = await open('cairn-key')
+    await key(hunt, 'Space') // Fill the restored hole.
+    await exitGodot(hunt, 'cairn-key')
+    const [filled] = await godotSaves(hunt, 'Cairn Key')
+    assert.equal(filled.run.gems, 1)
+    assert.deepEqual(filled.run.holes, [])
+    assert.deepEqual(await godotSaves(hunt, 'Quiver Deep'), quiver)
+    await context.close()
+  }
+}
+
+async function cairnIsland(page) {
+  assert.ok(await page.locator('#reset').isHidden())
+  async function exit() {
+    await exitGodot(page, 'cairn-key')
+    return godotSaves(page, 'Cairn Key')
+  }
+  await key(page, 'Space', 400) // Holding dig must not refill the hole.
+  const [dug] = await exit()
+  assert.equal(dug.run.gems, 1)
+  assert.deepEqual(dug.run.holes, [[1, 1]])
+  await page.locator('#cairn-key').click()
+  await ready(page)
+  await pad(page, 0, 0, 'Nintendo Switch Pro Controller')
+  assert.deepEqual(await page.locator('#controls .lit').allTextContents(), ['A', 'B'])
+  await tap(page, 1) // Fill the restored hole without losing the gem.
+  await tap(page, 9)
+  await paused(page, true)
+  await tap(page, 13)
+  await tap(page, 1)
+  await page.waitForSelector('#pause:text-is("Back")')
+  await tap(page, 0)
+  await paused(page, true)
+  await key(page, 'z')
+  await paused(page, false)
+  await key(page, 'ArrowRight', 250)
+  await page.locator('canvas').blur()
+  await paused(page, true)
+  await page.locator('canvas').focus()
+  await key(page, 'Enter')
+  await paused(page, false)
+  const [filled] = await exit()
+  assert.ok(filled.seq > dug.seq && filled.run.x > dug.run.x)
+  assert.equal(filled.run.gems, 1)
+  assert.deepEqual(filled.run.holes, [])
+}
+
 async function play(page, game) {
   const read = () => page.evaluate(key => localStorage.getItem(key), saveKey(game))
   await page.locator('#' + game.id).click()
@@ -232,33 +361,50 @@ async function play(page, game) {
   assert.equal(page.url(), url + '?play=' + game.id)
   assert.equal(await page.title(), game.title + ' · Dungeon Arcade')
   await paused(page, false)
+  if (game.id === 'cairn-key') return cairnIsland(page)
   if (game.id === 'quiver-deep') {
     assert.ok(await page.locator('#reset').isHidden())
     await quiverMeadow(page)
     const opening = await quiverMap(page)
     const top = await page.evaluate(() => scrollY)
-    // The opening slime takes two hits. Holding C through several reloads fires only once.
+    // The opening slime takes four hits. Holding C through several reloads fires only once.
     await key(page, 'c', 1100)
+    await key(page, 'Space', 350)
+    await key(page, 'c', 350)
     assert.equal((await quiverMap(page)).goal, opening.goal)
     await key(page, 'Space', 400)
     assert.notEqual((await quiverMap(page)).goal, opening.goal)
-    // Walk into range of the next pair, stopping short of the chest.
-    await page.keyboard.down('d')
-    await quiverMap(page, opening.hero + 8)
-    await page.keyboard.up('d')
+    await page.keyboard.down('s')
+    await quiverMap(page, opening.hero + 10 * 84)
+    await page.keyboard.up('s')
     for (let i = 0; i < 20 && !(await quiverMap(page)).chest; i++) await key(page, 'c', 180)
     assert.ok((await quiverMap(page)).chest)
     await page.keyboard.down('Space')
-    await page.keyboard.down('d')
+    await page.keyboard.down('w')
     await page.locator('#pause:disabled').waitFor()
-    await page.keyboard.up('d')
+    await page.keyboard.up('w')
     await page.keyboard.down('Space') // Repeat cannot choose a bow.
     await frames(page)
     await page.keyboard.up('Space')
     for (let i = 0; i < 3; i++) await key(page, 'c')
     assert.ok(await page.locator('#pause').isDisabled())
+    // Review keeping the current bow, cancel, then pick the first new one.
+    await key(page, 'ArrowLeft')
     await page.keyboard.down('Space')
+    await frames(page)
+    await letters(page, ['z', 'KeyZ']) // Fresh Back while Space is still down.
+    await page.keyboard.up('Space')
+    await frames(page)
+    assert.ok(await page.locator('#pause').isDisabled())
     await key(page, 'ArrowRight')
+    // A fresh tap can start and finish between frames.
+    await letters(page, [' ', 'Space'])
+    assert.ok(await page.locator('#pause').isDisabled())
+    await key(page, 'z')
+    await page.keyboard.down('Space')
+    await frames(page)
+    await page.keyboard.down('Space') // Repeat cannot confirm the review.
+    await frames(page)
     assert.ok(await page.locator('#pause').isDisabled())
     // A real release and fresh press can arrive within a single frame.
     await page.evaluate(() => {
@@ -280,7 +426,7 @@ async function play(page, game) {
     await key(page, 'z')
     await paused(page, false)
     // Face back into the open meadow. A stationary dodge must move the marker.
-    await key(page, 'a')
+    await key(page, 'w')
     const before = await quiverMap(page)
     assert.notEqual(before.bow, opening.bow)
     await key(page, 'z', 250)
@@ -555,7 +701,7 @@ async function gallery(page) {
     assert.equal((await page.request.get(url + name)).status(), 404)
   }
   assert.deepEqual(await page.locator('.game strong').allTextContents(), games.map(g => g.title))
-  assert.equal(new Set(games.map(game => game.id)).size, 10)
+  assert.equal(new Set(games.map(game => game.id)).size, 11)
   assert.ok(await page.locator('.game img').evaluateAll(imgs => imgs.every(i => i.naturalWidth === 640 && i.naturalHeight === 480)))
   for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]) {
     await page.setViewportSize({ width, height })
@@ -1472,17 +1618,19 @@ async function touchChecks(browser) {
   await page.touchscreen.tap(...point(-1, -1))
   await page.locator('[data-pad="0"]').tap()
   await page.waitForSelector('#pocket-digger:focus')
-  await page.goto(url + '?play=quiver-deep')
-  await ready(page)
-  assert.deepEqual(await page.locator('#face button:visible').allTextContents(), ['A', 'B'])
-  await page.locator('[data-pad="0"]').tap()
-  await paused(page, false)
-  await page.locator('#pause').tap()
-  await paused(page, true)
-  await page.locator('[data-pad="1"]').tap()
-  await paused(page, false)
-  await page.locator('canvas').blur()
-  await paused(page, true)
+  for (const game of games.filter(game => game.engine === 'godot')) {
+    await page.goto(url + '?play=' + game.id)
+    await ready(page)
+    assert.deepEqual(await page.locator('#face button:visible').allTextContents(), ['A', 'B'])
+    await page.locator('[data-pad="0"]').tap()
+    await paused(page, false)
+    await page.locator('#pause').tap()
+    await paused(page, true)
+    await page.locator('[data-pad="1"]').tap()
+    await paused(page, false)
+    await page.locator('canvas').blur()
+    await paused(page, true)
+  }
   await page.close()
 }
 
@@ -1499,11 +1647,15 @@ for (const name of engines) {
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 150)) })
     page.on('request', request => {
       if (!request.url().startsWith(url)) errors.push('Off-site request')
-      if (/\/quiver-deep\.(?!png)/.test(request.url()) && !page.url().includes('?play=quiver-deep')) {
-        errors.push('Godot downloaded outside Quiver Deep')
-      }
+      const asset = new URL(request.url()).pathname.slice(1)
+      if (!asset.startsWith('godot.') && !asset.endsWith('.pck')) return
+      const id = new URL(page.url()).searchParams.get('play')
+      const selected = games.find(game => game.id === id)
+      if (selected?.engine !== 'godot') errors.push('Unexpected Godot download')
+      if (asset.endsWith('.pck') && asset !== id + '.pck') errors.push('Unexpected Godot pack')
     })
     await gallery(page)
+    const checkpoints = new Map()
     for (const game of games) {
       console.log('Playing', game.title)
       const before = await snapshot(page)
@@ -1511,6 +1663,14 @@ for (const name of engines) {
       const after = await snapshot(page)
       if (game.slots) delete after[saveKey(game)]
       assert.ok(isDeepStrictEqual(before, after), game.title + ' changed another game’s save')
+      if (game.engine === 'godot') {
+        for (const [title, saved] of checkpoints) {
+          assert.deepEqual(await godotSaves(page, title), saved, game.title + ' changed ' + title)
+        }
+        const saved = await godotSaves(page, game.title)
+        assert.ok(saved.length, game.title + ' missing checkpoint')
+        checkpoints.set(game.title, saved)
+      }
       assert.deepEqual(errors, [])
     }
     await controllerChecks(page)
@@ -1520,7 +1680,8 @@ for (const name of engines) {
     await monsterFinish(page)
     assert.deepEqual(errors, [])
     await context.close()
-    await quiverBlockedStorage(browser)
+    await godotTabs(browser)
+    for (const game of games) if (game.engine === 'godot') await godotBlockedStorage(browser, game.id)
     await rescueStorage(browser)
     await sproutSpace(browser)
     await desktopChecks(browser)

@@ -5,7 +5,7 @@ enum {RESCUE_V1=0x52414231};
 typedef struct {uint32_t magic,serial,check;Save data;} Record;
 static uint32_t serial;
 static char folder[4096];
-static int dirty,writeError;
+static int dirty,writeError,readLocked;
 static enum {CLEAN,UNREADABLE,RESTORED} recovered;
 static uint32_t checksum(const Record *a){
     uint32_t h=2166136261u^a->serial;
@@ -25,10 +25,12 @@ static int valid(const Save *s){
     return s->home<(1<<kits)&&(s->dug[s->pos]||strchr("HM-b",map[s->pos]));
 }
 static int readRecord(const char *path,Record *a){
-    FILE *f=fopen(path,"rb");if(!f)return 0;
+    FILE *f=fopen(path,"rb");if(!f)return -1;
     size_t bytes=fread(a,1,sizeof *a,f);
-    int exact=fgetc(f)==EOF&&!ferror(f);
-    if(fclose(f)!=0||!exact||bytes!=sizeof *a)return 0;
+    int exact=fgetc(f)==EOF;
+    int failed=ferror(f);
+    if(fclose(f)!=0||failed)return -1;
+    if(!exact||bytes!=sizeof *a)return 0;
     return a->serial&&a->magic==RESCUE_V1&&a->check==checksum(a)&&valid(&a->data);
 }
 static const char *names[]={"rescue-v1-1.sav","rescue-v1-2.sav","rescue-v1-3.sav"};
@@ -53,9 +55,16 @@ static void scanSeries(const char *dir){
     for(int i=0;i<3;i++){
         char path[4200];snprintf(path,sizeof path,"%s/%s",dir,names[i]);
         SDL_PathInfo info;
-        if(!SDL_GetPathInfo(path,&info))continue;
+        if(!SDL_GetPathInfo(path,&info)){
+            // The handheld adapter uses stat. Only ENOENT is an empty slot.
+            if(SDL_MAJOR_VERSION==2&&errno!=ENOENT)readLocked=writeError=1;
+            continue;
+        }
         Record a;
-        if(info.type!=SDL_PATHTYPE_FILE||!readRecord(path,&a)){recovered=UNREADABLE;continue;}
+        int status=info.type==SDL_PATHTYPE_FILE?readRecord(path,&a):-1;
+        // A hidden newer rescue could otherwise lose to a stale checkpoint.
+        if(SDL_MAJOR_VERSION==2&&status<0)readLocked=writeError=1;
+        if(status<=0){recovered=UNREADABLE;continue;}
         if(a.serial>serial||(a.serial==serial&&info.modify_time>newest)){
             newest=info.modify_time;serial=a.serial;save=a.data;
             dirty=strcmp(dir,folder)!=0;
@@ -63,6 +72,7 @@ static void scanSeries(const char *dir){
     }
 }
 static void checkpoint(void){
+    if(readLocked)return;
     if(!dirty&&!writeError)return;
     if(!*folder&&!storage()){writeError=1;return;}
     writeError=1;
@@ -78,7 +88,7 @@ static void checkpoint(void){
             continue;
         }
         Record prior;
-        if(S_ISREG(st.st_mode)&&readRecord(candidate,&prior)&&prior.serial<oldest){
+        if(S_ISREG(st.st_mode)&&readRecord(candidate,&prior)>0&&prior.serial<oldest){
             oldest=prior.serial;strcpy(path,candidate);
         }
     }

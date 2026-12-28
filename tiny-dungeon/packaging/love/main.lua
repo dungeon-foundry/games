@@ -34,13 +34,30 @@ function love.keypressed(_,code,again)
  input.key(keys[code],code,true)
 end
 function love.keyreleased(_,code) input.key(keys[code],code,false) end
+-- SDL2 can delay Guide-up. Use the mapped physical edges in queue order.
+local menu,start={},{}
+function love.joystickpressed(joy,index)
+ if not joy.getGamepadMapping then return end
+ local kind,id=joy:getGamepadMapping('guide')
+ if kind=='button' and id==index then menu[joy]=index end
+end
+function love.joystickreleased(joy,index)
+ if menu[joy]==index then menu[joy]=nil end
+end
 function love.gamepadpressed(joy,code)
+ if code=='guide' then return end
+ if code=='start' and not webStatus then
+  if start[joy] then return end
+  start[joy]=true
+  if menu[joy] then love.event.quit() return end
+ end
  controller=controller or joy
  if joy~=controller then return end
  if code=='rightshoulder' and g.pause then showFPS=not showFPS redraw=true end
  input.button(pad[code],true)
 end
 function love.gamepadreleased(joy,code)
+ if code=='start' then start[joy]=nil end
  if joy==controller then input.button(pad[code],false) end
 end
 function love.gamepadaxis(joy,axis,value)
@@ -49,9 +66,11 @@ function love.gamepadaxis(joy,axis,value)
  if joy==controller then input.axis(axis=='lefty',value) end
 end
 function love.focus(has)
+ if not has then menu,start={},{} end
  if not has and g then input.reset() game.blur(g) redraw=true end
 end
 function love.joystickremoved(joy)
+ menu[joy],start[joy]=nil,nil
  if joy==controller then controller=nil input.reset(true) game.blur(g) redraw=true end
 end
 function love.quit()

@@ -7,6 +7,7 @@ const CENTER = Run.VIEW
 const GOLD = Color("ffe477")
 const MINT = Color("63ffcc")
 const RED = Color("ff5462")
+const REWARD_ACTIONS = ["fire", "confirm", "back"]
 var art := Art.new()
 var saves := Save.new()
 var unsaved := false
@@ -17,14 +18,22 @@ var paused := false
 var camera: Vector2
 
 var choice := 0
+var confirming := false
+var reward_held := []
 var menu_held := false
 var retry_ready := false
 var quiet_time := 0.0
 var preview := 0.0
 var taps := {}
-var fire_key_down := false
+var action_keys_down := {}
+var guide_down := false
+var start_down := false
+var close_requested := false
+var close_failed := false
 
 func _ready():
+	if not OS.has_feature("web"):
+		get_tree().auto_accept_quit = false
 	preload("res://controls.gd").setup()
 	var restored := saves.restore()
 	unsaved = saves.locked
@@ -34,10 +43,14 @@ func _ready():
 
 func checkpoint() -> bool:
 	unsaved = not saves.store(run)
+	if not unsaved:
+		close_failed = false
 	return not unsaved
 
 func start(next: Run):
 	run = next
+	confirming = false
+	reward_held.clear()
 	art.bake(run.map, run.stage)
 	retry_ready = false
 	quiet_time = 0
@@ -52,7 +65,7 @@ func menu(axis: float, accept: bool):
 		menu_held = false
 	elif not menu_held and absf(axis) > 0.45:
 		if choice < 0:
-			choice = 0 if axis < 0 else 1
+			choice = 2 if axis < 0 else 0
 		else:
 			choice = posmod(choice + int(signf(axis)), 2 if paused else 3)
 		menu_held = true
@@ -63,8 +76,7 @@ func menu(axis: float, accept: bool):
 		return
 	if accept and choice >= 0:
 		if run.offers:
-			run.equip(choice)
-			checkpoint()
+			confirming = true
 		elif choice == 0:
 			paused = false
 		elif unsaved and not quit_anyway and not checkpoint():
@@ -73,23 +85,74 @@ func menu(axis: float, accept: bool):
 			get_tree().quit()
 		queue_redraw()
 
+func _notification(what):
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		guide_down = false
+		start_down = false
+		action_keys_down.clear()
+		taps.clear()
+		if not OS.has_feature("web") and InputMap.has_action("guide"):
+			Input.action_release("guide")
+			Input.action_release("port_start")
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST and not OS.has_feature("web") and not close_failed:
+		close_requested = true
+
 # FRT can deliver both edges between updates. The web pad uses action_press
 # directly, so it only appears in the frame snapshot.
 func _input(event):
 	if event is InputEventJoypadMotion or event is InputEventMouseMotion:
 		return
-	if event is InputEventKey and event.is_action("fire"):
-		if event.pressed and fire_key_down:
+	# The port maps Guide to F8 and Start to Enter. FRT sends repeats as
+	# ordinary presses. Resolve the chord before processing the pause action.
+	if event is InputEventKey and not OS.has_feature("web"):
+		if event.keycode == KEY_F8:
+			if not event.echo:
+				guide_down = event.pressed
+				if guide_down and start_down and taps.has("start"):
+					close_requested = true
 			return
-		fire_key_down = event.pressed
+		if event.keycode == KEY_ENTER:
+			taps["enter_event"] = true
+			if event.pressed and not start_down and not event.echo:
+				if guide_down:
+					close_requested = true
+				else:
+					taps["start"] = true
+			start_down = event.pressed
+			return
+		if event.keycode == KEY_F4 and event.alt_pressed and event.pressed and not close_failed:
+			close_requested = true
+			return
+	if event is InputEventKey and (event.is_action("fire") or event.is_action("back")):
+		if event.pressed and action_keys_down.get(event.keycode, false):
+			return
+		action_keys_down[event.keycode] = event.pressed
 	for action in ["fire", "back", "pause", "west", "east", "north", "south"]:
 		if event.is_action_pressed(action):
 			taps[action] = true
 
 func _process(delta):
+	# Some input backends only update the frame snapshot. Prefer ordered
+	# events when available, especially if both keys went up this frame.
+	if not OS.has_feature("web") and not taps.has("enter_event") and Input.is_action_just_pressed("port_start"):
+		if Input.is_action_pressed("guide") or Input.is_action_just_pressed("guide"):
+			close_requested = true
+	# Coalesce close requests and discard all action edges from this frame.
+	# A failed automatic save never selects or confirms "Quit anyway".
+	if close_requested:
+		close_requested = false
+		taps.clear()
+		quit_anyway = false
+		run.cancel_actions()
+		close_failed = not checkpoint()
+		if not close_failed:
+			get_tree().quit()
+		queue_redraw()
+		return
 	var back := taps.has("back") or Input.is_action_just_pressed("back")
 	var accept := taps.has("fire") or Input.is_action_just_pressed("fire") or Input.is_action_just_pressed("confirm")
-	var pause := taps.has("pause") or Input.is_action_just_pressed("pause")
+	var pause := taps.has("pause") or taps.has("start") or (
+		not taps.has("enter_event") and Input.is_action_just_pressed("pause"))
 	var move := Input.get_vector("west", "east", "north", "south")
 	if not move:
 		move = Vector2(int(taps.has("east")) - int(taps.has("west")),
@@ -97,7 +160,28 @@ func _process(delta):
 	taps.clear()
 	if run.offers:
 		preview += delta
-		menu(move.x, accept)
+		# A release and a new press can both land between frames. Only
+		# unlock the released button. Back can cancel even while A is down.
+		if accept or back:
+			for action in REWARD_ACTIONS:
+				if Input.is_action_just_released(action):
+					reward_held.erase(action)
+		if not reward_held or (back and not reward_held.has("back")):
+			if back:
+				if not confirming:
+					choice = -1
+				confirming = false
+				menu_held = move.length() > 0.25
+			elif confirming:
+				if accept and move.length() < 0.25:
+					run.equip(choice)
+					confirming = false
+					checkpoint()
+			elif not menu_held or move.length() < 0.25:
+				menu(move.x, accept and move.length() < 0.25)
+		elif move.length() > 0.25:
+			menu_held = true
+		reward_held = REWARD_ACTIONS.filter(Input.is_action_pressed)
 		queue_redraw()
 		return
 	if pause or (back and paused):
@@ -148,7 +232,8 @@ func _process(delta):
 	elif run.offers:
 		choice = -1
 		preview = 0
-		menu_held = absf(move.x) > 0.25
+		menu_held = move.length() > 0.25
+		reward_held = REWARD_ACTIONS.filter(Input.is_action_pressed)
 	elif can_enter and run.hero.distance_to(gate) < 12:
 		start(run.next_floor(randi()))
 		checkpoint()
@@ -266,9 +351,15 @@ func _draw():
 			var flick := int(run.clock * 9 + torch.x / 16) % 3
 			sprite(art.flame, camera + torch - Vector2(0, flick % 2))
 			draw_rect(Rect2(camera + torch - Vector2(flick, 7 + flick * 2), Vector2.ONE), GOLD)
-	if not run.won:
+	if run.stage != 9 and run.map.explored.has(run.map.exit):
 		draw_gate(run.map.pixel(run.map.exit) + camera)
-	if run.chest == Run.READY:
+	for crystal in run.crystals:
+		if view.has_point(crystal) and run.map.discovered(crystal):
+			var at := crystal + camera
+			draw_arc(at, 9, 0, TAU, 12, Art.INK, 2)
+			sprite(art.crystal, at + Vector2(0, round(sin(run.clock * 4))))
+			sprite(art.spark, at + Vector2(6, -8))
+	if run.chest == Run.READY and run.map.discovered(run.map.chest):
 		var chest := run.map.chest
 		sprite(art.chest, chest + camera)
 		sprite(art.spark, chest + camera + Vector2(0, -13 + round(sin(run.clock * 5) * 2)))
@@ -302,14 +393,6 @@ func draw_gate(gate: Vector2):
 	for i in 6:
 		var height := fmod(run.clock * 16 + i * 5, 30)
 		draw_rect(Rect2(gate + Vector2((i * 13) % 23 - 11, 3 - floor(height)), Vector2(1, 2)), MINT)
-	if not Rect2(12, 28, 296, 196).has_point(gate):
-		var dir := CENTER.direction_to(gate)
-		var extent := 1.0 / maxf(absf(dir.x) / 145, absf(dir.y) / 84)
-		var pin := (CENTER + dir * (extent + 2 * sin(run.clock * 5))).round()
-		draw_circle(pin, 9, Art.INK)
-		arrow(pin, dir)
-	elif gate.distance_to(CENTER) > 30:
-		arrow(gate - Vector2(0, 20 + round(sin(run.clock * 5) * 2)), Vector2.DOWN)
 
 func label(x: int, y: int, text: String, color := Color.WHITE, size := 12):
 	draw_string(ThemeDB.fallback_font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
@@ -344,45 +427,71 @@ func draw_path(origin: Vector2, spacing: int):
 		var current := origin + Vector2.RIGHT * (run.stage - 1) * spacing
 		draw_rect(Rect2(current - Vector2(6, 6), Vector2(12, 12)), GOLD, false, 1)
 
+func map_dot(corner: Vector2, pos: Vector2, color: Color, diamond := false):
+	var p := corner + Vector2(art.chart_pos(run.map, Vector2i(pos / Run.Dungeon.CELL)))
+	if diamond:
+		draw_rect(Rect2(p - Vector2.ONE, Vector2(3, 3)), Art.INK)
+		draw_rect(Rect2(p - Vector2.RIGHT, Vector2(3, 1)), color)
+		draw_rect(Rect2(p - Vector2.DOWN, Vector2(1, 3)), color)
+	else:
+		draw_rect(Rect2(p - Vector2.ONE, Vector2(3, 3)), color)
+
 func draw_map(mark: Run.Enemy):
 	var corner := Vector2(272, 6)
 	if mark and Rect2(250, -20, 90, 84).has_point(camera + mark.pos):
 		corner.y = 200
-	draw_rect(Rect2(corner - Vector2(2, 2), Vector2(46, 38)), Art.INK)
+	draw_rect(Rect2(corner - Vector2(2, 2), Vector2(46, 38)), Color("514969"))
+	art.update_chart(run.map)
 	draw_texture(art.chart, corner)
-	if not run.exit_open:
+	if run.remaining:
 		for e in run.enemies:
-			if not e.summoned:
-				draw_rect(Rect2(corner + (e.pos / 32).floor(), Vector2(2, 2)), RED)
-	var gate := corner + (Vector2(run.map.exit) / 2).floor()
-	draw_rect(Rect2(gate - Vector2.ONE, Vector2(3, 3)), MINT if run.exit_open else Art.INK)
-	if run.chest == Run.READY:
-		draw_rect(Rect2(corner + (run.map.chest / 32).floor() - Vector2.ONE, Vector2(3, 3)), Color("ff9c40"))
-	draw_rect(Rect2(corner + (run.hero / 32).floor() - Vector2.ONE, Vector2(3, 3)), GOLD)
+			var offset := (e.pos - run.hero).abs()
+			if e.summoned or offset.x >= CENTER.x or offset.y >= CENTER.y:
+				continue
+			if run.map.discovered(e.pos) and run.map.clear_ray(run.hero, e.pos):
+				var tile := Vector2i(e.pos / Run.Dungeon.CELL)
+				draw_rect(Rect2(corner + Vector2(art.chart_pos(run.map, tile)), Vector2(2, 2)), RED)
+	for p in run.crystals:
+		if run.map.discovered(p):
+			map_dot(corner, p, Color("f7c0ff"), true)
+	if run.stage != 9 and run.map.explored.has(run.map.exit):
+		map_dot(corner, run.map.pixel(run.map.exit), MINT if run.exit_open else Color.WHITE)
+	if run.chest == Run.READY and run.map.discovered(run.map.chest):
+		map_dot(corner, run.map.chest, Color("ff9c40"))
+	map_dot(corner, run.hero, GOLD)
 
 func draw_goal():
-	if run.exit_open:
-		draw_rect(Rect2(5, 24, 68 if run.chest == Run.READY else 51, 24), Art.INK)
-		sprite(art.check, Vector2(13, 36))
-		arrow(Vector2(28, 36), run.hero.direction_to(run.map.pixel(run.map.exit)))
-		sprite(art.portal, Vector2(44, 36))
-		if run.chest == Run.READY:
-			sprite(art.chest, Vector2(61, 36))
-		return
-	var columns := mini(run.goal, 7)
-	draw_rect(Rect2(5, 24, 49 + columns * 8, 21), Art.INK)
-	draw_circle(Vector2(13, 34), 6, RED)
-	draw_circle(Vector2(13, 34), 4, Art.INK)
-	draw_circle(Vector2(13, 34), 2, Color.WHITE)
-	label(22, 38, "%02d" % run.remaining)
-	for i in run.goal:
-		var p := Vector2(43 + i % 7 * 8, 34 if run.goal <= 7 else 30 + i / 7 * 8)
-		if i < run.goal - run.remaining:
-			line(p - Vector2(3, 0), p + Vector2(-1, 2), MINT, 2)
-			line(p + Vector2(-1, 2), p + Vector2(3, -2), MINT, 2)
+	var gate := run.map.pixel(run.map.exit)
+	var blocked := run.stage != 9 and not run.exit_open and run.hero.distance_to(gate) < 34
+	var y := 34
+	draw_rect(Rect2(5, y - 10, 124, 20), Art.INK)
+	draw_circle(Vector2(15, y), 6, RED)
+	draw_circle(Vector2(15, y), 4, Art.INK)
+	draw_circle(Vector2(15, y), 2, Color.WHITE)
+	label(24, y + 4, "%02d" % run.remaining, MINT if not run.remaining else Color.WHITE)
+	sprite(art.crystal, Vector2(51, y))
+	label(61, y + 4, "%d/%d" % [run.crystal_goal - run.crystals.size(), run.crystal_goal],
+		MINT if not run.crystals else Color.WHITE)
+	if run.chest in [Run.HIDDEN, Run.READY]:
+		sprite(art.chest, Vector2(108, y), GOLD if run.chest == Run.READY else Color("90889d"))
+	elif run.exit_open:
+		sprite(art.portal, Vector2(111, y))
+	else:
+		sprite(art.check, Vector2(108, y))
+	if not run.exit_open:
+		sprite(art.lock, Vector2(122, y))
+	if blocked:
+		draw_rect(Rect2(132, 24, 96, 20), Art.INK)
+		sprite(art.lock, Vector2(142, y))
+		if run.remaining:
+			sprite(art.crests[art.region] if run.boss else art.foes[run.enemies[0].kind], Vector2(161, y))
+			label(176, y + 4, "Fight!", GOLD)
+		elif run.chest == Run.READY:
+			sprite(art.chest, Vector2(161, y))
+			label(176, y + 4, "Chest!", GOLD)
 		else:
-			draw_rect(Rect2(p - Vector2(2, 2), Vector2(5, 5)), Color("b36077"))
-	sprite(art.lock, Vector2(45 + columns * 8, 34))
+			sprite(art.crystal, Vector2(161, y))
+			label(176, y + 4, "Find %d" % run.crystals.size(), GOLD)
 
 func draw_hud(mark: Run.Enemy):
 	draw_rect(Rect2(5, 4, 108, 17), Art.INK)
@@ -401,17 +510,13 @@ func draw_hud(mark: Run.Enemy):
 	draw_rect(Rect2(165, 4, 102, 17), Art.INK)
 	draw_path(Vector2(172, 12), 11)
 	if run.boss:
-		draw_rect(Rect2(270, 4, 45, 17), Art.INK)
-		sprite(art.crests[art.region], Vector2(280, 12))
-		label(290, 16, "%02d" % run.stage, GOLD)
 		draw_rect(Rect2(73, 220, 174, 15), Art.INK)
 		sprite(art.crests[art.region], Vector2(83, 227))
 		draw_rect(Rect2(93, 224, 148, 7), Color("562441"))
 		draw_rect(Rect2(93, 224, ceili(148.0 * run.boss.hp / run.boss.max_hp), 7), RED)
 		draw_rect(Rect2(166, 223, 2, 9), Art.INK)
-	elif not run.won:
-		if not run.map.arena.has_area():
-			draw_map(mark)
+	if not run.won:
+		draw_map(mark)
 		draw_goal()
 	if unsaved:
 		draw_rect(Rect2(5, 51, 15, 15), Art.INK)
@@ -440,7 +545,7 @@ func draw_intro(mark: Run.Enemy):
 	button_hint(221, y, "B", false)
 	sprite(art.speed, Vector2(250, y))
 	arrow(Vector2(268, y), Vector2.RIGHT)
-	sprite(art.star if run.stage == 9 else art.portal, Vector2(288, y))
+	sprite(art.crystal, Vector2(288, y))
 
 func draw_pause():
 	panel(Rect2(75, 43, 170, 144))
@@ -504,6 +609,8 @@ func pips(texture: Texture2D, x: int, y: int, count: int):
 func draw_cards():
 	panel(Rect2(7, 7, 306, 226))
 	sprite(art.chest, Vector2(23, 19))
+	if close_failed:
+		label(226, 18, "Save failed", RED)
 	for i in 3:
 		var bow = run.offers[i]
 		var x := 62 + i * 98
@@ -514,7 +621,7 @@ func draw_cards():
 		if selected:
 			for row in 6:
 				draw_rect(Rect2(x - 6 + row, 21 + row, 13 - row * 2, 1), GOLD)
-		if i == 0:
+		if i == 2:
 			icon(art.check, x - 29, 47, 2)
 		icon(art.bows[bow.kind], x, 70, 3)
 		for j in bow.tier:
@@ -523,12 +630,19 @@ func draw_cards():
 		pips(art.power, x, 113, bow.power)
 		pips(art.speed, x, 137, bow.rate)
 		pips(art.effects[bow.kind], x, 161, bow.strength)
+		if confirming and not selected:
+			draw_rect(rect, Color(Art.INK, 0.72))
 	if choice >= 0:
 		draw_demo(run.offers[choice])
-		button_hint(191, 222, "A", true)
-		sprite(art.check, Vector2(222, 222))
-		arrow(Vector2(92, 222), Vector2.LEFT)
-		arrow(Vector2(115, 222), Vector2.RIGHT)
+		if confirming:
+			sprite(art.bows[run.offers[choice].kind], Vector2(52, 221))
+			button_hint(82, 221, "A Keep" if choice == 2 else "A Equip", true)
+			sprite(art.check, Vector2(151, 221))
+			button_hint(193, 221, "B Back", false)
+		else:
+			button_hint(181, 222, "A Pick", true)
+			arrow(Vector2(92, 222), Vector2.LEFT)
+			arrow(Vector2(115, 222), Vector2.RIGHT)
 	else:
 		arrow(Vector2(144, 202), Vector2.LEFT)
 		arrow(Vector2(176, 202), Vector2.RIGHT)

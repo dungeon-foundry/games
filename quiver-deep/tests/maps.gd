@@ -41,7 +41,7 @@ func loops(map, lane: Dictionary) -> bool:
 func connected(run) -> bool:
 	var map = run.map
 	var reached := flood(map, 0)
-	if reached.size() != map.tiles.count(1) or map.ruins.size() < 3:
+	if reached.size() != map.tiles.count(1):
 		return false
 	for e in run.enemies:
 		if not reached.has(Vector2i(e.pos / map.CELL)) or not map.walkable(e.pos):
@@ -49,15 +49,88 @@ func connected(run) -> bool:
 	var wide := flood(map, 2)
 	if not wide.has(map.exit) or not wide.has(Vector2i(map.chest / map.CELL)):
 		return false
-	if not loops(map, flood(map, 1)):
+	if map.ruins.size() < 2 or not loops(map, flood(map, 1)):
+		printerr("loops ", map.ruins)
 		return false
-	var trail: Vector2 = run.hero.direction_to(map.pixel(map.exit))
-	var offset: Vector2 = map.chest - run.hero
+	if run.crystal_goal != ceili(sqrt(reached.size()) / 5.0) or run.crystals.size() != run.crystal_goal:
+		return false
+	for p in run.crystals:
+		if not wide.has(Vector2i(p / map.CELL)) or run.crystals.count(p) != 1:
+			return false
+	if not map.clear_disk(map.entrance, 11) or not map.discovered(run.crystals[0]) or map.explored.has(map.exit):
+		return false
 	if run.enemies.size() < run.goal + 4:
 		return false
 	if run.stage != 1:
-		return map.chest.distance_to(map.pixel(map.exit)) == 48 and map.clear_disk(map.entrance, 11)
-	return offset.length() >= 160 and absf(offset.cross(trail)) > 110 and map.clear_disk(map.entrance, 11)
+		return map.chest.distance_to(map.pixel(map.exit)) == 96
+	return map.discovered(map.chest)
+
+# Isolate traversal from combat. Use the real 10px footprint, movement
+# substeps, discovery, pickup and chest entry along cardinal routes.
+func walk_objectives(run: Run) -> bool:
+	var map := run.map
+	var grid := AStarGrid2D.new()
+	grid.region = Rect2i(Vector2i.ZERO, map.SIZE)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	grid.update()
+	for y in map.SIZE.y:
+		for x in map.SIZE.x:
+			var tile := Vector2i(x, y)
+			grid.set_point_solid(tile, not map.open(tile))
+	for i in run.goal:
+		run.enemies[i].hp = 0
+	run.tick(0.01, Vector2.ZERO, false)
+	run.enemies.clear()
+	var goals := run.crystals.duplicate()
+	if run.chest == Run.READY:
+		goals.append(map.chest)
+	if run.stage != 9:
+		goals.append(map.pixel(map.exit))
+	for goal in goals:
+		var route := grid.get_id_path(Vector2i(run.hero / map.CELL), Vector2i(goal / map.CELL))
+		if route.is_empty():
+			return false
+		for tile in route:
+			var p := map.pixel(tile)
+			for i in 8:
+				if run.hero == p or run.won:
+					break
+				run.tick(0.02, run.hero.direction_to(p), false)
+				if run.offers:
+					run.equip(2)
+				if not map.walkable(run.hero):
+					return false
+			if run.won:
+				return run.stage == 9 and run.crystals.is_empty()
+			if run.hero != p or not map.discovered(p):
+				return false
+		if goal in run.crystals or not map.explored.has(map.entrance):
+			return false
+	return run.exit_open and run.hero == map.pixel(map.exit)
+
+func fog() -> bool:
+	var run := Run.new(7)
+	var map := run.map
+	var start := run.hero
+	var near := run.crystals[0]
+	var far := run.crystals[1]
+	if map.discovered(far) or map.explored.has(map.exit) or not map.discovered(near):
+		return false
+	map.explore(far)
+	map.explore(map.pixel(map.exit))
+	map.explore(start)
+	if not map.discovered(far) or not map.explored.has(map.exit):
+		return false
+	# A wall reveals its own face but never the land or marker beyond it.
+	map.explored.clear()
+	map.tiles[map.entrance.y * map.SIZE.x + map.entrance.x + 1] = 0
+	map.last_cell = Vector2i(-1, -1)
+	map.explore(start)
+	if map.explored.get(map.entrance + Vector2i.RIGHT, true) or map.discovered(start + Vector2.RIGHT * 32):
+		return false
+	run.hero = near
+	run.tick(0.01, Vector2.ZERO, false)
+	return near not in run.crystals and run.crystals.size() == run.crystal_goal - 1 and map.discovered(near)
 
 func arenas() -> bool:
 	var shapes := {}
@@ -72,21 +145,29 @@ func arenas() -> bool:
 			run.hero = map.pixel(tile)
 			if not map.walkable(run.hero) or run.target() != run.boss:
 				return false
+		if not walk_objectives(Run.new(7, stage)):
+			return false
 	return shapes.size() == 3
 
 func _init():
+	if not fog():
+		printerr("Fog leaked, forgot terrain or kept a pickup")
+		quit(1)
+		return
 	if not arenas():
 		printerr("Disconnected, obstructed or identical arenas")
 		quit(1)
 		return
 	var exits := {}
+	var counts := {}
 	var samples := 0
 	var clear := 0
 	var wide := 0
 	var enemies := 0
 	for n in 256:
 		var run := Run.new(n, [1, 2, 4, 5, 7, 8][n % 6])
-		if not connected(run):
+		counts[run.crystal_goal] = true
+		if not connected(run) or (n < 24 and not walk_objectives(Run.new(n, run.stage))):
 			printerr("Disconnected or narrow floor ", n)
 			quit(1)
 			return
@@ -112,6 +193,11 @@ func _init():
 				wide += int(space)
 		exits[run.map.exit] = true
 		enemies += run.enemies.size()
+	if counts.size() < 2:
+		printerr("Constant crystal count")
+		quit(1)
+		return
+	print("Crystals ", counts.keys(), ", walked objectives on 24 islands and three arenas")
 	print("Clear squares %.2f%%, clear diagonals %.2f%%" % [100.0 * wide / samples, 25.0 * clear / samples])
 	print("256 connected floors, ", exits.size(), " distinct exits, ", enemies, " reachable enemies")
 	quit()

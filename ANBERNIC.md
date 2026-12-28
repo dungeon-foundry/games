@@ -29,7 +29,9 @@ Use the **D-pad or left stick** to move and choose. The letters in these instruc
 | **X** | North · top | `y` | — | Turn | Frame meter in Pause |
 | **Y** | West · left | `x` | Pop with remote | Test / replay / skip | Sound in Pause |
 
-For all ten games, match the icon and action word to the printed letter. Check gameplay, help, menus, pause, retry and exit with the default controls and any available in-game swaps. Confirm that the displayed letter changes with the action. Arrow prompts indicate movement or selection.
+For all eleven games, match the icon and action word to the printed letter. Check gameplay, help, menus, pause, retry and exit with the default controls and any available in-game swaps. Confirm that the displayed letter changes with the action. Arrow prompts indicate movement or selection.
+
+**M + Start** — Hold the handheld’s **M** (Menu) button, tap **Start**, then release both. This asks the game to save and return to Ports. If saving fails, check the warning and retry before leaving. **Start** alone still opens the game menu. Test both actions after a [full sync](SYNC.md), then relaunch to check your progress. The shortcut is unverified on hardware.
 
 KNULLI normally confirms with A. For **Tiny Dungeon** with default controls, try these checks.
 
@@ -81,6 +83,12 @@ After launching and exiting, look in `roms/ports/duckandcover/log.txt` for the l
 
 On the handheld, enable **Pause → Frame time → A**, then resume. The footer shows FPS, average frame time in milliseconds and the longest frame since enabling the meter. Switch it off and on to reset. Record results for walking, a chain with three rivals and a boss fight. Check input latency separately. See the [required device checks](NEW-GAME-CHECKLIST.md#verify-on-the-device). RG40XX H performance is untested.
 
+## Cairn Key
+
+Preview with `./sync-knulli.sh cairnkey`. [Back up and check the destination](SYNC.md) before `./sync-knulli.sh --apply cairnkey`. Cairn Key and [Quiver Deep](#quiver-deep) share the FRT runtime and controller helper. Each has its own launcher and can be installed alone. For a local build run `/bin/bash cairn-key/packaging/portmaster/build.sh`. Keep `Cairn Key.sh` beside `cairnkey/CairnKey-<SHA-256>.pck`. Check `cairnkey/log.txt` if launch fails.
+
+Move with the D-pad or left stick. Tap **A** to dig at a sparkle, fill a hole or open the chest with all three gems. Tap **A** again at the replay prompt. **Start** opens the menu, **A** confirms and **B** goes back. **Speed trial** compares walking and digging separately from your hunt. Use **Start → ↑ → A** or hold **M** and tap **Start** to save and exit. Check position, holes and gems on relaunch. Hardware controls and performance remain untested.
+
 ## Quiver Deep
 
 Quiver Deep runs offline on the RG40XX H after sync. It remembers the start of your stage and your chosen bow.
@@ -96,11 +104,13 @@ Quiver Deep runs offline on the RG40XX H after sync. It remembers the start of y
 
 The handheld needs the standard KNULLI data path, SDL2, EGL/GLES, writable `/dev/uinput` and permission to loop-mount SquashFS and run its `frt_4.1.3` executable. SMB cannot verify these conditions. See [sync recovery](SYNC.md#quiver-deep-dependencies) for missing or damaged files.
 
-For a local build only, run `/bin/bash quiver-deep/packaging/portmaster/build.sh`. Keep `Quiver Deep.sh` beside `quiverdeep/QuiverDeep-<SHA-256>.pck`. The [launcher](quiver-deep/packaging/portmaster/Quiver%20Deep.sh) checks both hashes, mounts FRT read-only and runs gptokeyb for this session because [FRT disables joystick events](https://github.com/Cebion/frt/blob/master/sdl2_adapter.h#L516-L523). No downloads are needed at launch. Check `quiverdeep/log.txt` if it returns to Ports immediately. Leave permissions and shared settings alone.
+For a local build only, run `/bin/bash quiver-deep/packaging/portmaster/build.sh`. Keep `Quiver Deep.sh` beside `quiverdeep/QuiverDeep-<SHA-256>.pck`. The [launcher](handheld/godot/launcher.sh) checks both hashes, mounts FRT read-only and runs gptokeyb for this session because [FRT disables joystick events](https://github.com/Cebion/frt/blob/master/sdl2_adapter.h#L516-L523). No downloads are needed at launch. Check `quiverdeep/log.txt` if it returns to Ports immediately. Leave permissions and shared settings alone.
 
-Move freely with the D-pad or left stick. Tap **A** once per shot. The ring marks the nearest visible foe in range, even behind you. Tap **B** to dodge in your movement direction. The speed icon returns when you can dodge again. The helper sends **C** for printed **A** (east), **Z** for **B** (south) and **Enter** for **Start**.
+Move freely with the D-pad or left stick. Tap **A** once per shot. The ring marks the nearest visible foe in range, even behind you. Tap **B** to dodge in your movement direction. The speed icon returns when you can dodge again. The helper sends **C** for printed **A** (east), **Z** for **B** (south), **F8** for **M** and **Enter** for **Start**.
 
-Look for [bow chests](quiver-deep/#choose-a-bow) on stages 1, 3, 5, 6 and 8. Release movement, choose with **← →** and tap **A**. After defeat, release **A** and tap it again to retry the same stage with your gear. After victory, wait for the replay prompt and tap **A** to start over. **Start** pauses or resumes. **B** backs out of pause. To quit, press **Start → ↑ → A**. Relaunch and check the same stage and bow. [Device launch, saves, controls and performance](NEW-GAME-CHECKLIST.md#verify-on-the-device) remain untested.
+Clear the fight and collect every crystal, even in boss arenas. Explore the dark parts of the map to find missing crystals and the arch. Open the [bow chest](quiver-deep/#choose-a-bow) on stages 1, 3, 5, 6 and 8. Release movement and **A**, choose with **← →** and tap **A** to review. Tap **A** again to confirm or **B** to go back. The checked bow keeps your gear.
+
+After defeat, release **A** and tap it again to retry the same stage with your gear. After victory, wait for the replay prompt and tap **A** to start over. **Start** pauses or resumes. **B** backs out of pause. To quit, press **Start → ↑ → A**. Relaunch and check the same stage and bow. [Device launch, saves, controls and performance](NEW-GAME-CHECKLIST.md#verify-on-the-device) remain untested.
 
 ## Bellforge
 
@@ -136,13 +146,13 @@ Sunken Summit.sh
 sunken-summit/SunkenSummit-1.0.0.love
 ```
 
-Choose a climb with left or right and **A**. **Start → Climbs → A** saves and returns to the chooser. Run right and tap **B** to hop. Hold **B** to reach the first stone pillar. Light all three summit beacons in any order to guide the boat home. On Frost and Ember, brake or reverse on each star to rescue its firefly. For narrow stones, jump from the edge facing the target. Pause for the firefly key. Steer back to a gold edge during a fall or press toward a pillar and tap **B** to kick off it. **Select** toggles sound. **Start → ↑ → A** saves and exits. Relaunch and check the last safe landing, fireflies and sound. Once the beacon lights, tap **B** to play again. See the [picture guide](sunken-summit/).
+Choose a climb with left or right and **A**. **Start → Climbs → A** saves and returns to the chooser. Run right and tap **B** to hop. Hold **B** to reach the first stone pillar. Light all three summit beacons in any order to guide the boat home. On Frost and Ember, brake or reverse on each star to pick its strawberry. For narrow stones, jump from the edge facing the target. Pause for the strawberry key. Steer back to a gold edge during a fall or press toward a pillar and tap **B** to kick off it. **Select** toggles sound. **Start → ↑ → A** saves and exits. Relaunch and check the last safe landing, strawberries and sound. Once the beacon lights, tap **B** to play again. See the [picture guide](sunken-summit/).
 
 The [launcher](sunken-summit/packaging/portmaster/Sunken%20Summit.sh) uses the [same PortMaster runtime](#tiny-dungeon-runtime-details) and controller fallback as Duck & Cover. Check `sunken-summit/log.txt` if launch fails. The stick engages at 52% and releases at 32%. Test D-pad takeover with stick drift. Use **Start → X → Start** to show the frame meter. [Handheld performance](sunken-summit/TESTING.md#still-to-verify) remains untested.
 
 ## Pocket Digger, Monster Garden and Boom Caves
 
-Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.md](SYNC.md) to build and transfer up to ten games with `./sync-knulli.sh --apply`, or append one selector from the table. Select the title in **Ports** and verify controls and saves on your KNULLI version.
+Check the [native build prerequisites](handheld/native/NATIVE.md). Follow [SYNC.md](SYNC.md) to build and transfer up to eleven games with `./sync-knulli.sh --apply`, or append one selector from the table. Select the title in **Ports** and verify controls and saves on your KNULLI version.
 
 | Game | Launcher | Selector |
 |---|---|---|
@@ -166,6 +176,7 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 
 | Game | Save location |
 |---|---|
+| [Cairn Key](cairn-key/) | Keep `cairn-1.sav` and `cairn-2.sav` together under `conf/godot/app_userdata/Cairn Key/`. After backup, removal needs only `Cairn Key.sh` and `cairnkey/`. Keep the shared helper and FRT. |
 | [Quiver Deep](quiver-deep/) | Keep `quiver-1.sav` and `quiver-2.sav` together under `conf/godot/app_userdata/Quiver Deep/`. The launcher sets `XDG_DATA_HOME` to `quiverdeep/conf/`. See [recovery](quiver-deep/#saves-and-recovery). |
 | [Tiny Dungeon](tiny-dungeon/game/save.lua) | `conf/love/tiny-dungeon/trails/` holds `trail0.dat` and `trail1.dat`. The launcher sets `XDG_DATA_HOME` to `tinydungeon/conf/`. |
 | [Duck & Cover](duck-and-cover/game/save.lua) | `conf/love/duck-and-cover/pond/` holds `nest0.dat` and `nest1.dat`. Keep both together. |

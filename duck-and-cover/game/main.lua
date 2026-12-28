@@ -65,7 +65,12 @@ end
 
 function love.quit()
     if not app or app.quit then return end
-    suspend()
+    if webStatus then suspend()
+    else
+        -- A failed save can be retried with Start while Menu stays held.
+        input.transition()
+        debt=0
+    end
     app:exit()
     return not app.quit
 end

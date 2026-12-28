@@ -111,26 +111,34 @@ func progression():
 	for stage in [1, 2, 4, 5, 7, 8]:
 		var run := Run.new(7, stage)
 		for e in run.enemies:
-			var hp: int = [8, 12, 16, 10, 14][e.kind] + 2 * ((stage - 1) / 3)
+			var hp: int = [16, 24, 32, 20, 28][e.kind] + 4 * ((stage - 1) / 3)
 			check(e.hp == hp and e.max_hp == hp, "enemy health")
 			run.impact(Run.Shot.new(run.hero, Vector2.RIGHT, run.bow), e)
 			check(e.hp == hp - 4 and e.hp > 0 and not e.ticks, "one starter hit")
+	var previous := sustained(Run.Bow.new())
 	for stage in Run.REWARDS:
 		var low := INF
 		var high := 0.0
+		var row := Run.REWARDS.find(stage)
+		var hp := Run.Enemy.new(Vector2.ZERO, Run.KNIGHT, 0, [1, 2, 2, 3, 3][row]).hp
 		for kind in 4:
 			for style in 2:
 				var item := Run.reward_bow(stage, kind, style)
 				var stats := [item.power, item.rate, item.strength]
-				check(stats.min() >= 1 and stats.max() <= (3 if stage == 8 else 2), "no early top roll")
+				check(stats.min() >= 1 and stats.max() <= (3 if stage >= 5 else 2), "no early top roll")
 				check(item.tier == [1, 2, 2, 3, 3][Run.REWARDS.find(stage)], "tier milestones")
 				var dps := sustained(item)
+				check(dps >= [12, 18, 22, 30, 36][row], "minimum sustained damage")
+				check(hp / dps <= [2.7, 2.0, 1.65, 1.34, 1.12][row], "armoured health budget")
+				if kind in [Run.EMBER, Run.ECHO]:
+					check(dps > previous, "damage alternative beats all previous rolls")
 				low = minf(low, dps)
 				high = maxf(high, dps)
 				exercise(item)
 		print("Chest ", stage, " sustained DPS %.1f to %.1f" % [low, high])
 		check(high < low * 1.55, "competitive ordinary and repeat damage")
-		check(high <= [18, 26, 28, 36, 44][Run.REWARDS.find(stage)], "DPS including burn is capped")
+		check(high <= [18, 24, 33, 41, 52][row], "DPS including burn is capped")
+		previous = high
 
 func rewards():
 	for seed_number in 32:
@@ -149,19 +157,40 @@ func rewards():
 			check(not run.offers and run.chest == Run.READY, "no surprise on unlock")
 			run.tick(0.32, dir, false)
 			run.tick(0.24, -dir, false)
-			check(run.offers.size() == 3 and run.offers[0] == gear, "walk to current plus two")
+			check(run.offers.size() == 3 and run.offers[2] == gear, "walk to current plus two")
 			if not run.offers:
 				return
 			var kinds := {}
 			for item in run.offers:
 				kinds[item.kind] = true
 			check(kinds.size() == 3, "unique effects")
+			var a := run.offers[0]
+			var b := run.offers[1]
+			check(a.kind in [Run.FROST, Run.NEEDLE] and b.kind in [Run.ECHO, Run.EMBER], "utility and repeat damage")
+			check((a.impact() - b.impact()) * (a.interval() - b.interval()) > 0, "heavy vs fast")
 			var choice: int = (seed_number + stage) % 3
 			gear = run.offers[choice]
 			run.equip(choice)
 			check(run.bow == gear and not run.offers and run.chest == Run.TAKEN, "single use")
 			var retry = Run.from_snapshot(JSON.parse_string(JSON.stringify(run.snapshot())))
 			check(retry and retry.bow.stats() == gear.stats() and retry.chest == Run.TAKEN, "kept or changed on retry")
+
+func pairings():
+	for stage in Run.REWARDS:
+		var run := Run.new(11, stage)
+		run.chest = Run.READY
+		run.hero = run.map.chest
+		for current in (1 if stage == 1 else 4):
+			run.bow = Run.Bow.new(current)
+			var seen := {}
+			for roll in 64:
+				run.open_chest(run.map.pixel(run.map.entrance))
+				var a := run.offers[0]
+				var b := run.offers[1]
+				check(current != a.kind and current != b.kind and run.offers[2] == run.bow, "always two alternatives")
+				seen[Vector3i(a.kind, b.kind, a.power)] = true
+				run.offers.clear()
+			check(seen.size() == 4, "both other effects, each heavy and fast")
 
 func fire_kill():
 	var run := Run.new(7, 3)
@@ -172,13 +201,14 @@ func fire_kill():
 	check(run.encounter.exposed(), "charge dodged")
 	stag.hp = run.bow.impact() + 2
 	run.tick(1.55, Vector2.ZERO, true)
-	check(not run.boss and run.chest == Run.READY and run.exit_open, "lethal burn clears the boss")
+	check(not run.boss and run.chest == Run.READY and not run.exit_open, "lethal burn clears the boss")
 	var retry = Run.from_snapshot(run.snapshot())
 	check(retry and retry.boss.hp == retry.boss.max_hp and retry.bow.kind == Run.EMBER, "retry keeps fire, resets boss")
 
 func _init():
 	progression()
 	rewards()
+	pairings()
 	fire_kill()
 	echo()
 	print("Bows ", "FAIL" if failed else "PASS")

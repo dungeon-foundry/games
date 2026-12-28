@@ -184,6 +184,20 @@ local function setFooting(p,row,j,level,mirror)
     p.x,p.w=(cx or p.x+p.w/2)-width/2,width
 end
 
+-- Give the opening five screens wider stones. After a crumbling step,
+-- extend the landing toward the jump while keeping the old save range.
+local function easeLanding(p,n,prev)
+    local width=n<=5 and 48 or 40
+    if p.crack then
+        p.crack=p.crack*2
+    elseif p.kind=="stone" and p.w<width then
+        local extra=(width-p.w)/2
+        p.x=p.x-extra
+        if prev.crack then p.x=p.x+math.min(8,extra)*(p.x<prev.x and 1 or -1) end
+        p.w=width
+    end
+end
+
 local function build(level)
     local rows={unpack(screens)}
     if level>1 then
@@ -242,6 +256,10 @@ local function build(level)
                 setFooting(p,row,j,level,mirror and harder)
                 if j==row.ice then p.kind="ice" end
                 if level==3 and row.fork and j==3 then p.x,p.w=p.x+4,16 end
+            end
+            -- Leave the star approach, return and cover in place.
+            if level==1 and (not row.fork or j>row.fork[1]+2) then
+                easeLanding(p,n,ledges[#ledges-1])
             end
             if row.fork and j==row.fork[1] then
                 local cx=row.fork[2]

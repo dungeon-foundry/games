@@ -15,6 +15,26 @@ Design for young players on a small retro handheld. A player should be able to p
 
 Give each new threat a different answer. Circle the knight’s shield, put stone between the archer and the player, then interrupt the summoner by defeating it before more slimes arrive. Check that the warning lines, shield and targeting ring remain distinct when those enemies appear together.
 
+## Let players find their way
+
+Put a crystal in sight at the start of [Quiver Deep](quiver-deep/#nine-stages). Repeat its shape beside the count. Spread the rest across reachable ground and scale the count to the walkable area. Link broad clearings with winding paths and loops so the archer can back away, circle a group and return along another path. Leave room to dodge in boss arenas.
+
+Keep unknown ground distinct from explored walls and paths. Reveal crystals and the arch only when seen. Keep their markers on return trips and erase a crystal as soon as it’s collected. At a locked arch, show the missing objective with its icon. Let players decide where to look without an exit arrow.
+
+At a chest, wait for fresh input. Let the player review a bow, go back and change their mind, even when keeping the current bow. Check that holding fire can neither spend the reward nor shoot on return.
+
+## Compare combat changes
+
+Compared with the first nine-stage campaign, slime, wolf, knight, archer and summoner base health rose from 8, 12, 16, 10 and 14 to 16, 24, 32, 20 and 28. Each region after Mosswood adds 4 health instead of 2. Summoned slimes follow the same rule.
+
+The starter bow deals 4 damage per unblocked hit. The attack counts below come from each build’s [campaign test](quiver-deep/tests/campaign.gd) movement pattern at 60 steps per second. The archer fires three times a second and starts moving a quarter second after each warning. Both runs finished each fight with all five hearts. A player’s timing and bow choice can change how many attacks they face.
+
+| Boss | Health before → now | Starter hits before → now | Attacks faced before → now |
+| --- | ---: | ---: | ---: |
+| Thorn Stag | 56 → 168 | 14 → 42 | 3 → 10 |
+| Frost Warden | 100 → 300 | 25 → 75 | 5 → 15 |
+| Ash Dragon | 184 → 552 | 46 → 138 | 9 → 28 |
+
 ## Handheld legibility check
 
 - [ ] Inspect a real frame at the game's native resolution and at handheld size. For Bellforge, check 320×240 and the doubled 640×480 image.

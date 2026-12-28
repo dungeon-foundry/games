@@ -14,10 +14,11 @@ my %games = (
     'Boom Caves'     => ['Puzzle-Game', 'Aim a bouncing bomb and set off a chain of blasts to free the purple puffs.', 'Boom Caves contributors'],
     'Duck & Cover'   => ['Action', 'Lay popping eggs, dodge the blasts and lead little ducklings home in a silly hat.'],
     'Bellforge'      => ['Action', 'Help a tiny knight wake three sleeping bells. Swing your sword, roll through foes and choose gifts from treasure chests!'],
+    'Cairn Key'      => ['Adventure', 'Dig at three sparkling spots on the island. Find all three gems and open the treasure chest!'],
     'Crate Quay'     => ['Puzzle-Game', 'Join a puffin in a yellow rain hat and deliver cargo across twenty little piers. Earn a star for every clear and three for the fewest pushes.'],
-    'Quiver Deep'    => ['Shooter', 'Tap A to shoot the ringed foe and B to dodge. Choose a bow and beat three bosses across nine stages.'],
+    'Quiver Deep'    => ['Shooter', 'Find every crystal and beat three bosses across nine stages. Tap A to shoot the ringed foe and B to dodge.'],
     'Sprout Spout'   => ['Puzzle-Game', 'Help an otter join the pipes, water sleepy sprouts and grow silly flowers.'],
-    'Sunken Summit'    => ['Platform', 'Light three beacons, rescue fireflies and guide a boat home through the fog.'],
+    'Sunken Summit'    => ['Platform', 'Light three beacons, pick strawberries and guide a boat home through the fog.'],
     'Tiny Dungeon'   => ['Action', 'Cut through vines, dodge monsters and rescue your friends in a tiny dungeon.', 'Tiny Dungeon contributors'],
 );
 
@@ -27,6 +28,7 @@ my %stock = (
         desc => [
             'Explore a dungeon with your bow. Dodge monsters and find the way down.',
             'Tap A to shoot the ringed foe and B to dodge. Find a new bow and reach the glowing arch.',
+            'Tap A to shoot the ringed foe and B to dodge. Choose a bow and beat three bosses across nine stages.',
         ],
     },
     'Bellforge.sh' => {
@@ -41,6 +43,7 @@ my %stock = (
         desc => [
             'Carry butter up a mountain of bread and make a giant waffle smile.',
             'Climb the sunken ruins with a pat of butter and wake the sleeping sun.',
+            'Light three beacons, rescue fireflies and guide a boat home through the fog.',
         ],
     },
     'Pocket Digger.sh' => {

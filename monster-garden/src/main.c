@@ -75,6 +75,9 @@ static Point events(Game *g){
                 if(g->mode==PLAY)pauseGame(g);
                 break;
             case SDL_EVENT_WINDOW_CLOSE_REQUESTED:case SDL_EVENT_QUIT:
+                // Handheld Menu + Start always retries saving, even on the
+                // discard prompt. Only an explicit menu choice can set quit=2.
+                if(SDL_MAJOR_VERSION==2)g->exitPrompt=EXIT_NONE;
                 if(!g->exitPrompt)g->quit=1;
                 break;
             case SDL_EVENT_KEY_DOWN:case SDL_EVENT_KEY_UP:

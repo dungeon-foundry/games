@@ -6,7 +6,7 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C COPYFILE_DISABLE=1
 
 fail() { print -ru2 -- "sync-knulli: $*"; exit 1; }
 digest() { shasum -a 256 | cut -d ' ' -f 1; }
-usage='Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon|duckandcover|sproutspout|sunken-summit|cratequay|bellforge|quiverdeep]'
+usage='Usage: ./sync-knulli.sh [--apply] [/Volumes/share] [pocketdigger|monstergarden|boomcaves|tinydungeon|duckandcover|sproutspout|sunken-summit|cratequay|bellforge|quiverdeep|cairnkey]'
 if [[ $# == 1 && ( $1 == -h || $1 == --help ) ]]; then
     print -r -- "$usage"
     print 'Build locally and preview changes. Use --apply to write to the share.'
@@ -36,7 +36,7 @@ typeset -A programs folders
 launchers=()
 required=()
 need_native=0
-for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Sunken Summit' 'Crate Quay' 'Bellforge' 'Quiver Deep'; do
+for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck & Cover' 'Sprout Spout' 'Sunken Summit' 'Crate Quay' 'Bellforge' 'Quiver Deep' 'Cairn Key'; do
     stem=${${title:l}//&/and}
     game=${stem// /}
     if [[ $title == "Sunken Summit" ]]; then game=sunken-summit; fi
@@ -51,13 +51,14 @@ for title in 'Pocket Digger' 'Monster Garden' 'Boom Caves' 'Tiny Dungeon' 'Duck 
         programs[$launcher]=$game/DuckAndCover-1.0.2.love
     elif [[ $game == sproutspout ]]; then
         programs[$launcher]=$game/SproutSpout-1.0.2.love
-    elif [[ $game == quiverdeep ]]; then
-        quiver=$root/quiver-deep/packaging/portmaster
-        for entry in "$root/quiver-deep" "${quiver:h}" "$quiver" "$quiver/pack.pl" "$quiver/$launcher"; do
+    elif [[ $game == quiverdeep || $game == cairnkey ]]; then
+        godot=$root/handheld/godot
+        folder=$folders[$launcher]
+        for entry in "$root/$folder" "$root/handheld" "$godot" "$godot"/{build.sh,pack.pl,launcher.sh}; do
             [[ ! -L $entry ]] || fail "Symlink in builder: $entry"
         done
-        hash=$(/usr/bin/perl "$quiver/pack.pl" | digest) || fail 'Cannot pack Quiver Deep'
-        programs[$launcher]=$game/QuiverDeep-$hash.pck
+        hash=$(/usr/bin/perl "$godot/pack.pl" "$folder" | digest) || fail "Cannot pack $title"
+        programs[$launcher]=$game/${title// /}-$hash.pck
     elif [[ $game == bellforge ]]; then
         programs[$launcher]=$game/Bellforge-0.2.0.love
     elif [[ $game == cratequay ]]; then
@@ -125,7 +126,7 @@ typeset -A love_names
 valid_program() {
     local binary=$1 title=$2
     if [[ $binary == *.pck ]]; then
-        [[ ${binary:t} == "QuiverDeep-$(digest < "$binary").pck" ]]
+        [[ ${binary:t} == "${title// /}-$(digest < "$binary").pck" ]]
     elif [[ $binary == *.love ]]; then
         local expected=$love_names[$title.sh]
         [[ $(unzip -Z1 "$binary") == "$expected" ]] && unzip -tqq "$binary"
@@ -138,13 +139,25 @@ valid_program() {
 valid_launcher() {
     local script=$1 program=$2
     if [[ $program == *.pck ]]; then
-        local hash=${${program:t:r}#QuiverDeep-}
-        # The first release used a different button map. Only the verified pack hash varies.
-        if [[ $script == 'Quiver Deep.sh' &&
-              $(sed "s/^hash=$hash$/hash=@sha256@/" "$script" | digest) == 30c6efbcd4f064a5287b4969e9107c8612944d4b9f635e4a31bca70660e8e151 ]]; then
-            return 0
+        local hash=${${program:t:r}##*-} title=${script:t:r}
+        # Original and pre-Guide button maps. Only the verified pack hash varies.
+        if [[ $script == 'Quiver Deep.sh' ]]; then
+            case $(sed "s/^hash=$hash$/hash=@sha256@/" "$script" | digest) in
+                30c6efbcd4f064a5287b4969e9107c8612944d4b9f635e4a31bca70660e8e151|\
+                488be8c4a359e6ea9dbf8eeccc3c60bd9fb0415c0292bd108bb8b2dc58ebe096) return 0 ;;
+            esac
         fi
-        sed "s/@sha256@/$hash/" "$quiver/Quiver Deep.sh" | cmp -s - "$script" && /bin/bash -n "$script"
+        sed "s/@sha256@/$hash/;s/@game@/${program:h}/g;s/@title@/$title/;s/@pack@/${title// /}/" "$godot/launcher.sh" |
+            cmp -s - "$script" && /bin/bash -n "$script"
+        return
+    fi
+    # plan already matched identical files. Only known older cartridge names
+    # may differ in installed scripts, plus Tiny Dungeon's first SDL mapping.
+    if [[ $script == ${script:t} ]]; then
+        [[ $script == 'Tiny Dungeon.sh' &&
+           $original[$script] == f52766297a42b707a71d58e325c484d32ab1879fb5d0bcf3883b872ea168326f ]] && return 0
+        [[ $program == *.love && $program != $programs[$script] ]] &&
+            sed 's|^payload=.*|payload="$PWD/'"${program:t}"'"|' "$src/$script" | cmp -s - "$script"
         return
     fi
     [[ $(head -n 1 "$script") == '#!/bin/bash' ]] &&
@@ -169,7 +182,7 @@ check_exec() {
     fail "Missing execute permission on $phase file $file. Use a transfer that preserves executable bits. See SYNC.md."
 }
 
-typeset -A artwork
+typeset -A artwork godot_art
 metadata=()
 for launcher in "${launchers[@]}"; do
     program=$programs[$launcher]
@@ -219,7 +232,7 @@ for launcher in "${launchers[@]}"; do
     png=images/${program:h}-gameplay-${hash[1,16]}.png
     artwork[$png]=$shot
     metadata+=("$launcher" "$png")
-    if [[ $program == *.pck ]]; then quiver_png=$png; fi
+    if [[ $program == *.pck ]]; then godot_art[$launcher]=$png; fi
 done
 [[ ! -L $root/handheld && ! -L $root/handheld/gamelist.pl && -f $root/handheld/gamelist.pl ]] ||
     fail 'Missing or unsafe gamelist helper'
@@ -264,7 +277,7 @@ cd -P -- "$share/roms/ports"
 device=$(stat -f %d "$share")
 [[ $(stat -f %d .) == "$device" ]] || fail "Ports folder is on a different volume"
 
-# Quiver Deep invokes these two files directly. Never run a PortMaster installer.
+# Both Godot games invoke these two files directly. Never run a PortMaster installer.
 pm=$share/system/.local/share/PortMaster
 cache=$HOME/Library/Caches/knulli-sync
 runtimes=()
@@ -303,12 +316,12 @@ cache_runtime() {
     fi
     tmp=$(mktemp "$cache/.download.XXXXXX") || return 1
     cleanup+=("$tmp")
-    print -r -- "Downloading $name for Quiver Deep"
+    print -r -- "Downloading $name for $godot_titles"
     curl -qfsSL --proto '=https' --max-time 120 --max-filesize 24000000 "$urls[$name]" -o "$tmp" &&
         pinned "$tmp" "$name" && mv -nh "$tmp" "$dest" && pinned "$dest" "$name"
 }
 
-inspect_quiver() {
+inspect_godot() {
     local f target
     runtime_dirs check "$share" system .local share PortMaster libs || return 1
     for f in gptokeyb libs/frt_4.1.3.squashfs; do
@@ -327,9 +340,9 @@ inspect_quiver() {
     done
 }
 
-plan_quiver() {
+plan_godot() {
     local f
-    inspect_quiver plan || return 1
+    inspect_godot plan || return 1
     if [[ $mode == Apply && $#runtimes != 0 ]]; then
         runtime_dirs create "$HOME" Library Caches knulli-sync || return 1
         for f in "${runtimes[@]}"; do
@@ -337,16 +350,19 @@ plan_quiver() {
         done
     fi
 }
-if [[ -n ${quiver_png-} ]] && ! plan_quiver; then
-    reason='Quiver Deep requires PortMaster gptokeyb and verified FRT 4.1.3. Check the share, cache and connection. See ANBERNIC.md.'
+godot_titles=${(j:, :)${(Ok)godot_art:r}}
+if (( $#godot_art )) && ! plan_godot; then
+    reason='Each Godot game requires PortMaster gptokeyb and verified FRT 4.1.3. Check the share, cache and connection. See ANBERNIC.md.'
     (( $#launchers > 1 )) || fail "$reason"
-    print -ru2 -- "Skipping Quiver Deep. $reason"
+    print -ru2 -- "Skipping $godot_titles. $reason"
     runtimes=()
-    launchers=("${(@)launchers:#Quiver Deep.sh}")
-    metadata=("${(@)metadata:#Quiver Deep.sh}")
-    metadata=("${(@)metadata:#$quiver_png}")
-    unset "artwork[$quiver_png]"
-    unset quiver_png
+    for launcher png in "${(@kv)godot_art}"; do
+        launchers=("${(@)launchers:#$launcher}")
+        metadata=("${(@)metadata:#$launcher}")
+        metadata=("${(@)metadata:#$png}")
+        unset "artwork[$png]"
+    done
+    godot_art=()
     titles=${(j:, :)${launchers[@]:r}}
 fi
 
@@ -405,10 +421,10 @@ for launcher in "${launchers[@]}"; do
     installed=$program
     # An upgrade installs the new archive before switching launchers.
     # Recognize the old pair even on retry, and leave the old archive intact.
-    if [[ $game == quiverdeep && -f $launcher ]]; then
+    if [[ $program == *.pck && -f $launcher ]]; then
         hash=$(sed -n 's/^hash=\([a-f0-9]\{64\}\)$/\1/p' "$launcher")
         [[ ${#hash} == 64 ]] || fail "Unrecognized install: $launcher"
-        installed=$game/QuiverDeep-$hash.pck
+        installed=${program%-*}-$hash.pck
     elif [[ $game == duckandcover && -f $launcher ]]; then
         for old in DuckAndCover-1.0.0.love DuckAndCover-1.0.1.love; do
             if grep -Fxq 'payload="$PWD/'"$old"'"' "$launcher"; then
@@ -592,8 +608,8 @@ for f in "${runtimes[@]}"; do
     check_exec "$pm/$f" installed
 done
 # A retained dependency can disappear while the other one is being staged.
-if [[ -n ${quiver_png-} ]]; then
-    inspect_quiver verify || fail 'Quiver Deep dependencies changed. Preview again.'
+if (( $#godot_art )); then
+    inspect_godot verify || fail "$godot_titles dependencies changed. Preview again."
 fi
 
 for f in "${moves[@]}"; do

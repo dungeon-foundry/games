@@ -53,8 +53,29 @@ function love.keypressed(_,code,again)
     if keys[code] and not again then button("keyboard",code,keys[code]) end
 end
 function love.keyreleased(_,code) button("keyboard",code,nil) end
-function love.gamepadpressed(id,code) button(id,code,pad[code]) end
-function love.gamepadreleased(id,code) button(id,code,nil) end
+-- SDL2 can delay Guide-up. Use the mapped physical edges in queue order.
+local menu,start={},{}
+function love.joystickpressed(joy,index)
+    if not joy.getGamepadMapping then return end
+    local kind,id=joy:getGamepadMapping('guide')
+    if kind=='button' and id==index then menu[joy]=index end
+end
+function love.joystickreleased(joy,index)
+    if menu[joy]==index then menu[joy]=nil end
+end
+function love.gamepadpressed(joy,buttonName)
+    if buttonName=='guide' then return end
+    if buttonName=='start' and not webStatus then
+        if start[joy] then return end
+        start[joy]=true
+        if menu[joy] then love.event.quit() return end
+    end
+    button(joy,buttonName,pad[buttonName])
+end
+function love.gamepadreleased(joy,buttonName)
+    if buttonName=='start' then start[joy]=nil end
+    button(joy,buttonName,nil)
+end
 
 local function stick(s,x,y)
     s.x,s.y=x,y
@@ -115,6 +136,7 @@ function input.transition(screen)
     input.held,input.tap={},{}
 end
 function input.clear()
+    menu,start={},{}
     devices={}
     input.transition()
     for _,id in ipairs(love.joystick.getJoysticks()) do love.joystickadded(id) end

@@ -50,7 +50,7 @@ func point_blank():
 	var slime := run.enemies[0]
 	slime.pos = run.hero
 	run.tick(0.05, Vector2.ZERO, true)
-	check(slime.hp == 4, "overlapping target at 20 fps")
+	check(slime.hp == 12, "overlapping target at 20 fps")
 
 func cover():
 	var run := Run.new(7)
@@ -103,6 +103,7 @@ func dodge():
 	check(run.offers and not run.pending_shot and run.dodge_time <= 0, "chest cancels both actions")
 	run.equip(0)
 	run.remaining = 0
+	run.crystals.clear()
 	run.facing = Vector2.LEFT
 	var next = run.next_floor(8)
 	start = next.hero
@@ -169,7 +170,7 @@ func introductions(seed_number: int):
 					run.tick(STEP, Vector2.ZERO, false)
 					for foe in run.enemies:
 						if foe.summoned:
-							check(foe.kind == Run.SLIME and run.map.walkable(foe.pos), "valid summon")
+							check(foe.kind == Run.SLIME and foe.max_hp == 24 and foe.hp == 24 and run.map.walkable(foe.pos), "valid summon")
 							foe.hp = 0
 				check(e.summons == 2 and run.remaining == run.goal, "finite reinforcements, no farming")
 				e.hp = 0

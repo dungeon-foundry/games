@@ -167,7 +167,7 @@ function player(game) {
   let runtime, audio, state, swapped, letters, stopped = false
   let gardenQuietSince = null
   let touch = matchMedia('(any-pointer: coarse)').matches
-  const touchLetters = game.id === 'quiver-deep' ? 'BAYX' : 'ABXY'
+  const touchLetters = game.engine === 'godot' ? 'BAYX' : 'ABXY'
   for (const button of byId('face').children) button.textContent = touchLetters[button.dataset.pad]
   if (touch) letters = touchLetters
   function prompts(layout, tapping = false) {
@@ -386,7 +386,7 @@ function player(game) {
     runtime._webInput(9, 1)
     runtime._webInput(9, 0)
   })
-  const twoButtons = game.id === 'bellforge' || game.id === 'quiver-deep'
+  const twoButtons = game.id === 'bellforge' || game.engine === 'godot'
   if (twoButtons || game.id === 'duck-and-cover') byId('face').querySelector('[data-pad="3"]').hidden = true
   if (twoButtons) byId('face').querySelector('[data-pad="2"]').hidden = true
   const resetTouch = touchPad(byId('touch'), () => {

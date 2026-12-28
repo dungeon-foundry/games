@@ -81,40 +81,11 @@ step(g,0,true,true)
 assert(g.vy<0)
 print("PASS mid-fall recovery and immediate jump")
 
--- Compare the same full jump from rest at the center and facing edge.
--- Keep simulating past the platform height so a late lip catch counts.
-local narrow=0
-for id,p in ipairs(Peak.routes[1].ledges) do
-    if p.w<=24 and not p.firefly then
-        local from=id-1
-        local t=Peak.routes[1].ledges[from]
-        local x=t.x+t.w/2
-        local dir=p.x+p.w/2>x and 1 or -1
-        local function lands(state)
-            for i=1,50 do
-                step(state,dir,i==1,true)
-                if state.ground then break end
-            end
-            return state.ground==id
-        end
-        assert(not lands(start(from,x)),"center jump reached "..id)
-        assert(lands(start(from,x+dir*t.w/2)),"edge jump missed "..id)
-        local hits=0
-        for delay=1,20 do
-            local state=start(from,x)
-            for _=1,delay do step(state,dir) end
-            if not state.ground then break end
-            local hit=lands(state)
-            if id==325 then assert(hit==(delay>=10 and delay<=17),"screen 51 lip catch") end
-            if hit then hits=hits+1 end
-        end
-        assert(hits>=5,"tight takeoff at "..id)
-        narrow=narrow+1
-        assert(t.y-Peak.routes[1].ledges[id+1].y>high,"skippable stone "..id)
-    end
+-- Only optional stars require a precision landing in the Ruins.
+for id=2,Peak.routes[1].top-1 do
+    local p=Peak.routes[1].ledges[id]
+    assert(p.firefly or p.w>=40,"narrow beginner landing "..id)
 end
-assert(narrow==15)
-print("PASS 15 narrow jumps from rest: center misses, edge lands, 5+ moving takeoffs")
 
 -- Bound work independently of the length of the climb.
 local function busiest(span)

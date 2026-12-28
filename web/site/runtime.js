@@ -18,14 +18,16 @@ function loadRuntime(name) {
 }
 
 export async function start(game, canvas, letters, onFrame, warn, fail) {
-  const [data] = await Promise.all([cartridge(game), loadRuntime(game.folder ? 'love' : game.id)])
-  if (game.id === 'quiver-deep') {
+  const [data] = await Promise.all([cartridge(game), loadRuntime(game.engine || (game.folder ? 'love' : game.id))])
+  if (game.engine === 'godot') {
     if (!window.Engine.isWebGLAvailable(2) || !window.DecompressionStream) {
       throw Error('WebGL 2 and gzip decompression required')
     }
     window.arcade = { onFrame, warn }
     const engine = new window.Engine({
-      executable: game.id, canvas, canvasResizePolicy: 0,
+      executable: game.engine, mainPack: game.id + '.pck', canvas, canvasResizePolicy: 0,
+      // IDBFS syncs a whole mount. Keep Quiver Deep's existing /userfs database.
+      persistentPaths: game.id === 'cairn-key' ? ['/userfs/godot/app_userdata/Cairn Key'] : undefined,
       onExit: code => code ? fail() : onFrame(0, false, true),
     })
     const title = document.title

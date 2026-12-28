@@ -53,7 +53,7 @@ export const games = [
   {
     id: 'sunken-summit', title: 'Sunken Summit', color: '#ffba6b',
     goal: 'Light three beacons to guide the boat home',
-    tip: 'Choose with left/right and Enter or Space. Rescue fireflies. Brake on the star on harder climbs. Pause to switch climbs. Reset clears all three.',
+    tip: 'Choose with left/right and Enter or Space. Pick strawberries. Brake on the star on harder climbs. Pause to switch climbs. Reset clears all three.',
     folder: 'climb', slots: ['summit0.dat', 'summit1.dat', 'frost0.dat', 'frost1.dat', 'ember0.dat', 'ember1.dat'], keys: 'ZCYX',
     move: 'Run', pause: 'Esc',
     menuSpace: 1, aliases: { Space: 0, Enter: 1 },
@@ -84,10 +84,18 @@ export const games = [
     actions: [['C', 1, 'Slash / pick'], ['Z', 0, 'Roll / back']],
   },
   {
-    id: 'quiver-deep', title: 'Quiver Deep', color: '#22e2ad',
-    goal: 'Defeat three bosses in nine stages',
-    tip: 'Tap C or Space to shoot the nearest visible foe in range. Dodge with Z. Shoot bosses when stars appear. Use ← → then C or Space to pick a bow. Tap again after defeat to retry.',
+    id: 'quiver-deep', engine: 'godot', title: 'Quiver Deep', color: '#22e2ad',
+    goal: 'Find every crystal and beat three bosses',
+    tip: 'Tap C or Space to shoot the ringed foe. Dodge with Z. Shoot bosses when stars appear. Open each chest. Pick with ← →, tap C or Space to review, then tap again to confirm. Z goes back.',
     move: 'Move / choose', pause: 'Esc', aliases: { Space: 10, Enter: 9, NumpadEnter: 9, Escape: 9 },
     actions: [['C', 1, 'Shoot / pick'], ['Z', 0, 'Dodge / back']],
+  },
+  {
+    id: 'cairn-key', engine: 'godot', title: 'Cairn Key', color: '#62e4fd',
+    goal: 'Dig up three gems and open the chest',
+    tip: 'Stand by a sparkle and dig. Tap again to fill the hole. Take all three gems to the chest.',
+    move: 'Move / choose', pause: 'Enter', start: ['Menu', 'Resume', 'Back'],
+    aliases: { Space: 1, Enter: 9, NumpadEnter: 9, Escape: 9 },
+    actions: [['C', 1, 'Dig / fill / pick'], ['Z', 0, 'Back']],
   },
 ]

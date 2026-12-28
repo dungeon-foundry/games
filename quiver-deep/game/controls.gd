@@ -8,17 +8,23 @@ static func setup():
 	InputMap.add_action("confirm")
 	bind("fire", [KEY_C], JOY_BUTTON_B)
 	bind("pause", [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE], JOY_BUTTON_START)
+	if not OS.has_feature("web"):
+		# Distinguish the launcher's Start from Escape and the other pause inputs.
+		bind("port_start", [KEY_ENTER])
+		bind("guide", [KEY_F8])
 	bind("back", [KEY_Z], JOY_BUTTON_A)
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	InputMap.action_add_event("fire", click)
 
-static func bind(action, keys, button, axis = null, value = 0):
+static func bind(action, keys, button = null, axis = null, value = 0):
 	InputMap.add_action(action, 0.3)
 	for code in keys:
 		var key := InputEventKey.new()
 		key.keycode = code
 		InputMap.action_add_event(action, key)
+	if button == null:
+		return
 	var pad := InputEventJoypadButton.new()
 	pad.device = -1
 	pad.button_index = button

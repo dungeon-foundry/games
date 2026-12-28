@@ -1,20 +1,20 @@
-"""Export only Quiver Deep, with the matching single-threaded Godot templates."""
+"""Export separate packs with one single-threaded Godot runtime."""
 import gzip
 from hashlib import sha256
 import os
 from pathlib import Path
 import platform
 import shutil
+from subprocess import check_output
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from toolchain import BUILD, WEB, download, replace, run
 
-GAME = "quiver-deep"
-ROOT = WEB.parent / GAME
-SOURCES = "project.godot main.tscn main.gd controls.gd dungeon.gd run.gd art.gd boss.gd save.gd".split()
-ASSETS = [GAME + ext for ext in (".js", ".pck", ".audio.worklet.js", ".audio.position.worklet.js")]
-WASM = GAME + ".wasm.gz"
+GAMES = ("quiver-deep", "cairn-key")
+RUNTIME = ["godot.js", "godot.audio.worklet.js", "godot.audio.position.worklet.js"]
+ASSETS = [*RUNTIME, *(game + ".pck" for game in GAMES)]
+WASM = "godot.wasm.gz"
 VERSION = "4.7.2-stable"
 EDITORS = {
     "Darwin": ("macos.universal", "Godot.app/Contents/MacOS/Godot",
@@ -49,29 +49,40 @@ def export(out):
         with ZipFile(templates) as archive:
             template = "web_nothreads_release.zip"
             (work / template).write_bytes(archive.read("templates/" + template))
-        project = work / "game"
-        project.mkdir()
-        for name in SOURCES:
-            shutil.copyfile(ROOT / "game" / name, project / name)
-        for name in ("export_presets.cfg", "arcade.gd"):
-            shutil.copyfile(ROOT / "web" / name, project / name)
-        # Keep scenes as inspectable text without hashed editor cache paths.
-        with (project / "project.godot").open("a") as config:
-            config.write("\n[editor]\nexport/convert_text_resources_to_binary=false\n")
-            config.write('\n[autoload]\nArcade="*res://arcade.gd"\n')
-        run(work / executable, "--headless", "--audio-driver", "Dummy", "--path", project,
-            "--export-release", "Web", work / (GAME + ".html"),
-            env=dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=tmp, XDG_DATA_HOME=tmp, XDG_CACHE_HOME=tmp))
-        for name in ASSETS:
+        packer = WEB.parent / "handheld/godot/pack.pl"
+        if packer.is_symlink() or not packer.is_file():
+            raise ValueError("Missing or unsafe Godot packer")
+        for index, game in enumerate(GAMES):
+            project = work / game
+            project.mkdir()
+            sources = check_output(["perl", packer, game, "--list"], text=True)
+            for name in sources.splitlines():
+                shutil.copyfile(WEB.parent / game / "game" / name, project / name)
+            for name in ("export_presets.cfg", "arcade.gd"):
+                shutil.copyfile(WEB / "host" / name, project / name)
+            # Keep scenes as inspectable text without hashed editor cache paths.
+            with (project / "project.godot").open("a") as config:
+                config.write("\n[editor]\nexport/convert_text_resources_to_binary=false\n")
+                config.write('\n[autoload]\nArcade="*res://arcade.gd"\n')
+            # Only the first project needs to export the shared engine.
+            full = index == 0
+            mode = "--export-release" if full else "--export-pack"
+            target = work / "godot.html" if full else out / (game + ".pck")
+            run(work / executable, "--headless", "--audio-driver", "Dummy", "--path", project,
+                mode, "Web", target,
+                env=dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=tmp, XDG_DATA_HOME=tmp, XDG_CACHE_HOME=tmp))
+            if full:
+                shutil.copyfile(work / "godot.pck", out / (game + ".pck"))
+        for name in RUNTIME:
             shutil.copyfile(work / name, out / name)
         # Keep the arcade favicon. Godot's default blob icon violates our CSP.
-        loader = out / (GAME + ".js")
+        loader = out / "godot.js"
         replace(loader, "link.href=GodotDisplay.window_icon", 'link.href="star.svg"')
         # Workers caps assets at 25 MiB and applies its own HTTP compression.
         # Stream the smaller file through the browser's built-in gzip decoder.
         replace(loader, 'preloader.loadPromise(`${loadPath}.wasm`', 'preloader.loadPromise(`${loadPath}.wasm.gz`')
         replace(loader, "response.clone().body", 'response.body.pipeThrough(new DecompressionStream("gzip"))')
-        data = (work / (GAME + ".wasm")).read_bytes()
+        data = (work / "godot.wasm").read_bytes()
         (out / WASM).write_bytes(gzip.compress(data, compresslevel=6, mtime=0))
 
 

@@ -11,6 +11,8 @@ var rng := RandomNumberGenerator.new()
 var chest: Vector2
 var exit: Vector2i
 var arena: Rect2
+var explored := {}
+var last_cell := Vector2i(-1, -1)
 
 func _init(layout_seed: int, stage := 1):
 	rng.seed = layout_seed
@@ -30,51 +32,68 @@ func _init(layout_seed: int, stage := 1):
 		exit = center + Vector2i.RIGHT * (half.x - 1)
 		chest = pixel(exit + Vector2i.DOWN * 3)
 		return
-	var radii := Vector2(center - Vector2i(2, 2))
-	var phase := rng.randf_range(0, TAU)
-	var bend := rng.randf_range(0, TAU)
-	var heading := Vector2.from_angle(rng.randf_range(0, TAU))
-	entrance = center - Vector2i((heading * radii * 0.45).round())
-	exit = center + Vector2i((heading.rotated(rng.randf_range(-0.45, 0.45)) * radii * 0.59).round())
-	# Put the optional detour across the trail in the open starting meadow.
-	var trail := exit - entrance
-	var side := Vector2i.UP if absi(trail.x) > absi(trail.y) else Vector2i.RIGHT
-	chest = pixel(entrance + side * (10 if rng.randi() % 2 else -10))
+	# Vary the size of the whole island as well as individual clearings.
+	var rooms: Array[Vector2i] = []
+	var scale := rng.randi_range(0, 3)
+	for y in [13, 34, 54]:
+		for x in [15, 42, 68]:
+			var p := Vector2i(x + rng.randi_range(-3, 3), y + rng.randi_range(-1, 1))
+			rooms.append(p)
+			var radius := rng.randi_range(5, 6) + scale
+			carve(p, radius)
+			for i in 3:
+				var offset := Vector2.from_angle(rng.randf_range(0, TAU)) * radius * 0.7
+				carve(p + Vector2i(offset.round()), radius / 2)
+			if rooms.size() % 3 != 1:
+				trail(rooms[-2], p)
+			if rooms.size() > 3:
+				trail(rooms[-4], p)
 
-	if stage > 1:
-		chest = pixel(exit + side * 3)
+	var start := rng.randi_range(0, 7)
+	if start >= 4:
+		start += 1
+	entrance = rooms[start]
+	exit = rooms[8 - start]
+	carve(entrance, 11)
+	carve(exit, 8)
+	chest = pixel(entrance + Vector2i.DOWN * 5 if stage == 1 else exit + Vector2i.RIGHT * 6)
+	# Put landmarks in the water inside the loops, clear of the walking lanes.
+	for y in [23, 44]:
+		for x in [28, 55]:
+			var p := Vector2i(x, y)
+			if not open(p) and not open(p + Vector2i.UP):
+				ruins.append(p)
 
-	# Slow curves give the coast bays and headlands without single-tile noise.
-	for y in SIZE.y:
-		for x in SIZE.x:
-			var tile := Vector2i(x, y)
-			var v := Vector2(tile - center) / radii
-			var a := v.angle()
-			var shore := 0.84 + 0.08 * sin(3 * a + phase) + 0.055 * cos(5 * a + bend) + 0.035 * sin(8 * a - phase)
-			if v.length() <= shore or (tile - entrance).length() <= 12 or (tile - exit).length() <= 5:
-				tiles[y * SIZE.x + x] = 1
+func carve(center: Vector2i, radius: int):
+	for y in range(-radius, radius + 1):
+		var span := floori(sqrt(radius * radius - y * y))
+		var index := (center.y + y) * SIZE.x + center.x
+		for x in range(-span, span + 1):
+			tiles[index + x] = 1
 
-	# Leave a continuous lane around each ruin, including on the cliff side.
-	for attempt in 320:
-		var p := Vector2i(rng.randi_range(9, SIZE.x - 10), rng.randi_range(9, SIZE.y - 10))
-		var reach := rng.randi_range(3, 5)
-		if (p - entrance).length() < reach + 12 or (p - exit).length() < reach + 6:
-			continue
-		if not clear_disk(p, reach + 5):
-			continue
-		ruins.append(p)
-		var axis := Vector2.from_angle(rng.randf_range(0, TAU))
-		for y in range(-reach, reach + 1):
-			for x in range(-reach, reach + 1):
-				var offset := Vector2(x, y)
-				var along := offset.dot(axis)
-				var across := offset.cross(axis)
-				var curve := 0.05 * along * along
-				# A broad, rounded foot and a narrower, curving tip.
-				if Vector2(along / reach, (across - curve) / (2.1 + along * 0.16)).length_squared() <= 1:
-					tiles[(p.y + y) * SIZE.x + p.x + x] = 0
-		if ruins.size() == 12:
-			break
+func trail(a: Vector2, b: Vector2):
+	var side := a.direction_to(b).orthogonal()
+	var bend := side * rng.randf_range(-10, 10)
+	var c := a.lerp(b, 0.33) + bend
+	var d := a.lerp(b, 0.67) + side * rng.randf_range(-10, 10)
+	var steps := ceili(a.distance_to(b))
+	for i in steps:
+		var p := a.bezier_interpolate(c, d, b, float(i) / steps)
+		carve(Vector2i(p.round()), 3)
+
+func explore(hero: Vector2):
+	var cell := Vector2i(hero / CELL)
+	if cell == last_cell:
+		return
+	last_cell = cell
+	for y in range(maxi(0, cell.y - 5), mini(SIZE.y, cell.y + 6)):
+		for x in range(maxi(0, cell.x - 8), mini(SIZE.x, cell.x + 9)):
+			var p := Vector2i(x, y)
+			if not explored.has(p) and clear_ray(hero, pixel(p), true):
+				explored[p] = open(p)
+
+func discovered(p: Vector2) -> bool:
+	return explored.has(Vector2i(p / CELL))
 
 func clear_disk(p: Vector2i, radius: int) -> bool:
 	for y in range(-radius, radius + 1):
@@ -113,7 +132,7 @@ func slide(p: Vector2, motion: Vector2) -> Vector2:
 	return p
 
 # Visit each tile crossed by an aim ray, even a sliver near a corner.
-func clear_ray(a: Vector2, b: Vector2) -> bool:
+func clear_ray(a: Vector2, b: Vector2, see_wall := false) -> bool:
 	var cell := Vector2i((a / CELL).floor())
 	var end := Vector2i((b / CELL).floor())
 	var step := (b - a).sign()
@@ -137,5 +156,5 @@ func clear_ray(a: Vector2, b: Vector2) -> bool:
 			cell.y += int(step.y)
 			t.y += dt.y
 		if not open(cell):
-			return false
+			return see_wall and cell == end
 	return true

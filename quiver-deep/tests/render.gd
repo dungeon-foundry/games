@@ -93,6 +93,13 @@ func enter_arch():
 	await key(KEY_RIGHT, true)
 	await key(KEY_RIGHT, false)
 
+func collect_crystals():
+	for p in game.run.crystals.duplicate():
+		game.run.hero = p
+		await frame
+		await frame
+	check(not game.run.crystals, "all collected")
+
 func campaign():
 	for stage in range(3, 10):
 		game.start(game.Run.new(7, stage))
@@ -117,12 +124,42 @@ func campaign():
 			if stage < 9:
 				await frame
 				check(game.run.stage == stage and game.saves.sequence == sequence, "unlock underfoot stays on stage")
-				check(game.run.exit_open and game.run.chest == game.Run.READY, "boss rewards")
-				capture("clear-%d" % stage)
+				check(not game.run.exit_open and game.run.chest == game.Run.READY, "boss rewards")
+				await collect_crystals()
 				await enter_arch()
-				check(game.run.stage == stage + 1 and game.saves.sequence == sequence + 1, "re-enter arch and skip chest")
+				check(game.run.stage == stage and not game.run.exit_open, "cannot skip chest")
+				capture("clear-%d" % stage)
+				game.run.hero = game.run.map.chest + Vector2.LEFT * 15
+				await key(KEY_RIGHT, true)
+				await key(KEY_RIGHT, false)
+				var kept = game.run.bow
+				await key(KEY_LEFT, true)
+				await key(KEY_LEFT, false)
+				check(game.choice == 2 and game.run.offers[2] == kept, "third card keeps current")
+				# Inject action edges before _process. After drawing, that frame's input was already read.
+				await process_frame
+				Input.action_press("confirm")
+				for i in 12:
+					await process_frame
+				check(game.confirming and game.run.offers and game.saves.sequence == sequence, "Space held on Keep")
+				Input.action_press("confirm") # Repeated down, no release.
+				await tap(KEY_C)
+				check(game.confirming and game.run.offers and game.saves.sequence == sequence, "repeat or overlapping fire cannot equip")
+				# The web bridge can deliver both edges before the next update.
+				await process_frame
+				Input.action_release("confirm")
+				Input.action_press("confirm")
+				await process_frame
+				await process_frame
+				Input.action_release("confirm")
+				check(game.run.bow == kept and game.run.exit_open and not game.run.offers, "same-frame Space release and repress keeps bow")
+				check(not game.run.shots and not game.run.pending_shot, "keep cannot shoot")
+				await enter_arch()
+				check(game.run.stage == stage + 1 and game.saves.sequence == sequence + 2, "claimed reward then exit")
 			else:
 				await key(KEY_LEFT, false)
+				check(not game.run.won, "dragon alone cannot win")
+				await collect_crystals()
 	check(game.run.won, "dragon ends campaign")
 	check(Save.new(folder).restore().won, "victory checkpoint")
 	await fire_taps()
@@ -181,11 +218,15 @@ func test():
 			await tap(KEY_C)
 			while game.run.pending_shot and Time.get_ticks_msec() < deadline:
 				await frame
+		for hit in 2:
+			await tap(KEY_C)
+			while game.run.pending_shot and Time.get_ticks_msec() < deadline:
+				await frame
 		await key(KEY_C, true)
 		while game.run.remaining > remaining and Time.get_ticks_msec() < deadline:
 			await frame
-		check(game.run.remaining == remaining, "two hits per slime")
-		check(game.run.exit_open == (remaining == 0), "arch opens only after three slimes")
+		check(game.run.remaining == remaining, "four hits per slime")
+		check(not game.run.exit_open, "crystals and chest still needed")
 	check(game.run.chest == game.Run.READY and not game.run.offers, "opening chest")
 	var dir = game.run.hero.direction_to(game.run.map.chest)
 	var toward = {Vector2.UP: KEY_W, Vector2.DOWN: KEY_S, Vector2.LEFT: KEY_A, Vector2.RIGHT: KEY_D}[dir]
@@ -204,6 +245,7 @@ func test():
 	await key(KEY_ENTER, false)
 	check(game.run.clock == frozen_clock and game.run.offers == first and game.choice == -1, "full pause, latch, no reroll")
 	await key(KEY_C, false)
+	await key(KEY_Z, false)
 	await key(toward, false)
 	await fire_taps()
 	check(game.choice == -1 and game.run.offers == first, "rapid taps cannot choose")
@@ -212,27 +254,45 @@ func test():
 	await pad(JOY_BUTTON_DPAD_RIGHT, true)
 	await pad(JOY_BUTTON_DPAD_RIGHT, false)
 	Input.action_release("confirm")
-	check(game.choice == 1 and game.run.offers == first, "first selection beats web confirm")
+	await frame
+	await frame
+	check(game.choice == 0 and not game.confirming and game.run.offers == first, "first selection beats web confirm")
 	await stick(0.9, JOY_AXIS_LEFT_X)
 	await stick(0.85, JOY_AXIS_LEFT_X)
 	await stick(0.0, JOY_AXIS_LEFT_X)
-	check(game.choice == 2, "stick right once")
+	check(game.choice == 1, "stick right once")
 	Input.parse_input_event(pad_event(JOY_BUTTON_B, true))
 	await key(KEY_A, true)
 	await key(KEY_A, false)
 	await pad(JOY_BUTTON_B, false)
-	check(game.choice == 1 and game.run.offers == first, "changing bows beats simultaneous fire")
+	check(game.choice == 0 and not game.confirming and game.run.offers == first, "changing bows beats simultaneous fire")
 	capture("bows")
 	await pad(JOY_BUTTON_B, true)
 	for i in 50:
 		await frame
-	check(not game.run.offers and game.run.bow == first[1], "fresh A equips changed selection")
+	check(game.confirming and game.run.offers == first and not game.run.snapshot().taken, "held A only proposes")
+	capture("confirm")
+	Input.parse_input_event(pad_event(JOY_BUTTON_B, false))
+	await tap(KEY_Z)
+	check(not game.confirming and game.run.offers == first and game.choice == 0, "same-frame A release and Back without reroll")
+	await tap(KEY_C)
+	check(game.confirming and game.saves.sequence == 1, "no checkpoint before second tap")
+	await key(KEY_Z, true)
+	await tap(KEY_Z) # Unmarked key repeat and release together.
+	check(not game.confirming and game.choice == 0, "holding Back only cancels once")
+	await tap(KEY_C)
+	await pad(JOY_BUTTON_B, true)
+	for i in 50:
+		await frame
+	check(not game.run.offers and game.run.bow == first[0], "fresh A equips changed selection")
 	check(game.run.reload <= 0 and game.run.cooldown <= 0, "confirm cannot shoot")
 	await pad(JOY_BUTTON_B, false)
-	await key(KEY_Z, false)
 	var equipped = game.run.bow
 	check(game.run.chest == game.Run.TAKEN, "one chest")
 	check(seed_save.restore().snapshot() == game.run.snapshot(), "choice checkpoint")
+	await enter_arch()
+	check(game.run.stage == 1 and not game.run.exit_open, "missing crystals block the arch")
+	await collect_crystals()
 	await enter_arch()
 	check(game.run.bow == equipped and game.run.chest == game.Run.SKIP, "gear carries, quiet floor")
 	check(game.run.depth == 2 and game.run.map.rng.seed != 7, "next floor")
@@ -243,6 +303,7 @@ func test():
 	check(game.run.stage == 2, "locked arch cannot skip fight")
 	await key(KEY_C, true)
 	game.run.health = 1
+	game.run.immune = 0 # A random patrol may have touched the locked arch.
 	game.run.enemies[0].pos = game.run.hero
 	await frame
 	check(game.run.health == 0, "death")
@@ -268,6 +329,7 @@ func test():
 	check(game.run.health == 5 and game.run.depth == 2 and game.run.clock == 0, "retry ignores held buttons")
 	await key(KEY_RIGHT, true)
 	game.run.health = 1
+	game.run.immune = 0 # A random patrol may have touched the locked arch.
 	game.run.enemies[0].pos = game.run.hero
 	await frame
 	await tap(KEY_C)
@@ -289,7 +351,7 @@ func test():
 	await pad(JOY_BUTTON_DPAD_LEFT, false)
 	for i in 48:
 		await frame
-	check(original.reload <= 0 and original.enemies[0].hp == 4 and not original.shots, "holding A fires once")
+	check(original.reload <= 0 and original.enemies[0].hp == 12 and not original.shots, "holding A fires once")
 	await pad(JOY_BUTTON_B, false)
 	await pad(JOY_BUTTON_DPAD_UP, true)
 	await pad(JOY_BUTTON_DPAD_LEFT, true)

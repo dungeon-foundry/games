@@ -1,6 +1,6 @@
 # Quiver Deep
 
-Hunt the Ash Dragon across nine stages. Tap **A** to shoot the ringed foe. Wait for the warning to lock, then dodge with **B**. Each region has two open fights on newly generated islands and a boss in its own arena. Retry starts the same stage with your bow.
+Find every crystal and hunt the Ash Dragon across nine stages. Tap **A** to shoot the ringed foe. Wait for the warning to lock, then dodge with **B**. Each region has two islands to explore and a boss arena. Retry starts the same stage with your bow.
 
 ![The archer dashes out of the Thorn Stag’s charge lane in Mosswood](screenshots/gameplay.png)
 
@@ -14,12 +14,12 @@ From the repository root, run `godot --audio-driver Dummy --path quiver-deep/gam
 | --- | --- | --- |
 | Move or choose | D-pad or left stick | Arrows or WASD |
 | Shoot once or confirm | A (east) | C or left click |
-| Dodge or back out of pause | B (south) | Z |
+| Dodge or go back | B (south) | Z |
 | Retry or play again | Release A, then tap A | Release C, then tap C |
 | Pause or resume | Start | Escape or Enter |
-| Exit | Start → ↑ → A | Escape → ↑ → C |
+| Exit | Hold M and tap Start, or Start → ↑ → A | Escape → ↑ → C |
 
-In the [browser](../web/#play-and-saves), **Space** also shoots and confirms. Right click dodges or backs out of pause. On a controller use the right face button to shoot and the bottom one to dodge, whatever the letters say.
+In the [browser](../web/#play-and-saves), **Space** also shoots and confirms. Right click dodges or goes back. On a controller use the right face button to shoot and the bottom one to dodge, whatever the letters say.
 
 **Shoot while retreating.** Try walking left as the first slime approaches from the right. Tap **A** to fire at it behind you. The white ring marks the nearest enemy on screen within 160 pixels with a clear line of sight. With no ring, you shoot in the last direction you moved. Walls stop arrows. Each tap fires once. You can queue one shot during reload. Holding the button never repeats.
 
@@ -27,7 +27,11 @@ In the [browser](../web/#play-and-saves), **Space** also shoots and confirms. Ri
 
 ## Nine stages
 
-In the open fights, defeat enough enemies to light the arch, then walk through. Summoned slimes don’t count. The gold dot on the map is you. The mint marker shows the exit and an orange square marks a chest.
+**Clear the fight and collect every crystal**, even in boss arenas. Walk over crystals to pick them up. The crystal counter shows how many you’ve found out of the total for this map. Larger stretches of walkable ground can hold more crystals. The target counter shows how many foes are left to defeat. Summoned slimes don’t count.
+
+**Explore the dark gaps on the map.** The gold dot is you. Follow winding trails between clearings and loop back to familiar ground if a group chases you. The map remembers the ground you’ve seen. Crystals and the arch appear only after you spot them. Collected crystals disappear from the map.
+
+**Check the lock.** Walk up to a locked arch to see what’s missing. Finish the fight, open the [bow chest](#choose-a-bow) if there is one and find any remaining crystals. Walk through the glowing arch to continue.
 
 | Region | First fight | Second fight | Boss arena |
 | --- | --- | --- | --- |
@@ -35,23 +39,33 @@ In the open fights, defeat enough enemies to light the arch, then walk through. 
 | Frost Keep | **4** · Defeat 7 foes. Circle the knight’s shield as it advances. | **5** · Defeat 9. Use a wall to stop an archer’s shot. | **6** · Frost Warden |
 | Ember Rift | **7** · Defeat 11. Stop the summoner before it calls more slimes. | **8** · Defeat 14. Draw the mixed patrols apart. | **9** · Ash Dragon |
 
-**Thorn Stag.** Watch the antlers and the charge line. Step sideways once the line locks. When the stag hits the wall, turn the opening into several shots. In the second phase, back away from its stamp.
+**Thorn Stag.** Watch the antlers and the charge line. Step sideways once the line locks. When the stag hits the wall, turn the opening into several shots. In the second phase, step out of the stamp circle under your feet.
 
-**Frost Warden.** Find the break in the ice barrier and line up with it. If you’re too far away, dodge straight through the moving ice. Watch for a change of direction in the second phase.
+**Frost Warden.** Find the break in the ice barrier and line up with it. If you’re too far away, dodge straight through the moving ice. In the second phase, watch all four walls for the next sweep.
 
-**Ash Dragon.** Leave the marked circles before they erupt. When the ring spreads, take the wide opening or dodge toward the dragon through the ring. In the second phase the circles grow and the ring moves faster.
+**Ash Dragon.** Leave the marked circles before they erupt. When the ring spreads, take the opening or dodge toward the dragon through the ring. In the second phase the circles grow, the ring moves faster and its safe lane turns vertical.
 
-Follow the nine stops at the top of the screen. Each crest marks a boss. Avoid the attack without losing a heart to expose the boss. Shoot while the stars circle its head. The pattern changes at half health. Defeating the dragon ends the campaign. Release **A** during the celebration. When the replay prompt appears, tap **A** for a fresh run from Mosswood with the starting bow.
+Follow the nine stops at the top of the screen. Each crest marks a boss. Avoid the attack without losing a heart to expose the boss. Shoot while the stars circle its head. The pattern changes at half health.
+
+Stage 9 ends as soon as you’ve beaten the dragon and collected every crystal. You can finish collecting after the fight. Release **A** during the celebration. When the replay prompt appears, tap **A** for a fresh run from Mosswood with the starting bow.
 
 ## Choose a bow
 
-Look for chests only on stages **1, 3, 5, 6 and 8**. Two taps defeat the first slime. Find two more red dots on the map and defeat those slimes to reveal the first chest. Follow the orange square back toward the starting meadow. Later chests appear near the exit after you clear the fight. You can skip any chest.
+Open a chest on stages **1, 3, 5, 6 and 8** before you leave. The first slime takes four hits with your starting bow. Defeat two more slimes and look just south of where you started. Later chests appear near the arch after you clear the fight. Walk up to the chest to open it.
 
-![Echo highlighted between the checked Frost bow and Ember](screenshots/bows.png)
+![Three bow cards show their stars, power, speed and special effects](screenshots/bows.png)
 
-Combat stops with no card selected. Release movement and fire. Tap **←** or **→** or tilt the stick to move the triangle. Watch the practice dummy below the cards. Press **A** on the handheld or **C** on the keyboard to take the highlighted bow. Release before firing again.
+Combat stops with no card selected. Release movement and fire. Tap **←** or **→** or tilt the stick to move the triangle. Watch the practice dummy below the cards. Let go of the direction and tap **A** to review. Tap **B** to go back or release and tap **A** again to confirm. On a keyboard use **C** to pick and confirm, **Z** to go back. Keeping the checked bow also takes two taps and uses the chest.
 
-The checked card keeps your bow. The other two offer different effects. Compare the stars for tier, arrows for impact, chevrons for speed and the bottom row for the effect. A heavier shot can cost you firing speed. The five chests offer bows with 1, 2, 2, 3 and 3 stars respectively. Only the last chest offers three pips in a stat.
+The first card offers Frost or Needle. The second offers Echo or Ember. One hits harder and the other shoots faster. Compare stars for tier, arrows for power, chevrons for speed and the bottom row for effect strength. Both new bows meet the same minimums for that stage. Your current bow keeps its stats.
+
+| Chest stage | Stars | Minimum power | Minimum speed | Effect strength |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 1 | 1 | 1 | 1 |
+| 3 | 2 | 1 | 1 | 2 |
+| 5 | 2 | 1 | 2 | 2 |
+| 6 | 3 | 1 | 2 | 2 |
+| 8 | 3 | 2 | 2 | 3 |
 
 - **Frost** slows an ordinary foe on the first hit. Against a boss it extends a recovery window.
 - **Needle** pierces extra enemies. Line them up along a path.
@@ -62,7 +76,7 @@ The checked card keeps your bow. The other two offer different effects. Compare 
 
 ## Saves and recovery
 
-Resume at the start of your stage with your chosen bow. The map stays the same. Enemies and hearts reset, and a chest you already claimed stays spent.
+Retry or resume at the start of your stage with your chosen bow. The layout stays the same. Hearts, enemies, crystals and exploration reset. A chest you already claimed stays spent. Checkpoints from the previous nine-stage campaign keep your stage and bow, though the new trails can change the layout.
 
 Godot keeps two checkpoints in `user://`, named `quiver-1.sav` and `quiver-2.sav`. Quit before copying both to a backup. The temporary file `quiver.tmp` is never a checkpoint.
 

@@ -203,6 +203,7 @@ local function routes()
         if g.last==g.route.top-1 and not g.ground and math.abs(g.vy)<.1 then
             H.capture("apex")
         end
+        if g.pick==1 and g.age-g.pickAge==10 then H.capture("pickup") end
         if g.ground==141 and g.fireflies==15 then H.capture("gameplay") end
         local screen=math.floor((14400-g.y)/240)
         if screen>=screens and not g.ground and math.abs(g.vy)<.28 then

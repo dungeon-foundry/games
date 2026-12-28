@@ -149,7 +149,7 @@ def notices():
 
 
 SITE = "index.html arcade.css arcade.js games.js runtime.js saves.js pad.js logo.svg star.svg stars.svg sky.svg _headers".split()
-GAMES = [*NATIVE, *LUA, godot.GAME]
+GAMES = [*NATIVE, *LUA, *godot.GAMES]
 PUBLIC = {
     *SITE, "notices.txt", *godot.ASSETS, godot.WASM,
     *(game + ".png" for game in GAMES),

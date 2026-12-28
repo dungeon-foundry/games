@@ -42,7 +42,7 @@ if [[ -z ${KNULLI_BUILD_PORTS:-} ]]; then
 <game>
   <path>./$launcher</path>
   <name>Sunken Summit</name>
-  <desc>Light three beacons, rescue fireflies and guide a boat home through the fog.</desc>
+  <desc>Light three beacons, pick strawberries and guide a boat home through the fog.</desc>
   <genre>Platform</genre>
   <players>1</players>
   <image>./$image</image>

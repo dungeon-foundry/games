@@ -2,7 +2,7 @@
 
 **[Anbernic RG40XX H setup](ANBERNIC.md)** · KNULLI with PortMaster · **[Sync games and screenshots](SYNC.md)** · **[Game design](GAME-DESIGN.md)** · **[New game checklist](NEW-GAME-CHECKLIST.md)**
 
-Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden, Duck & Cover, Sprout Spout, Crate Quay, Bellforge, Sunken Summit and Quiver Deep. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to quit. Quiver Deep remembers the start of your stage and your chosen bow. The other games save on exit. Handheld support is experimental and untested on the device.
+Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden, Duck & Cover, Sprout Spout, Crate Quay, Bellforge, Sunken Summit, Quiver Deep and Cairn Key. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to quit. Or hold **M** and tap **Start** to [save and exit](handheld/HOTKEY.md). Quiver Deep remembers the start of your stage and your chosen bow. The other games save on exit. Handheld support is experimental and untested on the device.
 
 | [Pocket Digger](pocket-digger/) | [Monster Garden](monster-garden/) |
 |:---:|:---:|
@@ -12,21 +12,23 @@ Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters
 | **[Duck & Cover](duck-and-cover/)** | **[Sprout Spout](sprout-spout/)** |
 | ![A duck in a teapot hat heads toward a newly freed duckling.](duck-and-cover/screenshots/gameplay.png)<br>Pop crates and lead the ducklings home. | ![An otter watches white bubbles round a bend toward two stars and a sleeping sprout.](sprout-spout/screenshots/gameplay.png)<br>Join the pipes and wake silly flowers. |
 | **[Sunken Summit](sunken-summit/)** | **[Crate Quay](crate-quay/)** |
-| ![A lantern-bearing hunter jumps toward a firefly beside the falls.](sunken-summit/screenshots/gameplay.png)<br>Relight three beacons and guide a boat home through the fog. | ![A puffin in a rain hat beside cargo on an icy pier.](crate-quay/screenshots/gameplay.png)<br>Dock the cargo across twenty little piers. |
+| ![A lantern-bearing hunter jumps toward a strawberry beside the falls.](sunken-summit/screenshots/gameplay.png)<br>Relight three beacons and guide a boat home through the fog. | ![A puffin in a rain hat beside cargo on an icy pier.](crate-quay/screenshots/gameplay.png)<br>Dock the cargo across twenty little piers. |
 | **[Bellforge](bellforge/)** | **[Quiver Deep](quiver-deep/)** |
-| ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | ![A hooded archer dodges across the Thorn Stag’s marked charge in Mosswood.](quiver-deep/screenshots/gameplay.png)<br>Dodge the Thorn Stag’s charge and hunt the Ash Dragon across nine stages. |
+| ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | ![A hooded archer dodges across the Thorn Stag’s marked charge in Mosswood.](quiver-deep/screenshots/gameplay.png)<br>Find every crystal and hunt the Ash Dragon across nine stages. |
+| **[Cairn Key](cairn-key/)** | |
+| ![An explorer faces a sparkling cross on a little island beneath a locked chest.](cairn-key/screenshots/gameplay.png)<br>Dig up three gems to open the treasure chest. | |
 
 ## Play in a browser
 
-Run `python3 web/arcade.py preview` from the repository root to build and play all ten games locally. See [Dungeon Arcade](web/README.md) for requirements, controls, browser tests and delivery.
+Run `python3 web/arcade.py preview` from the repository root to build and play all eleven games locally. See [Dungeon Arcade](web/README.md) for requirements, controls, browser tests and delivery.
 
 ## Sync to KNULLI
 
-From the project root on a Mac, run `./sync-knulli.sh` to build all ten games and preview changes on `smb://knulli/share`. Apply adds any missing [Quiver Deep handheld dependencies](ANBERNIC.md#quiver-deep). After [checking prerequisites and backing up](SYNC.md), run `./sync-knulli.sh --apply`. Either command builds from source, even on a fresh checkout. Append a game ID such as `sunken-summit` to build and sync just that game.
+From the project root on a Mac, run `./sync-knulli.sh` to build all eleven games and preview changes on `smb://knulli/share`. Apply adds any missing [shared Godot handheld dependencies](ANBERNIC.md#quiver-deep). After [checking prerequisites and backing up](SYNC.md), run `./sync-knulli.sh --apply`. Either command builds from source, even on a fresh checkout. Append a game ID such as `sunken-summit` to build and sync just that game.
 
 ## Play on Mac
 
-Run `godot --audio-driver Dummy --path quiver-deep/game` with Godot 4.1.3 to play [Quiver Deep](quiver-deep/).
+Run `godot --audio-driver Dummy --path quiver-deep/game` with Godot 4.1.3 to play [Quiver Deep](quiver-deep/). For [Cairn Key](cairn-key/), use `godot --audio-driver Dummy --path cairn-key/game` with the same version.
 
 [Duck & Cover](duck-and-cover/#build-and-play), [Sprout Spout](sprout-spout/#build-and-play), [Crate Quay](crate-quay/), [Bellforge](bellforge/) and [Sunken Summit](sunken-summit/#build-and-launch) run in LÖVE 11.5. Open the game's `.love` file or run `love duck-and-cover/game`, `love sprout-spout/game`, `love crate-quay/game`, `love bellforge/game` or `love sunken-summit/game` from the repository root.
 
@@ -56,7 +58,8 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Sunken Summit](sunken-summit/README.md) | Choose with the arrows and Return. Tap Space to hop or hold it for a high jump. | Esc → ↑ → Return to save and quit |
 | [Crate Quay](crate-quay/) | Arrows or WASD move. Z undoes, R restarts and Enter picks. | Esc → ↑ → Enter to save and exit |
 | [Bellforge](bellforge/) | Move with arrows or WASD. Hold C to slash. Tap Z to roll through foes. M toggles sound. | Esc → ↑ → Enter to save and exit |
-| [Quiver Deep](quiver-deep/) | Move with arrows or WASD. Tap C once per shot at the ringed foe. Z dodges or backs out of pause. Pick a bow with ← → then C. Tap C to retry. | Esc → ↑ → C to quit. Resume at the stage entrance. |
+| [Cairn Key](cairn-key/) | Move with arrows or WASD. C or Space digs, fills and confirms. Z goes back. Enter opens the menu. | Enter → ↑ → C to save and exit |
+| [Quiver Deep](quiver-deep/) | Move with arrows or WASD. Tap C once per shot. Z dodges or goes back. Choose a bow with ← →, tap C to review and tap C again to confirm. Tap C to retry. | Esc → ↑ → C to quit. Resume at the stage entrance. |
 
 ## Saves and removal
 
@@ -69,9 +72,10 @@ Quit first. Copy each complete save folder separately and keep the original file
 - **Duck & Cover** — Keep both checkpoints together in [the pond folder](duck-and-cover/#saves-and-recovery). Save and exit restarts Adventure at the selected stage with full health.
 - **Sprout Spout** — Keep both [bed checkpoints](sprout-spout/#saves-and-recovery) together. The game restores your pipes, tray, cursor, best stars and sound.
 - **Bellforge** — Back up both room checkpoints in `~/Library/Application Support/LOVE/bellforge/forge/` on Mac. See [handheld backups](ANBERNIC.md#backups-and-removal).
+- **Cairn Key** — Keep both `cairn-*.sav` files in `~/Library/Application Support/Godot/app_userdata/Cairn Key/` on Mac.
 - **Quiver Deep** — Keep [both stage checkpoints](quiver-deep/#saves-and-recovery) together in `~/Library/Application Support/Godot/app_userdata/Quiver Deep/` on Mac.
 - **Crate Quay** — Keep [both pier checkpoints](crate-quay/#saves-and-removal) for progress and undo history.
-- **Sunken Summit** — Keep the [rotating saves](sunken-summit/#saves-and-recovery) for all three climbs together. The game restores the last safe landing, lit beacons, fireflies and sound setting.
+- **Sunken Summit** — Keep the [rotating saves](sunken-summit/#saves-and-recovery) for all three climbs together. The game restores the last safe landing, lit beacons, strawberries and sound setting.
 
 To remove a shortcut, trash only its entry in **Play**. To uninstall, quit and trash the app and any downloaded ZIP. Keep all save folders to preserve progress.
 
@@ -94,4 +98,5 @@ Run the command for your game in Terminal from the repository root. For a standa
 | [Sunken Summit](sunken-summit/#build-and-launch) | `/bin/bash sunken-summit/packaging/portmaster/build.sh` |
 | [Crate Quay](crate-quay/) | `./crate-quay/packaging/portmaster/build.sh` |
 | [Bellforge](bellforge/) | `/bin/bash bellforge/packaging/portmaster/build.sh` |
+| [Cairn Key handheld pack](ANBERNIC.md#cairn-key) | `/bin/bash cairn-key/packaging/portmaster/build.sh` |
 | [Quiver Deep handheld pack](ANBERNIC.md#quiver-deep) | `/bin/bash quiver-deep/packaging/portmaster/build.sh` |

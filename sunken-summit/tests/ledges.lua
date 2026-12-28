@@ -325,7 +325,7 @@ for i,route in ipairs(Peak.routes) do
             end
         end
     end
-    assert(hits==(i==1 and 8 or 7))
+    if i==1 then assert(hits>=15) else assert(hits==7) end
     print("PASS screen 45 takeoff ticks",i,hits)
 end
 
@@ -351,7 +351,7 @@ for id,p in ipairs(ledges) do
         assert(sprites(g).crack==1)
         climb(g,id)
         assert(g.last==id-1 and Peak.crackAge(g,p)==0)
-        local duration=count==1 and 75 or 45
+        local duration=count==1 and 150 or 90
         for _=1,duration-20 do Peak.tick(g,0,false,false,silent) end
         assert(sprites(g).crack>=3)
         climb(g,id+1)

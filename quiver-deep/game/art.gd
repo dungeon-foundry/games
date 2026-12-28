@@ -193,7 +193,8 @@ var banner := sprite([
 	"....#a#...."])
 var torches: Array[Vector2] = []
 var ground: Texture2D
-var chart: Texture2D
+var chart: ImageTexture
+var charted := 0
 var flags: Array[Vector2] = []
 
 const MOSS = 0
@@ -248,7 +249,7 @@ func bake(map: Dungeon, stage: int):
 	torches.clear()
 	flags.clear()
 	img.fill(WATER[region])
-	var heading := Vector2(map.exit - map.entrance).normalized()
+	var heading := Vector2.from_angle(rng.randf_range(0, TAU))
 	var phase := rng.randf_range(0, TAU)
 	var arena := map.arena.has_area()
 	for y in Dungeon.SIZE.y:
@@ -283,13 +284,33 @@ func bake(map: Dungeon, stage: int):
 		torches.append(Vector2(p + Vector2i(12, 12)))
 		if i % 3 == 0:
 			flags.append(Vector2(p + Vector2i(-12, 3)))
-	var mini := Image.create(size.x / 32, size.y / 32, false, Image.FORMAT_RGBA8)
-	for y in mini.get_height():
-		for x in mini.get_width():
-			if map.open(Vector2i(x * 2, y * 2)):
-				mini.set_pixel(x, y, ROCK[region].lightened(0.17))
-	chart = ImageTexture.create_from_image(mini)
 	ground = ImageTexture.create_from_image(img)
+	charted = 0
+
+# Only paint observed cells. A known shore and an unknown neighbour can
+# share a mini-map pixel, so never sample the underlying map here.
+func update_chart(map: Dungeon):
+	if charted == map.explored.size():
+		return
+	charted = map.explored.size()
+	var img := Image.create(42, 34, false, Image.FORMAT_RGBA8)
+	img.fill(INK)
+	var size := Vector2i(2, 2) if map.arena.has_area() else Vector2i.ONE
+	for tile in map.explored:
+		var p := chart_pos(map, tile)
+		if map.explored[tile]:
+			img.fill_rect(Rect2i(p, size), Color("7e94ac"))
+		elif img.get_pixelv(p).is_equal_approx(INK):
+			img.fill_rect(Rect2i(p, size), Color("343659"))
+	if chart:
+		chart.update(img)
+	else:
+		chart = ImageTexture.create_from_image(img)
+
+func chart_pos(map: Dungeon, tile: Vector2i) -> Vector2i:
+	if map.arena.has_area():
+		return (tile - Dungeon.SIZE / 2) * 2 + Vector2i(21, 17)
+	return tile / 2
 
 func stone(img: Image, p: Vector2i, w: int, h: int, color: Color):
 	img.fill_rect(Rect2i(p, Vector2i(w, h)), color)
@@ -435,6 +456,19 @@ func ruin(img: Image, p: Vector2i, kind: int):
 		stone(img, p + Vector2i(-5, -22), 10, 4, Color("fff899"))
 
 const HUES = [Color("82ffed"), Color("fff477"), Color("daabff"), Color("ff7543")]
+var crystal := sprite([
+	".....#.....",
+	"....#w#....",
+	"...#wtw#...",
+	"..#wtttl#..",
+	".#wttttll#.",
+	"#wttttlllv#",
+	"#wwwwllllv#",
+	".#tlllvvV#.",
+	"..#llvvV#..",
+	"...#lvV#...",
+	"....#V#....",
+	".....#....."])
 var chest := sprite([
 	"..#############.",
 	".#yyyyyyyyyyyya#",

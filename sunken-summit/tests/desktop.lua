@@ -121,6 +121,13 @@ local function labels(name)
             end
         end
     end
+    -- Sample the leafy cap, red fruit and a seed on the rendered counter.
+    if name=="intro" or name=="pause" then
+        local x,y=132,8
+        if name=="pause" then x,y=84,208 end
+        assert(rgb(x+5,y+1)==0x44b67c and rgb(x+8,y+7)==0xff5151
+            and rgb(x+9,y+7)==0xffec94,"strawberry counter")
+    end
     if name:match("^harbor") then
         -- The old opaque sky replaced nearly every pixel along this row.
         local flat=0

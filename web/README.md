@@ -8,7 +8,7 @@ The server binds to loopback and serves only the public build. Use the same
 host and port to keep playing with the same browser saves.
 
 The build supports Apple silicon macOS and x86-64 Linux. It needs Python
-3.11+, Node 24 with npm, CMake, Make, curl, unzip and tar with xz support. The
+3.11+, Node 24 with npm, Perl, CMake, Make, curl, unzip and tar with xz support. The
 first run downloads the compiler, sources, Godot editor and export templates
 under `web/build/`. No installed game engine or cross-origin isolation is needed.
 
@@ -36,21 +36,30 @@ In Bellforge, hold **C**, **Space**, **Enter** or left-click to slash. **Z** or 
 
 In Crate Quay, **Z** or **Undo** takes back a step. **R** restarts, **Esc** pauses and **Enter** picks or advances. The confirmed **Reset save** clears only Crate Quay in this browser.
 
-In Quiver Deep, hunt three bosses across nine stages. Tap **C**, **Space**,
-left click or the right face button once per shot. The ring marks the nearest
-visible foe in range, even while you run away. **Z**, right click or the
-bottom button dodges during play and backs out of pause. **Esc**, **Enter**
-or Start pauses and resumes. On touch screens, **A** shoots and **B** dodges.
+In Quiver Deep, clear each fight and collect every crystal across nine stages.
+Explore to reveal crystals and the arch on the map. Boss arenas have crystals too.
+Tap **C**, **Space**, left click or the right face button once per shot.
+The ring marks the nearest visible foe in range, even while you run away.
+Use **Z**, right click or the bottom button to dodge or go back in menus.
+**Esc**, **Enter** or Start pauses and resumes. On touch screens, **A** shoots
+and **B** dodges.
 
-Watch for a [bow chest](../quiver-deep/#choose-a-bow) on stages 1, 3, 5, 6 and 8.
-Use **← →** to choose, then **C** or **Space** to confirm. The checked card
-keeps your bow. Release and tap **C** or **Space** to retry with your gear.
+Open the [bow chest](../quiver-deep/#choose-a-bow) on stages 1, 3, 5, 6 and 8.
+Release movement and fire. Use **← →** to choose, then tap **C** or **Space**
+to review. Tap again to confirm or press **Z** to go back. The checked card
+keeps your bow. After defeat, release and tap **C** or **Space** to retry with your gear.
 After victory, wait for the replay prompt before starting over.
 
-Quiver Deep uses Godot’s `user://` storage in this browser’s IndexedDB.
-Play in one tab. To give pending writes time to finish, quit through
-**Esc → ↑ → C** and wait for the gallery before closing the tab.
-Reopen the game on the same site to resume at the stage entrance.
+In [Cairn Key](../cairn-key/), move to a sparkle and press **C**, **Space**,
+the right face button or left click to dig. Dig again to fill the hole.
+Find three gems and open the chest. **Enter** opens the menu. **Z** or
+the bottom button goes back. The optional speed trial leaves your hunt intact.
+Use **Enter → ↑ → C** to save and exit. Reopen to resume on the island.
+
+Cairn Key and Quiver Deep use separate IndexedDB databases. You can play
+both at once, with one tab per game. To finish saving, quit through
+the game menu and wait for the gallery before closing the tab.
+In Quiver Deep use **Esc → ↑ → C** and reopen to resume at the stage entrance.
 If browser storage is unavailable, you can still play for this session.
 
 In Sprout Spout, press **Space**, **Z** or left-click to fit the first bend. Water flows automatically when the pipes reach the pot. **X** or right-click turns a pipe. **Y** tests a route or skips a pour. After a bloom, press **Space** again or **Z** to advance, or **B** to return to editing. Press **Y** to replay a connected route.
@@ -77,9 +86,9 @@ APIs on the web. The handheld runtime keeps LuaJIT and its original labels.
 The games generate their sound effects directly. No music is added.
 
 `godot.py` pins Godot 4.7.2, its matching single-threaded web template
-and engine notices by SHA-256. It exports a disposable copy of Quiver Deep
-with the arcade input adapter. Only this game loads Godot. It needs WebGL 2
-and uses the browser's DecompressionStream to load a 9.6 MiB gzip asset
+and engine notices by SHA-256. It exports separate packs from disposable copies
+of Quiver Deep and Cairn Key with the same arcade input adapter. Only these
+two games load the shared engine. It needs WebGL 2 and uses the browser's DecompressionStream to load a 9.6 MiB gzip asset
 within the [Workers file limit](https://developers.cloudflare.com/workers/platform/limits/#static-assets).
 
 `toolchain.py` pins the SDK and source archives with SHA-256. The public
@@ -90,7 +99,7 @@ notice is from 3.2.0 and the love.js notice is from the
 
 Review the explicit file lists in `arcade.py` and `godot.py` when adding content.
 All published files are downloadable, including the Lua scripts in each
-`.love` archive and GDScript in the `.pck`. The build drops screenshot metadata and
+`.love` archive and GDScript in each `.pck`. The build drops screenshot metadata and
 excludes private source trees, toolchains, tests, launchers and debug maps.
 
 ## Delivery

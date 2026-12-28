@@ -1,6 +1,6 @@
 # Save and exit on the RG40XX H
 
-Hold **M** (Menu), press **Start**, then release both. This requests the game's regular save and exit. Start by itself keeps its usual action. Select and the keyboard M key retain their own functions.
+Hold **M** (Menu), press **Start**, then release both. This requests the game’s regular exit, saving where supported. Start by itself keeps its usual action. Select and the keyboard M key retain their own functions.
 
 If a save fails, stay in the game. A second chord must never choose an unsaved exit. Cancel any discard prompt and check available space. If reading a slot failed, preserve the complete save folder and resolve the read problem before reopening. A read lock can last for the entire session.
 
@@ -10,7 +10,7 @@ If a save fails, stay in the game. A second chord must never choose an unsaved e
 | --- | --- |
 | Bellforge | Room entrance, entry hearts, seed, cleared rooms, gifts, bells and sound. An unfinished fight restarts at wave one. |
 | Boom Caves | Settled board, aim, undo history, records and options. A toss or chain in progress rewinds to the pre-toss board. |
-| Cairn Key | Start of the current encounter with full hearts and arrows, the sword upgrade from the boss encounter onward, unlocked chest or victory. |
+| Cairn Key | Hero choice every time. Exit ends the run and preserves earlier files. |
 | Crate Quay | Room, board, successful steps, undo history, best stars and result. |
 | Duck & Cover | Stage selection, clears, stars, hat, rivals, records and sound. Stages and arcade rounds restart. |
 | Monster Garden | Current wave at full hearts, goal progress at its checkpoint, powers, unlocks, medals and options. A pending seed choice or ending returns. |

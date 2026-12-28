@@ -42,7 +42,7 @@ Preview, other selectors and ready installs make no runtime requests. Apply chec
 
 If a prerequisite fails inspection or a download fails, a full sync warns and skips both Godot games, their artwork and their menu entries. An explicit `quiverdeep` or `cairnkey` request stops before writing to the share. A transfer failure stops sync before publishing the game. Preview and retry to complete any partial pair. Earlier game installs stay in place.
 
-The Mac uses system Perl to pack the text sources without launching Godot. The pack’s SHA-256 identifies the build. Sync recognizes the digging release of Cairn Key and earlier Quiver Deep releases by their exact launcher templates and verifies each installed pack against its launcher hash. It adds the new pack before switching launchers and keeps the old pack. A damaged pack or modified launcher stops the upgrade. Sync updates stock menu descriptions and preserves custom text. Back up [both checkpoints for each title](ANBERNIC.md#backups-and-removal) together. Sync leaves `quiverdeep/conf/` and `cairnkey/conf/` alone.
+The Mac uses system Perl to pack the text sources without launching Godot. The pack’s SHA-256 identifies the build. Sync recognizes the digging release of Cairn Key and earlier Quiver Deep releases by their exact launcher templates and verifies each installed pack against its launcher hash. It adds the new pack before switching launchers and keeps the old pack. A damaged pack or modified launcher stops the upgrade. Sync updates stock menu descriptions and preserves custom text. Back up [both Quiver Deep checkpoints and older Cairn Key files](ANBERNIC.md#backups-and-removal). Cairn Key now starts fresh. Sync leaves `quiverdeep/conf/` and `cairnkey/conf/` alone.
 
 ### Other games and mounts
 

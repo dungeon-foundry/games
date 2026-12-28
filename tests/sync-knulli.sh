@@ -121,7 +121,7 @@ check_all() {
                $(xpath "string($node/desc)") == *otter* ]]
         elif [[ $title == 'Cairn Key' ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Adventure &&
-               $(xpath "string($node/desc)") == *'A to swing, B to dodge and X to shoot'* ]]
+               $(xpath "string($node/desc)") == *'Warrior, Archer or Mage'* ]]
         elif [[ $title == 'Quiver Deep' ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Shooter &&
                $(xpath "string($node/desc)") == *'B to dodge'* ]]
@@ -398,7 +398,7 @@ cp -X "island/previous/$cairn_title" "$ports/$cairn_title"
 run_sync --apply quiverdeep > output
 run_sync --apply cairnkey > output
 node="/gameList/game[path='./$cairn_title']"
-[[ $(xpath "string($node/desc)") == *'X to shoot'* && $(xpath "string($node/favorite)") == true &&
+[[ $(xpath "string($node/desc)") == *'Warrior, Archer or Mage'* && $(xpath "string($node/favorite)") == true &&
    $(xpath "string($node/playcount)") == 17 ]]
 cmp "$ports/$(xpath "string($node/image)")" cairn-key/screenshots/gameplay.png
 for title in "$cairn_title" "$quiver_title"; do

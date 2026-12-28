@@ -22,7 +22,8 @@ local function fight(seed,d,base,careful)
             return v<0 and -1 or 1
         end
         state.dx,state.dy=steer(dx),steer(dy)
-        if e.wind and e.wind<.16 and (careful or (seed+e.step)%2==0) and h.rollCD<=0 then G.press(state,'roll') end
+        local dodge=e.wind and e.wind<.16 and (careful or (seed+e.step)%2==0)
+        if h.rollCD<=0 and (dodge or (not e.wind and distance<25)) then G.press(state,'roll') end
         local before=h.hp
         G.update(state,1/30)
         if state.clear then return base..gifts,frame/30,h.max-before,e.step end

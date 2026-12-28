@@ -27,7 +27,7 @@ export async function start(game, canvas, letters, onFrame, warn, fail) {
     const engine = new window.Engine({
       executable: game.engine, mainPack: game.id + '.pck', canvas, canvasResizePolicy: 0,
       // IDBFS syncs a whole mount. Keep Quiver Deep's existing /userfs database.
-      persistentPaths: game.id === 'cairn-key' ? ['/userfs/godot/app_userdata/Cairn Key'] : undefined,
+      persistentPaths: game.id === 'cairn-key' ? [] : undefined,
       onExit: code => code ? fail() : onFrame(0, false, true),
     })
     const title = document.title

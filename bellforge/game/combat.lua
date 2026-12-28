@@ -39,7 +39,7 @@ end
 function C.wave(g)
     g.wave=g.wave+1
     g.waveStart=g.t
-    for _,v in ipairs(g.room.vents) do v.phase=0 end
+    for _,v in ipairs(g.room.vents) do if not v.row then v.phase=0 end end
     local wave=g.room.waves[g.wave]
     if g.room.boss then
         local x=g.hero.x>160 and 90 or 230
@@ -229,8 +229,14 @@ function C.tick(g,dt)
     g.slash,g.roll=g.slash-dt,false
     for i=#g.enemies,1,-1 do
         local e=g.enemies[i]
-        if e.hp<=0 then table.remove(g.enemies,i)
-        else enemy(g,e,dt) end
+        if e.hp<=0 then
+            table.remove(g.enemies,i)
+            -- The guardian fights alone. Clear the room before its queued attacks resolve.
+            if e.big then return end
+        else
+            enemy(g,e,dt)
+            if e.big and distance(g.hero,e)<e.r+g.hero.r then hurt(g,e) end
+        end
     end
     for i=#g.bullets,1,-1 do
         local b=g.bullets[i]
@@ -249,9 +255,10 @@ function C.tick(g,dt)
             table.remove(g.blasts,i)
         end
     end
-    if #g.enemies>0 then
-        for i,v in ipairs(g.room.vents) do
-            v.phase=(g.t-g.waveStart+(i-1)*.55)%3.3
+    for i,v in ipairs(g.room.vents) do
+        if v.row or #g.enemies>0 then
+            -- A synchronized crossing keeps cycling on the way out.
+            v.phase=(v.row and g.t+1.85 or g.t-g.waveStart+(i-1)*.55)%3.3
             if v.phase>2.65 and distance(v,g.hero)<16 then hurt(g,v) end
         end
     end

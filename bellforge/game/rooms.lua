@@ -53,6 +53,19 @@ local function furnish(r,depth,rand)
     for i=1,math.min(#spots,n) do place(r.vents) end
 end
 
+-- Separate the incoming door from the next spine door. Keep every
+-- entrance apron clear, including the side doors on vertical runs.
+local function crossing(r)
+    local x
+    if r.links[2]==r.id+1 then x=194
+    elseif r.links[4]==r.id-1 or r.id==1 then x=126
+    elseif r.links[2] or r.links[4] then return end
+    local half=x and 3 or 6
+    for i=-half,half do
+        r.vents[#r.vents+1]={x=x or 160+i*22,y=x and 129+i*22 or 129,row=true}
+    end
+end
+
 function R.generate(seed,depth)
     local rand=random((seed+depth*977)%2147483646+1)
     local map,grid={},{}
@@ -99,7 +112,10 @@ function R.generate(seed,depth)
             treasures=treasures+1
         end
     end
-    for _,r in ipairs(map) do furnish(r,depth,rand) end
+    for _,r in ipairs(map) do
+        furnish(r,depth,rand)
+        if r.id<map.goal and (depth>1 or r.id>1) then crossing(r) end
+    end
     return map
 end
 return R

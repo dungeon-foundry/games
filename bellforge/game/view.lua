@@ -127,7 +127,7 @@ local function arc(x,y,r,a,width,c,size)
 end
 local function warnings(g)
     for _,v in ipairs(g.room.vents) do
-        local t=#g.enemies>0 and v.phase or 0
+        local t=(v.row or #g.enemies>0) and v.phase or 0
         local c=t>2.65 and 0xffcc48 or t>1.85 and red or 0x6e4a4b
         oval(v.x,v.y,14,10,ink)
         for i=-2,2 do

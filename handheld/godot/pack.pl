@@ -8,7 +8,7 @@ use FindBin;
 
 my %sources = (
     'quiver-deep' => [qw(project.godot main.tscn main.gd art.gd controls.gd dungeon.gd run.gd boss.gd save.gd)],
-    'cairn-key'   => [qw(project.godot main.tscn main.gd controls.gd island.gd run.gd hud.gd trial.gd save.gd)],
+    'cairn-key'   => [qw(project.godot main.tscn main.gd controls.gd island.gd run.gd hud.gd trial.gd)],
 );
 my ($folder, $mode) = @ARGV;
 die "Usage: pack.pl game [--list]\n" unless @ARGV == 1 || (@ARGV == 2 && $mode eq '--list');

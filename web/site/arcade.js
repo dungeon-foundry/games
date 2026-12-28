@@ -27,8 +27,8 @@ function gallery() {
   const template = byId('card').content.firstElementChild
   function addCard(game, pick) {
     const card = template.cloneNode(true)
-    card.id = pick ? 'pick-' + game.id : game.id
-    card.href = '?play=' + game.id + (pick ? '#top-picks' : '')
+    card.id = game.id
+    card.href = '?play=' + game.id
     // Browser Back can reload the gallery without restoring its focused link.
     card.addEventListener('click', event => {
       if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
@@ -42,9 +42,9 @@ function gallery() {
     byId(pick ? 'top-picks' : 'all-games').append(card)
   }
   for (const id of topPicks) addCard(games.find(game => game.id === id), true)
-  for (const game of games) addCard(game, false)
+  for (const game of games) if (!topPicks.includes(game.id)) addCard(game, false)
   const cards = [...list.querySelectorAll('.game')]
-  let current = cards.find(c => '#' + c.id === location.hash) || cards[0]
+  let current = cards.find(c => '#' + c.id === location.hash.replace(/^#pick-/, '#')) || cards[0]
   list.addEventListener('focusin', event => { current = event.target })
   list.addEventListener('focusout', () => current.classList.remove('selected'))
   function focus(card) {
@@ -171,8 +171,7 @@ function player(game) {
   const title = game.title + ' · ' + document.title
   document.title = title
   canvas.setAttribute('aria-label', game.title)
-  const fromPick = location.hash === '#top-picks' && topPicks.includes(game.id)
-  back.href = './#' + (fromPick ? 'pick-' : '') + game.id
+  back.href = './#' + game.id
 
   let runtime, audio, state, swapped, letters, stopped = false
   let gardenQuietSince = null

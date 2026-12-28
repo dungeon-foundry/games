@@ -31,7 +31,7 @@ Use the **D-pad or left stick** to move and choose. The letters in these instruc
 
 For all eleven games, match the icon and action word to the printed letter. Check gameplay, help, menus, pause, retry and exit with the default controls and any available in-game swaps. Confirm that the displayed letter changes with the action. Arrow prompts indicate movement or selection.
 
-**M + Start** — Hold the handheld’s **M** (Menu) button, tap **Start**, then release both. This asks the game to save and return to Ports. If saving fails, check the warning and retry before leaving. **Start** alone still opens the game menu. Test both actions after a [full sync](SYNC.md), then relaunch to check your progress. The shortcut is unverified on hardware.
+**M + Start** — Hold the handheld’s **M** (Menu) button, tap **Start**, then release both. This asks the game to save where supported and return to Ports. Cairn Key ends the run. If saving fails, check the warning and retry before leaving. **Start** alone still opens the game menu. Test both actions after a [full sync](SYNC.md), then relaunch to check your progress. The shortcut is unverified on hardware.
 
 KNULLI normally confirms with A. For **Tiny Dungeon** with default controls, try these checks.
 
@@ -87,9 +87,9 @@ On the handheld, enable **Pause → Frame time → A**, then resume. The footer 
 
 Preview with `./sync-knulli.sh cairnkey`. [Back up and check the destination](SYNC.md) before `./sync-knulli.sh --apply cairnkey`. Cairn Key and [Quiver Deep](#quiver-deep) share the FRT runtime and controller helper. Each has its own launcher and can be installed alone. For a local build run `/bin/bash cairn-key/packaging/portmaster/build.sh`. Keep `Cairn Key.sh` beside `cairnkey/CairnKey-<SHA-256>.pck`. Check `cairnkey/log.txt` if launch fails.
 
-Move with the D-pad or left stick. Tap **A** to swing, **B** to dodge or **X** to shoot the nearest foe. Sword hits refill up to three arrows. The [stock PortMaster map](https://github.com/PortsMaster/PortMaster-GUI/blob/ab303d33da28a2a3d32882e20fc3bef882bbb9eb/PortMaster/knulli/gamecontrollerdb.txt) routes printed **X** (top, raw 6) to SDL `y`. The launcher maps it to keyboard X. Defeat the crab and squid to power up your sword, dodge the Cairn King’s charge and tap **A** by the chest.
+Choose Warrior, Archer or Mage with **← →** and **A**. Release, then hold **A** to attack. Move with the D-pad or left stick. Tap **B** to dodge. Follow the gold arrows across six bridges, strike the King when his shield drops and tap **A** beside the chest.
 
-**Start** pauses, **A** confirms or retries and **B** goes back. Use **Start → ↑ → A** or hold **M** and tap **Start** to save and exit. Relaunch to check the [encounter checkpoint](handheld/HOTKEY.md#what-comes-back). Combat performance and controls still need a handheld test.
+**Start** pauses, **A** confirms or retries and **B** goes back. Use **Start → ↑ → A** or hold **M** and tap **Start** to exit. Relaunch at hero choice. Retries last only for this session. Combat performance and controls still need a handheld test.
 
 ## Quiver Deep
 
@@ -118,7 +118,7 @@ After defeat, release **A** and tap it again to retry the same stage with your g
 
 Build with `/bin/bash bellforge/packaging/portmaster/build.sh`. Use selector `bellforge` in the [sync guide](SYNC.md). Keep `Bellforge.sh` beside `bellforge/Bellforge-0.2.0.love`. The launcher uses [PortMaster LÖVE 11.5](#tiny-dungeon-runtime-details) and the same controller fallback as Crate Quay.
 
-Move with the D-pad or left stick. Hold **A** to slash. Tap **B** to dodge and hit foes you roll through. **A** also picks and rings bells. **Start** pauses or resumes and **Select** toggles sound. Use **Start → ↑ → A** to save and exit. Relaunch and check the room entrance and sound setting. See the [release checklist](bellforge/RELEASE.md). Handheld play and performance are untested.
+Move with the D-pad or left stick. Hold **A** to slash. Tap **B** to roll through hot grates or foes. Leave space between you and the guardians even while they rest. **A** also picks and rings bells. **Start** pauses or resumes and **Select** toggles sound. Use **Start → ↑ → A** to save and exit. Relaunch and check the room entrance and sound setting. See the [release checklist](bellforge/RELEASE.md). Handheld play and performance are untested.
 
 ## Crate Quay
 
@@ -178,7 +178,7 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 
 | Game | Save location |
 |---|---|
-| [Cairn Key](cairn-key/) | Back up `quest0.sav` and `quest1.sav` together under `cairnkey/conf/godot/app_userdata/Cairn Key/`. Keep the old digging files `cairn-1.sav` and `cairn-2.sav` there too. After backup, removal needs only `Cairn Key.sh` and `cairnkey/`. Keep the shared helper and FRT. |
+| [Cairn Key](cairn-key/) | No new saves. Preserve older `quest0.sav` and `quest1.sav` under `cairnkey/conf/godot/app_userdata/Cairn Key/`. Keep the old digging files `cairn-1.sav` and `cairn-2.sav` there too. After backup, removal needs only `Cairn Key.sh` and `cairnkey/`. Keep the shared helper and FRT. |
 | [Quiver Deep](quiver-deep/) | Keep `quiver-1.sav` and `quiver-2.sav` together under `conf/godot/app_userdata/Quiver Deep/`. The launcher sets `XDG_DATA_HOME` to `quiverdeep/conf/`. See [recovery](quiver-deep/#saves-and-recovery). |
 | [Tiny Dungeon](tiny-dungeon/game/save.lua) | `conf/love/tiny-dungeon/trails/` holds `trail0.dat` and `trail1.dat`. The launcher sets `XDG_DATA_HOME` to `tinydungeon/conf/`. |
 | [Duck & Cover](duck-and-cover/game/save.lua) | `conf/love/duck-and-cover/pond/` holds `nest0.dat` and `nest1.dat`. Keep both together. |

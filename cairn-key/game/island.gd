@@ -1,9 +1,9 @@
 extends Node3D
 
 # Use screen-aligned coordinates for combat and rotate the voxel grid below it.
-const TREES = [Vector2i(-7,1),Vector2i(-6,-2),Vector2i(-2,-6),Vector2i(1,-7),Vector2i(7,-2)]
-const ROCKS = [Vector2i(-7,3),Vector2i(4,-6),Vector2i(-2,7),Vector2i(6,3)]
-var heights := {}
+const Run = preload("res://run.gd")
+const STONE := Color("92938a")
+const BRASS := Color("efad54")
 var paint := StandardMaterial3D.new()
 var batch := SurfaceTool.new()
 var faces := 0
@@ -12,19 +12,12 @@ func _ready():
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
-	for z in range(-9,10):
-		for x in range(-9,10):
-			var p := Vector2i(x,z)
-			var screen := Vector2(p).rotated(PI/4)
-			var coast := (screen/Vector2(7.25,5.94)).length()
-			if coast < 1 or p in TREES or p in ROCKS:
-				heights[p] = 1
-			elif coast < 1.14:
-				heights[p] = 0
-	scenery()
-
-func height(p: Vector2i) -> int:
-	return heights.get(p,-2)
+	begin()
+	quad(Vector3(-135,-0.49,-135),Vector3.RIGHT*190,Vector3.BACK*190,Color("193845"))
+	finish()
+	# One static batch per court, culled as the camera crosses each bridge.
+	for stage in Run.ROUTE.size():
+		terrain(stage)
 
 func begin():
 	faces = 0
@@ -59,113 +52,133 @@ func box(center: Vector3, size: Vector3, c: Color, right := true, front := true)
 	if front:
 		quad(p+z, y, x, c.darkened(0.15))
 
-func terrain():
-	for p in heights:
-		var h := height(p)
-		var r := height(p+Vector2i.RIGHT)
-		var f := height(p+Vector2i.DOWN)
-		var top := Vector3(p.x,h,p.y)
-		var c := Color("f6ce83") if h == 0 else Color("8fd754")
-		c = c.darkened(posmod(p.x*13+p.y*7,5)*0.018)
-		# Grass lip, then exposed cliff down to the next column or sea.
-		box(top-Vector3.UP*0.105, Vector3(1,0.21,1), c, r<h, f<h)
-		if r < h:
-			quad(top+Vector3(0.5,r-h,-0.5),Vector3.BACK,Vector3.UP*(h-r-0.21),Color("995044"))
-		if f < h:
-			quad(top+Vector3(-0.5,f-h,0.5),Vector3.UP*(h-f-0.21),Vector3.RIGHT,Color("d57d4f"))
-		# Tiny daisies and beach shells share the terrain batch.
-		if p not in ROCKS and p not in TREES and posmod(p.x*7+p.y*11,13) == 1:
-			var center := top+Vector3(0.22,0.06,0.16)
-			box(center, Vector3(0.21,0.12,0.21), Color("fff5d5"))
-			box(center+Vector3.UP*0.08, Vector3(0.10,0.06,0.10), Color("ff9f35"))
-			box(center-Vector3(0.32,0,0.12), Vector3(0.13,0.1,0.13), Color("fff5d5"))
-		elif h == 1 and posmod(p.x*5+p.y*3,7) < 2:
-			for i in 2:
-				box(top+Vector3(i*0.2,0.055,i*0.1),Vector3(0.09,0.11+i*0.06,0.11),Color("66bc54"))
+func ground(screen: Vector2) -> Vector3:
+	var p := screen.rotated(-PI/4)
+	return Vector3(p.x,1,p.y)
 
-func scenery():
+func pillar(p: Vector3, n: int, lit := false):
+	box(p+Vector3.UP*0.15,Vector3(1.34,0.3,1.34),STONE.darkened(0.27))
+	for i in n:
+		box(p+Vector3(0,0.5+i*0.42,0),Vector3(1,0.405,1),STONE.darkened((i%3)*0.07))
+	var cap := p+Vector3.UP*(0.4+n*0.42)
+	box(cap,Vector3(1.15,0.20,1.15),STONE.lightened(0.12))
+	box(cap+Vector3(0.32,0.08,-0.33),Vector3(0.52,0.14,0.52),Color("64704d"))
+	if lit:
+		box(cap+Vector3.UP*0.24,Vector3(0.8,0.29,0.8),Color("553f34"))
+		box(cap+Vector3.UP*0.51,Vector3(0.55,0.36,0.55),Color("ff782e"))
+		box(cap+Vector3.UP*0.81,Vector3(0.31,0.53,0.31),Color("ffde82"))
+
+func terrain(stage: int):
 	begin()
-	terrain()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 131
-	quad(Vector3(-32,-0.49,-32),Vector3.RIGHT*64,Vector3.BACK*64,Color("168eae"))
-	for z in range(-15,16):
-		for x in range(-15,16):
-			var p := Vector2i(x,z)
-			var pos := Vector3(x, height(p), z)
-			if p in TREES:
-				box(pos+Vector3.UP*0.57,Vector3(0.38,1.14,0.38),Color("9d5340"))
-				var leaf := Color("24ae70") if x%2 == 0 else Color("ff8846")
-				box(pos+Vector3.UP*1.41,Vector3(1.48,1.05,1.38),leaf)
-				box(pos+Vector3(-0.08,2.13,-0.06),Vector3(1.04,0.57,1.01),leaf.lightened(0.22))
-				box(pos+Vector3(0.52,1.66,0.53),Vector3(0.64,0.66,0.63),leaf.lightened(0.08))
-				for side in [-1,1]:
-					box(pos+Vector3(side*0.39,1.9,0.66),Vector3.ONE*0.22,Color("ffe04a"))
-			elif p in ROCKS:
-				box(pos+Vector3(-0.12,0.35,-0.09),Vector3(0.79,0.7,0.72),Color("8995af"))
-				box(pos+Vector3(0.32,0.16,0.29),Vector3(0.42,0.32,0.39),Color("b1bfd0"))
-			elif not heights.has(p):
-				var beach := false
-				for d in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
-					if heights.has(p+d):
-						beach = true
-						var edge := Vector3(x,-0.40,z)+Vector3(d.x,0,d.y)*0.46
-						quad(edge-Vector3(0.5,0,0.5), Vector3.RIGHT,Vector3.BACK,Color("b6f9da"))
-				if beach:
-					quad(Vector3(x-0.5,-0.42,z-0.5),Vector3.RIGHT,Vector3.BACK,Color("48cec5"))
-				if rng.randf() < 0.19:
-					var here := Vector3(x,-0.38,z)
-					quad(here,Vector3(0.34,0,-0.34),Vector3(0.07,0,0.07),Color("75dfdb"))
+	var center: Vector2 = Run.ROUTE[stage]
+	var stone := Color(["818681","686f60","778989","8e7c68","777576","677183","666a75"][stage])
+	var offset := ground(center).round()
+	for z in range(-13,14):
+		for x in range(-13,14):
+			var top := offset+Vector3(x,0,z)
+			var p := Vector2(top.x,top.z).rotated(PI/4)-center
+			var bridge := stage < Run.BOSS and p.y < -5.9 and p.y >= -9.1 and absf(p.x-(Run.ROUTE[stage+1].x-center.x)/2) < 2.25
+			var seed_value := posmod(x*31+z*13+x*z+stage,17)
+			if not bridge and (absf(p.x)>7.8 or absf(p.y)>5.9):
+				if seed_value == 3:
+					quad(top+Vector3.DOWN*1.46,Vector3(0.68,0,-0.68),Vector3(0.09,0,0.09),Color("45717a"))
+				continue
+			var road := bridge or absf(p.x)<1.9 or absf(p.y)<1.3
+			var tile := stone.lightened(0.13) if road else stone
+			if not road and seed_value<5:
+				tile = tile.blend(Color("49573788"))
+			box(top-Vector3.UP*0.77,Vector3(1,1.46,1),Color("454750"))
+			box(top-Vector3.UP*0.11,Vector3(0.985,0.245,0.985),tile.darkened(seed_value*0.009))
+			if seed_value<3:
+				box(top+Vector3(0.19,0.025,0),Vector3(0.33,0.025,0.13),tile.darkened(0.26))
+			if absf(p.x)>7.1 and seed_value<7:
+				box(top+Vector3.UP*0.21,Vector3(0.91,0.42,0.89),STONE.darkened(0.15))
+	# Stone inlays mark the shrine, keep and royal court.
+	if stage in [2,4,6]:
+		var radius := 2.0 if stage == 2 else 3.2
+		for i in 32:
+			var dir := Vector2.from_angle(TAU*i/32)
+			var p := ground(center+dir*radius)
+			box(p+Vector3.UP*0.025,Vector3(0.39,0.04,0.39),BRASS if i%4==0 else stone.darkened(0.36))
+			if i%8==0:
+				box(ground(center+dir*(radius-0.58))+Vector3.UP*0.03,Vector3(0.33,0.05,0.33),STONE)
+	for side in [-1,1]:
+		var north := ground(center+Vector2(side*6.45,-5.35))
+		pillar(north,[2,3,5,4,6,8,7][stage],stage in [0,2,6])
+		if stage in [1,2,4]:
+			for i in 3:
+				var tree := ground(center+Vector2(side*7.55,i*3-3.5))
+				box(tree+Vector3.UP*0.6,Vector3(0.33,1.2,0.33),Color("523b32"))
+				for k in 4:
+					var width := 1.65-k*0.37
+					box(tree+Vector3.UP*(1.1+k*0.52),Vector3(width,0.69,width),Color("244b43").lightened(k*0.06))
+		if stage in [3,4,5,6]:
+			for i in 4:
+				pillar(ground(center+Vector2(side*7.55,-3.6+i*2.15)),[3,1,2,1][i],i==2)
+			box(north+Vector3(0,1.58,0.56),Vector3(0.63,1.55,0.12),Color("933e32"))
+			box(north+Vector3(0,1.58,0.64),Vector3(0.12,1.28,0.06),BRASS)
+		if stage < Run.BOSS:
+			var gate: Vector2 = center.lerp(Run.ROUTE[stage+1],0.5)
+			pillar(ground(gate+Vector2(side*2.53,1.46)),2 if stage!=3 else 6,true)
+		else:
+			pillar(ground(center+Vector2(side*2.2,-5.65)),3,true)
 	finish()
 
-func explorer() -> MeshInstance3D:
+func explorer(role: int) -> MeshInstance3D:
 	begin()
-	# Feet, coat, pack, scarf, hood, face, eyes, headlamp.
+	var cloak: Color = [Color("c13f28"),Color("15906a"),Color("7550be")][role]
+	var trim: Color = [Color("c8d6dd"),Color("82db8b"),Color("b1a2fc")][role]
+	var ink := Color("19212a")
 	for side in [-1,1]:
-		box(Vector3(side*0.19,0.13,0.06),Vector3(0.28,0.26,0.46),Color("482e3e"))
-		box(Vector3(side*0.37,0.54,0.03),Vector3(0.22,0.36,0.37),Color("ffb029"))
-	box(Vector3(0,0.48,0),Vector3(0.58,0.54,0.48),Color("106080"))
-	box(Vector3(0,0.59,-0.32),Vector3(0.72,0.64,0.32),Color("904537"))
-	box(Vector3(0,0.79,0),Vector3(0.74,0.19,0.62),Color("ff4634"))
-	box(Vector3(-0.22,0.61,0.32),Vector3(0.18,0.28,0.08),Color("ff4634"))
-	box(Vector3(0,1.19,0),Vector3(0.93,0.78,0.82),Color("ffad16"))
-	box(Vector3(0,1.16,0.41),Vector3(0.76,0.53,0.10),Color("262439"))
-	for side in [-1,1]:
-		box(Vector3(side*0.16,1.19,0.48),Vector3(0.10,0.21,0.06),Color("fffdd7"))
-	box(Vector3(0,1.54,0.35),Vector3(0.34,0.29,0.34),Color("714038"))
-	box(Vector3(0,1.54,0.52),Vector3(0.21,0.18,0.06),Color("fffed4"))
+		box(Vector3(side*0.16,0.21,0.06),Vector3(0.25,0.42,0.4),ink)
+		box(Vector3(side*0.4,0.8,0.03),Vector3(0.2,0.56,0.35),cloak)
+		box(Vector3(side*0.4,1.02,0.03),Vector3(0.28,0.22,0.45),trim)
+	box(Vector3(0,0.75,0),Vector3(0.6,0.78,0.45),cloak)
+	box(Vector3(0,0.57,-0.23),Vector3(0.83,0.99,0.21),cloak.darkened(0.18))
+	box(Vector3(0,0.64,0),Vector3(0.66,0.12,0.52),BRASS)
+	box(Vector3(0,1.39,0),Vector3(0.63,0.56,0.6),trim)
+	box(Vector3(0,1.37,0.31),Vector3(0.51,0.24,0.08),ink)
+	box(Vector3(0,1.39,0.36),Vector3(0.33,0.055,0.05),Color("fff1bd"))
+	if role == Run.WARRIOR:
+		box(Vector3(0,1.65,0),Vector3(0.14,0.29,0.72),cloak)
+		box(Vector3(0,1.38,0.39),Vector3(0.08,0.4,0.08),trim)
+		box(Vector3(0.56,0.84,0.29),Vector3(0.55,0.14,0.18),BRASS)
+		box(Vector3(0.56,1.36,0.29),Vector3(0.18,0.95,0.15),Color("edfcff"))
+		box(Vector3(-0.49,0.83,0.29),Vector3(0.42,0.73,0.18),BRASS)
+		box(Vector3(-0.49,0.83,0.39),Vector3(0.31,0.6,0.08),cloak)
+	elif role == Run.ARCHER:
+		box(Vector3(0,1.68,-0.08),Vector3(0.49,0.2,0.5),cloak)
+		box(Vector3(0.53,0.94,0.32),Vector3(0.04,1.36,0.05),Color.WHITE)
+		for i in range(-3,4):
+			box(Vector3(0.76-i*i*0.027,0.94+i*0.21,0.32),Vector3(0.13,0.23,0.13),BRASS)
+	else:
+		box(Vector3(0,1.57,0),Vector3(0.94,0.1,0.82),cloak)
+		for i in 3:
+			box(Vector3(-i*0.07,1.68+i*0.17,0),Vector3(0.59-i*0.18,0.2,0.59-i*0.18),cloak)
+		box(Vector3(0.62,0.92,0.22),Vector3(0.12,1.76,0.12),BRASS)
+		box(Vector3(0.62,1.88,0.22),Vector3.ONE*0.32,Color("73ffff"))
 	var hero := finish()
 	hero.rotation.y = 0.55
 	return hero
 
-func sword() -> MeshInstance3D:
-	begin()
-	# Sword with a gold crossguard and a bright bevel.
-	box(Vector3(0.55,0.58,0.29),Vector3(0.11,0.46,0.12),Color("523457"))
-	box(Vector3(0.55,0.74,0.29),Vector3(0.46,0.13,0.18),Color("ffbb1a"))
-	box(Vector3(0.55,1.14,0.29),Vector3(0.19,0.72,0.13),Color("b1ecff"))
-	box(Vector3(0.62,1.15,0.35),Vector3(0.07,0.76,0.06),Color("ffffff"))
-	box(Vector3(0.55,1.55,0.29),Vector3(0.11,0.12,0.13),Color("ffffff"))
-	return finish()
-
 func shadow() -> MeshInstance3D:
 	begin()
-	quad(Vector3(-0.49,0,-0.44),Vector3.RIGHT*0.98,Vector3.BACK*0.88,Color("52934f"))
-	quad(Vector3(-0.37,0.01,-0.34),Vector3.RIGHT*0.74,Vector3.BACK*0.68,Color("456e50"))
+	quad(Vector3(-0.49,0,-0.44),Vector3.RIGHT*0.98,Vector3.BACK*0.88,Color("41494a"))
+	quad(Vector3(-0.37,0.01,-0.34),Vector3.RIGHT*0.74,Vector3.BACK*0.68,Color("303437"))
 	return finish()
 
 func opponent(kind: int) -> MeshInstance3D:
 	begin()
 	var ink := Color("311e48")
-	var red := Color("ff4842")
-	var purple := Color("a65aff")
+	var red := Color("c94832")
+	var purple := Color("88499f")
 	var stone := Color("52678d")
-	var moss := Color("2ab08a")
-	var gold := Color("ffbf23")
+	var moss := Color("436059")
+	var gold := Color("e8ab47")
 	if kind == 0:
 		# Coral crab with two raised pincers.
 		box(Vector3(0,0.46,0),Vector3(1.02,0.58,0.78),red)
-		box(Vector3(0,0.68,0),Vector3(0.74,0.29,0.68),Color("ff7946"))
+		box(Vector3(0,0.68,0),Vector3(0.74,0.29,0.68),Color("ef8351"))
 		for s in [-1,1]:
 			for i in 3:
 				box(Vector3(s*0.48,0.15,i*0.28-0.28),Vector3(0.37,0.25,0.16),Color("bc2851"))
@@ -176,7 +189,7 @@ func opponent(kind: int) -> MeshInstance3D:
 	elif kind == 1:
 		# Violet tide squid with a bell-shaped hat and tubular snout.
 		box(Vector3(0,0.78,0),Vector3(0.97,0.84,0.84),purple)
-		box(Vector3(0,1.25,0),Vector3(0.71,0.3,0.61),Color("e88cff"))
+		box(Vector3(0,1.25,0),Vector3(0.71,0.3,0.61),Color("c285dc"))
 		box(Vector3(0,0.88,0.4),Vector3(0.92,0.34,0.16),ink)
 		box(Vector3(0,0.56,0.53),Vector3(0.41,0.35,0.39),Color("ff91bc"))
 		box(Vector3(0,0.56,0.74),Vector3(0.21,0.21,0.06),ink)
@@ -184,6 +197,14 @@ func opponent(kind: int) -> MeshInstance3D:
 			box(Vector3(s*0.22,0.9,0.49),Vector3(0.12,0.2,0.05),Color.WHITE)
 			box(Vector3(s*0.54,0.42,0.1),Vector3(0.28,0.32,0.43),purple)
 			box(Vector3(s*0.31,0.23,0.16),Vector3(0.29,0.32,0.55),Color("693cc6"))
+	elif kind == 3:
+		box(Vector3(0,0.69,0),Vector3(1.13,0.84,0.99),stone)
+		box(Vector3(0,0.84,0.52),Vector3(0.78,0.67,0.36),ink)
+		for side in [-1,1]:
+			box(Vector3(side*0.48,0.25,0),Vector3(0.32,0.5,0.63),ink)
+			box(Vector3(side*0.58,1.19,0.24),Vector3(0.34,0.64,0.46),BRASS)
+			box(Vector3(side*0.58,1.46,0.56),Vector3(0.25,0.21,0.66),Color("fff3dc"))
+			box(Vector3(side*0.21,0.89,0.72),Vector3(0.22,0.1,0.06),Color("ff671a"))
 	else:
 		# The cairn king. Stacked stones, moss brows and a sun crown.
 		box(Vector3(0,0.75,0),Vector3(1.36,0.91,1.03),stone)

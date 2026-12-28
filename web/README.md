@@ -19,7 +19,7 @@ under `web/build/`. No installed game engine or cross-origin isolation is needed
 
 ## Play and saves
 
-Use arrows to choose a game and **Enter** or **Space** to play. On a
+Top Picks lists Sunken Summit, Duck & Cover, Bellforge and Quiver Deep. Other Games lists the remaining seven. Use arrows to choose a game and **Enter** or **Space** to play. On a
 standard controller, use the D-pad or left stick and the bottom button.
 Press **Space** to confirm a menu choice, including resume, retry and gifts.
 
@@ -32,7 +32,7 @@ Moving to a seed or map location also makes the next **Space** press immediate.
 Use **Space** or **Enter** to toss in Boom Caves. In Tiny Dungeon, press either
 **Shift** key or **X** to dash or go back.
 
-In Bellforge, hold **C**, **Space**, **Enter** or left-click to slash. **Z** or right-click rolls through foes. **Esc** pauses and **M** toggles sound. Confirming **Reset save** clears both Bellforge checkpoints and its settings in this browser.
+In Bellforge, hold **C**, **Space**, **Enter** or left-click to slash. **Z** or right-click rolls through foes and hot grates. Keep a sword’s reach from guardians to avoid contact damage. **Esc** pauses and **M** toggles sound. Confirming **Reset save** clears both Bellforge checkpoints and its settings in this browser.
 
 In Crate Quay, **Z** or **Undo** takes back a step. **R** restarts, **Esc** pauses and **Enter** picks or advances. The confirmed **Reset save** clears only Crate Quay in this browser.
 
@@ -50,18 +50,16 @@ to review. Tap again to confirm or press **Z** to go back. The checked card
 keeps your bow. After defeat, release and tap **C** or **Space** to retry with your gear.
 After victory, wait for the replay prompt before starting over.
 
-In [Cairn Key](../cairn-key/), tap **C**, **Space**, left click or the right
-face button to swing or confirm. **Z**, right click or the bottom button dodges
-or goes back. Tap **X** or the top button to shoot the nearest foe. Sword hits
-refill up to three arrows. On touch screens use **A** to swing, **B** to dodge
-and **X** to shoot. **Enter** pauses. Use **Enter → ↑ → C** to save and exit.
-Reopen to restart the current encounter with full hearts and arrows.
-The new `quest0.sav` and `quest1.sav` checkpoints leave digging saves untouched.
+In [Cairn Key](../cairn-key/), choose Warrior, Archer or Mage with **← →**.
+Tap **Space**, **C**, left click or the right face button to confirm. Release,
+then hold to attack. Use **Z**, right click or the bottom button to dodge
+or go back. On touch screens use **A** to attack and **B** to dodge.
+**Enter** pauses. **Enter → ↑ → Space** exits. Retry the current court
+after defeat. Each launch starts fresh and leaves older saves alone.
 
-Cairn Key and Quiver Deep use separate IndexedDB databases. You can play
-both at once, with one tab per game. To finish saving, quit through
-the game menu and wait for the gallery before closing the tab.
-In Quiver Deep use **Esc → ↑ → C** and reopen to resume at the stage entrance.
+Quiver Deep stores checkpoints in IndexedDB. Use one tab for Quiver Deep.
+To finish saving use **Esc → ↑ → C** and wait for the gallery before closing the tab.
+Reopen to resume at the stage entrance.
 If browser storage is unavailable, you can still play for this session.
 
 In Sprout Spout, press **Space**, **Z** or left-click to fit the first bend. Water flows automatically when the pipes reach the pot. **X** or right-click turns a pipe. **Y** tests a route or skips a pour. After a bloom, press **Space** again or **Z** to advance, or **B** to return to editing. Press **Y** to replay a connected route.

@@ -67,6 +67,148 @@ assert(distinct(layouts)>=limit*2 and distinct(encounters)>=limit*2)
 assert(totals[1]<totals[2] and totals[2]<totals[3])
 print('maps',limit*3,'layouts',distinct(layouts),'encounters',distinct(encounters),'enemies',unpack(totals))
 
+-- Simulate each mandatory door-to-door leg after combat. Cross on
+-- the center line just as the warning expires, with and without a roll.
+local function traverse(seed,depth,map,r,roll)
+    local entry,exit=0
+    for d,id in pairs(r.links) do
+        if id==r.id-1 then entry=d end
+        if id==r.id+1 then exit=d end
+    end
+    local state=G.new{depth=depth,seed=seed,room=r.id,entry=entry,hp=4,mute=true,
+        base='-',marks=string.rep('1',#map)}
+    G.press(state,'slash')
+    local h=state.hero
+    local tiles={}
+    for _,v in ipairs(state.room.vents) do
+        if v.row then tiles[#tiles+1]=v end
+    end
+    local mid=tiles[(#tiles+1)/2]
+    local vertical=tiles[1].x==mid.x
+    local function side(x,y) return vertical and x-mid.x or y-mid.y end
+    local sign=side(h.x,h.y)>0 and -1 or 1
+    assert(sign*side(unpack(R.doors[exit]))>17)
+    -- Overlapping radii extend to both walls. Every entrance is safe.
+    for i,v in ipairs(tiles) do
+        if i>1 then assert((v.x-tiles[i-1].x)^2+(v.y-tiles[i-1].y)^2<32^2) end
+        for d in pairs(r.links) do
+            local x,y=unpack(R.doors[d])
+            assert(math.abs(side(x,y))>=33)
+        end
+    end
+    assert(vertical and tiles[1].y<=66 and tiles[#tiles].y>=192 or
+        not vertical and tiles[1].x<=32 and tiles[#tiles].x>=288)
+    local function walk(x,y)
+        state.dx,state.dy=x,y
+        G.update(state,1/60)
+    end
+    for _=1,180 do
+        if vertical and math.abs(h.y-129)>1 then walk(0,h.y<129 and 1 or -1)
+        elseif math.abs(side(h.x,h.y))>23 then walk(vertical and sign or 0,vertical and 0 or sign)
+        else break end
+    end
+    assert(math.abs(side(h.x,h.y))>20 and math.abs(side(h.x,h.y))<=23)
+    local warning=0
+    for _=1,240 do
+        walk(0,0)
+        if mid.phase>1.85 and mid.phase<=2.65 then warning=warning+1 else warning=0 end
+        if mid.phase>=2.63 and mid.phase<=2.65 and warning>=45 then break end
+    end
+    assert(warning>=45 and h.rollCD<=0 and h.safe<=0 and h.hp==4)
+    if roll then G.press(state,'roll') end
+    local exposed=false
+    for _=1,roll and 15 or 32 do
+        walk(vertical and sign or 0,vertical and 0 or sign)
+        if mid.phase>2.65 and (h.x-mid.x)^2+(h.y-mid.y)^2<16^2 then exposed=true end
+    end
+    assert(exposed and h.hp==(roll and 4 or 3))
+    if roll then
+        assert(sign*side(h.x,h.y)>16 and h.roll<=0)
+        for _=1,42 do walk(0,0) end
+        assert(h.rollCD<=0 and h.hp==4)
+    end
+end
+
+for depth=1,3 do
+    local legs,rows,low,high=0,0,100,0
+    for i=1,math.min(limit,256) do
+        local seed=i*5179
+        local map=R.generate(seed,depth)
+        local count=0
+        for id,r in ipairs(map) do
+            local row=false
+            for _,v in ipairs(r.vents) do
+                if v.row then row=true
+                else assert(math.abs(v.x-160)>16 and math.abs(v.y-129)>16) end
+            end
+            if row then
+                assert(id<map.goal and (depth>1 or id>1))
+                count=count+1
+                traverse(seed,depth,map,r,false)
+                traverse(seed,depth,map,r,true)
+            end
+        end
+        assert(count>=5)
+        legs,rows=legs+map.goal-1,rows+count
+        low,high=math.min(low,count),math.max(high,count)
+    end
+    print(R.names[depth],rows,legs,low,high,'hot walks hurt, rolls safe')
+end
+
+for depth,boss in ipairs(R.bosses) do
+    local map=R.generate(125,depth)
+    local function contact(distance)
+        local state=G.new{depth=depth,room=map.goal,entry=4,marks=string.rep('0',#map),
+            base='-',hp=4,seed=125,mute=true}
+        G.press(state,'slash')
+        local h,e=state.hero,state.enemies[1]
+        h.safe=0
+        e.x,e.y=h.x+distance,h.y
+        return state,h,e
+    end
+    local state,h,e=contact(20)
+    G.update(state,1/60)
+    assert(h.hp==3 and h.safe>1)
+    e.x=h.x
+    G.update(state,.5)
+    assert(h.hp==3)
+    G.update(state,.7)
+    assert(h.hp==2)
+    state,h,e=contact(21)
+    G.update(state,.02)
+    assert(h.hp==4)
+    state,h,e=contact(35)
+    G.press(state,'slash')
+    G.update(state,.04)
+    assert(e.hp==e.max-2 and h.hp==4)
+    state,h,e=contact(12)
+    G.press(state,'roll')
+    G.update(state,.2)
+    assert(h.hp==4 and e.hp==e.max-1)
+    state,h,e=contact(12)
+    e.wind,e.action=.25,'slam'
+    state.blasts={{x=h.x,y=h.y,t=0,r=50}}
+    G.update(state,.02)
+    assert(h.hp==3)
+    state,h,e=contact(12)
+    e.hp=1
+    G.press(state,'slash')
+    G.update(state,.02)
+    assert(h.hp==4 and h.safe<=0 and state.clear,boss)
+    if boss=='warden' or boss=='anvil' then
+        state,h,e=contact(35)
+        e.cd,e.step=0,boss=='warden' and 1 or 0
+        G.update(state,1/60)
+        assert(e.action=='slam' and #state.blasts==1)
+        G.update(state,state.blasts[1].t-.01)
+        h.hp,e.hp=1,1
+        G.press(state,'slash')
+        G.update(state,1/60)
+        assert(state.clear and not state.panel and h.hp==2 and h.safe<=0 and #state.blasts==0,boss..' dying slam')
+    end
+end
+print('guardian contact, recovery, simultaneous blast, roll, reach and killing blow passed')
+
 -- Observe state through draw, with no audio module or real save directory.
 local g,dir,quit
 package.loaded.view={load=function() end,draw=function(state) g=state end}
@@ -216,6 +358,8 @@ local function play(mode,run)
             for _,e in ipairs(g.enemies) do
                 local dist=(e.x-h.x)^2+(e.y-h.y)^2
                 if dist<near then near,tx,ty=dist,e.x,e.y end
+                if not e.big and (e.wind and e.wind<.17 and dist<65^2 or dist<36^2 and retries%3==2) and h.rollCD<=0 then tap('a') end
+                if e.big and not e.wind and dist<25^2 and h.rollCD<=0 then tap('a') end
                 if e.big and e.wind then
                     pattern[e.kind]=pattern[e.kind] or {}
                     pattern[e.kind][e.action]=true
@@ -241,9 +385,15 @@ local function play(mode,run)
             local dx,dy=sign(tx-h.x),sign(ty-h.y)
             if g.s.room~=last then last,stall=g.s.room,0 else stall=stall+1 end
             -- Vary the approach to ranged enemies behind pillars.
-            if stall%180>130 then dx,dy=sign(160-h.x),sign(129-h.y)
+            if (stall+retries*37)%180>146 and not g.clear then dx,dy=sign(160-h.x),sign(129-h.y)
             elseif near<1e6 and stall%360>=180 and math.abs(tx-h.x)>8 then dy=0 end
             assert(stall<4500,table.concat({mode,g.s.seed,g.s.depth,g.s.room,h.x,h.y,tx,ty,#g.enemies,retries},' '))
+            for _,v in ipairs(r.vents) do
+                if (v.row or #g.enemies>0) and v.phase and v.phase>2.5 and h.rollCD<=0 and
+                    (h.x+dx*18-v.x)^2+(h.y+dy*18-v.y)^2<16^2 then
+                    tap('a') rolls=rolls+1 break
+                end
+            end
             steer(dx,dy)
         end
         tick()

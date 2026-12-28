@@ -202,6 +202,7 @@ local function tick(g,dt)
             local outward=(door[1]-160)*g.dx+(door[2]-129)*g.dy
             if outward>0 and math.abs(h.x-door[1])<=(d%2==0 and 1 or 17)
                 and math.abs(h.y-door[2])<=(d%2==1 and 1 or 17) then
+                g.s.hp=h.hp
                 enter(g,id,rooms.opposite(d))
                 g.dirty=true
                 return

@@ -2,7 +2,13 @@
 
 Follow the [new game checklist](../NEW-GAME-CHECKLIST.md). Use disposable saves and browser profiles. Mute each test process before launch.
 
-## Four-heart update
+## Guardian contact and fire rows
+
+- [x] Tested contact during recovery and warnings, simultaneous damage, killing blows, roll protection and sword reach on all three guardians.
+- [x] On 256 seeds per descent, the old corner vents intersected zero mandatory center paths. Rows now cross 2,030 of 2,286 legs in Moss Foundry, 3,781 of 3,865 in Crystal Works and 5,031 of 5,202 in Ember Furnace. Walked and rolled across every row during active fire. Checked warning time, landing and cooldown.
+- [x] Four D-pad and four stick runs reached the ending, with 15–33 retries. The guardian player now rolls to avoid contact as well as responding to alternating warnings. All 80 seeds per guardian passed.
+
+## Earlier four-heart update
 
 - [x] Ran `bash bellforge/tests/proof.sh 4096` across 12,288 maps. Four D-pad runs and four stick runs reached the ending with 12–18 retries per run. Each saved and reloaded on all three descents.
 - [x] Checked one heart lost per hit, one heart restored per newly cleared fight, no repeat recovery, wounded chest choices, repeated roll contact, dodge timing, stacking through nine gifts, BF1 conversion and mixed-slot recovery.

@@ -93,9 +93,9 @@ export const games = [
   {
     id: 'cairn-key', engine: 'godot', title: 'Cairn Key', color: '#62e4fd',
     goal: 'Beat the Cairn King and claim the treasure',
-    tip: 'Tap to swing or dodge. Shoot the nearest foe with an arrow. Sword hits refill your three arrows.',
+    tip: 'Choose with ← → and confirm. Hold attack to fight. Follow the gold arrows. Strike the King when his shield drops. Each launch starts fresh.',
     move: 'Move / choose', pause: 'Enter',
     aliases: { Space: 1, Enter: 9, NumpadEnter: 9, Escape: 9 },
-    actions: [['C', 1, 'Swing / pick'], ['Z', 0, 'Dodge / back'], ['X', 3, 'Shoot']],
+    actions: [['C', 1, 'Attack / pick'], ['Z', 0, 'Dodge / back']],
   },
 ]

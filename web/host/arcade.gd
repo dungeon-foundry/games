@@ -15,12 +15,10 @@ var stick := Vector2.ZERO
 
 func _ready():
 	await get_tree().process_frame
-	if InputMap.has_action("shoot"):
-		actions[3] = "shoot"
 	for action in actions.values():
 		InputMap.action_erase_events(action)
 	host._webInput = callback
-	if not OS.is_userfs_persistent():
+	if get_tree().current_scene.name != "CairnKey" and not OS.is_userfs_persistent():
 		host.warn("Browser storage is unavailable. Progress lasts only until you leave.")
 
 func web_input(args):

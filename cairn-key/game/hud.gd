@@ -1,8 +1,8 @@
 extends Node2D
 
 const Run = preload("res://run.gd")
-const INK := Color("16243e")
-const SEA := Color("25516a")
+const INK := Color("141e28")
+const SEA := Color("2e5056")
 const PAPER := Color("fff7da")
 const GOLD := Color("ffd653")
 const MINT := Color("58f7da")
@@ -14,7 +14,7 @@ const DANGER := Color("ea2654")
 func panel(x, y, w, h, color := INK):
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
-	style.set_corner_radius_all(14)
+	style.set_corner_radius_all(5)
 	style.border_color = Color("ffffff28")
 	style.set_border_width_all(2)
 	draw_style_box(style, Rect2(x,y,w,h))
@@ -93,12 +93,17 @@ func replay(p: Vector2):
 	draw_arc(p,11,-PI*0.4,PI*1.24,28,MINT,5,true)
 	poly(p,[-15,-9,-3,-12,-6,0],MINT)
 
-func warning(p: Vector2):
-	draw_rect(Rect2(p-Vector2(12,12),Vector2(24,24)),PAPER)
-	draw_rect(Rect2(p-Vector2(7,12),Vector2(14,9)),INK)
-	draw_rect(Rect2(p-Vector2(7,-3),Vector2(14,9)),INK)
-	draw_line(p+Vector2(-15,15),p+Vector2(15,-15),INK,9)
-	draw_line(p+Vector2(-15,15),p+Vector2(15,-15),RED,5)
+func weapon(p: Vector2, role: int):
+	if role == Run.WARRIOR:
+		sword(p)
+	elif role == Run.ARCHER:
+		draw_line(p-Vector2(12,12),p+Vector2(12,12),PAPER,2)
+		draw_arc(p,17,-PI*0.75,PI*0.25,18,GOLD,4,true)
+		bolt(p,Vector2(1,-1).normalized(),MINT)
+	else:
+		draw_line(p+Vector2(-13,15),p+Vector2(6,-6),GOLD,5)
+		poly(p,[1,-12,14,-15,11,-2,3,0],MINT)
+		sparkle(p+Vector2(-10,-8),7)
 
 func ring(pos: Vector2, radius: float, color: Color, width: float):
 	var points := PackedVector2Array()
@@ -135,13 +140,13 @@ func danger(foe: Enemy):
 		ring(foe.pos,radius,RED,6)
 		ring(foe.pos,radius*progress,PAPER,3)
 	else:
-		var width := Enemy.CHARGE_RADIUS if foe.kind==Enemy.KING else Run.SQUID_HIT_RADIUS
-		var distance := Enemy.CHARGE_DISTANCE if foe.kind==Enemy.KING else 13.0
+		var width := Enemy.CHARGE_RADIUS if foe.kind!=Enemy.SQUID else Run.SQUID_HIT_RADIUS
+		var distance := Enemy.CHARGE_DISTANCE if foe.kind!=Enemy.SQUID else 7.75
 		for side in [-1,1]:
 			var start: Vector2 = game.project(foe.pos+foe.aim.orthogonal()*side*width)
 			var end: Vector2 = start + game.project(foe.pos+foe.aim*distance)-center
 			lane(start,end,progress)
-		if foe.kind == Enemy.KING:
+		if foe.kind != Enemy.SQUID:
 			for i in 4:
 				var p: Vector2 = game.project(foe.pos+foe.aim*(1.9*i+1.4+progress))
 				if p.distance_to(game.project(game.run.pos,0.8)) < 30:
@@ -160,7 +165,7 @@ func sweep(run: Run):
 		var dir := run.slash.rotated(-1.85+3.7*(t*0.52+i*0.48/23))
 		edge.append(game.project(run.pos+dir*2.08,0.65))
 		inner.append(game.project(run.pos+dir*1.72,0.65))
-	var color := GOLD if run.power()==2 else MINT
+	var color := GOLD
 	draw_polyline(edge,INK,10,true)
 	draw_polyline(edge,color,7,true)
 	draw_polyline(edge,PAPER,3,true)
@@ -179,11 +184,24 @@ func world():
 	var run: Run = game.run
 	var time: float = game.clock
 	var lid: Vector2 = game.project(Run.CHEST,1.9)
-	if run.stage != 2:
-		lock(lid-Vector2(0,4+sin(time*3)*3),run.stage==3)
+	if run.stage == Run.BOSS:
+		lid.x += 43
+		lock(lid-Vector2(0,4+sin(time*3)*3),run.enemies.is_empty())
 	var hero: Vector2 = game.project(run.pos,0.8)
 	var top: Vector2 = game.project(run.pos,2.1)
-	if run.stage == 3:
+	if run.stage < Run.BOSS and run.enemies.is_empty():
+		var way := run.gate()
+		if run.pos.y < way.y+2.5:
+			way.y -= 4
+		var goal: Vector2 = game.project(way)
+		var heading := hero.direction_to(goal)
+		var pointer := hero.move_toward(goal,71)
+		arrow(pointer+Vector2(0,3),heading,INK)
+		arrow(pointer,heading,GOLD)
+		if pointer.distance_to(goal)>38:
+			arrow(goal+Vector2(0,3),Vector2.UP,INK)
+			arrow(goal,Vector2.UP,GOLD)
+	if run.stage == Run.BOSS and run.enemies.is_empty():
 		if run.celebration>0:
 			var t := 1-run.celebration/1.25
 			var key: Vector2 = game.project(run.burst,0.8).lerp(lid,t)-Vector2(0,60*sin(t*PI))
@@ -200,8 +218,8 @@ func world():
 			buttons(Vector2(382,87))
 		else:
 			var dir := hero.direction_to(game.project(Run.CHEST))
-			arrow(hero+dir*52,dir,INK)
-			arrow(hero+dir*49,dir,GOLD)
+			arrow(hero+dir*64,dir,INK)
+			arrow(hero+dir*61,dir,GOLD)
 	if run.roll>0:
 		for i in 3:
 			var p: Vector2 = game.project(run.pos-run.facing*(0.6+i*0.39),0.45)
@@ -217,12 +235,12 @@ func world():
 			draw_circle(p,10,DANGER)
 			draw_circle(p,5,PAPER)
 	for foe in run.enemies:
-		var p: Vector2 = game.project(foe.pos,[1.55,2.0,3.54][foe.kind])
+		var p: Vector2 = game.project(foe.pos,[1.55,2.0,3.54,2.2][foe.kind])
 		if foe.mode == Enemy.WINDUP:
 			danger(foe)
 			var alert := p-Vector2(0,21)
-			if alert.y < 76:
-				alert = game.project(foe.pos,1.3)+Vector2(62,0)
+			if alert.y < 76 or alert.distance_to(lid)<48 or alert.distance_to(top)<32:
+				alert = game.project(foe.pos,1.3)+Vector2(62 if p.x<540 else -62,0)
 			poly(alert,[-15,12,0,-15,15,12],DANGER,true)
 			label(alert+Vector2(-3,9),"!",19,PAPER)
 		if foe.kind != Enemy.KING:
@@ -235,6 +253,12 @@ func world():
 				var ray := Vector2.from_angle(i*TAU/5+0.3)
 				var spark: Vector2 = hit+ray*(35-foe.flash*120)
 				draw_line(spark,spark+ray*foe.flash*82,GOLD,4)
+	if run.role == Run.MAGE and run.reload > 0.41:
+		var radius := Run.SPLASH*(0.76-run.reload)/0.35
+		ring(run.blast,radius,INK,8)
+		ring(run.blast,radius,MINT,5)
+		for i in 6:
+			sparkle(game.project(run.blast+Vector2.from_angle(i*PI/3)*radius),9)
 	if run.swing>0:
 		sweep(run)
 	if run.burst_time > 0:
@@ -256,47 +280,70 @@ func play():
 	for x in [536,545]:
 		draw_line(Vector2(x,26),Vector2(x,46),GOLD,5)
 	label(Vector2(562,43),"Start")
-	if run.stage == 2:
-		panel(201,12,238,44)
-		poly(Vector2(227,34),[-13,-9,-6,-3,0,-12,6,-3,13,-9,10,9,-10,9],GOLD)
-		draw_rect(Rect2(250,28,173,12),SEA)
-		draw_rect(Rect2(250,28,173.0*run.enemies[0].hp/Enemy.HEALTH[2],12),RED)
-		if run.celebration>0:
-			panel(215,348,210,50)
-			sword(Vector2(243,373))
-			arrow(Vector2(279,373),Vector2.RIGHT,MINT)
-			sword(Vector2(320,373))
-			sword(Vector2(341,373))
-			label(Vector2(365,380),"×2",22,GOLD)
+	panel(201,12,238,48)
+	if run.stage == Run.BOSS and not run.enemies.is_empty():
+		var king: Enemy = run.enemies[0]
+		if king.guarded():
+			poly(Vector2(227,35),[-12,-11,12,-11,10,5,0,14,-10,5],PAPER)
+			label(Vector2(248,42),"Guard",16)
+		else:
+			sparkle(Vector2(227,35),16)
+			label(Vector2(248,42),"Strike!",16,GOLD)
+		draw_rect(Rect2(307,29,116,12),SEA)
+		draw_rect(Rect2(307,29,116.0*king.hp/Enemy.HEALTH[2],12),RED)
+	else:
+		label(Vector2(220,43),str(run.stage+1)+"/7",18,GOLD)
+		label(Vector2(264,43),Run.PLACES[run.stage],18)
 	panel(55,412,530,58)
 	var pad := Vector2(90,441)
 	for v in [Vector2.LEFT,Vector2.UP,Vector2.RIGHT,Vector2.DOWN]:
 		draw_line(pad,pad+v*16,PAPER,11)
 	draw_circle(pad,5,SEA)
 	label(Vector2(115,447),"Move",17)
-	buttons(Vector2(193,441))
-	if run.stage == 3:
-		box_icon(Vector2(252,441))
+	buttons(Vector2(211,441))
+	if run.stage == Run.BOSS and run.enemies.is_empty():
+		box_icon(Vector2(271,441))
+		label(Vector2(300,447),"Open",17)
 	else:
-		sword(Vector2(249,441))
-		if run.power()==2:
-			label(Vector2(265,448),"×2",17,GOLD)
-	buttons(Vector2(322,436),"B")
+		weapon(Vector2(271,441),run.role)
+		label(Vector2(300,447),Run.ATTACKS[run.role],17)
+	buttons(Vector2(407,436),"B")
 	for i in 2:
-		var p := Vector2(363+12*i,439)
+		var p := Vector2(448+12*i,439)
 		draw_polyline(PackedVector2Array([p-Vector2(6,9),p+Vector2(4,0),p+Vector2(-6,9)]),MINT if run.cooldown==0 else SEA,5)
-	draw_line(Vector2(355,457),Vector2(385-30*run.cooldown/Run.COOLDOWN,457),MINT,4)
-	buttons(Vector2(430,448),"X")
+	draw_line(Vector2(440,457),Vector2(470-30*run.cooldown/Run.COOLDOWN,457),MINT,4)
+	label(Vector2(484,447),"Dodge",17)
+
+func classes():
+	draw_rect(Rect2(0,0,640,480),Color("0c151dc9"))
+	label(Vector2(225,91),"Cairn Key",39,GOLD)
+	box_icon(Vector2(450,77))
+	label(Vector2(240,130),"Choose a hero",22)
 	for i in 3:
-		bolt(Vector2(477+i*36,441),Vector2(1,-1).normalized(),PAPER if run.ammo>i else SEA)
+		var x := 140+i*180
+		var selected: bool = game.run.role == i
+		panel(x-79,159,158,168,SEA if selected else INK)
+		if selected:
+			draw_rect(Rect2(x-79,159,158,168),GOLD,false,4)
+			poly(Vector2(x,171),[-10,-6,10,-6,0,4],GOLD)
+		draw_set_transform(Vector2(x,214),0,Vector2.ONE*1.65)
+		weapon(Vector2.ZERO,i)
+		draw_set_transform(Vector2.ZERO)
+		draw_string(ThemeDB.fallback_font,Vector2(x-78,274),Run.NAMES[i],HORIZONTAL_ALIGNMENT_CENTER,156,22,PAPER)
+		draw_string(ThemeDB.fallback_font,Vector2(x-78,305),["Sword","Fast bow","Splash"][i],HORIZONTAL_ALIGNMENT_CENTER,156,18,MINT)
+	arrow(Vector2(32,242),Vector2.LEFT,GOLD)
+	arrow(Vector2(608,242),Vector2.RIGHT,GOLD)
+	panel(141,356,358,63)
+	arrow(Vector2(172,388),Vector2.LEFT,PAPER)
+	arrow(Vector2(201,388),Vector2.RIGHT,PAPER)
+	label(Vector2(227,395),"Choose")
+	buttons(Vector2(351,388))
+	label(Vector2(398,395),"Start")
 
 func menu():
 	draw_rect(Rect2(0,0,640,480),Color("0a163575"))
 	panel(166,84,308,302)
-	if game.quit_anyway:
-		warning(Vector2(319,125))
-	else:
-		label(Vector2(251,136),"Cairn Key",30,GOLD)
+	label(Vector2(251,136),"Cairn Key",30,GOLD)
 	for i in 2:
 		var y := 189+i*69
 		var selected: bool = game.choice == i
@@ -309,14 +356,15 @@ func menu():
 		else:
 			draw_rect(Rect2(p-Vector2(13,16),Vector2(21,32)),PAPER,3)
 			arrow(p+Vector2(9,0),Vector2.RIGHT,RED)
-		label(Vector2(284,y+7),["Resume","Exit anyway" if game.quit_anyway else "Save & exit"][i],21)
+		label(Vector2(284,y+7),["Resume","Exit"][i],21)
 	buttons(Vector2(219,334))
 	label(Vector2(259,341),"OK",17)
 	buttons(Vector2(336,329),"B")
 	label(Vector2(371,341),"Back",17)
 
 func result(won: bool):
-	panel(192,247,256,156)
+	panel(192,209,256,194)
+	label(Vector2(259,248),"Victory!" if won else "Try again",26,GOLD)
 	if won:
 		var center := Vector2(320,299)
 		draw_arc(center-Vector2(33,8),17,0,TAU,32,GOLD,9,true)
@@ -336,11 +384,10 @@ func result(won: bool):
 func _draw():
 	if game.paused:
 		menu()
-	elif game.run.stage==4 or game.run.hp==0:
-		result(game.run.stage==4)
+	elif game.choosing:
+		classes()
+	elif game.run.won or game.run.hp==0:
+		result(game.run.won)
 	else:
 		world()
 		play()
-	if game.unsaved:
-		panel(580,70,48,48)
-		warning(Vector2(604,94))

@@ -1,5 +1,4 @@
-// Build against either revision's game.h, game.c and art.c. Separate
-// processes keep peak RSS independent of SDL, test fixtures and other runs.
+// Separate processes keep peak RSS independent of SDL, test fixtures and other runs.
 #include "game.h"
 #include <assert.h>
 #include <stdio.h>
@@ -42,13 +41,14 @@ int main(int argc,char **argv) {
         dive(&game);
         // Keep synthetic full-grid turbulence separate from playable routes.
         if (scenario==2) {
+            game.engines=7; // Isolate the synthetic material load from springs.
             for (int y=2;y<H-2;y++) for (int x=2;x<W-2;x++) {
                 if (abs(x-px(&game))<=2 && abs(y-py(&game))<=3) continue;
                 state=state*1664525u+1013904223u;
                 game.cell[y][x]=(int[]){SAND,WATER,WATER,AIR}[state>>30];
             }
         }
-        int water=count(WATER),sand=count(SAND);
+        int water=(count(WATER)-count(LAVA)),sand=count(SAND);
         double startCPU=cpu();
         for (int i=0;i<(scenario==2 ? 8 : 400);i++,k++) {
             int t=k%400;
@@ -64,7 +64,7 @@ int main(int argc,char **argv) {
             assert(clear(&game,px(&game),py(&game)));
         }
         used+=cpu()-startCPU;
-        assert(count(WATER)==water && count(SAND)<=sand);
+        assert((count(WATER)-count(LAVA))==water && count(SAND)<=sand);
     }
     qsort(sim,N,sizeof *sim,order);
     qsort(draws,N,sizeof *draws,order);

@@ -127,7 +127,7 @@ check_all() {
                $(xpath "string($node/desc)") == *'B to dodge'* ]]
         elif [[ $title == Siltwake ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Action &&
-               $(xpath "string($node/desc)") == *'lamp cores'* ]]
+               $(xpath "string($node/desc)") == *'three engines'* ]]
         elif [[ $title == Bellforge ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Action &&
                $(xpath "string($node/desc)") == *'sleeping bells'* ]]
@@ -607,6 +607,8 @@ for dir in monster-garden boom-caves siltwake; do
     if [[ $id == siltwake ]]; then
         mkdir "$ports/siltwake/conf"
         print keep > "$ports/siltwake/conf/custom"
+        print first > "$ports/siltwake/conf/siltwake-0.sav"
+        print second > "$ports/siltwake/conf/siltwake-1.sav"
         cp "$dir/src/main.c" diver.c
         sed 's/"Siltwake"/"Siltwake upgrade"/' diver.c > "$dir/src/main.c"
         run_sync --apply siltwake > output
@@ -615,6 +617,8 @@ for dir in monster-garden boom-caves siltwake; do
         : > moves
         run_sync --apply siltwake > output
         [[ ! -s moves && $(<"$ports/siltwake/conf/custom") == keep ]]
+        [[ $(<"$ports/siltwake/conf/siltwake-0.sav") == first &&
+           $(<"$ports/siltwake/conf/siltwake-1.sav") == second ]]
         mv diver.c "$dir/src/main.c"
     fi
     mv "$src" "$id-only"

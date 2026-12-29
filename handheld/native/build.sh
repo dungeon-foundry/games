@@ -73,7 +73,7 @@ for game in "${games[@]}"; do
     case $game in
         pocketdigger) compile=(/usr/bin/clang "${cflags[@]}" pocket-digger/src/main.c) ;;
         monstergarden) compile=(/usr/bin/clang "${cflags[@]}" monster-garden/src/{main,art,game}.c) ;;
-        siltwake) compile=(/usr/bin/clang "${cflags[@]}" siltwake/src/{main,game,art}.c) ;;
+        siltwake) compile=(/usr/bin/clang "${cflags[@]}" siltwake/src/{main,game,art,save}.c) ;;
         # LTO removes the unused screenshot path, keeping SDL2_image out of the game.
         boomcaves) compile=(/usr/bin/clang++ -std=c++17 -flto boom-caves/src/main.cpp) ;;
     esac

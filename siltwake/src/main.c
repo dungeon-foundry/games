@@ -9,7 +9,7 @@ static SDL_Gamepad *pad;
 static SDL_Renderer *renderer;
 static SDL_Texture *texture;
 static uint32_t pixels[240][320];
-static int keys, buttons, axis[2], pressed;
+static int closing, keys, buttons, axis[2], pressed;
 
 // First completion anchors the window. Count subsequent completed intervals,
 // including all elapsed time when a frame is late.
@@ -38,6 +38,7 @@ static int face(int id) {
     case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return DOWN;
     case SDL_GAMEPAD_BUTTON_EAST: return FIRE;
     case SDL_GAMEPAD_BUTTON_SOUTH: return JET;
+    case SDL_GAMEPAD_BUTTON_WEST: return USE;
     case SDL_GAMEPAD_BUTTON_NORTH: return BRACE;
     case SDL_GAMEPAD_BUTTON_START: return START;
     default: return 0;
@@ -53,6 +54,7 @@ static int key(int code) {
     case SDL_SCANCODE_DOWN: case SDL_SCANCODE_S: return DOWN;
     case SDL_SCANCODE_SPACE: case SDL_SCANCODE_C: return FIRE;
     case SDL_SCANCODE_Z: return JET;
+    case SDL_SCANCODE_V: return USE;
     case SDL_SCANCODE_X: return BRACE;
     case SDL_SCANCODE_ESCAPE: case SDL_SCANCODE_RETURN: return START;
     default: return 0;
@@ -68,7 +70,7 @@ static void input(void) {
         int before=held();
         switch (e.type) {
         case SDL_EVENT_QUIT: case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-            game.mode=EXIT;
+            closing=1; game.mode=EXIT;
             return;
         case SDL_EVENT_GAMEPAD_ADDED:
             if (!pad) pad=SDL_OpenGamepad(e.gdevice.which);
@@ -80,7 +82,7 @@ static void input(void) {
             // fall through
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             keys=buttons=axis[0]=axis[1]=pressed=0;
-            if (game.mode==PLAY) pressed=START;
+            if (game.mode==PLAY || game.mode==RISING) pressed=START;
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP:
             if (pad && e.gbutton.which!=SDL_GetGamepadID(pad)) break;
@@ -108,9 +110,21 @@ static void input(void) {
 }
 
 static void webTick(void) {
+    if (game.mode==EXIT) return;
+    int before=game.mode;
     input();
     if (game.mode!=EXIT) step(&game,held(),pressed);
-    pressed=0;
+    int discard=before==DISCARD && game.mode==EXIT && (pressed&FIRE) && !closing;
+    pressed=closing=0;
+    if (!discard && (game.mode==EXIT || game.saveNow ||
+        (game.mode==PLAY && game.tick && !(game.tick%900)))) {
+        game.saveError=!saveGame(&game);
+        game.saveNow=0;
+        if (game.saveError && game.mode==EXIT) {
+            if (before!=FAILED && before!=DISCARD) game.exitFrom=before;
+            game.mode=FAILED;
+        }
+    }
     if (game.mode!=PLAY) meter=(Meter){0};
 }
 
@@ -147,6 +161,13 @@ static void frame(void) {
 #endif
 }
 
+#ifdef __EMSCRIPTEN__
+// A page can disappear before SDL processes the focus event.
+EMSCRIPTEN_KEEPALIVE void leaveDive(void) {
+    if (game.mode!=EXIT) game.saveError=!saveGame(&game);
+}
+#endif
+
 int main(void) {
     SDL_Window *window=NULL;
     if (!SDL_Init(SDL_INIT_VIDEO)) return 1;
@@ -157,8 +178,9 @@ int main(void) {
     texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,320,240);
     if (!texture) return 1;
     SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
-    dive(&game);
+    loadGame(&game);
 #ifdef __EMSCRIPTEN__
+    EM_ASM({ window.addEventListener('pagehide', () => Module['_leaveDive']()); });
     // SDL3 applies the WebGL swap interval on the first event pump.
     // Its default of zero would switch the arcade loop to setTimeout.
     if (SDL_GL_GetCurrentContext()) SDL_GL_SetSwapInterval(1);

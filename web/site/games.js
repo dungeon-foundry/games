@@ -100,11 +100,12 @@ export const games = [
   },
   {
     id: 'siltwake', title: 'Siltwake', color: '#61e8ed',
-    goal: 'Bring three lamp cores to the diving bell',
-    tip: 'You’re gold on the chart. Chase pink cores, then the green bell. Cut lakes open, jet up with Z or swim down with ↓.',
-    move: 'Move / aim', pause: 'Esc', keys: 'ZC X',
-    start: ['Pause', 'Resume', 'Back', 'Exit'],
+    goal: 'Route water to three engines and raise the Sunken City',
+    tip: 'You’re gold. Dig the floors of blue tanks above pink engines. Use switches and the shop with V or touch X. Pause to go home or return.',
+    move: 'Move / aim', pause: 'Esc', keys: 'ZCVX',
+    slots: ['siltwake-0.sav', 'siltwake-1.sav'],
+    start: ['Pause', 'Resume', 'Back', 'Exit', 'Back', 'Pause', 'Back', 'Back'],
     aliases: { Space: 1, Enter: 9, Escape: 9 },
-    actions: [['C', 1, 'Blast / pick'], ['Z', 0, 'Jet / back'], ['X', 3, 'Aim in place']],
+    actions: [['C', 1, 'Blast / pick'], ['Z', 0, 'Jet / back'], ['X', 3, 'Aim in place'], ['V', 2, 'Use / pump']],
   },
 ]

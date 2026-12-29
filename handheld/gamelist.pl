@@ -9,7 +9,7 @@ use File::Spec;
 use XML::Parser;
 
 my %games = (
-    'Siltwake'       => ['Action', 'Blast tunnels, spill the lake and swim for three lamp cores. Bring them to the diving bell!'],
+    'Siltwake'       => ['Action', 'Dig channels, rescue divers and flood three engines to raise the Sunken City.'],
     'Pocket Digger'  => ['Adventure', 'Dig tunnels through carrots and soil so the little rabbits can run home to their mother.', 'Pocket Digger contributors'],
     'Monster Garden' => ['Shooter', 'Jump between flower beds, shoot in eight directions and pierce rows of garden monsters.', 'Monster Garden contributors'],
     'Boom Caves'     => ['Puzzle-Game', 'Aim a bouncing bomb and set off a chain of blasts to free the purple puffs.', 'Boom Caves contributors'],
@@ -25,6 +25,9 @@ my %games = (
 
 # Match each original field independently so custom names and descriptions survive.
 my %stock = (
+    'Siltwake.sh' => {
+        desc => ['Blast tunnels, spill the lake and swim for three lamp cores. Bring them to the diving bell!'],
+    },
     'Cairn Key.sh' => {
         desc => ['Dig at three sparkling spots on the island. Find all three gems and open the treasure chest!',
                  'Beat the Cairn King and claim the island treasure. Tap A to swing, B to dodge and X to shoot. Sword hits refill your arrows.'],

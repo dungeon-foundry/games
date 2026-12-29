@@ -32,7 +32,7 @@ Moving to a seed or map location also makes the next **Space** press immediate.
 Use **Space** or **Enter** to toss in Boom Caves. In Tiny Dungeon, press either
 **Shift** key or **X** to dash or go back.
 
-In [Siltwake](../siltwake/), walk and aim with the arrows. Hold **X** to aim without walking. **Space**, **C** or left click blasts and confirms. **Z** or right click boosts or cancels. Swim with ↑/↓. **Esc → ↑ → Space** exits. Follow the pink marks on the chart, then head for the green bell. The [FPS counter and flood route](../siltwake/#frame-rate) help compare browser performance. Each visit to `?play=siltwake` starts a fresh, silent dive.
+In [Siltwake](../siltwake/), walk and aim with the arrows. Hold **X** to aim without walking. **Space**, **C** or left click blasts and confirms. **Z** or right click boosts or cancels. Swim with ↑/↓. **V** uses the shop, pump, switches and reactor. On touch use **B** to blast, **A** to jet, **Y** to aim and **X** to use. Flood the pink engines, then head for the green bell. **Esc → ↑ → Space** saves and exits. The [FPS counter and flood route](../siltwake/#frame-rate) help compare browser performance. The silent dive resumes with the changed cave and water. Pause to go home or return to your dive.
 
 In Bellforge, hold **C**, **Space**, **Enter** or left-click to slash. **Z** or right-click rolls through foes and hot grates. Keep a sword’s reach from guardians to avoid contact damage. **Esc** pauses and **M** toggles sound. Confirming **Reset save** clears both Bellforge checkpoints and its settings in this browser.
 
@@ -74,7 +74,7 @@ Slide one thumb around the touch
 D-pad for diagonals and return to the center to stop. A key press or tap
 enables sound when the browser requires it.
 
-Cairn Key and Siltwake are session-only. The nine games using local storage
+Cairn Key is session-only. The ten games using local storage
 keep their own checksummed, rotating checkpoints. The browser
 loads them before the first game tick and saves them to local storage
 when the game commits a file. If storage fills up, make space and retry

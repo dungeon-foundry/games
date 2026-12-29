@@ -47,7 +47,7 @@ The Mac uses system Perl to pack the text sources without launching Godot. The p
 
 ### Other games and mounts
 
-For [Siltwake](siltwake/), preview with `./sync-knulli.sh siltwake` and apply with `./sync-knulli.sh --apply siltwake`. Back up both expedition slots under `siltwake/conf/`. Sync leaves them alone. See [safe removal](siltwake/#saves-and-removal).
+For [Siltwake](siltwake/), preview with `./sync-knulli.sh siltwake` and apply with `./sync-knulli.sh --apply siltwake`. Back up both world slots under `siltwake/conf/`. Sync leaves them alone. See [safe removal](siltwake/#saves-and-removal).
 
 The [Duck & Cover](duck-and-cover/) launcher has a literal ampersand in its filename. Its XML path is `./Duck &amp; Cover.sh`. Preview with `./sync-knulli.sh duckandcover` and apply with `./sync-knulli.sh --apply duckandcover`. For an existing 1.0.0 or 1.0.1 pair, sync verifies the old archive, installs 1.0.2 and updates the launcher. The old archive and the entire `duckandcover/conf/` folder stay in place.
 

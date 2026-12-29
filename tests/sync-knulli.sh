@@ -127,7 +127,7 @@ check_all() {
                $(xpath "string($node/desc)") == *'B to dodge'* ]]
         elif [[ $title == Siltwake ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Action &&
-               $(xpath "string($node/desc)") == *'three engines'* ]]
+               $(xpath "string($node/desc)") == *'underground lakes'* ]]
         elif [[ $title == Bellforge ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Action &&
                $(xpath "string($node/desc)") == *'sleeping bells'* ]]
@@ -609,6 +609,9 @@ for dir in monster-garden boom-caves siltwake; do
         print keep > "$ports/siltwake/conf/custom"
         print first > "$ports/siltwake/conf/siltwake-0.sav"
         print second > "$ports/siltwake/conf/siltwake-1.sav"
+        print previous > "$ports/siltwake/conf/siltwake-v3-0.sav"
+        print latest > "$ports/siltwake/conf/siltwake-v3-1.sav"
+        cp -R "$ports/siltwake/conf" diver-conf
         cp "$dir/src/main.c" diver.c
         sed 's/"Siltwake"/"Siltwake upgrade"/' diver.c > "$dir/src/main.c"
         run_sync --apply siltwake > output
@@ -616,9 +619,26 @@ for dir in monster-garden boom-caves siltwake; do
         grep -aFq 'Siltwake upgrade' "$ports/siltwake/siltwake.aarch64"
         : > moves
         run_sync --apply siltwake > output
-        [[ ! -s moves && $(<"$ports/siltwake/conf/custom") == keep ]]
-        [[ $(<"$ports/siltwake/conf/siltwake-0.sav") == first &&
-           $(<"$ports/siltwake/conf/siltwake-1.sav") == second ]]
+        [[ ! -s moves ]]
+        # Exercise the two retired stock descriptions without copying them into the game.
+        git -C "$repo" show ae1617875f60a42d8fc3320c17305bac201e3ef8:handheld/gamelist.pl |
+            awk -F"'" '/^    .Siltwake. +=>/ {print $6} /^    .Siltwake.sh. =>/ {getline; print $2}' > diver-stock
+        [[ $(wc -l < diver-stock) -eq 2 ]]
+        node="/gameList/game[path='./Siltwake.sh']/desc"
+        cp "$list" diver-list
+        while IFS= read -r description; do
+            sed "/<name>Siltwake<\/name>/,/<\/game>/s|<desc>.*</desc>|<desc>$description</desc>|" diver-list > "$list"
+            run_sync siltwake > output
+            [[ ! -s moves && $(xpath "string($node)") == "$description" ]]
+            run_sync --apply siltwake > output
+            cmp "$list" diver-list
+            : > moves
+        done < diver-stock
+        sed '/<name>Siltwake<\/name>/,/<\/game>/s|<desc>.*</desc>|<desc>My cave</desc>|' diver-list > "$list"
+        run_sync --apply siltwake > output
+        [[ ! -s moves && $(xpath "string($node)") == 'My cave' ]]
+        mv diver-list "$list"
+        diff -r diver-conf "$ports/siltwake/conf"
         mv diver.c "$dir/src/main.c"
     fi
     mv "$src" "$id-only"

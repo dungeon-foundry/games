@@ -11,25 +11,6 @@ static SDL_Texture *texture;
 static uint32_t pixels[240][320];
 static int closing, keys, buttons, axis[2], pressed;
 
-// First completion anchors the window. Count subsequent completed intervals,
-// including all elapsed time when a frame is late.
-typedef struct { Uint64 start, frames; int active, fps; } Meter;
-static Meter meter;
-
-static void presented(Uint64 now) {
-    if (!meter.active) {
-        meter=(Meter){now,0,1,-1};
-        return;
-    }
-    Uint64 elapsed=now-meter.start;
-    meter.frames++;
-    if (elapsed>=1000000000) {
-        meter.fps=(int)((meter.frames*1000000000+elapsed/2)/elapsed);
-        meter.frames=0;
-        meter.start=now;
-    }
-}
-
 static int face(int id) {
     switch (id) {
     case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return LEFT;
@@ -82,7 +63,7 @@ static void input(void) {
             // fall through
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             keys=buttons=axis[0]=axis[1]=pressed=0;
-            if (game.mode==PLAY || game.mode==RISING) pressed=START;
+            if (game.mode==PLAY) pressed=START;
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP:
             if (pad && e.gbutton.which!=SDL_GetGamepadID(pad)) break;
@@ -125,7 +106,6 @@ static void webTick(void) {
             game.mode=FAILED;
         }
     }
-    if (game.mode!=PLAY) meter=(Meter){0};
 }
 
 static void frame(void) {
@@ -150,11 +130,11 @@ static void frame(void) {
     for (int i=0;i<4;i++) labels[i]=*webLabel(i);
 #endif
     if (game.mode!=EXIT) {
-        draw(&game,pixels,labels,meter.active ? meter.fps : -1);
+        draw(&game,pixels,labels);
         SDL_UpdateTexture(texture,NULL,pixels,sizeof pixels[0]);
         SDL_RenderClear(renderer);
         SDL_RenderTexture(renderer,texture,NULL,NULL);
-        if (SDL_RenderPresent(renderer) && game.mode==PLAY) presented(SDL_GetTicksNS());
+        SDL_RenderPresent(renderer);
     }
 #ifdef __EMSCRIPTEN__
     webStatus(game.mode,0,game.mode==EXIT);
@@ -178,7 +158,7 @@ int main(void) {
     texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,320,240);
     if (!texture) return 1;
     SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
-    loadGame(&game);
+    if (!loadGame(&game) && !game.saveError) game.saveError=!saveGame(&game);
 #ifdef __EMSCRIPTEN__
     EM_ASM({ window.addEventListener('pagehide', () => Module['_leaveDive']()); });
     // SDL3 applies the WebGL swap interval on the first event pump.

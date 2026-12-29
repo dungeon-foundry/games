@@ -35,20 +35,19 @@ int main(int argc,char **argv) {
     int scenario=atoi(argv[1]);
     assert(scenario>=0 && scenario<=2);
     const char *label=scenario==0 ? "route" : scenario==1 ? "flood" : "turbulence";
-    dive(&game);
-    draw(&game,pixels,"BAYX",-1);
+    dive(&game,42);
+    draw(&game,pixels,"BAYX");
     for (int k=0;k<N;) {
-        dive(&game);
+        dive(&game,42);
         // Keep synthetic full-grid turbulence separate from playable routes.
         if (scenario==2) {
-            game.engines=7; // Isolate the synthetic material load from springs.
             for (int y=2;y<H-2;y++) for (int x=2;x<W-2;x++) {
                 if (abs(x-px(&game))<=2 && abs(y-py(&game))<=3) continue;
                 state=state*1664525u+1013904223u;
                 game.cell[y][x]=(int[]){SAND,WATER,WATER,AIR}[state>>30];
             }
         }
-        int water=(count(WATER)-count(LAVA)),sand=count(SAND);
+        int water=(count(WATER)-count(LAVA)-count(ORE)),sand=count(SAND);
         double startCPU=cpu();
         for (int i=0;i<(scenario==2 ? 8 : 400);i++,k++) {
             int t=k%400;
@@ -56,7 +55,7 @@ int main(int argc,char **argv) {
             uint64_t start=clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
             step(&game,keys|FIRE,0);
             uint64_t mid=clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
-            draw(&game,pixels,"BAYX",-1);
+            draw(&game,pixels,"BAYX");
             uint64_t end=clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
             sim[k]=(mid-start)/1e6;
             draws[k]=(end-mid)/1e6;
@@ -64,7 +63,7 @@ int main(int argc,char **argv) {
             assert(clear(&game,px(&game),py(&game)));
         }
         used+=cpu()-startCPU;
-        assert((count(WATER)-count(LAVA))==water && count(SAND)<=sand);
+        assert((count(WATER)-count(LAVA)-count(ORE))==water && count(SAND)<=sand);
     }
     qsort(sim,N,sizeof *sim,order);
     qsort(draws,N,sizeof *draws,order);

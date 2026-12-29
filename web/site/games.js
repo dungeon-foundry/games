@@ -100,12 +100,12 @@ export const games = [
   },
   {
     id: 'siltwake', title: 'Siltwake', color: '#61e8ed',
-    goal: 'Route water to three engines and raise the Sunken City',
-    tip: 'You’re gold. Aim down and hold Space or touch B to mine through tank floors. Use V or touch X for levers, pump and reactor.',
+    goal: 'Explore caves, ride logs and dig for gold',
+    tip: 'Dig in any direction. Head right for a floating log, then gold and lava. Hold pump near water, release and hold again to pour. Pause for New World.',
     move: 'Move / aim', pause: 'Esc', keys: 'ZCVX',
-    saveVersion: 2, slots: ['siltwake-v2-0.sav', 'siltwake-v2-1.sav'],
-    start: ['Pause', 'Resume', 'Back', 'Exit', 'Pause', 'Back', 'Back'],
+    saveVersion: 3, slots: ['siltwake-v3-0.sav', 'siltwake-v3-1.sav'],
+    start: ['Pause', 'Resume', 'Back', 'Back', 'Back'],
     aliases: { Space: 1, Enter: 9, Escape: 9 },
-    actions: [['C', 1, 'Pickaxe / confirm'], ['Z', 0, 'Jet / back'], ['X', 3, 'Aim in place'], ['V', 2, 'Use / pump']],
+    actions: [['C', 1, 'Pickaxe / confirm'], ['Z', 0, 'Jet / back'], ['X', 3, 'Aim in place'], ['V', 2, 'Pump']],
   },
 ]

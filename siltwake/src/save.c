@@ -33,9 +33,9 @@ static int flushDirectory(void) {
 }
 #endif
 
-// Little-endian SWC2. Keep the two slots independent, including their
+// Little-endian SWC3. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
-enum { MAGIC=0x32435753, FIELDS=21 };
+enum { MAGIC=0x33435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS };
 static uint8_t bytes[W*H+4*(FIELDS+1)];
 static uint32_t sequence;
 static int slot, locked, damaged;
@@ -47,7 +47,7 @@ static int path(char *out,int index) {
     const char *dir=getenv("XDG_DATA_HOME");
     if (!dir || !*dir) return 0;
 #endif
-    return snprintf(out,1024,"%s/siltwake-v2-%s",dir,
+    return snprintf(out,1024,"%s/siltwake-v3-%s",dir,
                     index==0 ? "0.sav" : index==1 ? "1.sav" : "write.tmp")<1024;
 }
 
@@ -70,15 +70,19 @@ static uint32_t get(int offset) {
 int saveGame(const Game *g) {
     char dest[1024],tmp[1024];
     if (locked || sequence==UINT32_MAX || !path(dest,slot) || !path(tmp,2)) return 0;
-    // A confirmed new expedition can replace invalid records. Never
+    // A confirmed new world can replace invalid records. Never
     // override an I/O failure or an unfamiliar version, even on reset.
     if (g->saveNow==NEW_GAME) damaged=0;
     if (damaged) return 0;
-    uint32_t fields[]={MAGIC,sequence+1,g->tick,g->seed,px(g),py(g),g->engines,g->valves,
-        g->cooled,g->mined,g->rescued,g->loot,g->tank,g->slain,g->checkpoint,
-        g->trip.x,g->trip.y,g->ascent,g->mode==WON || g->ascent==reactor.y-30,
-        g->dx+1,g->dy+1};
-    _Static_assert(sizeof fields==FIELDS*4,"header size");
+    uint32_t fields[FIELDS]={MAGIC,sequence+1,g->tick,g->seed,px(g),py(g),g->world,
+        g->tank,g->trip.x,g->trip.y,g->dx+1,g->dy+1};
+    int k=BASE;
+    for (int i=0;i<LOGS;i++) {
+        fields[k++]=g->logs[i].x; fields[k++]=g->logs[i].y;
+    }
+    for (int i=0;i<VENTS;i++) {
+        fields[k++]=g->vents[i].x; fields[k++]=g->vents[i].y; fields[k++]=g->vents[i].life;
+    }
     for (int i=0;i<FIELDS;i++) put(4*i,fields[i]);
     int n=FIELDS*4;
     // 3 material bits, 5 length bits, optional extension for long spans.
@@ -113,13 +117,20 @@ static int decode(Game *g,int n) {
     if (n<FIELDS*4+4 || get(0)!=MAGIC || checksum(n-4)!=get(n-4)) return 0;
     uint32_t v[FIELDS];
     for (int i=0;i<FIELDS;i++) v[i]=get(i*4);
-    if (!v[1] || v[4]>=W || v[5]>=H || v[6]>7 || v[7]>3 || v[8]>1 ||
-        v[9]>=1u<<VEINS || v[10]>=1u<<PEOPLE || v[11]>1 ||
-        v[12]>CAPACITY || v[13]>=1u<<BEASTS || v[14]>3 || v[15]>=W || v[16]>=H ||
-        v[17]>(unsigned)reactor.y-30 || v[18]>1 || v[19]>2 || v[20]>2 ||
-        (v[19]==1 && v[20]==1) || ((v[17] || v[18]) && v[6]!=7) ||
-        ((v[6]&2) && v[7]!=3) || ((v[6]&4) && !v[8])) return 0;
-    dive(g);
+    if (!v[1] || v[4]>=W || v[5]>=H || v[7]>CAPACITY || v[8]>=W || v[9]>=H ||
+        v[10]>2 || v[11]>2 || (v[10]==1 && v[11]==1)) return 0;
+    memset(g,0,sizeof *g);
+    int k=BASE;
+    for (int i=0;i<LOGS;i++,k+=2) {
+        if (!v[k] && !v[k+1]) continue;
+        if (v[k]<HALF_LOG+2 || v[k]>=W-HALF_LOG-2 || v[k+1]<2 || v[k+1]>=H-2) return 0;
+        g->logs[i]=(Point){v[k],v[k+1]};
+    }
+    for (int i=0;i<VENTS;i++,k+=3) {
+        if (!v[k+2]) continue;
+        if (v[k]<2 || v[k]>=W-2 || v[k+1]<2 || v[k+1]>=H-2 || v[k+2]>STEAM) return 0;
+        g->vents[i]=(Vent){v[k],v[k+1],v[k+2]};
+    }
     int pos=4*FIELDS;
     for (int y=0;y<H;y++) for (int x=0;x<W;) {
         if (pos>=n-4) return 0;
@@ -128,27 +139,24 @@ static int decode(Game *g,int n) {
             if (pos>=n-4) return 0;
             len+=bytes[pos++];
         }
-        if (x+len>W || m>RIM) return 0;
+        if (x+len>W || m>ORE) return 0;
         for (int j=0;j<len;j++,x++) {
-            if ((g->cell[y][x]==RIM)!=(m==RIM)) return 0;
+            if ((x<2 || x>=W-2 || y<2 || y>=H-2)!=(m==RIM)) return 0;
             g->cell[y][x]=m;
         }
     }
     if (pos!=n-4) return 0;
-    g->tick=v[2]; g->seed=v[3]; g->engines=v[6]; g->valves=v[7]; g->cooled=v[8];
-    g->mined=v[9]; g->rescued=v[10]; g->loot=v[11];
-    g->tank=v[12]; g->slain=v[13]; g->checkpoint=v[14]; g->trip=(Point){v[15],v[16]};
-    g->ascent=v[17]; g->mode=v[18] ? WON : g->ascent ? RISING : PLAY;
-    g->dx=(int)v[19]-1; g->dy=(int)v[20]-1;
-    if (g->dx) g->facing=g->dx;
+    for (int y=0;y<H;y++) { g->left[y]=2; g->right[y]=W-3; }
+    g->tick=v[2]; g->seed=v[3]; g->world=v[6];
+    g->tank=v[7]; g->trip=(Point){v[8],v[9]};
+    g->dx=(int)v[10]-1; g->dy=(int)v[11]-1;
+    g->facing=g->dx ? g->dx : 1;
     relocate(g,(Point){v[4],v[5]});
-    measure(g);
     return 1;
 }
 
 int loadGame(Game *g) {
     static Game candidate;
-    dive(g);
     sequence=slot=locked=0;
     int bad=0;
     for (int i=0;i<2;i++) {
@@ -169,6 +177,10 @@ int loadGame(Game *g) {
             slot=i^1;
             *g=candidate;
         }
+    }
+    if (!sequence) {
+        newWorld(g);
+        g->saveNow=0;
     }
     damaged=bad && !sequence;
     g->saveError=locked || damaged;

@@ -16,12 +16,12 @@ If a save fails, stay in the game. A second chord must never choose an unsaved e
 | Monster Garden | Current wave at full hearts, goal progress at its checkpoint, powers, unlocks, medals and options. A pending seed choice or ending returns. |
 | Pocket Digger | Cave, position, tunnels, occupied beds, flowers, picnic and settings. Digs left and runs to beds are reconstructed. |
 | Quiver Deep | Stage start, map seed, equipped bow, claimed reward and victory. An unconfirmed bow stays unclaimed. |
-| Siltwake | The excavated cave, water, diver, gems, pump contents, settlement, engines and ascent. |
+| Siltwake | The excavated cave, water, diver, pump contents and return point. |
 | Sprout Spout | Bed, pipes, tray, cursor, best stars, Mix progress, records and sound. A winning pour restarts and a bloom stays won. Undo history is session-only. |
 | Sunken Summit | Per-climb safe landing, strawberries, progress, lit beacon and sound. Closing the climb chooser leaves all climbs untouched. |
 | Tiny Dungeon | Room entrance with entry health, gear, world progress, secrets, stars and settings. A rescue leads to the next chest or final dawn. |
 
-Pocket Digger and Monster Garden only flush pending changes. An unchanged session may exit without rotating a slot. Siltwake stores the material grid and campaign state. No game takes a live memory snapshot.
+Pocket Digger and Monster Garden only flush pending changes. An unchanged session may exit without rotating a slot. No game takes a live memory snapshot.
 
 ## Input path
 

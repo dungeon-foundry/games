@@ -30,7 +30,7 @@ and Quiver Deep uses Godot.
 | **[Bellforge](bellforge/)** | **[Quiver Deep](quiver-deep/)** |
 | ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | ![A hooded archer dodges across the Thorn Stag’s marked charge in Mosswood.](quiver-deep/screenshots/gameplay.png)<br>Find every crystal and hunt the Ash Dragon across nine stages. |
 | **[Cairn Key](cairn-key/)** | **[Siltwake](siltwake/)** |
-| ![A warrior faces the crowned guardian’s charge in the ruins.](cairn-key/screenshots/gameplay.png)<br>Choose a hero, cross the ruins and claim the Cairn King’s treasure. | ![A diver blasts cooled rock to pour water into a hydraulic engine.](siltwake/screenshots/gameplay.png)<br>Dig channels, rescue divers and flood three engines to raise the Sunken City. |
+| ![A warrior faces the crowned guardian’s charge in the ruins.](cairn-key/screenshots/gameplay.png)<br>Choose a hero, cross the ruins and claim the Cairn King’s treasure. | ![A diver mines cooled rock to pour water into a hydraulic engine.](siltwake/screenshots/gameplay.png)<br>Dig channels, rescue divers and flood three engines to raise the Sunken City. |
 
 <details>
 <summary>Controls, builds and save recovery</summary>
@@ -77,7 +77,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Sunken Summit](sunken-summit/README.md) | Choose with the arrows and Return. Tap Space to hop or hold it for a high jump. | Esc → ↑ → Return to save and quit |
 | [Crate Quay](crate-quay/) | Arrows or WASD move. Z undoes, R restarts and Enter picks. | Esc → ↑ → Enter to save and exit |
 | [Bellforge](bellforge/) | Move with arrows or WASD. Hold C to slash. Tap Z to roll through foes. M toggles sound. | Esc → ↑ → Enter to save and exit |
-| [Siltwake](siltwake/) | In the browser, aim with arrows or WASD. Space blasts and confirms, Z boosts, X steadies aim and V uses gear or switches. | Esc → ↑ → Space to save and exit |
+| [Siltwake](siltwake/) | In the browser, aim with arrows or WASD. Hold Space to swing the pickaxe, tap to confirm. Z boosts, X steadies aim and V uses the pump, levers or reactor. | Esc → ↑ → Space to save and exit |
 | [Cairn Key](cairn-key/) | Move with arrows or WASD. Choose with ← →. C or Space confirms. Hold to attack. Z dodges or goes back. Enter pauses. | Enter → ↑ → Space to exit |
 | [Quiver Deep](quiver-deep/) | Move with arrows or WASD. Tap C once per shot. Z dodges or goes back. Choose a bow with ← →, tap C to review and tap C again to confirm. Tap C to retry. | Esc → ↑ → C to quit. Resume at the stage entrance. |
 
@@ -92,7 +92,7 @@ Quit first. Copy each complete save folder separately and keep the original file
 - **Duck & Cover.** Keep both checkpoints together in [the pond folder](duck-and-cover/#saves-and-recovery). Save and exit restarts Adventure at the selected stage with full health.
 - **Sprout Spout.** Keep both [bed checkpoints](sprout-spout/#saves-and-recovery) together. The game restores your pipes, tray, cursor, best stars and sound.
 - **Bellforge.** Back up both room checkpoints in `~/Library/Application Support/LOVE/bellforge/forge/` on Mac. See [handheld backups](ANBERNIC.md#backups-and-removal).
-- **Siltwake.** Back up [both expedition slots](siltwake/#saves-and-removal) for the cave, settlement and gear.
+- **Siltwake.** Back up [both expedition slots](siltwake/#saves-and-removal) for the cave, settlement and rescues.
 - **Cairn Key.** Runs last one session. Older quest and digging saves stay untouched in `~/Library/Application Support/Godot/app_userdata/Cairn Key/` on Mac.
 - **Quiver Deep.** Keep [both stage checkpoints](quiver-deep/#saves-and-recovery) together in `~/Library/Application Support/Godot/app_userdata/Quiver Deep/` on Mac.
 - **Crate Quay.** Keep [both pier checkpoints](crate-quay/#saves-and-removal) for progress and undo history.

@@ -14,7 +14,7 @@ const Point vein[]={
 const Point lair[]={{357,212},{575,350},{630,449},{397,555},{796,577}};
 
 int region(int y) {
-    return y<132 ? 0 : y<260 ? 1 : y<DEPTH ? 2 : y<520 ? 3 : 4;
+    return y<132 ? 0 : y<260 ? 1 : y<390 ? 2 : y<520 ? 3 : 4;
 }
 
 static void fill(Game *g,int x,int y,int w,int h,int m) {
@@ -46,7 +46,7 @@ static void expedition(Game *g) {
     for (int i=0;i<3;i++) chamber(g,i);
     // Steam vents and hanging molten shelves.
     for (int i=0;i<5;i++) {
-        int x=53+i*139,y=i==4 ? 477 : 421+17*(i%3); // Below the third lair.
+        int x=i ? 53+i*139 : 25,y=i==4 ? 477 : 421+17*(i%3); // Below the third lair.
         if (i==4) fill(g,x-3,y-9,3,13,ROCK); // Dig through to release the adjacent basin.
         fill(g,x,y-9,64,9,AIR);
         fill(g,x,y,64,4,LAVA);
@@ -363,24 +363,6 @@ int clear(const Game *g,int x,int y) {
     return 1;
 }
 
-Point target(const Game *g) {
-    int n=g->dx && g->dy ? 15 : 21;
-    for (int i=1;i<=n;i++) {
-        int x=px(g)+g->dx*i,y=py(g)+g->dy*i;
-        // Include the suit's leading edge so a thin lip cannot block a tunnel.
-        int blocked=g->cell[y][x]>=SAND;
-        if (!g->dy) for (int j=-3;j<=3;j++) blocked |= g->cell[y+j][x]>=SAND;
-        if (!g->dx) for (int j=-2;j<=2;j++) blocked |= g->cell[y][x+j]>=SAND;
-        if (blocked) {
-            n=i+(g->dx && g->dy ? 2 : 3);
-            break;
-        }
-    }
-    return (Point){clamp(px(g)+n*g->dx,2,W-3),clamp(py(g)+n*g->dy,2,H-3)};
-}
-
-// Do not cut through a sealed tank from the outside. A shot beside a
-// machine must still be able to clear the ground on the diver's side.
 static int shielded(const Game *g,int x,int y) {
     int dx=x-px(g),dy=y-py(g);
     int n=abs(dx)>abs(dy) ? abs(dx) : abs(dy);
@@ -388,31 +370,40 @@ static int shielded(const Game *g,int x,int y) {
     return 0;
 }
 
-static void blast(Game *g) {
-    g->hit=target(g);
-    int r=g->gear&DRILL ? 14 : RADIUS;
-    g->cooldown=g->gear&DRILL ? 8 : 14;
-    wake(g,g->hit.x-r,g->hit.x+r,g->hit.y-r,g->hit.y+r);
-    for (int j=-r;j<=r;j++) for (int i=-r;i<=r;i++) {
-        int x=g->hit.x+i,y=g->hit.y+j;
-        if (x<2 || y<2 || x>=W-2 || y>=H-2 || i*i+j*j>r*r) continue;
+static int inSwing(const Game *g,int x,int y,int extra) {
+    int reach=REACH+extra;
+    int width=6+extra;
+    int diagonal=g->dx && g->dy;
+    int forward=x*g->dx+y*g->dy,side=x*g->dy-y*g->dx;
+    return forward>=(diagonal ? 0 : 1) && x*x+y*y<=reach*reach &&
+           side*side<=width*width*(diagonal ? 2 : 1);
+}
+
+static void swing(Game *g) {
+    int a=px(g),b=py(g);
+    g->cooldown=SWING;
+    g->hit=(Point){0};
+    for (int j=-REACH;j<=REACH;j++) for (int i=-REACH;i<=REACH;i++) {
+        int x=a+i,y=b+j;
+        if (x<2 || y<2 || x>=W-2 || y>=H-2) continue;
+        if ((!g->dy && j>3) || !inSwing(g,i,j,0)) continue;
         int m=g->cell[y][x];
-        if (m==ROCK || m==SAND) {
-            if (shielded(g,x,y)) continue;
-            g->cell[y][x]=AIR;
+        if ((m!=ROCK && m!=SAND) || shielded(g,x,y)) continue;
+        g->cell[y][x]=AIR;
+        if (!g->hit.x || !(randomBits(g)%8)) {
+            g->hit=(Point){x,y};
+            spray(g,x,y,m);
         }
-        if (m<=ROCK && !(randomBits(g)%(m==AIR ? 42 : 6))) spray(g,x,y,m);
     }
+    if (g->hit.x) wake(g,a-REACH,a+REACH,b-REACH,b+REACH);
 }
 
 static void move(Game *g,int horizontal,int vertical,int boost) {
     int x=px(g),y=py(g),wet=g->cell[y][x]==WATER;
     int max=wet ? 116 : 155;
     g->vx=horizontal ? clamp(g->vx+horizontal*43,-max,max) : g->vx/2;
-    if (g->jet>0) g->jet--;
-    if (boost && (!g->jet || (g->gear&PACK))) g->jet=27;
-    if (g->jet>12 && boost) {
-        g->vy=g->gear&PACK ? -250 : -207;
+    if (boost) {
+        g->vy=-250;
         spray(g,x,y+3,wet ? WATER : AIR);
         g->motes[(g->next+MOTES-1)%MOTES].vy=196;
     } else if (wet) {
@@ -456,15 +447,14 @@ static void reward(Game *g,Point p,int message) {
 
 int gems(const Game *g) {
     return __builtin_popcount(g->mined)+__builtin_popcount(g->rescued)
-           +3*g->loot-__builtin_popcount(g->gear);
+           +3*g->loot;
 }
 
 int action(const Game *g) {
-    if (closeTo(g,home,12)) return SHOPPING;
     for (int i=0;i<2;i++)
         if (!(g->valves&(1<<i)) && closeTo(g,valve[i],10)) return VALVE_L+i;
     if (closeTo(g,reactor,13)) return REACTOR;
-    return g->gear&PUMP ? SIPHON : NONE;
+    return SIPHON;
 }
 
 // Checkpoint and recall share a safe landing search. In a sand-filled
@@ -475,7 +465,7 @@ int relocate(Game *g,Point p) {
     for (int r=0;r<=radius && !found;r++) {
         for (int j=-r;j<=r && !found;j++) for (int i=-r;i<=r;i++) {
             int x=p.x+i,y=p.y+j;
-            if ((abs(i)!=r && abs(j)!=r) || !clear(g,x,y) || (y>=DEPTH && !(g->gear&SUIT))) continue;
+            if ((abs(i)!=r && abs(j)!=r) || !clear(g,x,y)) continue;
             if (g->cell[y+4][x]==LAVA) continue;
             p=(Point){x,y}; found=1;
             break;
@@ -488,14 +478,27 @@ int relocate(Game *g,Point p) {
     }
     wake(g,px(g)-2,px(g)+2,py(g)-3,py(g)+3);
     g->x=p.x*SCALE; g->y=p.y*SCALE;
-    g->vx=g->vy=g->jet=g->cooldown=g->pumping=0;
+    g->vx=g->vy=g->cooldown=g->pumping=0;
     g->grace=150;
     g->wet=g->cell[p.y][p.x]==WATER;
     g->grounded=!clear(g,p.x,p.y+1);
     return found;
 }
 
-// Intake around the suit, discharge just short of the crosshair. Trace the
+static int pumpCell(const Game *g,int x,int y,int i,int j,int material) {
+    int a=x+i,b=y+j;
+    if (a<2 || a>=W-2 || b<2 || b>=H-2 || g->cell[b][a]!=material) return 0;
+    for (int k=1;k<5;k++) if (g->cell[y+j*k/5][x+i*k/5]>=SAND) return 0;
+    return 1;
+}
+
+int waterInReach(const Game *g) {
+    for (int j=-4;j<=4;j++) for (int i=-4;i<=4;i++)
+        if (pumpCell(g,px(g),py(g),i,j,WATER)) return 1;
+    return 0;
+}
+
+// Intake around the suit, discharge along the aim direction. Trace the
 // nozzle through open cells so it cannot inject water behind an intact wall.
 static void pump(Game *g) {
     int x=px(g),y=py(g),in=g->pumping==1;
@@ -505,20 +508,12 @@ static void pump(Game *g) {
             x+=g->dx; y+=g->dy;
         }
     }
-    int n=0;
-    for (int j=-4;j<=4 && n<10;j++) for (int i=-4;i<=4 && n<10;i++) {
-        int a=x+i,b=y+j;
-        if (a<2 || a>=W-2 || b<2 || b>=H-2) continue;
-        if (in ? g->tank==CAPACITY : !g->tank) continue;
-        if (g->cell[b][a]!=(in ? WATER : AIR)) continue;
-        if (i || j) {
-            int blocked=0;
-            for (int k=1;k<5;k++) blocked|=g->cell[y+j*k/5][x+i*k/5]>=SAND;
-            if (blocked) continue;
-        }
-        g->cell[b][a]=in ? AIR : WATER;
+    int n=0,limit=clamp(in ? CAPACITY-g->tank : g->tank,0,10);
+    for (int j=-4;j<=4 && n<limit;j++) for (int i=-4;i<=4 && n<limit;i++) {
+        if (!pumpCell(g,x,y,i,j,in ? WATER : AIR)) continue;
+        g->cell[y+j][x+i]=in ? AIR : WATER;
         g->tank+=in ? 1 : -1;
-        spray(g,a,b,WATER);
+        spray(g,x+i,y+j,WATER);
         n++;
     }
     if (n) wake(g,x-4,x+4,y-4,y+4);
@@ -577,7 +572,10 @@ static void encounters(Game *g) {
         int buried=0;
         for (int j=-4;j<=4;j++) for (int k=-6;k<=6;k++)
             buried+=g->cell[p.y+j][p.x+k]==SAND;
-        if (buried>=8 || (g->cooldown && abs(g->hit.x-p.x)<13 && abs(g->hit.y-p.y)<10)) {
+        int struck=g->cooldown==SWING && inSwing(g,p.x-px(g),p.y-py(g),i>=3 ? 8 : 4)
+                   && !shielded(g,p.x,p.y);
+        if (buried>=8 || struck) {
+            if (struck) g->hit=p;
             g->slain|=1<<i;
             reward(g,p,FELL);
         } else if (closeTo(g,p,i>=3 ? 13 : 8)) danger=BITE;
@@ -619,9 +617,7 @@ static void interact(Game *g,int held,int pressed) {
     if (!(held&USE)) g->pumping=0;
     if (pressed&USE) {
         int a=action(g);
-        if (a==SHOPPING) {
-            g->mode=SHOP; g->choice=g->neutral=0;
-        } else if (a==VALVE_L || a==VALVE_R) {
+        if (a==VALVE_L || a==VALVE_R) {
             int i=a-VALVE_L;
             Point p=engine[1];
             g->valves|=1<<i;
@@ -672,19 +668,13 @@ static void menu(Game *g,int held,int pressed) {
         else if (g->mode==FAILED && (pressed&USE)) g->mode=DISCARD;
         else if (g->mode==DISCARD && (pressed&FIRE)) g->mode=EXIT;
     } else if (pressed&(START|JET)) {
-        g->mode=g->mode==SHOP ? PLAY : g->pausedFrom;
+        g->mode=g->pausedFrom;
     } else if (g->neutral && dirs) {
         g->neutral=0;
-        int n=g->mode==SHOP ? 5 : g->pausedFrom==RISING ? 2 : 4;
+        int n=g->pausedFrom==RISING ? 2 : 4;
         if (dirs&(UP|DOWN)) g->choice=(g->choice+(dirs&UP ? n-1 : 1))%n;
     } else if (pressed&FIRE) {
-        if (g->mode==SHOP) {
-            int item=1<<g->choice;
-            if (!(g->gear&item) && gems(g)>0) {
-                g->gear|=item;
-                reward(g,home,BOUGHT);
-            } else if (!(g->gear&item)) tell(g,EMPTY);
-        } else if (!g->choice) g->mode=g->pausedFrom;
+        if (!g->choice) g->mode=g->pausedFrom;
         else if (g->choice==3 || g->pausedFrom==RISING) g->mode=EXIT;
         else if (g->choice==1) {
             int atHome=closeTo(g,home,18);
@@ -735,13 +725,9 @@ void step(Game *g,int held,int pressed) {
     interact(g,keys,pressed);
     if (g->mode!=PLAY) return;
     if (g->cooldown) g->cooldown--;
-    if ((keys&FIRE) && !g->cooldown) blast(g);
+    if ((keys&FIRE) && !g->cooldown) swing(g);
     settle(g);
     hydraulics(g);
     move(g,keys&BRACE ? 0 : dx,keys&BRACE ? 0 : dy,keys&JET);
-    if (!(g->gear&SUIT) && py(g)>=DEPTH) {
-        g->y=(DEPTH-1)*SCALE;
-        g->vy=0;
-    }
     encounters(g);
 }

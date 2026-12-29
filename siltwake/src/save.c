@@ -33,9 +33,9 @@ static int flushDirectory(void) {
 }
 #endif
 
-// Little-endian SWC1. Keep the two slots independent, including their
+// Little-endian SWC2. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
-enum { MAGIC=0x31435753, FIELDS=22 };
+enum { MAGIC=0x32435753, FIELDS=21 };
 static uint8_t bytes[W*H+4*(FIELDS+1)];
 static uint32_t sequence;
 static int slot, locked, damaged;
@@ -47,7 +47,7 @@ static int path(char *out,int index) {
     const char *dir=getenv("XDG_DATA_HOME");
     if (!dir || !*dir) return 0;
 #endif
-    return snprintf(out,1024,"%s/siltwake-%s",dir,
+    return snprintf(out,1024,"%s/siltwake-v2-%s",dir,
                     index==0 ? "0.sav" : index==1 ? "1.sav" : "write.tmp")<1024;
 }
 
@@ -75,7 +75,7 @@ int saveGame(const Game *g) {
     if (g->saveNow==NEW_GAME) damaged=0;
     if (damaged) return 0;
     uint32_t fields[]={MAGIC,sequence+1,g->tick,g->seed,px(g),py(g),g->engines,g->valves,
-        g->cooled,g->gear,g->mined,g->rescued,g->loot,g->tank,g->slain,g->checkpoint,
+        g->cooled,g->mined,g->rescued,g->loot,g->tank,g->slain,g->checkpoint,
         g->trip.x,g->trip.y,g->ascent,g->mode==WON || g->ascent==reactor.y-30,
         g->dx+1,g->dy+1};
     _Static_assert(sizeof fields==FIELDS*4,"header size");
@@ -114,10 +114,10 @@ static int decode(Game *g,int n) {
     uint32_t v[FIELDS];
     for (int i=0;i<FIELDS;i++) v[i]=get(i*4);
     if (!v[1] || v[4]>=W || v[5]>=H || v[6]>7 || v[7]>3 || v[8]>1 ||
-        v[9]>31 || v[10]>=1u<<VEINS || v[11]>=1u<<PEOPLE || v[12]>1 ||
-        v[13]>CAPACITY || v[14]>=1u<<BEASTS || v[15]>3 || v[16]>=W || v[17]>=H ||
-        v[18]>(unsigned)reactor.y-30 || v[19]>1 || v[20]>2 || v[21]>2 ||
-        (v[20]==1 && v[21]==1) || ((v[18] || v[19]) && v[6]!=7) ||
+        v[9]>=1u<<VEINS || v[10]>=1u<<PEOPLE || v[11]>1 ||
+        v[12]>CAPACITY || v[13]>=1u<<BEASTS || v[14]>3 || v[15]>=W || v[16]>=H ||
+        v[17]>(unsigned)reactor.y-30 || v[18]>1 || v[19]>2 || v[20]>2 ||
+        (v[19]==1 && v[20]==1) || ((v[17] || v[18]) && v[6]!=7) ||
         ((v[6]&2) && v[7]!=3) || ((v[6]&4) && !v[8])) return 0;
     dive(g);
     int pos=4*FIELDS;
@@ -135,16 +135,12 @@ static int decode(Game *g,int n) {
         }
     }
     if (pos!=n-4) return 0;
-    // Early SWC1 maps let a vein replace two columns of the ruins tank.
-    // Restore only the immutable wall, before finding a safe landing.
-    for (int y=285;y<=291;y++) g->cell[y][456]=g->cell[y][457]=METAL;
     g->tick=v[2]; g->seed=v[3]; g->engines=v[6]; g->valves=v[7]; g->cooled=v[8];
-    g->gear=v[9]; g->mined=v[10]; g->rescued=v[11]; g->loot=v[12];
-    g->tank=v[13]; g->slain=v[14]; g->checkpoint=v[15]; g->trip=(Point){v[16],v[17]};
-    g->ascent=v[18]; g->mode=v[19] ? WON : g->ascent ? RISING : PLAY;
-    g->dx=(int)v[20]-1; g->dy=(int)v[21]-1;
+    g->mined=v[9]; g->rescued=v[10]; g->loot=v[11];
+    g->tank=v[12]; g->slain=v[13]; g->checkpoint=v[14]; g->trip=(Point){v[15],v[16]};
+    g->ascent=v[17]; g->mode=v[18] ? WON : g->ascent ? RISING : PLAY;
+    g->dx=(int)v[19]-1; g->dy=(int)v[20]-1;
     if (g->dx) g->facing=g->dx;
-    if (gems(g)<0) return 0;
     relocate(g,(Point){v[4],v[5]});
     measure(g);
     return 1;

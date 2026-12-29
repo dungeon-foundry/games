@@ -33,23 +33,26 @@ static int flushDirectory(void) {
 }
 #endif
 
-// Little-endian SWC3. Keep the two slots independent, including their
+// Little-endian SWC4. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
-enum { MAGIC=0x33435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS };
+// Keep SWC3 read-only. Older builds would rotate past a lava checkpoint.
+enum { LAVA_FLAG=256, MAGIC=0x34435753, LEGACY=0x33435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS };
 static uint8_t bytes[W*H+4*(FIELDS+1)];
 static uint32_t sequence;
 static int slot, locked, damaged;
 
-static int path(char *out,int index) {
+static int slotPath(char *out,int index,int version) {
 #ifdef __EMSCRIPTEN__
     const char *dir="/save";
 #else
     const char *dir=getenv("XDG_DATA_HOME");
     if (!dir || !*dir) return 0;
 #endif
-    return snprintf(out,1024,"%s/siltwake-v3-%s",dir,
+    return snprintf(out,1024,"%s/siltwake-v%d-%s",dir,version,
                     index==0 ? "0.sav" : index==1 ? "1.sav" : "write.tmp")<1024;
 }
+
+static int path(char *out,int index) { return slotPath(out,index,4); }
 
 static uint32_t checksum(int n) {
     uint32_t hash=2166136261u;
@@ -75,7 +78,7 @@ int saveGame(const Game *g) {
     if (g->saveNow==NEW_GAME) damaged=0;
     if (damaged) return 0;
     uint32_t fields[FIELDS]={MAGIC,sequence+1,g->tick,g->seed,px(g),py(g),g->world,
-        g->tank,g->trip.x,g->trip.y,g->dx+1,g->dy+1};
+        g->tank | (g->fluid==LAVA ? LAVA_FLAG : 0),g->trip.x,g->trip.y,g->dx+1,g->dy+1};
     int k=BASE;
     for (int i=0;i<LOGS;i++) {
         fields[k++]=g->logs[i].x; fields[k++]=g->logs[i].y;
@@ -113,11 +116,12 @@ int saveGame(const Game *g) {
 }
 
 // Decode into a scratch game so a damaged newer slot can't spoil its backup.
-static int decode(Game *g,int n) {
-    if (n<FIELDS*4+4 || get(0)!=MAGIC || checksum(n-4)!=get(n-4)) return 0;
+static int decode(Game *g,int n,uint32_t magic) {
+    if (n<FIELDS*4+4 || get(0)!=magic || checksum(n-4)!=get(n-4)) return 0;
     uint32_t v[FIELDS];
     for (int i=0;i<FIELDS;i++) v[i]=get(i*4);
-    if (!v[1] || v[4]>=W || v[5]>=H || v[7]>CAPACITY || v[8]>=W || v[9]>=H ||
+    if (magic==LEGACY && v[7]>CAPACITY) return 0;
+    if (!v[1] || v[4]>=W || v[5]>=H || (v[7]&~LAVA_FLAG)>CAPACITY || v[7]==LAVA_FLAG || v[8]>=W || v[9]>=H ||
         v[10]>2 || v[11]>2 || (v[10]==1 && v[11]==1)) return 0;
     memset(g,0,sizeof *g);
     int k=BASE;
@@ -148,41 +152,60 @@ static int decode(Game *g,int n) {
     if (pos!=n-4) return 0;
     for (int y=0;y<H;y++) { g->left[y]=2; g->right[y]=W-3; }
     g->tick=v[2]; g->seed=v[3]; g->world=v[6];
-    g->tank=v[7]; g->trip=(Point){v[8],v[9]};
+    g->tank=v[7]&~LAVA_FLAG;
+    g->fluid=!g->tank ? AIR : v[7]&LAVA_FLAG ? LAVA : WATER;
+    g->trip=(Point){v[8],v[9]};
     g->dx=(int)v[10]-1; g->dy=(int)v[11]-1;
     g->facing=g->dx ? g->dx : 1;
     relocate(g,(Point){v[4],v[5]});
     return 1;
 }
 
-int loadGame(Game *g) {
+static void readSlots(Game *g,int version) {
     static Game candidate;
-    sequence=slot=locked=0;
-    int bad=0;
+    uint32_t magic=version==4 ? MAGIC : LEGACY;
+    int bad=0,unreadable=0;
     for (int i=0;i<2;i++) {
         char file[1024];
-        if (!path(file,i)) { locked=1; continue; }
+        if (!slotPath(file,i,version)) { locked=1; continue; }
         FILE *f=fopen(file,"rb");
         if (!f) {
-            if (errno!=ENOENT) locked=1;
+            if (errno!=ENOENT) unreadable=1;
             continue;
         }
         int n=fread(bytes,1,sizeof bytes,f);
         int extra=fgetc(f),error=ferror(f);
-        if (fclose(f) || error) { locked=1; continue; }
-        if (n>=4 && !memcmp(bytes,"SWC",3) && get(0)!=MAGIC) locked=1;
-        if (extra!=EOF || !decode(&candidate,n)) { bad=1; continue; }
+        if (fclose(f) || error) { unreadable=1; continue; }
+        if (n>=4 && !memcmp(bytes,"SWC",3) && get(0)!=magic) locked=1;
+        if (extra!=EOF || !decode(&candidate,n,magic)) { bad=1; continue; }
         if (get(4)>sequence) {
             sequence=get(4);
             slot=i^1;
             *g=candidate;
         }
     }
+    // With a valid import we never need to write either legacy slot.
+    if (unreadable && (version==4 || !sequence)) locked=1;
+    damaged=bad && !sequence;
+}
+
+int loadGame(Game *g) {
+    sequence=slot=locked=0;
+    readSlots(g,4);
+    // Never let an old cave hide damaged or unreadable current slots.
+    if (!sequence && !locked && !damaged) {
+        readSlots(g,3);
+        if (sequence) {
+            sequence=slot=0;
+            g->saveNow=CHECKPOINT;
+            g->saveError=locked;
+            return 1;
+        }
+    }
     if (!sequence) {
         newWorld(g);
         g->saveNow=0;
     }
-    damaged=bad && !sequence;
     g->saveError=locked || damaged;
     return sequence!=0;
 }

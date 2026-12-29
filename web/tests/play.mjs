@@ -366,6 +366,12 @@ async function cairnIsland(page) {
   assert.deepEqual(await islandFiles(page), legacy)
 }
 
+const newestSiltwakeSlot = slots => Object.entries(slots).map(([name, data]) => {
+  const b = Buffer.from(data, 'base64')
+  return { name, buffer: b, seq: b.readUInt32LE(4), depth: b.readUInt32LE(20),
+    world: b.readUInt32LE(24), grid: b.subarray(48, -4) }
+}).sort((a, b) => b.seq - a.seq)[0]
+
 async function play(page, game) {
   const read = () => page.evaluate(key => localStorage.getItem(key), saveKey(game))
   await page.locator('#' + game.id).click()
@@ -376,12 +382,7 @@ async function play(page, game) {
   if (game.id === 'siltwake') {
     assert.ok(await page.locator('#reset').isVisible())
     // Compare logs, vents and the entire grid after the fixed header. The rocks below the shelf vary by world.
-    const newestSlot = slots => Object.entries(slots).map(([name, data]) => {
-      const b = Buffer.from(data, 'base64')
-      return { name, seq: b.readUInt32LE(4), depth: b.readUInt32LE(20),
-        world: b.readUInt32LE(24), grid: b.subarray(48, -4) }
-    }).sort((a, b) => b.seq - a.seq)[0]
-    const checkpoint = async () => newestSlot(JSON.parse(await read()))
+    const checkpoint = async () => newestSiltwakeSlot(JSON.parse(await read()))
     const intact = await checkpoint()
     await page.locator('canvas').blur()
     await paused(page, true)
@@ -408,10 +409,10 @@ async function play(page, game) {
     await paused(page, true)
     const beforeCut = await read()
     const slots = JSON.parse(beforeCut)
-    const cut = newestSlot(slots)
+    const cut = newestSiltwakeSlot(slots)
     assert.ok(!cut.grid.equals(intact.grid), 'fresh swing must break the shelf')
     assert.deepEqual(Object.keys(slots).sort(), game.slots)
-    assert.ok(Object.values(slots).every(data => Buffer.from(data, 'base64').toString('ascii', 0, 4) === 'SWC3'))
+    assert.ok(Object.values(slots).every(data => Buffer.from(data, 'base64').toString('ascii', 0, 4) === 'SWC4'))
     assert.ok(cut.depth > launchDepth, 'one swing must let the diver fall below the shelf')
     // Pause checkpoints the first cut. Deepen the shaft with
     // no pause and leave before the next periodic save.
@@ -472,7 +473,7 @@ async function play(page, game) {
     await page.waitForSelector('#siltwake:focus')
     // A bad binary slot must not hide a saved descent.
     const damaged = JSON.parse(await read())
-    damaged[newestSlot(damaged).name] = 'YnJva2Vu'
+    damaged[newestSiltwakeSlot(damaged).name] = 'YnJva2Vu'
     await page.evaluate(([k, data]) => localStorage.setItem(k, JSON.stringify(data)), [saveKey(game), damaged])
     await page.locator('#siltwake').click()
     await ready(page)
@@ -1707,6 +1708,120 @@ async function monsterFinish(page) {
   assert.equal(navigations, 1)
 }
 
+// Start at the surface of the guaranteed lake in this disposable world.
+// Drive the real host and SDL inputs, then read the rotating checkpoints.
+async function siltwakePump(page) {
+  const name = saveKey(games.find(game => game.id === 'siltwake'))
+  const latest = async () => newestSiltwakeSlot(JSON.parse(await page.evaluate(k => localStorage.getItem(k), name))).buffer
+  const initial = await latest()
+  initial.write('SWC3')
+  initial.writeUInt32LE(9, 28)
+  initial.writeUInt32LE(209, 16)
+  initial.writeUInt32LE(55, 20)
+  initial.writeUInt32LE(1, 40)
+  initial.writeUInt32LE(2, 44)
+  let hash = 2166136261
+  for (const byte of initial.subarray(0, -4)) hash = Math.imul(hash ^ byte, 16777619)
+  initial.writeUInt32LE(hash >>> 0, initial.length - 4)
+  // Leave the running game first so pagehide can't supersede the fixture.
+  await page.goto(url)
+  const legacy = 'pixel-arcade/3/siltwake'
+  const original = JSON.stringify({ 'siltwake-v3-0.sav': initial.toString('base64'), 'siltwake-v3-1.sav': '!!' })
+  await page.evaluate(([key, old, data]) => {
+    localStorage.removeItem(key)
+    localStorage.setItem(old, data)
+  }, [name, legacy, original])
+  await page.goto(url + '?play=siltwake')
+  await ready(page)
+  assert.ok(await page.locator('#controls').isHidden())
+  assert.ok(await page.locator('#tip').isHidden())
+  let touchGuide
+  const checkpoint = async () => {
+    await page.locator('#pause').tap()
+    await paused(page, true)
+    // The first touch pause establishes the face and shoulder glyphs. A
+    // touch pause after a controller action must immediately restore them.
+    const guide = await page.evaluate(() => {
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.drawImage(document.querySelector('canvas'), 280, 82, 76, 300, 0, 0, 38, 150)
+      return ctx.canvas.toDataURL()
+    })
+    touchGuide ??= guide
+    assert.ok(guide === touchGuide, 'touch pause must restore the handheld glyphs')
+    const b = await latest()
+    assert.equal(b.readUInt32LE(16), 209, 'aim should not walk')
+    await page.locator('#pause').tap()
+    await paused(page, false)
+    await frames(page)
+    return b.readUInt32LE(28)
+  }
+  const touch = async index => {
+    await page.locator('[data-pad="' + index + '"]').tap()
+    await frames(page)
+  }
+  assert.equal(await checkpoint(), 9, 'import SWC3 water')
+  assert.equal((await latest()).toString('ascii', 0, 4), 'SWC4')
+  // Both presses and the first release arrive between animation frames.
+  for (const [first, second] of [['y', 'x'], ['x', 'y']]) {
+    await page.evaluate(([a, b]) => {
+      for (const [type, key] of [['keydown', a], ['keydown', b], ['keyup', a]]) {
+        document.activeElement.dispatchEvent(new KeyboardEvent(type, {
+          key, code: 'Key' + key.toUpperCase(), bubbles: true, cancelable: true,
+        }))
+      }
+    }, [first, second])
+    await frames(page)
+    await page.keyboard.up(second)
+    await frames(page)
+    assert.equal(await checkpoint(), 9)
+  }
+  await touch(2)
+  const amount = await checkpoint()
+  assert.ok(amount > 9 && amount <= 240)
+  await page.reload()
+  await ready(page)
+  assert.equal(await checkpoint(), amount)
+  await touch(12)
+  await touch(3)
+  assert.ok(await checkpoint() < amount)
+  await page.keyboard.down('r')
+  await key(page, 'ArrowDown')
+  await page.keyboard.up('r')
+  const before = await checkpoint()
+  await key(page, 'y', 180)
+  const filled = await checkpoint()
+  assert.ok(filled > before)
+  await letters(page, ['x', 'KeyX'], ['y', 'KeyY'])
+  assert.equal(await checkpoint(), filled, 'simultaneous pump buttons must be inert')
+  await key(page, 'ArrowUp')
+  await letters(page, ['x', 'KeyX'])
+  const released = await checkpoint()
+  assert.ok(released < filled && released > 0)
+  await pad(page, 5, 0)
+  await pad(page, 5, 1)
+  await tap(page, 15)
+  await pad(page, 5, 0)
+  await tap(page, 3)
+  const drained = await checkpoint()
+  assert.ok(drained < released)
+  await pad(page, 5, 1)
+  await pad(page, 13, 1)
+  await pad(page, 3, 1)
+  // The next sample switches north to west with no overlapping presses.
+  await page.evaluate(() => { window.controller(3, 0); window.controller(2, 1) })
+  await frames(page, 12)
+  await pad(page, 2, 0)
+  await pad(page, 13, 0)
+  await pad(page, 5, 0)
+  assert.ok(await checkpoint() > drained, 'a direct switch should start intake')
+  assert.equal((await snapshot(page))[legacy], original)
+  page.once('dialog', dialog => dialog.accept())
+  await Promise.all([page.waitForEvent('load'), page.locator('#reset').tap()])
+  await ready(page)
+  assert.equal((await latest()).readUInt32LE(28), 0, 'reset must not import again')
+  assert.equal((await snapshot(page))[legacy], original)
+}
+
 async function siltwakeArrows(page) {
   await page.locator('#dpad [data-pad="15"]').tap()
   await frames(page)
@@ -1756,10 +1871,15 @@ async function touchChecks(browser) {
   console.log('Checking touch and landscape')
   const page = await browser.newPage({ viewport: { width: 393, height: 680 }, hasTouch: true })
   page.setDefaultTimeout(10000)
+  await page.addInitScript(instruments)
   await page.goto(url + '?play=siltwake')
   await ready(page)
+  await siltwakePump(page)
+  // With the guide in Pause, use a short portrait viewport to exercise scrolling.
+  await page.setViewportSize({ width: 393, height: 565 })
   await siltwakeArrows(page)
-  assert.deepEqual(await page.locator('#face button:visible').allTextContents(), ['Y', 'X', 'B', 'A'])
+  await page.setViewportSize({ width: 393, height: 680 })
+  assert.deepEqual(await page.locator('#face button:visible').allTextContents(), ['X', 'Y', 'A', 'B', 'R1'])
   await page.locator('#face [data-pad="1"]').tap()
   await frames(page)
   await page.locator('#pause').tap()

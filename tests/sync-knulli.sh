@@ -611,6 +611,8 @@ for dir in monster-garden boom-caves siltwake; do
         print second > "$ports/siltwake/conf/siltwake-1.sav"
         print previous > "$ports/siltwake/conf/siltwake-v3-0.sav"
         print latest > "$ports/siltwake/conf/siltwake-v3-1.sav"
+        print water > "$ports/siltwake/conf/siltwake-v4-0.sav"
+        print lava > "$ports/siltwake/conf/siltwake-v4-1.sav"
         cp -R "$ports/siltwake/conf" diver-conf
         cp "$dir/src/main.c" diver.c
         sed 's/"Siltwake"/"Siltwake upgrade"/' diver.c > "$dir/src/main.c"
@@ -620,10 +622,12 @@ for dir in monster-garden boom-caves siltwake; do
         : > moves
         run_sync --apply siltwake > output
         [[ ! -s moves ]]
-        # Exercise the two retired stock descriptions without copying them into the game.
+        # Exercise retired stock descriptions without copying them into the game.
         git -C "$repo" show ae1617875f60a42d8fc3320c17305bac201e3ef8:handheld/gamelist.pl |
             awk -F"'" '/^    .Siltwake. +=>/ {print $6} /^    .Siltwake.sh. =>/ {getline; print $2}' > diver-stock
-        [[ $(wc -l < diver-stock) -eq 2 ]]
+        git -C "$repo" show 51ee99ffcccf1b18f1a45100c5ba4a9b8ccd1131:handheld/gamelist.pl |
+            awk -F"'" '/^    .Siltwake. +=>/ {print $6}' >> diver-stock
+        [[ $(wc -l < diver-stock) -eq 3 ]]
         node="/gameList/game[path='./Siltwake.sh']/desc"
         cp "$list" diver-list
         while IFS= read -r description; do

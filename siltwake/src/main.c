@@ -9,7 +9,7 @@ static SDL_Gamepad *pad;
 static SDL_Renderer *renderer;
 static SDL_Texture *texture;
 static uint32_t pixels[240][320];
-static int closing, keys, buttons, axis[2], pressed;
+static int keyboard, closing, keys, alias, buttons, axis[2], pressed;
 
 static int face(int id) {
     switch (id) {
@@ -19,14 +19,19 @@ static int face(int id) {
     case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return DOWN;
     case SDL_GAMEPAD_BUTTON_EAST: return FIRE;
     case SDL_GAMEPAD_BUTTON_SOUTH: return JET;
-    case SDL_GAMEPAD_BUTTON_WEST: return USE;
-    case SDL_GAMEPAD_BUTTON_NORTH: return BRACE;
+    case SDL_GAMEPAD_BUTTON_WEST: return INTAKE;
+    case SDL_GAMEPAD_BUTTON_NORTH: return POUR;
+    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return BRACE;
     case SDL_GAMEPAD_BUTTON_START: return START;
     default: return 0;
     }
 }
 
 #ifndef __EMSCRIPTEN__ // The arcade maps keyboard, touch and mouse to a virtual pad.
+static const char *padLabels(int type) {
+    return type==SDL_GAMEPAD_TYPE_XBOX360 || type==SDL_GAMEPAD_TYPE_XBOXONE ? "ABXY" : "BAYX";
+}
+
 static int key(int code) {
     switch (code) {
     case SDL_SCANCODE_LEFT: case SDL_SCANCODE_A: return LEFT;
@@ -35,15 +40,16 @@ static int key(int code) {
     case SDL_SCANCODE_DOWN: case SDL_SCANCODE_S: return DOWN;
     case SDL_SCANCODE_SPACE: case SDL_SCANCODE_C: return FIRE;
     case SDL_SCANCODE_Z: return JET;
-    case SDL_SCANCODE_V: return USE;
-    case SDL_SCANCODE_X: return BRACE;
+    case SDL_SCANCODE_Y: return INTAKE;
+    case SDL_SCANCODE_X: return POUR;
+    case SDL_SCANCODE_R: return BRACE;
     case SDL_SCANCODE_ESCAPE: case SDL_SCANCODE_RETURN: return START;
     default: return 0;
     }
 }
 #endif
 
-static int held(void) { return keys|buttons|axis[0]|axis[1]; }
+static int held(void) { return keys|alias|buttons|axis[0]|axis[1]; }
 
 static void input(void) {
     SDL_Event e;
@@ -62,12 +68,12 @@ static void input(void) {
             pad=NULL;
             // fall through
         case SDL_EVENT_WINDOW_FOCUS_LOST:
-            keys=buttons=axis[0]=axis[1]=pressed=0;
+            keys=alias=buttons=axis[0]=axis[1]=pressed=0;
             if (game.mode==PLAY) pressed=START;
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP:
             if (pad && e.gbutton.which!=SDL_GetGamepadID(pad)) break;
-            if (e.gbutton.down) buttons|=face(e.gbutton.button);
+            if (e.gbutton.down) { keyboard=0; buttons|=face(e.gbutton.button); }
             else buttons&=~face(e.gbutton.button);
             break;
         case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
@@ -75,18 +81,23 @@ static void input(void) {
             if (e.gaxis.axis!=SDL_GAMEPAD_AXIS_LEFTX && e.gaxis.axis!=SDL_GAMEPAD_AXIS_LEFTY) break;
             int y=e.gaxis.axis==SDL_GAMEPAD_AXIS_LEFTY, v=e.gaxis.value;
             int dead=axis[y] ? 10000 : 15000;
+            if (abs(v)>dead) keyboard=0;
             axis[y]=v>dead ? (y ? DOWN : RIGHT) : v < -dead ? (y ? UP : LEFT) : 0;
             break;
         }
 #ifndef __EMSCRIPTEN__
         case SDL_EVENT_KEY_DOWN: case SDL_EVENT_KEY_UP:
             if (e.key.repeat) break;
-            if (e.key.down) keys|=key(e.key.scancode);
+            if (e.key.down) keyboard=1;
+            if (e.key.scancode==SDL_SCANCODE_V) alias=e.key.down ? INTAKE : 0;
+            else if (e.key.down) keys|=key(e.key.scancode);
             else keys&=~key(e.key.scancode);
             break;
 #endif
         }
         pressed|=held()&~before;
+        // One button may already be held and released before the next tick.
+        if ((held()&(INTAKE|POUR))==(INTAKE|POUR)) pressed|=INTAKE|POUR;
     }
 }
 
@@ -102,8 +113,10 @@ static void webTick(void) {
         game.saveError=!saveGame(&game);
         game.saveNow=0;
         if (game.saveError && game.mode==EXIT) {
-            if (before!=FAILED && before!=DISCARD) game.exitFrom=before;
-            game.mode=FAILED;
+            if (before!=FAILED && before!=DISCARD) {
+                game.exitFrom=before; game.exitChoice=game.choice;
+            }
+            game.mode=FAILED; game.choice=game.neutral=0;
         }
     }
 }
@@ -125,11 +138,17 @@ static void frame(void) {
 #else
     webTick();
 #endif
-    char labels[]="BAYX";
-#ifdef __EMSCRIPTEN__
-    for (int i=0;i<4;i++) labels[i]=*webLabel(i);
-#endif
     if (game.mode!=EXIT) {
+        const char *labels=NULL;
+        if (game.mode==PAUSED) {
+#ifdef __EMSCRIPTEN__
+            static char layout[5];
+            for (int i=0;i<4;i++) layout[i]=*webLabel(i);
+            labels=layout;
+#else
+            labels=keyboard ? "ZCYX" : padLabels(pad ? SDL_GetGamepadType(pad) : 0);
+#endif
+        }
         draw(&game,pixels,labels);
         SDL_UpdateTexture(texture,NULL,pixels,sizeof pixels[0]);
         SDL_RenderClear(renderer);

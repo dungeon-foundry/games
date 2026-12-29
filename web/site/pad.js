@@ -25,7 +25,8 @@ export function diagram(position, letters) {
 
 // Navigation can carry a held button into a fresh page. Also wait for a
 // neutral sample on connection and after focus returns or a pad is replaced.
-export function watchPad(active, change, connected) {
+export function watchPad(active, change, connected, shoulder = false) {
+  const inputs = shoulder ? [...controls, 5] : controls
   let index, id, letters, ready = false
   const last = []
   function disconnect() {
@@ -50,8 +51,14 @@ export function watchPad(active, change, connected) {
       ready = false
       return
     }
+    // West is polled first. Release north before a direct switch to west
+    // so the pump only sees a chord when both are actually down.
+    if (shoulder && ready && last[3] && !pad.buttons[3]?.pressed) {
+      change(3, 0, letters)
+      last[3] = 0
+    }
     let neutral = true
-    for (const key of controls) {
+    for (const key of inputs) {
       let value = key < 16 ? Number(!!pad.buttons[key]?.pressed) : pad.axes[key - 16]
       if (Math.abs(value) <= .3) value = 0
       if (value) neutral = false

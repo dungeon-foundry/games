@@ -1,19 +1,19 @@
 # Siltwake
 
-Explore an underground world with a pickaxe, a jet and a water pump. Follow a twisting shaft, dig your own shortcut or cut a lake loose and ride the waterfall.
+Explore an underground world with a pickaxe, a jet and a pump for water and lava. Follow a twisting shaft, dig your own shortcut or cut a lake loose and ride the waterfall.
 
-![Steam lifts the diver over a lava pool beside a shelf of gold in the Crystal Caverns.](screenshots/gameplay.png)
+![The diver pumps water onto lava beside a shelf of gold.](screenshots/gameplay.png)
 
 ## Finding your way
 
-You start on a dry shelf. The diver stays in the center of the screen. On the chart, gold marks you, pale blue corners show the view and mint marks home. Look for blue pools, orange sand and red lava. The chart samples the cave, so narrow passages and thin seams can be hard to see.
+You start on a dry shelf. The diver stays in the center of the screen. Swim through water or lava for as long as you like. The diver is invincible. Use the house in Pause to go home. On the chart, gold marks you, pale blue corners show the view and mint marks home. Look for blue pools, orange sand and red lava. The chart samples the cave, so narrow passages and thin seams can be hard to see.
 
 Try digging straight down from the dry shelf, then hold Boost to fly back up. The brass home pad and the outer rim resist the pickaxe. To the left is a dune. Follow the upper passage right to a lake, then keep going east for a lava pool and gold.
 
 - **Sand and water** — Cut a notch near a sandy lake bed. Flow can carry grains out through the gap, widening the channel. Sand sinks through water and piles up downstream as the current fades. Still pools leave their banks alone.
 - **Logs** — Land on a log from above. It rises and falls with the water at that spot. Walk off, boost away or hold ↓ to slip through.
-- **Steam** — Take water from the lake and pour it on lava. A drop hardens one cell of lava into rock you can mine. The white plume lifts you for a few seconds. Walls and ceilings block the steam.
-- **Gold** — Dig out the thin shelf beneath the bright yellow pile. Lava melts the gold one layer at a time, adding one cell of flowing lava per grain. Cut an outlet to let the pool spill.
+- **Steam** — Take water from the lake and pour it on lava. A drop hardens one cell of lava into rock you can mine. Inside the suit, cooling waits until you move clear. If a crust surrounds you, aim and dig out. The white plume lifts you for a few seconds. Walls and ceilings block the steam.
+- **Gold** — Dig out the thin shelf beneath the bright yellow pile. Lava melts the gold one layer at a time, adding one cell of flowing lava per grain. Cut an outlet to let the pool spill. If settled gold pins you, hold the pickaxe while walking or boosting. The grains move into the space you leave.
 
 Beyond the opening, each world has its own paths and deposits. Look for high chimneys in the Crystal Caverns, stepped tunnels in the Sunken Mines, round chambers in the Buried Ruins, hot fissures in the Magma Depths and deep pools in the dark Abyss.
 
@@ -21,22 +21,25 @@ Beyond the opening, each world has its own paths and deposits. Look for high chi
 
 | RG40XX H | Keyboard | Touch | Action |
 |---|---|---|---|
-| D-pad or left stick | Arrows or WASD | D-pad | Walk, swim, aim in eight directions and choose. Release to keep aiming. |
-| A (east) | Space or C | B | Hold to swing the pickaxe. Tap to confirm. |
-| B (south) | Z | A | Boost upward. Go back in menus. |
-| X (north) | X | Y | Hold to aim without walking. Gravity and buoyancy still apply. |
-| Y (west) | V | X | Hold near water to fill the pump. Release, aim and hold again to pour. |
+| D-pad or left stick | Arrows or WASD | D-pad | Walk, swim, aim in eight directions and choose. The pickaxe and intake remember your aim. |
+| A (east) | Space or C | A | Hold to swing the pickaxe. Tap to confirm. |
+| B (south) | Z | B | Boost upward. Go back in menus. |
+| Y (west) | Y or V | Y | Hold to draw in water or lava. |
+| X (north) | X | X | Hold to pour the stored liquid. |
+| R1 | R | R1 | Hold to aim without walking. Gravity and buoyancy still apply. |
 | Start | Esc or Enter | Pause | Pause or resume. |
-| Hold M and tap Start | Esc → ↑ → Space | Pause → ↑ → B | Save and exit from play. |
+| Hold M and tap Start | Esc → ↑ → Space | Pause → ↑ → A | Save and exit from play. |
 
-The blue bar shows the pump contents. Release the button before refilling. In the browser, hold the left mouse button to mine or the right button to boost. Button diagrams follow the active controls. Release held buttons after a menu change.
+Aim at the liquid and hold Y. The arrows point into the nozzle. Hold X to spray straight ahead. Hold a direction while spraying to steer, including up, down or diagonally. Let go of the direction to spray straight ahead again, even while falling. The jet reaches up to 32 cells before gravity takes over. Walls stop it. Step back if the nozzle is too close to a wall. The gauge in the top right shows ten segments of 24 cells each. A hollow canister means empty, a drop means water and a flame means lava. The middle notch marks half a tank. All ten segments light up when full. Empty the tank before switching liquids. A barred circle means nothing moved. If you hold both buttons, release both before pumping again.
+
+In the browser, hold the left mouse button to mine or the right button to boost. On a standard controller use the same positions as the handheld. For example, on an Xbox pad X draws in liquid, Y pours and RB steadies aim. Pause shows the active button layout. Release held buttons after a menu change.
 
 ## Returning and starting fresh
 
-- **Resume** continues your cave. Opening the game again restores the latest save.
-- **Go Home** takes you to the starting pad. Near home, choose **Return to Dive** to go back. A shallow trip keeps your deeper return point. If sand buries the spot, you land nearby or stay home.
-- **Heat** sends you home with brief protection. Your tunnels and flowing water stay in place. There is no air limit or fall damage.
-- **New World** replaces the current cave. Pause, choose **New World**, move right from **Cancel** to **Replace** and confirm with a fresh press. Back or Start cancels. Back up your save first to keep a copy of the old cave.
+- **Triangle · Resume** continues your cave. Opening the game again restores the latest save.
+- **House · Go Home** takes you to the starting pad. Near home, choose the **down arrow over waves** to go back. A shallow trip keeps your deeper return point. If sand buries the spot, you land nearby or stay home.
+- **Globe with plus · New World** replaces the current cave. Pause, choose **New World**, move right from **Cancel** to **Replace** and confirm with a fresh press. Back or Start cancels. Back up your save first to keep a copy of the old cave.
+- **Disk and door · Save and Exit** saves your cave and leaves the game.
 
 ## Build and play
 
@@ -46,12 +49,12 @@ The blue bar shows the pump contents. Release the button before refilling. In th
 
 ## Saves and removal
 
-This version starts a fresh cave once. It leaves earlier files and browser keys untouched. The game saves when creating a world, on pause, on recall or heat recovery, every 15 seconds of play and on normal exit. The browser also tries to save when leaving the page. Wait for Ports or the gallery after **Save and Exit**. Use one tab or copy at a time.
+With no v4 save, the game imports your latest valid v3 cave and water tank. It writes only v4 slots. Older builds keep using v3, so progress on the two versions stays separate. Back up both versions before switching. The game saves when creating a world, on pause, on voluntary travel, every 15 seconds of play and on normal exit. The browser also tries to save when leaving the page. Wait for Ports or the gallery after **Save and Exit**. Use one tab or copy at a time.
 
-- **Handheld** — Back up both `siltwake/conf/siltwake-v3-0.sav` and `siltwake/conf/siltwake-v3-1.sav` together with the game closed.
-- **Browser** — The arcade stores both slots under `pixel-arcade/3/siltwake` in local storage for this origin. Confirming **Reset save** removes the current slots. There is no cloud sync.
-- **Recovery** — Each SWC3 slot contains a sequence number, checksum, world seed, simulation state, compressed material grid, log positions, active steam vents, diver position, aim, pump contents and return point. The newest valid slot wins. Reload resets momentum and particles. A blocked landing moves you nearby or home. If both slots are damaged, restore a backup or confirm **New World**.
-- **Save failed** — Check free space and retry. Unreadable or newer saves can prevent writes. Back up the entire folder before repairs. A second M + Start retries. Leaving without saving requires a separate confirmation and loses unsaved changes.
+- **Handheld** — Back up both `siltwake/conf/siltwake-v4-0.sav` and `siltwake/conf/siltwake-v4-1.sav` together with the game closed.
+- **Browser** — The arcade stores both slots under `pixel-arcade/4/siltwake` in local storage for this origin. Confirming **Reset save** starts fresh without importing v3 again. There is no cloud sync.
+- **Recovery** — Each SWC4 slot contains a sequence number, checksum, world seed, simulation state, compressed material grid, log positions, active steam vents, diver position, aim, tank contents and return point. The newest valid slot wins. Reload resets momentum and particles. A blocked landing moves you nearby or home. If both slots are damaged, restore a backup or confirm **New World**.
+- **Save failed** — Check free space and retry. Unreadable or newer saves can prevent writes. Back up the entire folder before repairs. A second M + Start retries. To leave without saving, move right to the crossed-out disk and confirm. Move right and confirm again to discard unsaved changes. Back or Start cancels.
 
 After backup, remove only `roms/ports/Siltwake.sh` and `roms/ports/siltwake/`, then update gamelists. Keep shared runtimes, other games, the list and artwork. See [recovery](../SYNC.md#recovery).
 
@@ -59,6 +62,6 @@ After backup, remove only `roms/ports/Siltwake.sh` and `roms/ports/siltwake/`, t
 
 The 1344×960 material grid uses one byte per cell. A cell spans 2×2 scene pixels or 4×4 display pixels at 640×480. The game draws nearby terrain and samples the whole map. The first simulation tick scans the full cave. Later ticks update unsettled spans, including offscreen flows. Both builds target 60 simulation ticks per second.
 
-To bound handheld drawing and save costs, the game tracks up to 16 steam vents. Every water contact still hardens lava. When the slots fill, plumes that reach the diver take priority, followed by nearby open shafts. Distant or blocked plumes can disappear early or never appear.
+To bound handheld drawing and save costs, the game tracks up to 16 steam vents. Water still hardens lava outside the suit even when the plume limit is reached. When the slots fill, plumes that reach the diver take priority, followed by nearby open shafts. Distant or blocked plumes can disappear early or never appear.
 
-On Mac with SDL2, Clang and pkg-config, run `bash siltwake/tests/run.sh`. The silent, headless suite uses disposable saves and virtual controls. It checks generated layouts with the five-by-seven-cell suit, compares active spans with full scans, checks erosion, riding, gold and steam, soaks multiple worlds with pumping and mining, exercises recovery and save failures, and captures gameplay under `build/siltwake/`. Separate 1,200-tick benchmarks report simulation and drawing time and peak resident memory for mining, flooding and synthetic full-grid turbulence. They exclude SDL presentation. Device performance, controls, suspend and return to Ports remain untested.
+On Mac with SDL2, Clang and pkg-config, run `bash siltwake/tests/run.sh`. The silent, headless suite uses disposable saves and virtual controls. It checks generated layouts with the five-by-seven-cell suit, compares active spans with full scans, checks erosion, riding, gold and steam, soaks multiple worlds with pumping and mining, exercises recovery and save failures, checks both materials and blocked pump paths, compares scenery in both directions across all four depth boundaries and captures gameplay and menus under `build/siltwake/`. Separate 1,200-tick benchmarks report simulation and drawing time and peak resident memory for mining, flooding and synthetic full-grid turbulence. They exclude SDL presentation. Device performance, controls, suspend and return to Ports remain untested.

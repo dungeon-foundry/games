@@ -115,6 +115,11 @@ function faceButton(position, swapped) {
 
 function controls(game, letters, swapped, touch, space) {
   const list = byId('controls')
+  if (game.id === 'siltwake') {
+    // The pause panel shows the active layout with action icons.
+    list.hidden = byId('controls-title').hidden = true
+    return
+  }
   byId('controls-title').textContent = touch ? 'Touch controls' : letters ? 'Controller' : 'Keyboard + mouse'
   list.replaceChildren()
   function row(action, ...buttons) {
@@ -176,10 +181,16 @@ function player(game) {
   let runtime, audio, state, swapped, letters, stopped = false
   let gardenQuietSince = null
   let touch = matchMedia('(any-pointer: coarse)').matches
-  const touchLetters = game.engine === 'godot' ? 'BAYX' : 'ABXY'
+  const shoulder = game.id === 'siltwake'
+  if (shoulder) {
+    const aim = document.createElement('button')
+    aim.dataset.pad = '5'
+    byId('face').append(aim)
+  }
+  const touchLetters = shoulder || game.engine === 'godot' ? 'BAYX' : 'ABXY'
   for (const button of byId('face').children) {
     const index = Number(button.dataset.pad)
-    button.textContent = touchLetters[index]
+    button.textContent = index === 5 ? 'R1' : touchLetters[index]
     if (!game.slots || game.id === 'bellforge' || game.id === 'duck-and-cover') {
       button.hidden = !game.actions.some(([, position]) => position === index)
     }
@@ -281,7 +292,7 @@ function player(game) {
       runtime._webInput(-2, 0)
     }
     if (!touch) prompts(layout)
-  })
+  }, shoulder)
 
   function blur() {
     held.clear()
@@ -404,6 +415,9 @@ function player(game) {
     stopped = true
     scrollTo(0, 0)
     location.reload()
+  })
+  if (shoulder) pause.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch') prompts(touchLetters, true)
   })
   pause.addEventListener('click', () => {
     focus()

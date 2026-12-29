@@ -3,7 +3,7 @@
 #include <string.h>
 
 typedef uint32_t Color;
-static Color (*screen)[320], cave[240][320];
+static Color (*screen)[320], cave[5][240][320];
 enum { INK=0x080d21, CREAM=0xfff7ce, GOLD=0xffc257, MINT=0x77fce0, PINK=0xff5390 };
 
 static void dot(int x,int y,Color c) {
@@ -42,7 +42,7 @@ static void star(int x,int y,int r,Color c) {
 
 // Paint the distant wall once. Digging reveals the same submerged ruins.
 static void background(int zone) {
-    screen=cave;
+    screen=cave[zone];
     for (int y=0;y<240;y++) for (int x=0;x<320;x++) {
         int depth=(y+wave(x,32)/2)/8;
         int ray=(x+y/3)%87;
@@ -111,92 +111,111 @@ static void background(int zone) {
         dot(hash(i,18)%320,hash(93,i)%240,i%5 ? 0x2a4660 : 0x477387);
 }
 
-static int terrain(const Game *g,Point cam) {
-    int gold=0;
+// Interpolate the same 96-cell band in both directions. Use fixed-point
+// camera depth for scenery and world row depth for exposed stone.
+static int blend(int depth,int *zone) {
+    for (int i=0;i<4;i++) {
+        int d=depth-(boundaries[i]-48)*SCALE;
+        if (d<96*SCALE) {
+            *zone=i;
+            return d>0 ? d/96 : 0;
+        }
+    }
+    *zone=4;
+    return 0;
+}
+
+static Color strata(Color c,int zone) {
+    static const Color tint[]={0,0xad6647,0x348781,0xb43739,0};
+    static const int amount[]={0,57,72,81,0};
+    return mix(c,tint[zone],amount[zone]);
+}
+
+static void terrain(const Game *g,Point cam) {
     static const Color stone[]={0x201e39,0x2c2646,0x342f50,0x27233f,0x3d3657,0x26243e};
     static const Color dune[]={0xd77132,0xf59938,0xffbc47,0xef9336,0xc45c31,0xec8736};
     int t=g->tick/4;
-    int left=px(g)-84,top=py(g)-53;
-    for (int j=top;j<=py(g)+66;j++) for (int i=left;i<=px(g)+84;i++) {
-        int x=2*i+cam.x,y=2*j+cam.y;
-        if (i<2 || j<2 || i>=W-2 || j>=H-2) {
-            // Continue the strata past the unbreakable rim.
-            int seam=j+80+wave(i+8,32)/3+wave(i,8)/3;
-            Color c=stone[hash((i+96+seam/3)/6,seam/4)%6];
-            box(x,y,2,2,mix(c,INK,seam%5==1 ? 92 : 150));
-            if (i>=0 && j>=0 && i<W && j<H && g->cell[j][i]==RIM)
-                box(x,y,2,2,INK);
-            continue;
-        }
-        int m=g->cell[j][i];
-        if (m==AIR) continue;
-        unsigned noise=hash(i,j);
-        int above=g->cell[j-1][i],below=g->cell[j+1][i];
-        if (m==METAL) {
-            box(x,y,2,2,(i+j)%5 ? 0x91503e : 0x643049);
-            if (above!=METAL || g->cell[j][i-1]!=METAL) box(x,y,2,1,GOLD);
-            if (below!=METAL || g->cell[j][i+1]!=METAL) box(x+1,y+1,1,1,INK);
-            if (!(i%5) && !(j%4)) dot(x,y,CREAM);
-        } else if (m==LAVA) {
-            int hot=wave(i+t+wave(j*3-i+t/2,8),8);
-            box(x,y,2,2,above!=LAVA ? 0xffc336 : hot<4 ? 0xfe5021 : 0xd42136);
-            if (hot<2 || (noise+t)%31==0) box(x,y,2,1,0xff9a26);
-            if (above!=LAVA) {
-                box(x,y,2,1,CREAM);
-                if (noise%4==0) dot(x,y-((t+i)%11),GOLD);
+    int left=px(g)-84,top=py(g)-61;
+    for (int j=top;j<=py(g)+66;j++) {
+        int zone,weight=blend(j*SCALE,&zone);
+        for (int i=left;i<=px(g)+84;i++) {
+            int x=2*i+cam.x,y=2*j+cam.y;
+            if (i<2 || j<2 || i>=W-2 || j>=H-2) {
+                // Continue the strata past the unbreakable rim.
+                int seam=j+80+wave(i+8,32)/3+wave(i,8)/3;
+                Color c=stone[hash((i+96+seam/3)/6,seam/4)%6];
+                box(x,y,2,2,mix(c,INK,seam%5==1 ? 92 : 150));
+                if (i>=0 && j>=0 && i<W && j<H && g->cell[j][i]==RIM)
+                    box(x,y,2,2,INK);
+                continue;
             }
-        } else if (m==ROCK) {
-            int seam=j+wave(i+8,32)/3+wave(i,8)/3;
-            int chunk=hash((i+seam/3)/6,seam/4)%6;
-            Color c=stone[chunk];
-            // Copper in the high east, blue slate below the broken floor.
-            if (i>480) c=mix(c,0x844347,i<640 ? (i-480)/2 : 80);
-            if (j>330) c=mix(c,0x124966,j<530 ? (j-330)/2 : 100);
-            if (region(j)==1) c=mix(c,0xad6647,57);
-            if (region(j)==2) c=mix(c,0x348781,72);
-            if (region(j)==3) c=mix(c,0xb43739,81);
-            if (seam%5==1) c=mix(c,0x776284,48);
-            if (g->cell[j][i-1]<SAND) c=0x665079;
-            if (g->cell[j][i+1]<SAND || below<SAND) c=0x16132d;
-            if (above<SAND) c=above==WATER ? 0x367db4 : 0x947193;
-            else if (g->cell[j-2][i]<SAND) c=0x6a587b;
-            box(x,y,2,2,c);
-            if (below==AIR && noise%5==0) {
-                box(x,y+2,1,2+noise%5,0x16132d);
-            }
-            if (above<SAND) {
-                box(x,y,2,1,above==WATER ? 0x6bdbed : 0xd4a9aa);
-                if (wave(i+j/2,16)<7 && above==AIR) {
-                    box(x,y,2,2,0x338688); box(x,y-1,2,1,0x70dbb5);
-                    if (noise%4==0) box(x,y-3,1,3,0x58b39b);
+            int m=g->cell[j][i];
+            if (m==AIR) continue;
+            unsigned noise=hash(i,j);
+            int above=g->cell[j-1][i],below=g->cell[j+1][i];
+            if (m==METAL) {
+                box(x,y,2,2,(i+j)%5 ? 0x91503e : 0x643049);
+                if (above!=METAL || g->cell[j][i-1]!=METAL) box(x,y,2,1,GOLD);
+                if (below!=METAL || g->cell[j][i+1]!=METAL) box(x+1,y+1,1,1,INK);
+                if (!(i%5) && !(j%4)) dot(x,y,CREAM);
+            } else if (m==LAVA) {
+                int hot=wave(i+t+wave(j*3-i+t/2,8),8);
+                box(x,y,2,2,above!=LAVA ? 0xffc336 : hot<4 ? 0xfe5021 : 0xd42136);
+                if (hot<2 || (noise+t)%31==0) box(x,y,2,1,0xff9a26);
+                if (above!=LAVA) {
+                    box(x,y,2,1,CREAM);
+                    if (noise%4==0) dot(x,y-((t+i)%11),GOLD);
                 }
-            } else if (noise%13==0) box(x,y,2,1,0x605179);
-            else if (noise%31==0) dot(x,y,0xc68a8f);
-        } else if (m==ORE) {
-            gold=1;
-            int facet=(i+j*2)%5;
-            box(x,y,2,2,facet<2 ? 0xf6a30c : 0xffdb14);
-            if (above!=ORE || facet==2) box(x,y,2,1,0xfffa99);
-            if (below!=ORE || !facet) box(x,y+1,2,1,0xaf570e);
-            if ((noise+t/2)%37==0) star(x,y,3,CREAM);
-        } else if (m==SAND) {
-            int stripe=(j+wave(i,8)/3)%6;
-            box(x,y,2,2,above!=SAND ? 0xffe682 : dune[stripe]);
-            dot(x+(noise&1),y+((noise>>1)&1),noise%3 ? 0xb65a28 : 0xffda73);
-        } else {
-            int depth=24+j/5;
-            int ray=wave(i*2+j*2/3+t/2,16);
-            Color c=mix(0x13c5f1,0x143393,depth);
-            if (ray<3 || wave(i*2+j*2/5-t,32)<4) c=mix(c,0x85ffff,32);
-            if (above==AIR) c=0x8cfff9;
-            if (above==WATER && g->cell[j-2][i]==AIR) c=0x24e6fb;
-            box(x,y,2,2,c);
-            if (above==AIR) box(x,y,2,1,CREAM);
-            else if ((j*2+wave(i*2+t,16)/3+wave(i*2-t,8)/2)%15==0)
-                box(x,y,2,1,mix(c,MINT,84));
-            if (hash(i,(j+t/2)%H)%106==0) dot(x,y,0xa6fdff);
-            if (above==WATER && hash(i,(j+t/2)%H)%195==0) {
-                disk(x,y,2,0x66e8f7); disk(x,y,1,c); dot(x-1,y-1,CREAM);
+            } else if (m==ROCK) {
+                int seam=j+wave(i+8,32)/3+wave(i,8)/3;
+                int chunk=hash((i+seam/3)/6,seam/4)%6;
+                Color c=stone[chunk];
+                // Copper in the high east, blue slate below the broken floor.
+                if (i>480) c=mix(c,0x844347,i<640 ? (i-480)/2 : 80);
+                if (j>330) c=mix(c,0x124966,j<530 ? (j-330)/2 : 100);
+                c=weight ? mix(strata(c,zone),strata(c,zone+1),weight) : strata(c,zone);
+                if (seam%5==1) c=mix(c,0x776284,48);
+                if (g->cell[j][i-1]<SAND) c=0x665079;
+                if (g->cell[j][i+1]<SAND || below<SAND) c=0x16132d;
+                if (above<SAND) c=above==WATER ? 0x367db4 : 0x947193;
+                else if (g->cell[j-2][i]<SAND) c=0x6a587b;
+                box(x,y,2,2,c);
+                if (below==AIR && noise%5==0) {
+                    box(x,y+2,1,2+noise%5,0x16132d);
+                }
+                if (above<SAND) {
+                    box(x,y,2,1,above==WATER ? 0x6bdbed : 0xd4a9aa);
+                    if (wave(i+j/2,16)<7 && above==AIR) {
+                        box(x,y,2,2,0x338688); box(x,y-1,2,1,0x70dbb5);
+                        if (noise%4==0) box(x,y-3,1,3,0x58b39b);
+                    }
+                } else if (noise%13==0) box(x,y,2,1,0x605179);
+                else if (noise%31==0) dot(x,y,0xc68a8f);
+            } else if (m==ORE) {
+                int facet=(i+j*2)%5;
+                box(x,y,2,2,facet<2 ? 0xf6a30c : 0xffdb14);
+                if (above!=ORE || facet==2) box(x,y,2,1,0xfffa99);
+                if (below!=ORE || !facet) box(x,y+1,2,1,0xaf570e);
+                if ((noise+t/2)%37==0) star(x,y,3,CREAM);
+            } else if (m==SAND) {
+                int stripe=(j+wave(i,8)/3)%6;
+                box(x,y,2,2,above!=SAND ? 0xffe682 : dune[stripe]);
+                dot(x+(noise&1),y+((noise>>1)&1),noise%3 ? 0xb65a28 : 0xffda73);
+            } else {
+                int depth=24+j/5;
+                int ray=wave(i*2+j*2/3+t/2,16);
+                Color c=mix(0x13c5f1,0x143393,depth);
+                if (ray<3 || wave(i*2+j*2/5-t,32)<4) c=mix(c,0x85ffff,32);
+                if (above==AIR) c=0x8cfff9;
+                if (above==WATER && g->cell[j-2][i]==AIR) c=0x24e6fb;
+                box(x,y,2,2,c);
+                if (above==AIR) box(x,y,2,1,CREAM);
+                else if ((j*2+wave(i*2+t,16)/3+wave(i*2-t,8)/2)%15==0)
+                    box(x,y,2,1,mix(c,MINT,84));
+                if (hash(i,(j+t/2)%H)%106==0) dot(x,y,0xa6fdff);
+                if (above==WATER && hash(i,(j+t/2)%H)%195==0) {
+                    disk(x,y,2,0x66e8f7); disk(x,y,1,c); dot(x-1,y-1,CREAM);
+                }
             }
         }
     }
@@ -214,7 +233,6 @@ static int terrain(const Game *g,Point cam) {
             }
         }
     }
-    return gold;
 }
 
 // Clip the whole puff, including its rim, to cells reached by steam.
@@ -258,6 +276,70 @@ static void floats(const Game *g,Point cam) {
     }
 }
 
+static Color fluidColor(int m) { return m==LAVA ? 0xff6329 : 0x24dfff; }
+
+static void stopped(int x,int y) {
+    disk(x,y,8,INK); disk(x,y,6,PINK); disk(x,y,4,INK);
+    for (int i=-4;i<=4;i++) box(x+i-1,y+i-1,3,3,CREAM);
+}
+
+static void hose(const Game *g,Point cam,int x,int y) {
+    int u=g->dx,v=g->dy;
+    int nozzleX=x+2*NOZZLE*u,nozzleY=y+2*NOZZLE*v;
+    if (g->pulse) {
+        int a=2*g->target.x+1+cam.x,b=2*g->target.y+1+cam.y;
+        int dx=a-nozzleX,dy=b-nozzleY,n=abs(dx)>abs(dy) ? abs(dx) : abs(dy);
+        int in=g->pulse>0;
+        Color c=fluidColor(g->pulseFluid),light=g->pulseFluid==LAVA ? GOLD : MINT;
+        // At arm's length the barrel would cover the pickup or poke through
+        // the floor. Draw a short inward arrow between the source and suit.
+        if (in && abs(a-x)<=22 && abs(b-y)<=22) {
+            int end=(a-x)*u+(b-y)*v;
+            int tip=(end+1)*(12-(int)((g->tick-g->pulseStart)%12))/12-7;
+            for (int j=-25;j<=25;j++) for (int i=-25;i<=25;i++) {
+                int along=i*u+j*v,side=abs(i*v-j*u);
+                if (along< -7 || along>end || side>5) continue;
+                int h=(x+i-cam.x)/2,k=(y+j-cam.y)/2;
+                if (h<2 || h>=W-2 || k<2 || k>=H-2) continue;
+                int m=g->cell[k][h];
+                if (m>=SAND && m!=LAVA) continue;
+                int edge=abs(along-tip-side);
+                dot(x+i,y+j,edge<=1 ? CREAM : edge==2 || side>=4 ? INK : side<2 ? light : c);
+            }
+            return;
+        }
+        halo(a,b,13,c);
+        // Dark banks and a bright core remain visible against the source pool.
+        for (int r=4;r>=1;r--) for (int i=1;i<=n;i++)
+            disk(nozzleX+dx*i/n,nozzleY+dy*i/n,r,r==4 ? INK : r==1 ? light : c);
+        for (int i=0;i<6;i++) {
+            int t=(g->tick*2+i*11)%64;
+            int k=in ? n-t : t;
+            if (k<1 || k>n) continue;
+            int side=(i%2 ? 1 : -1)*(5+wave(t,4));
+            int h=nozzleX+dx*k/n-dy*side/n,j=nozzleY+dy*k/n+dx*side/n;
+            disk(h,j,2,INK);
+            if (g->pulseFluid==LAVA) star(h,j,2,GOLD);
+            else disk(h,j,1,c);
+            dot(h,j,CREAM);
+        }
+        // Moving chevrons point along the transfer, even on a still frame.
+        int d=in ? -1 : 1;
+        for (int k=6+(int)(in ? 15-(g->tick%16) : g->tick%16);k<=n-3;k+=16) {
+            for (int r=2;r>=1;r--) for (int j=-5;j<=5;j++) {
+                int i=k-d*abs(j);
+                box(nozzleX+(dx*i-dy*j)/n-r,nozzleY+(dy*i+dx*j)/n-r,2*r+1,2*r+1,r==2 ? INK : CREAM);
+            }
+        }
+        disk(a,b,4,INK); disk(a,b,3,c); star(a,b,2,CREAM);
+    }
+    for (int r=1;r>=0;r--) for (int i=6;i<=11;i++)
+        disk(x+u*i,y+v*i,r+(i>=10 ? 4 : 2),r ? INK : i>=10 ? GOLD : 0x90abc7);
+    disk(nozzleX,nozzleY,2,INK);
+    if (g->pulse) disk(nozzleX,nozzleY,1,fluidColor(g->pulseFluid));
+    else stopped(x+u*21,y+v*21);
+}
+
 static void diver(const Game *g,Point cam) {
     static const char *sprite[]={
         "......###......",
@@ -290,6 +372,8 @@ static void diver(const Game *g,Point cam) {
         const char *p=strchr(map,sprite[j][i]);
         if (p) dot(x+(i-7)*d,y+j-11,colors[p-map]);
     }
+
+    if (g->pumping || g->pulse) { hose(g,cam,x,y); return; }
 
     static const Point arc[SWING+1]={
         {15,-4},{13,-9},{7,-14},{9,-13},{14,-8},{16,0},{14,8},{15,6},{16,3},{16,0}
@@ -335,135 +419,243 @@ static void text(int x,int y,const char *s,Color color) {
     }
 }
 
-static void prompt(int x,int y,int pos,const char *buttons,const char *word) {
-    for (int i=0;i<4;i++) {
-        int a=x+(int[]){0,5,-5,0}[i],b=y+(int[]){5,0,0,-5}[i];
-        disk(a,b,2,0x475373);
-    }
-    int a=x+(pos==1 ? 5 : pos==2 ? -5 : 0), b=y+(pos==0 ? 4 : pos==3 ? -4 : 0);
-    disk(a,b,5,pos==1 ? GOLD : MINT);
-    text(a-2,b-3,(char[]){buttons[pos],0},INK);
-    text(x+14,y-3,word,CREAM);
-}
-
 static void center(int x,int y,const char *s,Color color) {
     text(x-3*(int)strlen(s),y,s,color);
 }
 
+enum { RESUME, HOME, DIVE, WORLD, SAVE, CANCEL, REPLACE, RETRY, LEAVE,
+       PICK, BOOST, SUCK, RELEASE, AIM, CHOOSE, BACK, MOVE };
+
+static void arrow(int x,int y,int d,Color c) {
+    box(x-6,y-1,13,3,c);
+    for (int i=0;i<6;i++) box(x+d*(6-i),y-i,1,2*i+1,c);
+}
+
+static void icon(int x,int y,int id) {
+    switch (id) {
+    case RESUME:
+        for (int i=0;i<15;i++) box(x-6+i,y-9+i*2/3,1,19-2*(i*2/3),MINT);
+        break;
+    case HOME:
+        box(x-8,y-2,17,12,CREAM); box(x+5,y-9,3,7,GOLD);
+        for (int i=0;i<11;i++) box(x-i,y-11+i,2*i+1,3,0xff7944);
+        box(x-3,y+3,7,7,INK); dot(x+1,y+6,GOLD);
+        break;
+    case DIVE:
+        for (int i=-12;i<=12;i++) box(x+i,y+5+wave(i,4),1,3,0x24dfff);
+        box(x-2,y-11,5,11,GOLD);
+        for (int i=0;i<=7;i++) box(x-i,y+5-i,2*i+1,1,CREAM);
+        break;
+    case WORLD: case REPLACE:
+        disk(x-2,y,10,MINT); disk(x-2,y,9,0x357de4);
+        box(x-9,y-5,10,5,MINT); box(x-5,y-8,5,14,MINT); box(x+2,y,5,5,MINT);
+        if (id==WORLD) {
+            disk(x+7,y-6,7,INK);
+            box(x+1,y-7,13,3,GOLD); box(x+6,y-12,3,13,GOLD);
+        } else for (int i=-8;i<=8;i++) {
+            box(x+i-1,y+i-1,3,3,PINK); box(x+i-1,y-i-1,3,3,PINK);
+        }
+        break;
+    case SAVE: case RETRY: case LEAVE:
+        box(x-13,y-8,16,17,0x70b8ff); box(x-10,y-8,10,6,CREAM);
+        box(x-4,y-8,3,5,INK); box(x-10,y+2,10,7,CREAM);
+        if (id==RETRY) {
+            disk(x+6,y,8,MINT); disk(x+6,y,5,INK);
+            box(x+4,y-9,12,8,INK); arrow(x+7,y-6,1,MINT);
+        } else {
+            box(x+4,y-10,9,21,GOLD); box(x+4,y-8,7,17,INK);
+            arrow(x+7,y,1,CREAM);
+            if (id==LEAVE) for (int i=-8;i<=8;i++) box(x-6+i,y-i-1,3,3,PINK);
+        }
+        break;
+    case BACK: case CANCEL:
+        box(x-4,y-5,12,4,MINT); box(x+5,y-4,4,11,MINT); box(x-4,y+5,12,3,MINT);
+        arrow(x-4,y-4,-1,MINT);
+        break;
+    case PICK:
+        for (int i=-8;i<=7;i++) box(x+i-1,y-i-1,3,3,GOLD);
+        for (int i=-7;i<=7;i++) box(x+4+i-i*i/12,y-5+i+i*i/12,3,3,CREAM);
+        break;
+    case BOOST:
+        for (int i=0;i<7;i++) box(x-i,y-11+i,2*i+1,2,CREAM);
+        box(x-4,y-4,9,7,CREAM); box(x-2,y-4,5,4,0x159dda);
+        for (int i=0;i<6;i++) box(x-5+i,y+4+i,11-2*i,1,i<3 ? GOLD : 0xff6633);
+        break;
+    case SUCK: case RELEASE:
+        box(x-16,y-6,5,13,GOLD); box(x-17,y-3,6,7,0xa0bdd9);
+        arrow(x,y,id==SUCK ? -1 : 1,CREAM);
+        disk(x+14,y+2,4,0x24dfff);
+        for (int i=0;i<4;i++) box(x+14-i,y-5+i,1+2*i,2,0x24dfff);
+        dot(x+13,y+1,CREAM);
+        break;
+    case AIM:
+        disk(x,y,9,MINT); disk(x,y,7,INK);
+        for (int i=-1;i<=1;i+=2) {
+            box(x+i*8-3,y-1,7,3,CREAM); box(x-1,y+i*8-3,3,7,CREAM);
+        }
+        disk(x,y,2,GOLD);
+        break;
+    case CHOOSE:
+        for (int i=0;i<=6;i++) box(x-10+i,y-1+i,4,4,MINT);
+        for (int i=0;i<=12;i++) box(x-4+i,y+5-i,4,4,MINT);
+        break;
+    case MOVE:
+        arrow(x-6,y,-1,CREAM); arrow(x+6,y,1,CREAM);
+        for (int i=-1;i<=1;i+=2) for (int k=0;k<6;k++) box(x-k,y+i*(12-k),1+2*k,1,CREAM);
+        box(x-1,y-9,3,19,CREAM);
+        break;
+    }
+}
+
+static void tile(int x,int y,int id,int selected) {
+    box(x-32,y-17,64,35,selected ? CREAM : 0x536889);
+    box(x-30,y-15,60,31,selected ? 0x654328 : INK);
+    if (selected) for (int i=0;i<7;i++) {
+        box(x-27+i,y-6+i,1,13-2*i,GOLD);
+        box(x+27-i,y-6+i,1,13-2*i,GOLD);
+    }
+    icon(x,y,id);
+}
+
 static void panel(const Game *g,const char *labels) {
     for (int y=0;y<240;y++) for (int x=0;x<320;x++)
-        dot(x,y,mix(screen[y][x],INK,140));
-    box(52,35,216,170,INK); box(54,37,212,166,GOLD); box(55,38,210,164,0x17203d);
-    for (int x=59;x<=261;x+=202) for (int y=42;y<=198;y+=156) disk(x,y,1,GOLD);
-    if (g->mode==NEW_WORLD) {
-        center(160,55,"NEW WORLD",GOLD);
-        center(160,78,"REPLACE THIS CAVE",CREAM);
-        center(160,92,"ALL CHANGES WILL BE LOST",PINK);
-        for (int i=0;i<2;i++) {
-            int x=112+96*i;
-            if (g->choice==i) box(x-41,113,82,19,0x395470);
-            center(x,119,i ? "REPLACE" : "CANCEL",g->choice==i ? GOLD : CREAM);
-        }
-        center(160,148,"LEFT OR RIGHT TO CHOOSE",MINT);
-        prompt(94,182,1,labels,"SELECT"); prompt(177,182,0,labels,"BACK");
+        dot(x,y,mix(screen[y][x],INK,160));
+    box(28,35,264,201,INK); box(30,37,260,197,GOLD); box(31,38,258,195,0x17203d);
+    if (g->mode!=PAUSED) {
+        int world=g->mode==NEW_WORLD,failed=g->mode==FAILED;
+        center(160,50,world ? "REPLACE THIS CAVE" : failed ? "SAVE FAILED" : "EXIT WITHOUT SAVING",GOLD);
+        center(160,70,world ? "ALL CHANGES WILL BE LOST" :
+               failed ? "CHECK SPACE AND SAVE FILES" : "LOSE UNSAVED CHANGES",CREAM);
+        tile(108,122,failed ? RETRY : CANCEL,!g->choice);
+        tile(212,122,world ? REPLACE : LEAVE,g->choice);
+        center(108,154,failed ? "RETRY SAVE" : "CANCEL",CREAM);
+        center(212,154,world ? "REPLACE" : failed ? "LEAVE UNSAVED" : "EXIT ANYWAY",PINK);
+        arrow(151,187,-1,MINT); arrow(169,187,1,MINT);
         return;
     }
-    if (g->mode==FAILED || g->mode==DISCARD) {
-        int failed=g->mode==FAILED;
-        center(160,64,failed ? "SAVE FAILED" : "EXIT WITHOUT SAVING",PINK);
-        center(160,85,failed ? "CHECK SPACE AND SAVE FILES" : "LOSE UNSAVED CHANGES",CREAM);
-        prompt(104,113,1,labels,failed ? "RETRY SAVE" : "EXIT ANYWAY");
-        prompt(104,138,0,labels,"CANCEL");
-        if (failed) prompt(104,165,2,labels,"LEAVE UNSAVED");
-        return;
-    }
-    center(160,48,"SILTWAKE",GOLD);
-    const char *options[]={"RESUME",g->trip.x && atHome(g) ? "RETURN TO DIVE" : "GO HOME",
-                           "NEW WORLD","SAVE AND EXIT"};
-    for (int i=0;i<4;i++) {
-        int y=66+i*17;
-        if (g->choice==i) {
-            box(77,y-4,164,15,0x395470);
-            for (int j=0;j<5;j++) box(83+j,y-1+j,1,9-2*j,GOLD);
+    int choices[]={RESUME,g->trip.x && atHome(g) ? DIVE : HOME,WORLD,SAVE};
+    for (int i=0;i<4;i++) tile(81,62+i*43,choices[i],i==g->choice);
+    box(130,45,1,180,0x4c6084);
+    int keyboard=labels[0]=='Z';
+    int actions[]={PICK,BOOST,SUCK,RELEASE,AIM,MOVE};
+    for (int i=0;i<6;i++) {
+        int y=56+i*31;
+        if (i<4) {
+            int pos=(int[]){1,0,2,3}[i];
+            int a=159,b=y;
+            if (!keyboard) for (int j=0;j<4;j++) {
+                int u=159+(int[]){0,10,-10,0}[j],v=y+(int[]){8,0,0,-8}[j];
+                disk(u,v,3,0x607a99);
+                if (pos==j) { a=u; b=v; }
+            }
+            disk(a,b,8,GOLD); text(a-2,b-3,(char[]){labels[pos],0},INK);
+        } else if (i==4) {
+            box(147,y-7,25,15,GOLD); center(160,y-3,keyboard ? "R" : labels[0]=='A' ? "RB" : "R1",INK);
+        } else {
+            box(149,y-3,21,7,GOLD); box(156,y-10,7,21,GOLD); disk(159,y,2,INK);
         }
-        text(96,y,options[i],g->choice==i ? GOLD : CREAM);
+        icon(207,y,actions[i]);
+        if (i<2) { box(231,y-8,1,17,0x536889); icon(253,y,i ? BACK : CHOOSE); }
     }
-    center(160,143,g->saveError ? "SAVE FAILED" : "GOLD IS YOU - MINT IS HOME",g->saveError ? PINK : MINT);
-    center(160,156,"HOLD PUMP TO FILL OR POUR",CREAM);
-    prompt(94,182,1,labels,"SELECT"); prompt(177,182,0,labels,"BACK");
+    if (g->saveError) center(81,217,"SAVE FAILED",PINK);
 }
 
 static void chart(const Game *g) {
     enum { STEP=16, COLS=W/STEP, ROWS=H/STEP };
-    box(4,23,COLS+6,ROWS+6,INK);
-    box(5,24,COLS+4,ROWS+4,0x405372);
-    box(6,25,COLS+2,ROWS+2,0x17203d);
+    box(4,4,COLS+6,ROWS+6,INK);
+    box(5,5,COLS+4,ROWS+4,0x405372);
+    box(6,6,COLS+2,ROWS+2,0x17203d);
     for (int j=0;j<ROWS;j++) for (int i=0;i<COLS;i++) {
         int x=i*STEP+8,y=j*STEP+8,m=g->cell[y][x];
         if (g->cell[y-5][x]==LAVA || g->cell[y+5][x]==LAVA) m=LAVA;
-        dot(7+i,26+j,m==WATER ? 0x36bdf5 : m==LAVA ? 0xff5539 :
+        dot(7+i,7+j,m==WATER ? 0x36bdf5 : m==LAVA ? 0xff5539 :
                      m==ORE ? 0xffed57 : m==SAND ? 0xe59a50 : m==AIR ? 0x54758b : 0x101327);
     }
-    int x=7+home.x/STEP,y=26+home.y/STEP;
+    int x=7+home.x/STEP,y=7+home.y/STEP;
     box(x-2,y,5,3,MINT); star(x,y,1,MINT);
-    int u=7+px(g)/STEP,v=26+py(g)/STEP;
+    int u=7+px(g)/STEP,v=7+py(g)/STEP;
     for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2) {
         int a=u+i*5,b=v+j*3;
-        if (a<7 || a>=7+COLS || b<26 || b>=26+ROWS) continue;
+        if (a<7 || a>=7+COLS || b<7 || b>=7+ROWS) continue;
         dot(a,b,0x99b9d8); dot(a-i,b,0x99b9d8); dot(a,b-j,0x99b9d8);
     }
     box(u-1,v-1,3,3,GOLD); dot(u,v,CREAM);
 }
 
-static void hud(const Game *g,const char *buttons,int gold) {
-    box(0,0,320,20,INK); box(0,19,320,1,0x425475);
-    prompt(17,10,1,buttons,"PICKAXE");
-    prompt(97,10,0,buttons,"BOOST");
-    prompt(165,10,3,buttons,"AIM");
-    prompt(220,10,2,buttons,"PUMP");
-    box(266,7,46,6,0x364666);
-    box(267,8,44*g->tank/CAPACITY,4,0x45dbff);
-    chart(g);
-    const char *name=(const char*[]){"CRYSTAL CAVERNS","SUNKEN MINES","BURIED RUINS","MAGMA DEPTHS","THE ABYSS"}[region(py(g))];
-    int w=strlen(name)*6;
-    box(311-w,24,w+6,13,INK); text(314-w,27,name,MINT);
-    const char *s=NULL;
-    if (g->saveError) s="SAVE FAILED";
-    else if (g->timer) s=g->notice==HEAT ? "HOT - COOL LAVA WITH WATER" : "RETURN BLOCKED - POINT CLEARED";
-    else if (g->pumping==1 && g->tank) s="RELEASE PUMP THEN HOLD TO POUR";
-    else if (g->pumping==2 && !g->tank) s="RELEASE PUMP TO REFILL";
-    else if (gold) s=g->tank ? "WATER MAKES STEAM - RIDE IT UP" : "LOOSE GOLD MELTS INTO MORE LAVA";
-    else if (!g->tank && waterInReach(g)) s="HOLD PUMP TO FILL";
-    if (s) {
-        w=strlen(s)*6;
-        box(154-w/2,219,w+12,15,INK);
-        center(160,223,s,g->saveError ? PINK : CREAM);
+static void gauge(const Game *g) {
+    // Two-pixel sprites keep the silhouette readable without color.
+    static const char *drop[]={
+        ".....o.....",".....o.....","....ooo....","....ooo....",
+        "...ooooo...","..ooooooo..",".oowoooooo.",".owwoooooo.",
+        ".owooooooo.",".ooooooooo.","..ooooooo..","...ooooo..."};
+    static const char *flame[]={
+        "......o....",".....oo....","....ooo....",".o..oooo...",
+        ".oo.oooo..o",".ooooooo.oo","ooooowooooo","oooowwooooo",
+        "ooowwwwwooo",".oowwwwwoo.",".ooowwwooo.","...ooooo..."};
+    box(175,3,142,30,INK);
+    Color c=fluidColor(g->fluid);
+    if (!g->tank) {
+        box(185,8,10,3,CREAM); box(181,12,18,16,CREAM); box(183,14,14,12,INK);
+    } else for (int j=0;j<12;j++) for (int i=0;i<11;i++) {
+        char p=(g->fluid==LAVA ? flame : drop)[j][i];
+        if (p!='.') box(179+i*2,6+j*2,2,2,p=='w' ? CREAM : c);
+    }
+    box(204,8,105,20,CREAM); box(206,10,101,16,INK); box(309,13,4,10,CREAM);
+    for (int i=0;i<10;i++) {
+        int x=207+i*10,part=g->tank*10-i*CAPACITY;
+        box(x,11,9,14,0x293853);
+        if (part<=0) continue;
+        int w=part>=CAPACITY ? 9 : 2+part*6/CAPACITY;
+        box(x,11,w,14,c); box(x,11,w,3,g->fluid==LAVA ? GOLD : MINT);
+    }
+    box(255,6,3,5,CREAM); box(255,25,3,5,CREAM);
+    if (g->tank==CAPACITY) star(309,9,5,CREAM);
+    if (g->mode!=PLAY) return;
+    if (g->pulse) {
+        int d=g->pulse>0 ? 1 : -1;
+        box(130,7,45,22,INK);
+        arrow(d>0 ? 163 : 141,18,d,CREAM);
+        int x=152-d*(12-(int)((g->tick-g->pulseStart)%12));
+        disk(x,18,5,fluidColor(g->pulseFluid)); star(x,18,2,CREAM);
+    } else if (g->pumping) stopped(165,18);
+    if (g->saveError) {
+        box(121,219,78,15,INK);
+        center(160,223,"SAVE FAILED",PINK);
+    } else if (g->returnBlocked) {
+        box(136,203,48,30,INK);
+        icon(150,218,DIVE); stopped(173,218);
     }
 }
 
 void draw(const Game *g,Color pixels[240][320],const char *buttons) {
-    static int last=-1;
-    int zone=region(py(g));
-    if (zone!=last) { background(zone); last=zone; }
+    static int ready;
+    if (!ready) {
+        for (int i=0;i<5;i++) background(i);
+        ready=1;
+    }
     screen=pixels;
-    memcpy(screen,cave,sizeof cave);
+    int zone,weight=blend(g->y,&zone);
+    if (!weight) memcpy(screen,cave[zone],sizeof cave[zone]);
+    else for (int j=0;j<240;j++) for (int i=0;i<320;i++)
+        dot(i,j,mix(cave[zone][j][i],cave[zone+1][j][i],weight));
     Point cam=camera(g);
-    int gold=terrain(g,cam);
-    if (zone==4) for (int j=0;j<240;j++) for (int i=0;i<320;i++) {
-        int r=(i-160)*(i-160)+(j-120)*(j-120);
-        int a=r/110;
-        dot(i,j,mix(screen[j][i],0x04061b,a>219 ? 219 : a));
+    terrain(g,cam);
+    int darkness=zone==4 ? 256 : zone==3 ? weight : 0;
+    if (darkness) for (int j=0;j<240;j++) for (int i=0;i<320;i++) {
+        int a=((i-160)*(i-160)+(j-120)*(j-120))/110;
+        dot(i,j,mix(screen[j][i],0x04061b,(a>219 ? 219 : a)*darkness/256));
     }
     floats(g,cam);
     for (int i=0;i<MOTES;i++) {
         const Mote *p=&g->motes[i];
         if (!p->life) continue;
         int x=p->x/128+cam.x,y=p->y/128+cam.y;
-        Color c=(Color[]){CREAM,MINT,GOLD,0xb08cac,INK,0xffeee0,INK,0xffff76}[p->kind];
-        if (p->kind==LAVA) puff(g,cam,x,y,2,c);
+        Color c=(Color[]){CREAM,MINT,GOLD,0xb08cac,INK,0xff6329,INK,0xffff76,0xffeee0}[p->kind];
+        if (p->kind==PUFF) puff(g,cam,x,y,2,c);
         else if (p->life>14) box(x,y,2,2,c);
         else dot(x,y,c);
     }
-    diver(g,cam); hud(g,buttons,gold);
+    diver(g,cam); chart(g);
     if (g->mode!=PLAY) panel(g,buttons);
+    gauge(g);
 }

@@ -11,16 +11,34 @@ export function mountSaves({ FS, ENV }, game, warn) {
   ENV.POCKET_SAVE_DIR = ENV.BOOM_CAVES_SAVE = root
   try {
     previous = localStorage.getItem(key)
-    if (previous !== null) {
-      slots = JSON.parse(previous)
-      const entries = Object.entries(slots)
+    // Mount old files for the game's decoder only. Never mirror them into
+    // current checkpoints or reimport after an explicit reset.
+    const legacy = previous === null && game.legacy
+    const saved = legacy ? localStorage.getItem(`pixel-arcade/${legacy.version}/${game.id}`) : previous
+    if (saved !== null && !(game.legacy && previous === 'reset')) {
+      const records = JSON.parse(saved)
+      if (!legacy) slots = records
+      const entries = Object.entries(records)
       locked = !entries.length
       for (const [file, data] of entries) {
         // A bad slot must not hide a good backup that comes after it.
+        if (!(legacy || game).slots.includes(file)) {
+          locked = true
+          continue
+        }
+        let bytes = ''
         try {
-          const bytes = game.slots.includes(file) && typeof data === 'string' && atob(data)
-          if (bytes) FS.writeFile(root + '/' + file, Uint8Array.from(bytes, c => c.charCodeAt(0)))
-          else locked = true
+          if (typeof data === 'string') bytes = atob(data)
+        } catch {
+          // Mount a damaged legacy slot as empty so the game must validate
+          // its sibling before importing. Never replace a current record.
+        }
+        if (!bytes && !legacy) {
+          locked = true
+          continue
+        }
+        try {
+          FS.writeFile(root + '/' + file, Uint8Array.from(bytes, c => c.charCodeAt(0)))
         } catch {
           locked = true
         }
@@ -72,7 +90,8 @@ export function mountSaves({ FS, ENV }, game, warn) {
   return function resetSave() {
     try {
       if (stale()) return false
-      localStorage.removeItem(key)
+      if (game.legacy) localStorage.setItem(key, 'reset')
+      else localStorage.removeItem(key)
       locked = true // Block any final checkpoint while the page reloads.
       return true
     } catch {

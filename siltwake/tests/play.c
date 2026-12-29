@@ -24,7 +24,7 @@ static int count(int material) {
 }
 
 static int materialBalance(void) {
-    return count(WATER)+(game.fluid==LAVA ? -game.tank : game.tank)-count(LAVA)-count(ORE);
+    return count(WATER)+(game.fluid==LAVA ? -game.tank : game.tank)-count(LAVA)-count(ORE)-count(SAND)-(int)game.minedSand;
 }
 
 static void tick(void) {
@@ -53,10 +53,10 @@ static void drive(int n,int command) {
     for (int i=0;i<n;i++) tick();
 }
 
-static void capture(const char *name) {
+static void captureLayout(const char *name,const char *labels) {
     char path[80];
     snprintf(path,sizeof path,"build/siltwake/%s.bmp",name);
-    draw(&game,pixels,"BAYX");
+    draw(&game,pixels,labels);
     assert(!SDL_UpdateTexture(texture,NULL,pixels,sizeof pixels[0]));
     assert(!SDL_RenderTexture(renderer,texture,NULL,NULL));
     static uint32_t frame[480][640];
@@ -67,6 +67,8 @@ static void capture(const char *name) {
     assert(shot && !SDL_SaveBMP(shot,path));
     SDL_FreeSurface(shot);
 }
+
+static void capture(const char *name) { captureLayout(name,"BAYX"); }
 
 static void travel(void) {
     drive(1,START); drive(1,0); drive(1,DOWN); drive(1,FIRE); drive(1,0);
@@ -239,6 +241,8 @@ static void controls(void) {
     assert(game.choice==1);
     drive(1,0); drive(1,DOWN);
     capture("pause");
+    captureLayout("keyboard","ZCYX");
+    captureLayout("xbox","ABXY");
     drive(8,FIRE);
     assert(game.mode==NEW_WORLD && game.tick==frozen);
     drive(1,JET); drive(1,0);
@@ -647,6 +651,10 @@ static void pumpKeys(void) {
         assert(game.pumping==(INTAKE|POUR) && game.tank==amount);
         sendKey(second,0); tick();
         int a=reverse ? POUR : INTAKE,b=reverse ? INTAKE : POUR;
+        // A complete tap followed by a hold is not a chord.
+        sendKey(first,1); sendKey(first,0); sendKey(second,1); tick(); tick();
+        assert(game.pumping==b);
+        sendKey(second,0); tick();
         drive(1,a);
         amount=game.tank;
         drive(0,a|b); drive(2,b);
@@ -730,6 +738,95 @@ static void closePump(int m) {
         assert(!game.pulse && !game.stream);
         drive(1,0);
     }
+}
+
+static void residual(void) {
+    for (int rise=0;rise<=1;rise++) for (int hold=0;hold<=1;hold++) {
+        dive(&game,42);
+        box(80,40,58,50,AIR);
+        box(111,rise ? 40 : 61,1,20,ROCK);
+        game.tank=1; game.fluid=WATER;
+        if (!rise) game.vy=220;
+        drive(1,POUR);
+        assert(game.stream==WATER);
+        int action=(rise ? JET : 0)|(hold ? POUR : 0);
+        drive(1,action);
+        assert(game.pulse && !game.stream && game.pumpBlocked==hold);
+        assert(game.origin.y==60 && game.trail.y==60);
+        // The fading jet stays on the launch row. Even the thick edges
+        // must leave the overhang alone.
+        if (!hold) {
+            static uint32_t dry[240][320];
+            draw(&game,pixels,"BAYX");
+            int pulse=game.pulse;
+            game.pulse=0; game.dy=1; game.dx=0;
+            draw(&game,dry,"BAYX");
+            game.pulse=pulse; game.dy=0; game.dx=1;
+            Point c=camera(&game);
+            int x=222+c.x,y=2*(rise ? 59 : 61)+c.y;
+            for (int j=y;j<=y+1;j++) assert(!memcmp(pixels[j]+x,dry[j]+x,2*sizeof(uint32_t)));
+        }
+        drive(4,action);
+        capture(rise ? "overhang-up" : "overhang-down");
+        assert(game.pulse && !game.tank);
+        drive(1,0);
+    }
+    dive(&game,42);
+    game.cell[60][108]=WATER;
+    box(107,61,3,1,ROCK);
+    drive(1,INTAKE);
+    assert(game.pulse && game.tank==1);
+    drive(1,FIRE);
+    assert(game.cooldown==SWING && game.hit.x && !game.pulse);
+    capture("mine-after-intake");
+    Point c=camera(&game);
+    assert(pixels[game.hit.y*2+1+c.y][game.hit.x*2+1+c.x]==0xfffff7ce);
+    drive(1,0);
+
+    dive(&game,42);
+    game.tank=1; game.fluid=LAVA;
+    box(117,61,4,1,ROCK);
+    game.cell[60][119]=WATER;
+    drive(1,POUR);
+    drive(1,0);
+    assert(!game.tank && game.cell[60][118]==ROCK && game.cell[60][119]==AIR);
+    assert(game.pulse<0 && game.trail.x==117 && streamPixels(LAVA)>20);
+    capture("cooled-jet");
+
+    dive(&game,42);
+    game.cell[60][107]=WATER;
+    box(106,61,3,1,ROCK);
+    drive(1,INTAKE);
+    drive(1,JET);
+    assert(py(&game)==59 && game.tank==1 && game.pulse>0 && game.trail.x==107);
+    capture("boost-pickup");
+    assert(pixels[122][160]==0xff77fce0 && pixels[18][141]==0xfffff7ce);
+    drive(1,0);
+
+    dive(&game,42);
+    game.tank=1; game.fluid=WATER;
+    box(107,61,3,1,ROCK);
+    sendKey(SDL_SCANCODE_X,1); sendKey(SDL_SCANCODE_X,0);
+    sendKey(SDL_SCANCODE_SPACE,1); sendKey(SDL_SCANCODE_SPACE,0);
+    tick(); tick();
+    assert(game.cooldown==SWING-1 && game.hit.x && !game.tank && game.pulse<0);
+    capture("mine-after-tap");
+    c=camera(&game);
+    assert(pixels[game.hit.y*2+1+c.y][game.hit.x*2+1+c.x]==0xfffff7ce);
+    drive(1,0);
+}
+
+static void buriedHome(void) {
+    dive(&game,42);
+    box(home.x-10,home.y-11,21,15,ORE);
+    game.cell[home.y][home.x]=WATER;
+    game.cell[home.y][home.x+1]=LAVA;
+    int gold=count(ORE),water=count(WATER),lava=count(LAVA);
+    assert(!relocate(&game,home) && atHome(&game) && clear(&game,px(&game),py(&game)));
+    assert(count(ORE)==gold && count(WATER)==water && count(LAVA)==lava);
+    capture("buried-home");
+    assert(saveGame(&game) && loadGame(&game) && atHome(&game));
+    assert(count(ORE)==gold && count(WATER)==water && count(LAVA)==lava);
 }
 
 static void pumping(int m) {
@@ -856,6 +953,9 @@ static void gauges(void) {
         }
     }
     game.mode=PAUSED;
+    game.trip=(Point){200,200};
+    relocate(&game,home);
+    game.choice=1;
     capture("full-pause");
     assert(pixels[20][305]==0xffff6329);
 }
@@ -907,6 +1007,38 @@ static void steamPixels(void) {
             step(&game,0,0);
         }
         assert(visible);
+    }
+}
+
+// A brim-full basin with the summit five cells below the surface, then
+// the same dry pile hit by a single pumped drop falling from above.
+static void meltPile(int grain,int dry) {
+    dive(&game,42);
+    box(2,2,W-4,H-4,ROCK);
+    box(80,25,240,39,AIR);
+    box(106,64,98,46,dry ? AIR : LAVA);
+    for (int j=0;j<41;j++) box(155-j,69+j,2*j+1,1,grain);
+    assert(count(grain)==1681 && count(LAVA)==(dry ? 0 : 2827));
+    if (dry) {
+        settle(&game); // Let the undisturbed pile sleep.
+        assert(relocate(&game,(Point){139,60}));
+        game.tank=1; game.fluid=LAVA;
+        step(&game,POUR,POUR);
+        assert(!game.tank && game.cell[60][155]==LAVA);
+        for (int t=0;t<8;t++) settle(&game);
+        assert(game.cell[68][155]==LAVA && count(grain)==1681);
+    } else capture(grain==ORE ? "submerged-gold" : "submerged-sand");
+    assert(relocate(&game,(Point){300,60})); // entirely offscreen
+    for (int t=1;t<=120;t++) {
+        settle(&game);
+        if (t==1) assert(game.cell[69][155]==LAVA);
+        if (t==20) assert(saveGame(&game) && loadGame(&game));
+        if (t==1 || t==20 || t==41 || t==120) {
+            int remaining=count(grain);
+            assert(remaining+count(LAVA)==(dry ? 1682 : 4508));
+            if (!dry && t<=41) assert(remaining==(41-t)*(41-t));
+            if (t==120) assert(!remaining);
+        }
     }
 }
 
@@ -1398,6 +1530,8 @@ int main(void) {
     invincible();
     goldEscape();
     pumpKeys();
+    residual();
+    buriedHome();
     lastCell(WATER); lastCell(LAVA);
     closePump(WATER); closePump(LAVA);
     pumping(WATER); pumping(LAVA);
@@ -1406,6 +1540,10 @@ int main(void) {
     pumpCorners();
     steamWall();
     steamPixels();
+    for (int dry=0;dry<=1;dry++) {
+        meltPile(SAND,dry);
+        meltPile(ORE,dry);
+    }
     meltResume();
     meltCool();
     sealedCorners();

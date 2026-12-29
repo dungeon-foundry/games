@@ -47,7 +47,7 @@ int main(int argc,char **argv) {
                 game.cell[y][x]=(int[]){SAND,WATER,WATER,AIR}[state>>30];
             }
         }
-        int water=(count(WATER)-count(LAVA)-count(ORE)),sand=count(SAND);
+        int balance=count(WATER)-count(LAVA)-count(ORE)-count(SAND);
         double startCPU=cpu();
         for (int i=0;i<(scenario==2 ? 8 : 400);i++,k++) {
             int t=k%400;
@@ -63,7 +63,7 @@ int main(int argc,char **argv) {
             assert(clear(&game,px(&game),py(&game)));
         }
         used+=cpu()-startCPU;
-        assert((count(WATER)-count(LAVA)-count(ORE))==water && count(SAND)<=sand);
+        assert(count(WATER)-count(LAVA)-count(ORE)-count(SAND)-(int)game.minedSand==balance);
     }
     qsort(sim,N,sizeof *sim,order);
     qsort(draws,N,sizeof *draws,order);

@@ -19,7 +19,7 @@ under `web/build/`. No installed game engine or cross-origin isolation is needed
 
 ## Play and saves
 
-Top Picks lists Sunken Summit, Duck & Cover, Bellforge and Quiver Deep. Other Games lists the remaining eight. Use arrows to choose a game and **Enter** or **Space** to play. On a
+Top Picks lists Sunken Summit, Duck & Cover, Bellforge, Quiver Deep and Siltwake. Other Games lists the remaining seven. Use arrows to choose a game and **Enter** or **Space** to play. On a
 standard controller, use the D-pad or left stick and the bottom button.
 Press **Space** to confirm a menu choice, including resume, retry and gifts.
 
@@ -32,7 +32,7 @@ Moving to a seed or map location also makes the next **Space** press immediate.
 Use **Space** or **Enter** to toss in Boom Caves. In Tiny Dungeon, press either
 **Shift** key or **X** to dash or go back.
 
-In [Siltwake](../siltwake/), aim and swim with the arrows or WASD. Hold **R** to aim in place. **Space**, **C** or left click mines or confirms. **Z** or right click boosts or cancels. Hold **Y** or **V** to draw in water or lava and **X** to spray forward. Hold a direction to steer the jet. Empty the tank before switching. On touch use **A** to mine, **B** to boost, **Y** to fill, **X** to pour and **R1** to aim. On a controller use the left face button to fill, the top button to pour and the right shoulder to aim. Pause for the picture guide. **Esc → ↑ → Space** saves and exits. Reopening resumes your cave. To replace it, pause, choose the globe with a plus, move right and confirm.
+In [Siltwake](../siltwake/), aim and swim with the arrows or WASD. Hold **R** to aim in place. **Space**, **C** or left click mines or confirms. **Z** or right click boosts or cancels. Hold **Y** or **V** to draw in water or lava and **X** to spray forward. Hold a direction to steer the jet. Empty the tank before switching. On touch use **A** to mine, **B** to boost, **Y** to fill, **X** to pour and **R1** to aim. On a controller use the left face button to fill, the top button to pour and the right shoulder to aim. Pause for labeled controls. **Esc → ↑ → Space** saves and exits. Reopening resumes your cave. To replace it, pause, choose **New World**, move right to **Replace** and confirm.
 
 In Bellforge, hold **C**, **Space**, **Enter** or left-click to slash. **Z** or right-click rolls through foes and hot grates. Keep a sword’s reach from guardians to avoid contact damage. **Esc** pauses and **M** toggles sound. Confirming **Reset save** clears both Bellforge checkpoints and its settings in this browser.
 

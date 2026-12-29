@@ -6,14 +6,14 @@ Explore an underground world with a pickaxe, a jet and a pump for water and lava
 
 ## Finding your way
 
-You start on a dry shelf. The diver stays in the center of the screen. Swim through water or lava for as long as you like. The diver is invincible. Use the house in Pause to go home. On the chart, gold marks you, pale blue corners show the view and mint marks home. Look for blue pools, orange sand and red lava. The chart samples the cave, so narrow passages and thin seams can be hard to see.
+You start on a dry shelf. The diver stays in the center of the screen. Swim through water or lava for as long as you like. The diver is invincible. Use the house in Pause to go home. On the chart, gold marks you, pale blue corners show the view and mint marks home. Look for blue pools, muted tan sand and red lava. The chart samples the cave, so narrow passages and thin seams can be hard to see.
 
 Try digging straight down from the dry shelf, then hold Boost to fly back up. The brass home pad and the outer rim resist the pickaxe. To the left is a dune. Follow the upper passage right to a lake, then keep going east for a lava pool and gold.
 
 - **Sand and water** — Cut a notch near a sandy lake bed. Flow can carry grains out through the gap, widening the channel. Sand sinks through water and piles up downstream as the current fades. Still pools leave their banks alone.
 - **Logs** — Land on a log from above. It rises and falls with the water at that spot. Walk off, boost away or hold ↓ to slip through.
 - **Steam** — Take water from the lake and pour it on lava. A drop hardens one cell of lava into rock you can mine. Inside the suit, cooling waits until you move clear. If a crust surrounds you, aim and dig out. The white plume lifts you for a few seconds. Walls and ceilings block the steam.
-- **Gold** — Dig out the thin shelf beneath the bright yellow pile. Lava melts the gold one layer at a time, adding one cell of flowing lava per grain. Cut an outlet to let the pool spill. If settled gold pins you, hold the pickaxe while walking or boosting. The grains move into the space you leave.
+- **Lava and loose grains** — Dig out the thin shelf beneath the sparkling yellow gold, or spray lava onto a tan dune. Even one drop can melt a pile of sand or gold. Each touching grain becomes one more cell of flowing lava. The melt spreads one layer per tick, even offscreen. Cut an outlet to let the pool spill. If settled gold pins you, hold the pickaxe while walking or boosting. The grains move into the space you leave.
 
 Beyond the opening, each world has its own paths and deposits. Look for high chimneys in the Crystal Caverns, stepped tunnels in the Sunken Mines, round chambers in the Buried Ruins, hot fissures in the Magma Depths and deep pools in the dark Abyss.
 
@@ -30,14 +30,14 @@ Beyond the opening, each world has its own paths and deposits. Look for high chi
 | Start | Esc or Enter | Pause | Pause or resume. |
 | Hold M and tap Start | Esc → ↑ → Space | Pause → ↑ → A | Save and exit from play. |
 
-Aim at the liquid and hold Y. The arrows point into the nozzle. Hold X to spray straight ahead. Hold a direction while spraying to steer, including up, down or diagonally. Let go of the direction to spray straight ahead again, even while falling. The jet reaches up to 32 cells before gravity takes over. Walls stop it. Step back if the nozzle is too close to a wall. The gauge in the top right shows ten segments of 24 cells each. A hollow canister means empty, a drop means water and a flame means lava. The middle notch marks half a tank. All ten segments light up when full. Empty the tank before switching liquids. A barred circle means nothing moved. If you hold both buttons, release both before pumping again.
+Aim at the liquid and hold Y. The arrows point into the nozzle. Hold X to spray straight ahead. Hold a direction while spraying to steer, including up, down or diagonally. Let go of the direction to spray straight ahead again, even while falling. The jet reaches up to 32 cells before gravity takes over. Walls stop it. Step back if the nozzle is too close to a wall. The gauge in the top right shows ten segments of 24 cells each. A hollow canister means empty, a drop means water and a flame means lava. The middle notch marks half a tank. All ten segments light up when full. Empty the tank before switching liquids. A barred circle means the pump is blocked. The arrow beside the gauge briefly shows the last successful transfer. If you hold both buttons, release both before pumping again.
 
-In the browser, hold the left mouse button to mine or the right button to boost. On a standard controller use the same positions as the handheld. For example, on an Xbox pad X draws in liquid, Y pours and RB steadies aim. Pause shows the active button layout. Release held buttons after a menu change.
+In the browser, hold the left mouse button to mine or the right button to boost. On a standard controller use the same positions as the handheld. For example, on an Xbox pad X draws in liquid, Y pours and RB steadies aim. Pause labels each action beside its button for the active layout. Release held buttons after a menu change.
 
 ## Returning and starting fresh
 
 - **Triangle · Resume** continues your cave. Opening the game again restores the latest save.
-- **House · Go Home** takes you to the starting pad. Near home, choose the **down arrow over waves** to go back. A shallow trip keeps your deeper return point. If sand buries the spot, you land nearby or stay home.
+- **House · Go Home** takes you to the starting pad. Near home, choose **Return to Dive** to go back. A shallow trip keeps your deeper return point. If sand buries the spot, you land nearby or stay home.
 - **Globe with plus · New World** replaces the current cave. Pause, choose **New World**, move right from **Cancel** to **Replace** and confirm with a fresh press. Back or Start cancels. Back up your save first to keep a copy of the old cave.
 - **Disk and door · Save and Exit** saves your cave and leaves the game.
 
@@ -45,7 +45,7 @@ In the browser, hold the left mouse button to mine or the right button to boost.
 
 - Run `bash handheld/native/build.sh siltwake` from the repository root with the [native tools](../handheld/native/NATIVE.md). The KNULLI pair under `build/knulli/ports/` is `Siltwake.sh` and `siltwake/`.
 - [Preview and back up](../SYNC.md) with `./sync-knulli.sh siltwake` before using `./sync-knulli.sh --apply siltwake`. Launch from Ports.
-- Run `python3 web/arcade.py preview` with the [arcade toolchain](../web/README.md). Open [Siltwake locally](http://127.0.0.1:8432/?play=siltwake) or choose it under Other Games.
+- Run `python3 web/arcade.py preview` with the [arcade toolchain](../web/README.md). Open [Siltwake locally](http://127.0.0.1:8432/?play=siltwake) or choose it under Top Picks.
 
 ## Saves and removal
 
@@ -54,7 +54,7 @@ With no v4 save, the game imports your latest valid v3 cave and water tank. It w
 - **Handheld** — Back up both `siltwake/conf/siltwake-v4-0.sav` and `siltwake/conf/siltwake-v4-1.sav` together with the game closed.
 - **Browser** — The arcade stores both slots under `pixel-arcade/4/siltwake` in local storage for this origin. Confirming **Reset save** starts fresh without importing v3 again. There is no cloud sync.
 - **Recovery** — Each SWC4 slot contains a sequence number, checksum, world seed, simulation state, compressed material grid, log positions, active steam vents, diver position, aim, tank contents and return point. The newest valid slot wins. Reload resets momentum and particles. A blocked landing moves you nearby or home. If both slots are damaged, restore a backup or confirm **New World**.
-- **Save failed** — Check free space and retry. Unreadable or newer saves can prevent writes. Back up the entire folder before repairs. A second M + Start retries. To leave without saving, move right to the crossed-out disk and confirm. Move right and confirm again to discard unsaved changes. Back or Start cancels.
+- **Save failed** — Check free space and retry. Unreadable or newer saves can prevent writes. Back up the entire folder before repairs. A second M + Start retries. To leave without saving, move right to **Leave Unsaved** and confirm. Choose **Exit Anyway** and confirm again to discard unsaved changes. Back or Start cancels.
 
 After backup, remove only `roms/ports/Siltwake.sh` and `roms/ports/siltwake/`, then update gamelists. Keep shared runtimes, other games, the list and artwork. See [recovery](../SYNC.md#recovery).
 

@@ -262,8 +262,8 @@ dd { font-size: 15px }
   .caption strong { font-size: 18px }
   .goal { font-size: 12px }
 }
-@media (min-width: 741px) and (max-width: 1019px) {
-  #top-picks { --columns: 4 }
+@media (min-width: 1020px) {
+  #top-picks { --columns: 5 }
   #top-picks .caption { padding: 10px 0 2px }
   #top-picks strong { font-size: clamp(14px, 1.9vw, 15px) }
   #top-picks .play { width: 24px; height: 24px }

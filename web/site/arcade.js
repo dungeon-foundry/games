@@ -3,7 +3,7 @@ import { diagram, touchPad, watchPad } from './pad.js'
 import { start } from './runtime.js'
 
 const byId = id => document.getElementById(id)
-const topPicks = ['sunken-summit', 'duck-and-cover', 'bellforge', 'quiver-deep']
+const topPicks = ['sunken-summit', 'duck-and-cover', 'bellforge', 'quiver-deep', 'siltwake']
 const focused = () => !document.hidden && document.hasFocus()
 const url = new URL(location.href)
 if (url.searchParams.get('play') === 'butter-peak') {
@@ -116,7 +116,7 @@ function faceButton(position, swapped) {
 function controls(game, letters, swapped, touch, space) {
   const list = byId('controls')
   if (game.id === 'siltwake') {
-    // The pause panel shows the active layout with action icons.
+    // The pause panel shows the active layout with labeled actions.
     list.hidden = byId('controls-title').hidden = true
     return
   }

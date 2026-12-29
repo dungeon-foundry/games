@@ -95,9 +95,13 @@ static void input(void) {
             break;
 #endif
         }
-        pressed|=held()&~before;
+        // A fresh pump press after neutral supersedes a tap in this batch.
+        const int pumps=INTAKE|POUR;
+        int now=held();
+        if (!(before&pumps) && (now&pumps)) pressed&=~pumps;
+        pressed|=now&~before;
         // One button may already be held and released before the next tick.
-        if ((held()&(INTAKE|POUR))==(INTAKE|POUR)) pressed|=INTAKE|POUR;
+        if ((now&pumps)==pumps) pressed|=pumps;
     }
 }
 

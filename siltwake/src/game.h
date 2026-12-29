@@ -18,6 +18,7 @@ typedef struct {
     int mode, choice, neutral, blocked;
     unsigned tick, seed, world;
     Point hit;
+    unsigned minedSand; // grains removed by mining since load, for material accounting
     Mote motes[MOTES];
     int next;
     Point logs[LOGS];
@@ -26,7 +27,9 @@ typedef struct {
     int tank, fluid, pumping, stream, jetReach, returnBlocked;
     int pulse, pulseFluid; // positive into tank, negative out
     unsigned pulseStart;
-    Point target; // world cell of the most recent successful transfer
+    Point origin, target; // world cells of the most recent successful transfer
+    Point trail; // visible end after clipping to changed terrain
+    int pumpBlocked;
     Point trip;
     int exitFrom, exitChoice, saveNow, saveError;
 } Game;

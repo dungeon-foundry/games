@@ -835,9 +835,10 @@ async function gallery(page) {
   assert.deepEqual(await page.locator('#games h2').allTextContents(), ['Top Picks', 'Other Games'])
   const picks = page.locator('#top-picks .game')
   assert.deepEqual(await picks.locator('strong').allTextContents(),
-    ['Sunken Summit', 'Duck & Cover', 'Bellforge', 'Quiver Deep'])
+    ['Sunken Summit', 'Duck & Cover', 'Bellforge', 'Quiver Deep', 'Siltwake'])
   const top = await picks.evaluateAll(cards => cards.map(c => c.id))
   const others = games.filter(g => !top.includes(g.id))
+  assert.equal(others.length, 7)
   assert.deepEqual(await page.locator('#all-games .game strong').allTextContents(), others.map(g => g.title))
   assert.deepEqual(await page.locator('.game').evaluateAll(cards => cards.map(c => c.id).sort()), games.map(g => g.id).sort())
   const ids = await page.locator('[id]').evaluateAll(nodes => nodes.map(node => node.id))
@@ -848,7 +849,7 @@ async function gallery(page) {
   for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]) {
     await page.setViewportSize({ width, height })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    assert.equal(await picks.evaluateAll(cards => new Set(cards.map(c => c.offsetTop)).size), width < 741 ? 2 : 1)
+    assert.equal(await picks.evaluateAll(cards => new Set(cards.map(c => c.offsetTop)).size), width < 741 ? 3 : width < 1020 ? 2 : 1)
   }
   assert.equal(await page.evaluate(() => document.activeElement.id), 'sunken-summit')
   await key(page, 'ArrowRight')
@@ -857,6 +858,11 @@ async function gallery(page) {
   assert.equal(await page.evaluate(() => document.activeElement.id), others[1].id)
   await key(page, 'ArrowUp')
   assert.equal(await page.evaluate(() => document.activeElement.id), 'duck-and-cover')
+  await page.locator('#quiver-deep').focus()
+  await key(page, 'ArrowRight')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'siltwake')
+  await key(page, 'ArrowDown')
+  assert.equal(await page.evaluate(() => document.activeElement.id), others[3].id)
   await page.locator('#' + others[1].id).focus()
   await pad(page, 0, 0, 'Nintendo Switch Pro Controller')
   assert.equal(await page.locator('#play .lit').textContent(), 'B')
@@ -1741,11 +1747,13 @@ async function siltwakePump(page) {
     await paused(page, true)
     // The first touch pause establishes the face and shoulder glyphs. A
     // touch pause after a controller action must immediately restore them.
-    const guide = await page.evaluate(() => {
+    // Read before WebGL swaps the back buffer. Two blank frames also compare equal.
+    const guide = await (await page.waitForFunction(() => {
       const ctx = document.createElement('canvas').getContext('2d')
-      ctx.drawImage(document.querySelector('canvas'), 280, 82, 76, 300, 0, 0, 38, 150)
-      return ctx.canvas.toDataURL()
-    })
+      ctx.drawImage(document.querySelector('canvas'), 330, 82, 84, 300, 0, 0, 42, 150)
+      const pixels = ctx.getImageData(0, 0, 42, 150)
+      return new Set(new Uint32Array(pixels.data.buffer)).size >= 3 && ctx.canvas.toDataURL()
+    })).jsonValue()
     touchGuide ??= guide
     assert.ok(guide === touchGuide, 'touch pause must restore the handheld glyphs')
     const b = await latest()
@@ -1791,12 +1799,14 @@ async function siltwakePump(page) {
   await key(page, 'y', 180)
   const filled = await checkpoint()
   assert.ok(filled > before)
+  // Two separate taps in the same frame are not a chord. The last tap wins.
   await letters(page, ['x', 'KeyX'], ['y', 'KeyY'])
-  assert.equal(await checkpoint(), filled, 'simultaneous pump buttons must be inert')
+  const drawn = await checkpoint()
+  assert.ok(drawn > filled && drawn <= filled + 9)
   await key(page, 'ArrowUp')
-  await letters(page, ['x', 'KeyX'])
+  await letters(page, ['y', 'KeyY'], ['x', 'KeyX'])
   const released = await checkpoint()
-  assert.ok(released < filled && released > 0)
+  assert.ok(released < drawn && released >= drawn - 9 && released > 0)
   await pad(page, 5, 0)
   await pad(page, 5, 1)
   await tap(page, 15)

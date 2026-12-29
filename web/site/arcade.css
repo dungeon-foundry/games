@@ -231,7 +231,7 @@ dd { font-size: 15px }
 .cluster i:nth-child(4) { left: 50%; top: 15% }
 .cluster i.lit { background: var(--accent); width: 18px; height: 18px }
 
-#touch { display: none; user-select: none; -webkit-user-select: none; touch-action: none }
+#touch { display: none; justify-content: space-between; user-select: none; -webkit-user-select: none; touch-action: none }
 #touch > div { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 2px }
 #touch button {
   width: clamp(42px, 12vw, 54px);
@@ -265,7 +265,7 @@ dd { font-size: 15px }
 @media (min-width: 1020px) {
   #top-picks { --columns: 5 }
   #top-picks .caption { padding: 10px 0 2px }
-  #top-picks strong { font-size: clamp(14px, 1.9vw, 15px) }
+  #top-picks strong { font-size: 15px }
   #top-picks .play { width: 24px; height: 24px }
 }
 @media (max-width: 900px), (any-pointer: coarse) {
@@ -308,8 +308,25 @@ dd { font-size: 15px }
   .caption strong { font-size: 12px; letter-spacing: -.04em }
   .play { width: 18px; height: 18px }
 }
+/* The mouse can drive Siltwake's pad alongside the keyboard. */
+.siltwake #touch { display: flex }
+/* Nearest-neighbor downscaling drops strokes from the small pause lettering. */
+@media (max-width: 360px), (orientation: landscape) and (max-width: 680px) {
+  .siltwake:has(#pause[aria-pressed="true"]) canvas { image-rendering: auto }
+}
+@media (min-height: 541px) and (not (any-pointer: coarse)) {
+  @media (min-width: 901px) {
+    .siltwake .stage { grid-template-rows: auto 1fr }
+    .siltwake #screen { grid-row: span 2 }
+    .siltwake #touch button { width: 42px }
+  }
+  @media (max-width: 900px) {
+    /* Leave room for the toolbar and the three button rows below the canvas. */
+    .siltwake #screen { width: min(100% - 16px, (100dvh - 300px) * 4 / 3); margin-inline: auto }
+  }
+}
 @media (any-pointer: coarse) {
-  #touch { display: flex; justify-content: space-between; padding-inline: 2vw }
+  #touch { display: flex; padding-inline: 2vw }
   .hints { display: none }
   footer { margin-top: 32px }
 }
@@ -318,14 +335,25 @@ dd { font-size: 15px }
   .bar { margin-bottom: 6px }
   .bar h1 { font-size: 20px }
   .stage { grid-template-columns: 100%; gap: 20px; --key-size: clamp(42px, 7vw, 54px) }
-  #screen { width: min(100% - 16px, (100dvh - 84px) * 4 / 3); margin-inline: auto }
+  #screen { width: min(100% - 6 * var(--key-size) - 40px, (100dvh - 84px) * 4 / 3); margin-inline: auto }
   #touch, #screen { grid-area: 1 / 1 }
   #touch { align-self: center; padding: 0; pointer-events: none }
   #touch > div { pointer-events: auto }
   #touch button { width: var(--key-size) }
-  @media (any-pointer: coarse) {
-    #screen { width: min(100% - 6 * var(--key-size) - 40px, (100dvh - 84px) * 4 / 3) }
+  @media not (any-pointer: coarse) {
+    #player:not(.siltwake) #screen { width: min(100% - 16px, (100dvh - 84px) * 4 / 3) }
   }
+}
+/* In a short, narrow window the toolbar fits between the two pads. */
+@media (orientation: landscape) and (max-width: 519px) {
+  #player.siltwake { display: grid; grid-template-columns: 100%; gap: 10px }
+  .siltwake .stage { display: contents; --key-size: clamp(29px, 9.5dvh, 42px) }
+  .siltwake #screen { width: min(100% - 16px, max(184px, (100dvh - 40px - 3 * var(--key-size)) * 4 / 3)) }
+  .siltwake #touch, .siltwake .bar { grid-area: 2 / 1 }
+  .siltwake #touch button { font-size: 15px }
+  .siltwake .bar { grid-template-columns: auto; place-self: center; margin: 0; z-index: 1 }
+  .siltwake .bar h1 { display: none }
+  .siltwake .bar .button { justify-self: stretch; min-height: 38px }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important }

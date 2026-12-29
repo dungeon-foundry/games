@@ -16,7 +16,7 @@ static int count(int material) {
     int n=0;
     for (int j=0;j<H;j++) for (int i=0;i<W;i++) {
         int m=game.cell[j][i];
-        assert(m<=ORE);
+        assert(m<=OBSIDIAN);
         assert((m==RIM)==(i<2 || j<2 || i>=W-2 || j>=H-2));
         n+=m==material;
     }
@@ -409,16 +409,16 @@ static void interactions(void) {
     assert(!game.tank && count(WATER)==water);
     drive(1,0);
 
-    // A single touching drop makes a solid, drillable crust and steam.
+    // A single touching drop makes a mineable grain and steam.
     dive(&game,42);
     game.cell[50][102]=LAVA; game.cell[49][102]=WATER;
     settle(&game);
-    assert(game.cell[50][102]==ROCK && game.cell[49][102]!=WATER);
+    assert(game.cell[51][102]==OBSIDIAN && game.cell[49][102]!=WATER && count(OBSIDIAN)==1);
     int steam=0;
     for (int j=0;j<MOTES;j++) steam+=game.motes[j].kind==PUFF && game.motes[j].life;
     assert(steam);
     drive(1,UP|FIRE);
-    assert(game.cell[50][102]!=ROCK);
+    assert(!count(OBSIDIAN));
     drive(1,0);
 }
 
@@ -466,7 +466,7 @@ static void contactWake(void) {
         settle(&game);
         assert(game.cell[65][160]==WATER && game.cell[y][x]==LAVA);
         settle(&game);
-        assert(game.cell[y][x]==ROCK && game.vents[0].life);
+        assert(count(OBSIDIAN)==1 && game.vents[0].life);
         settle(&game);
         for (int j=2;j<H-2;j++) assert(game.left[j]>game.right[j]);
     }
@@ -529,9 +529,9 @@ static void separateVents(int right,int blocked) {
     }
     relocate(&game,(Point){150,68});
     step(&game,0,0);
-    assert(game.cell[75][150]==ROCK);
-    for (int i=0;i<right;i++) assert(game.cell[75][154+i]==ROCK);
-    for (int i=0;i<blocked;i++) assert(game.cell[80][140+i]==ROCK);
+    assert(game.cell[76][150]==OBSIDIAN);
+    for (int i=0;i<right;i++) assert(game.cell[76][154+i]==OBSIDIAN);
+    for (int i=0;i<blocked;i++) assert(game.cell[81][140+i]==OBSIDIAN);
     assert(game.vy<0 && steamAt(&game,156,68,3));
     Vent saved[VENTS];
     memcpy(saved,game.vents,sizeof saved);
@@ -563,7 +563,7 @@ static void saturatedLift(void) {
     game.cell[99][150]=WATER;
     relocate(&game,(Point){150,68});
     step(&game,0,0);
-    assert(game.vy<0 && game.cell[80][146]==ROCK && game.cell[100][150]==ROCK);
+    assert(game.vy<0 && game.cell[81][146]==OBSIDIAN && game.cell[101][150]==OBSIDIAN);
     for (int i=0;i<VENTS;i++) assert(game.vents[i].life && plume(&game,&game.vents[i]));
 }
 
@@ -740,6 +740,31 @@ static void closePump(int m) {
     }
 }
 
+static void thinWalls(int m) {
+    static uint32_t dry[240][320];
+    dive(&game,42);
+    box(105,44,40,32,AIR);
+    box(105,61,35,1,ROCK);
+    box(119,45,1,30,ROCK);
+    game.tank=1; game.fluid=m;
+    drive(1,POUR);
+    assert(!game.tank && game.cell[60][118]==m);
+    for (int i=0;i<6;i++) {
+        assert(streamPixels(m)>20);
+        if (!i) capture(m==WATER ? "thin-water" : "thin-lava");
+        // Compare both the far side of the shelf and the far side of
+        // the end wall with the same scene without the transfer effect.
+        int pulse=game.pulse;
+        game.pumping=game.pulse=0; game.dx=-1;
+        draw(&game,dry,"BAYX");
+        game.pulse=pulse; game.dx=1;
+        Point c=camera(&game);
+        for (int y=98;y<145;y++) for (int x=168;x<214;x++)
+            if (y>=2*62+c.y || x>=2*120+c.x) assert(pixels[y][x]==dry[y][x]);
+        drive(1,0);
+    }
+}
+
 static void residual(void) {
     for (int rise=0;rise<=1;rise++) for (int hold=0;hold<=1;hold++) {
         dive(&game,42);
@@ -767,7 +792,9 @@ static void residual(void) {
             for (int j=y;j<=y+1;j++) assert(!memcmp(pixels[j]+x,dry[j]+x,2*sizeof(uint32_t)));
         }
         drive(4,action);
-        capture(rise ? "overhang-up" : "overhang-down");
+        char name[48];
+        snprintf(name,sizeof name,"overhang-%s-%s",rise ? "up" : "down",hold ? "held" : "released");
+        capture(name);
         assert(game.pulse && !game.tank);
         drive(1,0);
     }
@@ -784,14 +811,34 @@ static void residual(void) {
     drive(1,0);
 
     dive(&game,42);
-    game.tank=1; game.fluid=LAVA;
-    box(117,61,4,1,ROCK);
-    game.cell[60][119]=WATER;
-    drive(1,POUR);
+    // At step 10 the (20,2) ray clears the rock. A ray rebuilt from
+    // the (11,1) pickup instead rounds down onto the rock.
+    game.cell[60][118]=ROCK;
+    game.cell[61][119]=WATER;
+    box(118,62,3,1,ROCK);
+    drive(2,INTAKE);
+    assert(game.tank==1 && !game.stream && !game.pumpBlocked);
+    assert(game.trail.x==119 && game.trail.y==61 && streamPixels(WATER)>20);
+    capture("offset-intake");
     drive(1,0);
-    assert(!game.tank && game.cell[60][118]==ROCK && game.cell[60][119]==AIR);
-    assert(game.pulse<0 && game.trail.x==117 && streamPixels(LAVA)>20);
-    capture("cooled-jet");
+
+    static uint32_t released[240][320];
+    for (int hold=0;hold<=1;hold++) {
+        dive(&game,42);
+        game.tank=1; game.fluid=LAVA;
+        box(113,61,4,1,ROCK);
+        game.cell[60][115]=WATER;
+        drive(1,POUR);
+        drive(1,hold ? POUR : 0);
+        assert(!game.tank && game.cell[60][114]==OBSIDIAN && game.cell[60][115]==AIR);
+        assert(game.pulse<0 && game.trail.x==113 && game.pumpBlocked==hold);
+        capture(hold ? "cooled-held" : "cooled-released");
+        assert((pixels[8][188]==0xffff5390)==hold);
+        if (!hold) memcpy(released,pixels,sizeof released);
+        else for (int y=112;y<=128;y++)
+            assert(!memcmp(pixels[y]+172,released[y]+172,20*sizeof(uint32_t)));
+        drive(1,0);
+    }
 
     dive(&game,42);
     game.cell[60][107]=WATER;
@@ -800,7 +847,7 @@ static void residual(void) {
     drive(1,JET);
     assert(py(&game)==59 && game.tank==1 && game.pulse>0 && game.trail.x==107);
     capture("boost-pickup");
-    assert(pixels[122][160]==0xff77fce0 && pixels[18][141]==0xfffff7ce);
+    assert(pixels[122][160]==0xff77fce0 && pixels[14][212]==0xfffff7ce);
     drive(1,0);
 
     dive(&game,42);
@@ -819,13 +866,18 @@ static void residual(void) {
 static void buriedHome(void) {
     dive(&game,42);
     box(home.x-10,home.y-11,21,15,ORE);
+    // The first relocation candidates sit just outside the landing.
+    game.cell[56][81]=OBSIDIAN;
+    game.cell[56][82]=SAND;
     game.cell[home.y][home.x]=WATER;
     game.cell[home.y][home.x+1]=LAVA;
     int gold=count(ORE),water=count(WATER),lava=count(LAVA);
     assert(!relocate(&game,home) && atHome(&game) && clear(&game,px(&game),py(&game)));
+    assert(game.cell[56][81]==OBSIDIAN && game.cell[56][82]==SAND);
     assert(count(ORE)==gold && count(WATER)==water && count(LAVA)==lava);
     capture("buried-home");
     assert(saveGame(&game) && loadGame(&game) && atHome(&game));
+    assert(game.cell[56][81]==OBSIDIAN && game.cell[56][82]==SAND);
     assert(count(ORE)==gold && count(WATER)==water && count(LAVA)==lava);
 }
 
@@ -936,7 +988,9 @@ static void forwardJet(int m,int d) {
 static void gauges(void) {
     dive(&game,42);
     capture("empty");
-    for (int i=0;i<10;i++) assert(pixels[20][207+i*10]==0xff293853);
+    assert(pixels[3][246]==0xff080d21 && pixels[17][316]==0xff080d21);
+    assert(pixels[7][253]==0xfffff7ce && pixels[10][253]==0xff080d21);
+    for (int i=0;i<10;i++) assert(pixels[10][262+i*5]==0xff293853);
     for (int m=WATER;m<=LAVA;m+=LAVA-WATER) {
         game.fluid=m;
         for (int level=0;level<3;level++) {
@@ -945,11 +999,13 @@ static void gauges(void) {
             snprintf(name,sizeof name,"%s-%s",m==LAVA ? "lava" : "water",
                      level==0 ? "low" : level==1 ? "half" : "full");
             capture(name);
-            int bars=0;
-            for (int i=0;i<10;i++) bars+=pixels[20][207+i*10]!=0xff293853;
-            assert(bars==(level==0 ? 1 : level==1 ? 5 : 10));
+            int filled=level==0 ? 1 : level==1 ? 20 : 40;
+            uint32_t color=m==WATER ? 0xff24dfff : 0xffff6329;
+            for (int i=0;i<40;i++)
+                assert(pixels[10][262+i+i/4]==(i<filled ? color : 0xff293853));
+            assert((pixels[6][315]==0xfffff7ce)==(level==2));
             // The flame's left tongue extends beyond the drop's outline.
-            assert((pixels[12][181]!=0xff080d21)==(m==LAVA));
+            assert((pixels[7][249]!=0xff080d21)==(m==LAVA));
         }
     }
     game.mode=PAUSED;
@@ -957,7 +1013,7 @@ static void gauges(void) {
     relocate(&game,home);
     game.choice=1;
     capture("full-pause");
-    assert(pixels[20][305]==0xffff6329);
+    assert(pixels[10][310]==0xffff6329);
 }
 
 static void pumpCorners(void) {
@@ -1071,14 +1127,75 @@ static void meltCool(void) {
         game.cell[60][150+d]=LAVA;
         game.cell[61][150]=game.cell[61][150+d]=AIR;
         settle(&game);
-        assert(game.cell[60][150]==ROCK && game.cell[60][150-d]==AIR);
+        assert(game.cell[61][150]==OBSIDIAN && game.cell[60][150-d]==AIR);
         assert(game.cell[61][150+d]==LAVA && game.vents[0].life);
     }
 }
 
+// A broad pour must keep exposing fresh liquid, including across a reload.
+static void obsidian(int pool) {
+    int drop=pool==LAVA ? WATER : LAVA;
+    dive(&game,42);
+    box(2,2,W-4,H-4,ROCK);
+    box(84,20,130,41,AIR);
+    box(120,61,80,4,drop);
+    box(120,65,80,30,pool);
+    assert(relocate(&game,(Point){111,57}));
+    step(&game,0,0);
+    assert(count(OBSIDIAN)==80 && count(drop)==240 && count(pool)==2320);
+    for (int i=1;i<16;i++) step(&game,0,0);
+    int grains=count(OBSIDIAN);
+    assert(grains>240 && count(drop)+grains==320 && count(pool)+grains==2400);
+    capture(pool==WATER ? "obsidian-water" : "obsidian-lava");
+    static Game resumed;
+    assert(saveGame(&game) && loadGame(&resumed));
+    for (int i=0;i<180;i++) {
+        assert(!memcmp(game.cell,resumed.cell,sizeof game.cell));
+        step(&game,0,0);
+        step(&resumed,0,0);
+    }
+    assert(count(OBSIDIAN)==320 && !count(drop) && count(pool)==2080);
+    for (int y=2;y<H-2;y++) assert(game.left[y]>game.right[y]);
+    for (int x=120;x<200;x++) {
+        assert(game.cell[94][x]==OBSIDIAN);
+        for (int y=61;y<94;y++) if (game.cell[y][x]==OBSIDIAN) assert(game.cell[y+1][x]==OBSIDIAN);
+    }
+    capture(pool==WATER ? "obsidian-water-bed" : "obsidian-lava-bed");
+
+    // Pump directly over a pool. Displaced liquid must never vanish.
+    dive(&game,42);
+    box(2,2,W-4,H-4,ROCK);
+    box(100,20,110,45,AIR);
+    box(100,64,18,1,ROCK);
+    box(120,65,80,30,pool);
+    assert(relocate(&game,(Point){111,60}));
+    game.tank=CAPACITY; game.fluid=drop;
+    for (int i=0;i<200;i++) step(&game,i<30 ? POUR : 0,0);
+    assert(!game.tank && !count(drop) && count(OBSIDIAN)==CAPACITY && count(pool)==2400-CAPACITY);
+}
+
+static void undermine(void) {
+    // A pickaxe removes a supporting ledge. The grain can fall again,
+    // stop on the helmet, then fall clear when the diver leaves.
+    dive(&game,42);
+    box(140,32,40,52,ROCK);
+    box(141,33,38,47,AIR);
+    box(145,60,11,1,ROCK);
+    game.cell[59][150]=OBSIDIAN;
+    assert(relocate(&game,(Point){150,71}));
+    settle(&game);
+    step(&game,UP|FIRE,0);
+    assert(game.cell[60][150]==OBSIDIAN);
+    for (int i=0;i<10;i++) settle(&game);
+    assert(game.cell[67][150]==OBSIDIAN && clear(&game,150,71));
+    assert(relocate(&game,(Point){170,70}));
+    for (int i=0;i<20;i++) settle(&game);
+    assert(game.cell[79][150]==OBSIDIAN);
+}
+
 static void sealedCorners(void) {
-    const int materials[]={ORE,SAND,WATER,LAVA};
-    for (int d=-1;d<=1;d+=2) for (int i=0;i<4;i++) {
+    const int materials[]={ORE,SAND,WATER,LAVA,OBSIDIAN};
+    for (int d=-1;d<=1;d+=2) for (size_t i=0;i<sizeof materials/sizeof materials[0];i++) {
         dive(&game,42);
         box(147,58,7,6,ROCK);
         game.cell[60][150]=materials[i];
@@ -1209,16 +1326,17 @@ static void foundry(void) {
     box(145,42,10,10,AIR);
     game.cell[44][150]=LAVA; game.cell[44][151]=WATER;
     drive(1,0);
-    assert(game.cell[44][150]==ROCK && game.cell[44][151]==AIR);
+    assert(game.cell[45][150]==OBSIDIAN && game.cell[44][151]==AIR);
 
-    // A water drop forms a solid vent, even after reloading mid-plume.
+    // The vent lasts even after reloading mid-plume.
     dive(&game,42);
     memset(game.logs,0,sizeof game.logs);
     box(155,20,90,75,AIR);
+    box(194,76,3,1,ROCK);
     game.cell[75][195]=LAVA; game.cell[74][195]=WATER;
     relocate(&game,(Point){195,68});
     drive(1,0);
-    assert(game.vy<0 && game.cell[75][195]==ROCK && game.vents[0].life==STEAM);
+    assert(game.vy<0 && game.cell[75][195]==OBSIDIAN && game.vents[0].life==STEAM);
     assert(saveGame(&game) && loadGame(&game) && game.vents[0].life==STEAM);
     drive(17,0); capture("steam");
     assert(py(&game)<55 && game.vy<0);
@@ -1530,6 +1648,7 @@ int main(void) {
     invincible();
     goldEscape();
     pumpKeys();
+    thinWalls(WATER); thinWalls(LAVA);
     residual();
     buriedHome();
     lastCell(WATER); lastCell(LAVA);
@@ -1546,6 +1665,8 @@ int main(void) {
     }
     meltResume();
     meltCool();
+    obsidian(WATER); obsidian(LAVA);
+    undermine();
     sealedCorners();
     rafting();
     foundry();

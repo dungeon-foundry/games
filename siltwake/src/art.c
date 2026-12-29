@@ -11,15 +11,7 @@ static void dot(int x,int y,Color c) {
     if ((unsigned)x>=320 || (unsigned)y>=240) return;
     if (clipHose) {
         Point cam=camera(clipHose);
-        int a=(x-cam.x)/2,b=(y-cam.y)/2;
-        if ((unsigned)a>=W || (unsigned)b>=H) return;
-        // The jet is wider than its ray. Keep its edges off solids and
-        // stop the splash on the near side when the tip has cooled.
-        Point tip=clipHose->trail;
-        if (clipHose->pulse && (tip.x!=clipHose->target.x || tip.y!=clipHose->target.y) &&
-            (a-tip.x)*clipHose->dx+(b-tip.y)*clipHose->dy>0) return;
-        int m=clipHose->cell[b][a];
-        if (m>=SAND && m!=LAVA) return;
+        if (!hoseVisible(clipHose,(x-cam.x)/2,(y-cam.y)/2)) return;
     }
     screen[y][x]=c|0xff000000;
 }
@@ -174,9 +166,10 @@ static void terrain(const Game *g,Point cam) {
                 if (!(i%5) && !(j%4)) dot(x,y,CREAM);
             } else if (m==LAVA) {
                 int hot=wave(i+t+wave(j*3-i+t/2,8),8);
-                box(x,y,2,2,above!=LAVA ? 0xffc336 : hot<4 ? 0xfe5021 : 0xd42136);
+                int surface=above!=LAVA && above!=OBSIDIAN;
+                box(x,y,2,2,surface ? 0xffc336 : hot<4 ? 0xfe5021 : 0xd42136);
                 if (hot<2 || (noise+t)%31==0) box(x,y,2,1,0xff9a26);
-                if (above!=LAVA) {
+                if (surface) {
                     box(x,y,2,1,CREAM);
                     if (noise%4==0) dot(x,y-((t+i)%11),GOLD);
                 }
@@ -205,6 +198,10 @@ static void terrain(const Game *g,Point cam) {
                     }
                 } else if (noise%13==0) box(x,y,2,1,0x605179);
                 else if (noise%31==0) dot(x,y,0xc68a8f);
+            } else if (m==OBSIDIAN) {
+                box(x,y,2,2,0x08090e);
+                if (above!=OBSIDIAN) box(x,y,2,1,0x363940);
+                if (noise%4==0) dot(x+1,y,0x555962);
             } else if (m==ORE) {
                 int facet=(i+j*2)%5;
                 box(x,y,2,2,facet<2 ? 0xf6a30c : 0xffdb14);
@@ -394,7 +391,7 @@ static void diver(const Game *g,Point cam) {
         clipHose=g;
         hose(g,cam,x,y);
         clipHose=NULL;
-        if (g->pumpBlocked && !g->cooldown) stopped(x+g->dx*21,y+g->dy*21);
+        if (g->pumpBlocked && !g->pulse && !g->cooldown) stopped(x+g->dx*21,y+g->dy*21);
         if (!g->cooldown) return;
     }
 
@@ -603,7 +600,7 @@ static void chart(const Game *g) {
 }
 
 static void gauge(const Game *g) {
-    // Two-pixel sprites keep the silhouette readable without color.
+    // One scene pixel per sprite pixel, with a three-pixel top and right margin.
     static const char *drop[]={
         ".....o.....",".....o.....","....ooo....","....ooo....",
         "...ooooo...","..ooooooo..",".oowoooooo.",".owwoooooo.",
@@ -612,33 +609,33 @@ static void gauge(const Game *g) {
         "......o....",".....oo....","....ooo....",".o..oooo...",
         ".oo.oooo..o",".ooooooo.oo","ooooowooooo","oooowwooooo",
         "ooowwwwwooo",".oowwwwwoo.",".ooowwwooo.","...ooooo..."};
-    box(175,3,142,30,INK);
+    box(246,3,71,15,INK);
     Color c=fluidColor(g->fluid);
     if (!g->tank) {
-        box(185,8,10,3,CREAM); box(181,12,18,16,CREAM); box(183,14,14,12,INK);
+        box(251,5,5,1,CREAM); box(249,7,9,8,CREAM); box(250,8,7,6,INK);
     } else for (int j=0;j<12;j++) for (int i=0;i<11;i++) {
         char p=(g->fluid==LAVA ? flame : drop)[j][i];
-        if (p!='.') box(179+i*2,6+j*2,2,2,p=='w' ? CREAM : c);
+        if (p!='.') dot(248+i,4+j,p=='w' ? CREAM : c);
     }
-    box(204,8,105,20,CREAM); box(206,10,101,16,INK); box(309,13,4,10,CREAM);
+    box(260,5,53,11,CREAM); box(261,6,51,9,INK); box(313,8,2,5,CREAM);
     for (int i=0;i<10;i++) {
-        int x=207+i*10,part=g->tank*10-i*CAPACITY;
-        box(x,11,9,14,0x293853);
+        int x=262+i*5,part=g->tank*10-i*CAPACITY;
+        box(x,7,4,7,0x293853);
         if (part<=0) continue;
-        int w=part>=CAPACITY ? 9 : 2+part*6/CAPACITY;
-        box(x,11,w,14,c); box(x,11,w,3,g->fluid==LAVA ? GOLD : MINT);
+        int w=part>=CAPACITY ? 4 : 1+part*3/CAPACITY;
+        box(x,7,w,7,c); box(x,7,w,1,g->fluid==LAVA ? GOLD : MINT);
     }
-    box(255,6,3,5,CREAM); box(255,25,3,5,CREAM);
-    if (g->tank==CAPACITY) star(309,9,5,CREAM);
+    box(286,4,1,3,CREAM); box(286,14,1,3,CREAM);
+    if (g->tank==CAPACITY) star(313,6,2,CREAM);
     if (g->mode!=PLAY) return;
     if (g->pulse) {
         int d=g->pulse>0 ? 1 : -1;
-        box(130,7,45,22,INK);
-        arrow(d>0 ? 163 : 141,18,d,CREAM);
-        int x=152-d*(12-(int)((g->tick-g->pulseStart)%12));
-        disk(x,18,5,fluidColor(g->pulseFluid)); star(x,18,2,CREAM);
+        box(201,3,45,22,INK);
+        arrow(d>0 ? 234 : 212,14,d,CREAM);
+        int x=223-d*(12-(int)((g->tick-g->pulseStart)%12));
+        disk(x,14,5,fluidColor(g->pulseFluid)); star(x,14,2,CREAM);
     }
-    if (g->pumping && g->pumpBlocked) stopped(g->pulse ? 117 : 165,18);
+    if (g->pumping && g->pumpBlocked) stopped(g->pulse ? 188 : 236,14);
     if (g->saveError) {
         box(121,219,78,15,INK);
         center(160,223,"SAVE FAILED",PINK);
@@ -671,7 +668,7 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         const Mote *p=&g->motes[i];
         if (!p->life) continue;
         int x=p->x/128+cam.x,y=p->y/128+cam.y;
-        Color c=(Color[]){CREAM,MINT,0xd8cbb1,0xb08cac,INK,0xff6329,INK,0xffff76,0xffeee0}[p->kind];
+        Color c=(Color[]){CREAM,MINT,0xd8cbb1,0xb08cac,INK,0xff6329,INK,0xffff76,0x555962,0xffeee0}[p->kind];
         if (p->kind==PUFF) puff(g,cam,x,y,2,c);
         else if (p->life>14) box(x,y,2,2,c);
         else dot(x,y,c);

@@ -115,12 +115,8 @@ function faceButton(position, swapped) {
 
 function controls(game, letters, swapped, touch, space) {
   const list = byId('controls')
-  if (game.id === 'siltwake') {
-    // The pause panel shows the active layout with labeled actions.
-    list.hidden = byId('controls-title').hidden = true
-    return
-  }
-  byId('controls-title').textContent = touch ? 'Touch controls' : letters ? 'Controller' : 'Keyboard + mouse'
+  const padTitle = game.id === 'siltwake' ? 'On-screen controls' : 'Touch controls'
+  byId('controls-title').textContent = touch ? padTitle : letters ? 'Controller' : 'Keyboard + mouse'
   list.replaceChildren()
   function row(action, ...buttons) {
     const term = document.createElement('dt')
@@ -138,6 +134,10 @@ function controls(game, letters, swapped, touch, space) {
   else row(game.move, key('←↑↓→'), key('WASD'))
   for (const [label, position, action, extra] of game.actions) {
     const face = faceButton(position, swapped)
+    if (letters && face === 5) {
+      row(action, key(letters[0] === 'A' ? 'RB' : 'R1'))
+      continue
+    }
     const buttons = letters ? diagram(face, letters) : [key(label)]
     if (!letters) {
       const mouse = game.actions.slice(0, 2).findIndex(a => a[1] === position)
@@ -149,6 +149,7 @@ function controls(game, letters, swapped, touch, space) {
         buttons.unshift(icon)
       }
       if (space === position && label !== 'Space' && !extra) buttons.push(key('Space'))
+      if (game.aliases?.KeyV === position) buttons.push(key('V'))
       if (game.aliases?.ShiftLeft === position) buttons.push(key('Shift'))
     }
     if (extra === 'down') buttons.unshift(letters ? '↓' : key('↓'))
@@ -183,6 +184,7 @@ function player(game) {
   let touch = matchMedia('(any-pointer: coarse)').matches
   const shoulder = game.id === 'siltwake'
   if (shoulder) {
+    byId('player').classList.add('siltwake')
     const aim = document.createElement('button')
     aim.dataset.pad = '5'
     byId('face').append(aim)

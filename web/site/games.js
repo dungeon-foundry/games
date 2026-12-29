@@ -101,11 +101,11 @@ export const games = [
   {
     id: 'siltwake', title: 'Siltwake', color: '#61e8ed',
     goal: 'Swim in lava, dig tunnels and pump lakes',
-    move: 'Move / aim', pause: 'Esc', keys: 'ZCYX',
+    move: 'Move / aim', pause: 'Esc / Enter', keys: 'ZCYX',
     saveVersion: 4, slots: ['siltwake-v4-0.sav', 'siltwake-v4-1.sav'],
     legacy: { version: 3, slots: ['siltwake-v3-0.sav', 'siltwake-v3-1.sav'] },
     start: ['Pause', 'Resume', 'Back', 'Back', 'Back'],
     aliases: { Space: 1, Enter: 9, Escape: 9, KeyV: 2 },
-    actions: [['C', 1, 'Pickaxe / confirm'], ['Z', 0, 'Jet / back'], ['Y', 2, 'Intake'], ['X', 3, 'Release'], ['R', 5, 'Aim in place']],
+    actions: [['C', 1, 'Mine / confirm'], ['Z', 0, 'Boost / back'], ['Y', 2, 'Suck'], ['X', 3, 'Spray'], ['R', 5, 'Aim in place']],
   },
 ]

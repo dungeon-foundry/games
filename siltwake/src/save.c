@@ -36,7 +36,7 @@ static int flushDirectory(void) {
 // Little-endian SWC4. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
 // Keep SWC3 read-only. Older builds would rotate past a lava checkpoint.
-enum { LAVA_FLAG=256, MAGIC=0x34435753, LEGACY=0x33435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS };
+enum { LAVA_FLAG=256, MAGIC=0x34435753, SWC5=0x35435753, LEGACY=0x33435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS };
 static uint8_t bytes[W*H+4*(FIELDS+1)];
 static uint32_t sequence;
 static int slot, locked, damaged;
@@ -92,6 +92,12 @@ int saveGame(const Game *g) {
     for (int y=0;y<H;y++) for (int x=0;x<W;) {
         int start=x,m=g->cell[y][x++];
         while (x<W && x-start<287 && g->cell[y][x]==m) x++;
+        // RIM is impossible inside the border. Reuse its code there only
+        // in SWC5 so old readers lock these slots instead of rotating past them.
+        if (m==OBSIDIAN) {
+            put(0,SWC5);
+            m=RIM;
+        }
         int len=x-start;
         bytes[n++]=m*32+(len<32 ? len-1 : 31);
         if (len>=32) bytes[n++]=len-32;
@@ -145,8 +151,10 @@ static int decode(Game *g,int n,uint32_t magic) {
         }
         if (x+len>W || m>ORE) return 0;
         for (int j=0;j<len;j++,x++) {
-            if ((x<2 || x>=W-2 || y<2 || y>=H-2)!=(m==RIM)) return 0;
-            g->cell[y][x]=m;
+            int border=x<2 || x>=W-2 || y<2 || y>=H-2;
+            if (border && m!=RIM) return 0;
+            if (!border && m==RIM && magic!=SWC5) return 0;
+            g->cell[y][x]=!border && m==RIM ? OBSIDIAN : m;
         }
     }
     if (pos!=n-4) return 0;
@@ -163,7 +171,6 @@ static int decode(Game *g,int n,uint32_t magic) {
 
 static void readSlots(Game *g,int version) {
     static Game candidate;
-    uint32_t magic=version==4 ? MAGIC : LEGACY;
     int bad=0,unreadable=0;
     for (int i=0;i<2;i++) {
         char file[1024];
@@ -176,6 +183,8 @@ static void readSlots(Game *g,int version) {
         int n=fread(bytes,1,sizeof bytes,f);
         int extra=fgetc(f),error=ferror(f);
         if (fclose(f) || error) { unreadable=1; continue; }
+        uint32_t magic=version==4 ? MAGIC : LEGACY;
+        if (version==4 && n>=4 && get(0)==SWC5) magic=SWC5;
         if (n>=4 && !memcmp(bytes,"SWC",3) && get(0)!=magic) locked=1;
         if (extra!=EOF || !decode(&candidate,n,magic)) { bad=1; continue; }
         if (get(4)>sequence) {

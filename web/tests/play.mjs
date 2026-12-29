@@ -372,6 +372,18 @@ const newestSiltwakeSlot = slots => Object.entries(slots).map(([name, data]) => 
     world: b.readUInt32LE(24), grid: b.subarray(48, -4) }
 }).sort((a, b) => b.seq - a.seq)[0]
 
+async function siltwakeLayout(page) {
+  const viewport = page.viewportSize()
+  for (const size of [{ width: 320, height: 300 }, { width: 800, height: 600 }, viewport]) {
+    await page.setViewportSize(size)
+    const screen = await page.locator('canvas').boundingBox()
+    assert.ok(screen.width >= 180 && screen.y + screen.height <= size.height)
+    assert.equal(await page.locator('#touch button:visible').count(), 9)
+    const pad = await page.locator('#touch').boundingBox()
+    assert.ok(pad.y + pad.height <= size.height)
+  }
+}
+
 async function play(page, game) {
   const read = () => page.evaluate(key => localStorage.getItem(key), saveKey(game))
   await page.locator('#' + game.id).click()
@@ -381,6 +393,13 @@ async function play(page, game) {
   await paused(page, false)
   if (game.id === 'siltwake') {
     assert.ok(await page.locator('#reset').isVisible())
+    assert.deepEqual(await page.locator('#controls kbd').allTextContents(),
+      ['←↑↓→', 'WASD', 'C', 'Space', 'Z', 'Y', 'V', 'X', 'R', 'Esc / Enter'])
+    await siltwakeLayout(page)
+    await page.locator('#pause').click()
+    await paused(page, true)
+    await page.locator('#face [data-pad="1"]').click()
+    await paused(page, false)
     // Compare logs, vents and the entire grid after the fixed header. The rocks below the shelf vary by world.
     const checkpoint = async () => newestSiltwakeSlot(JSON.parse(await read()))
     const intact = await checkpoint()
@@ -846,10 +865,10 @@ async function gallery(page) {
   assert.equal(games.length, 12)
   assert.equal(new Set(games.map(game => game.id)).size, 12)
   assert.ok(await page.locator('.game img').evaluateAll(imgs => imgs.every(i => i.naturalWidth === 640 && i.naturalHeight === 480)))
-  for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]) {
+  for (const [width, height, rows] of [[320, 568, 3], [390, 844, 3], [768, 1024, 2], [1440, 900, 1]]) {
     await page.setViewportSize({ width, height })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    assert.equal(await picks.evaluateAll(cards => new Set(cards.map(c => c.offsetTop)).size), width < 741 ? 3 : width < 1020 ? 2 : 1)
+    assert.equal(await picks.evaluateAll(cards => new Set(cards.map(c => c.offsetTop)).size), rows)
   }
   assert.equal(await page.evaluate(() => document.activeElement.id), 'sunken-summit')
   await key(page, 'ArrowRight')
@@ -1739,7 +1758,11 @@ async function siltwakePump(page) {
   }, [name, legacy, original])
   await page.goto(url + '?play=siltwake')
   await ready(page)
-  assert.ok(await page.locator('#controls').isHidden())
+  assert.ok(await page.locator('#controls').isVisible())
+  assert.deepEqual(await page.locator('#controls .lit').allTextContents(), ['A', 'B', 'Y', 'X'])
+  assert.deepEqual(await page.locator('#controls dd').allTextContents(),
+    ['Move / aim', 'Mine / confirm', 'Boost / back', 'Suck', 'Spray', 'Aim in place'])
+  assert.equal(await page.locator('#controls kbd').textContent(), 'R1')
   assert.ok(await page.locator('#tip').isHidden())
   let touchGuide
   const checkpoint = async () => {
@@ -1809,6 +1832,7 @@ async function siltwakePump(page) {
   assert.ok(released < drawn && released >= drawn - 9 && released > 0)
   await pad(page, 5, 0)
   await pad(page, 5, 1)
+  assert.equal(await page.locator('#controls kbd').first().textContent(), 'RB')
   await tap(page, 15)
   await pad(page, 5, 0)
   await tap(page, 3)
@@ -1884,6 +1908,7 @@ async function touchChecks(browser) {
   await page.addInitScript(instruments)
   await page.goto(url + '?play=siltwake')
   await ready(page)
+  await siltwakeLayout(page)
   await siltwakePump(page)
   // With the guide in Pause, use a short portrait viewport to exercise scrolling.
   await page.setViewportSize({ width: 393, height: 565 })

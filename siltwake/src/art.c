@@ -4,15 +4,10 @@
 
 typedef uint32_t Color;
 static Color (*screen)[320], cave[5][240][320];
-static const Game *clipHose;
 enum { INK=0x080d21, CREAM=0xfff7ce, GOLD=0xffc257, MINT=0x77fce0, PINK=0xff5390 };
 
 static void dot(int x,int y,Color c) {
     if ((unsigned)x>=320 || (unsigned)y>=240) return;
-    if (clipHose) {
-        Point cam=camera(clipHose);
-        if (!hoseVisible(clipHose,(x-cam.x)/2,(y-cam.y)/2)) return;
-    }
     screen[y][x]=c|0xff000000;
 }
 static void box(int x,int y,int w,int h,Color c) {
@@ -431,71 +426,35 @@ static void floats(const Game *g,Point cam) {
     }
 }
 
-static Color fluidColor(int m) { return m==LAVA ? 0xff6329 : 0x24dfff; }
+static Color materialColor(int m) {
+    return m==ROCK ? 0xe9a05a : m==LAVA ? 0xff6329 : 0x24dfff;
+}
 
 static void stopped(int x,int y) {
     disk(x,y,8,INK); disk(x,y,6,PINK); disk(x,y,4,INK);
     for (int i=-4;i<=4;i++) box(x+i-1,y+i-1,3,3,CREAM);
 }
 
-static void hose(const Game *g,Point cam,int x,int y) {
-    int u=g->dx,v=g->dy;
-    // A fading jet stays where the transfer happened, even during boost.
-    if (g->pulse) {
-        if (!g->trail.x) return;
-        x=2*g->origin.x+1+cam.x; y=2*g->origin.y+1+cam.y;
+static void droplets(const Game *g,Point cam) {
+    for (int i=0;i<g->shotCount;i++) {
+        const Shot *p=&g->shots[i];
+        // Stagger the outer grains so the stream still moves during held fire.
+        unsigned pulse=g->tick-p->age/2;
+        if (p->age<5 || (p->lane && (pulse+p->lane)%3)) continue;
+        int cell=g->cell[p->y][p->x];
+        if (cell!=AIR && cell!=WATER && cell!=LAVA) continue;
+        int x=2*p->x+1+cam.x,y=2*p->y+1+cam.y;
+        Color c=materialColor(p->material);
+        if (p->material==ROCK) {
+            box(x-2,y-2,4,4,INK);
+            box(x-1,y-1,3,3,c); dot(x-1,y-1,CREAM);
+        } else if (p->material==LAVA) {
+            star(x,y,2,c); dot(x,y,GOLD);
+        } else {
+            disk(x,y,2,INK); disk(x,y,1,c);
+            dot(x-p->dx,y-p->dy,MINT);
+        }
     }
-    int nozzleX=x+2*NOZZLE*u,nozzleY=y+2*NOZZLE*v;
-    if (g->pulse) {
-        int a=2*g->trail.x+1+cam.x,b=2*g->trail.y+1+cam.y;
-        int dx=a-nozzleX,dy=b-nozzleY,n=abs(dx)>abs(dy) ? abs(dx) : abs(dy);
-        int in=g->pulse>0;
-        Color c=fluidColor(g->pulseFluid),light=g->pulseFluid==LAVA ? GOLD : MINT;
-        // At arm's length the barrel would cover the pickup or poke through
-        // the floor. Draw a short inward arrow between the source and suit.
-        if (in && abs(a-x)<=22 && abs(b-y)<=22) {
-            int end=(a-x)*u+(b-y)*v;
-            int tip=(end+1)*(12-(int)((g->tick-g->pulseStart)%12))/12-7;
-            for (int j=-25;j<=25;j++) for (int i=-25;i<=25;i++) {
-                int along=i*u+j*v,side=abs(i*v-j*u);
-                if (along< -7 || along>end || side>5) continue;
-                int edge=abs(along-tip-side);
-                dot(x+i,y+j,edge<=1 ? CREAM : edge==2 || side>=4 ? INK : side<2 ? light : c);
-            }
-            return;
-        }
-        if (dx*u+dy*v<=0) return;
-        halo(a,b,13,c);
-        // Dark banks and a bright core remain visible against the source pool.
-        for (int r=4;r>=1;r--) for (int i=1;i<=n;i++)
-            disk(nozzleX+dx*i/n,nozzleY+dy*i/n,r,r==4 ? INK : r==1 ? light : c);
-        for (int i=0;i<6;i++) {
-            int t=(g->tick*2+i*11)%64;
-            int k=in ? n-t : t;
-            if (k<1 || k>n) continue;
-            int side=(i%2 ? 1 : -1)*(5+wave(t,4));
-            int h=nozzleX+dx*k/n-dy*side/n,j=nozzleY+dy*k/n+dx*side/n;
-            disk(h,j,2,INK);
-            if (g->pulseFluid==LAVA) star(h,j,2,GOLD);
-            else disk(h,j,1,c);
-            dot(h,j,CREAM);
-        }
-        // Moving chevrons point along the transfer, even on a still frame.
-        int d=in ? -1 : 1;
-        for (int k=6+(int)(in ? 15-(g->tick%16) : g->tick%16);k<=n-3;k+=16) {
-            for (int r=2;r>=1;r--) for (int j=-5;j<=5;j++) {
-                int i=k-d*abs(j);
-                box(nozzleX+(dx*i-dy*j)/n-r,nozzleY+(dy*i+dx*j)/n-r,2*r+1,2*r+1,r==2 ? INK : CREAM);
-            }
-        }
-        disk(a,b,4,INK); disk(a,b,3,c); star(a,b,2,CREAM);
-        if (px(g)!=g->origin.x || py(g)!=g->origin.y) return;
-    }
-    if (g->cooldown) return; // Draw the swinging pick in place of the barrel.
-    for (int r=1;r>=0;r--) for (int i=6;i<=11;i++)
-        disk(x+u*i,y+v*i,r+(i>=10 ? 4 : 2),r ? INK : i>=10 ? GOLD : 0x90abc7);
-    disk(nozzleX,nozzleY,2,INK);
-    if (g->pulse) disk(nozzleX,nozzleY,1,fluidColor(g->pulseFluid));
 }
 
 static void diver(const Game *g,Point cam) {
@@ -531,12 +490,16 @@ static void diver(const Game *g,Point cam) {
         if (p) dot(x+(i-7)*d,y+j-11,colors[p-map]);
     }
 
-    if (g->pumping || g->pulse) {
-        clipHose=g;
-        hose(g,cam,x,y);
-        clipHose=NULL;
-        if (g->pumpBlocked && !g->pulse && !g->cooldown) stopped(x+g->dx*21,y+g->dy*21);
-        if (!g->cooldown) return;
+    if (g->shooting && !g->cooldown) {
+        int u=g->dx,v=g->dy;
+        if (g->obstructed) stopped(x+u*14,y+v*14);
+        else {
+            for (int i=5;i<=9;i++) disk(x+u*i,y+v*i,3,INK);
+            for (int i=5;i<=9;i++) disk(x+u*i,y+v*i,2,GOLD);
+            disk(x+u*10,y+v*10,2,INK);
+            disk(x+u*10,y+v*10,1,materialColor(g->shooting));
+        }
+        return;
     }
 
     static const Point arc[SWING+1]={
@@ -588,7 +551,7 @@ static void center(int x,int y,const char *s,Color color) {
 }
 
 enum { RESUME, HOME, DIVE, WORLD, SAVE, CANCEL, REPLACE, RETRY, LEAVE,
-       PICK, BOOST, SUCK, RELEASE, AIM, MOVE };
+       PICK, BOOST, CHANGE, RELEASE, AIM, MOVE };
 
 static void arrow(int x,int y,int d,Color c) {
     box(x-6,y-1,13,3,c);
@@ -645,9 +608,15 @@ static void icon(int x,int y,int id) {
         box(x-4,y-4,9,7,CREAM); box(x-2,y-4,5,4,0x159dda);
         for (int i=0;i<6;i++) box(x-5+i,y+4+i,11-2*i,1,i<3 ? GOLD : 0xff6633);
         break;
-    case SUCK: case RELEASE:
+    case CHANGE:
+        disk(x-10,y,4,materialColor(WATER));
+        star(x,y,5,materialColor(LAVA));
+        box(x+7,y-3,7,7,materialColor(ROCK));
+        arrow(x,y+9,1,CREAM);
+        break;
+    case RELEASE:
         box(x-16,y-6,5,13,GOLD); box(x-17,y-3,6,7,0xa0bdd9);
-        arrow(x,y,id==SUCK ? -1 : 1,CREAM);
+        arrow(x,y,1,CREAM);
         disk(x+14,y+2,4,0x24dfff);
         for (int i=0;i<4;i++) box(x+14-i,y-5+i,1+2*i,2,0x24dfff);
         dot(x+13,y+1,CREAM);
@@ -696,8 +665,8 @@ static void panel(const Game *g,const char *labels) {
     for (int i=0;i<4;i++) tile(15,62+i*43,choices[i],names[i],i==g->choice);
     box(160,45,1,180,0x4c6084);
     int keyboard=labels[0]=='Z';
-    int actions[]={PICK,BOOST,SUCK,RELEASE,AIM,MOVE};
-    const char *words[]={"MINE","BOOST","SUCK","SPRAY","AIM","MOVE"};
+    int actions[]={PICK,BOOST,RELEASE,CHANGE,AIM,MOVE};
+    const char *words[]={"MINE","BOOST","SPRAY","CYCLE","AIM","MOVE"};
     for (int i=0;i<6;i++) {
         int y=57+i*31;
         if (i<4) {
@@ -714,8 +683,8 @@ static void panel(const Game *g,const char *labels) {
         } else {
             box(176,y-3,21,7,GOLD); box(183,y-10,7,21,GOLD); disk(186,y,2,INK);
         }
-        text(211,y-(i<2 ? 9 : 3),words[i],CREAM);
-        if (i<2) text(211,y+2,i ? "BACK" : "CONFIRM",MINT);
+        text(211,y-(i<4 ? 9 : 3),words[i],CREAM);
+        if (i<4) text(211,y+2,(const char*[]){"CONFIRM","BACK","HOLD","TAP"}[i],MINT);
         icon(278,y,actions[i]);
     }
     if (g->saveError) center(85,217,"SAVE FAILED",PINK);
@@ -758,7 +727,7 @@ static void chart(const Game *g) {
     box(u-1,v-1,3,3,GOLD); dot(u,v,CREAM);
 }
 
-static void gauge(const Game *g) {
+static void selection(const Game *g) {
     // One scene pixel per sprite pixel, with a three-pixel top and right margin.
     static const char *drop[]={
         ".....o.....",".....o.....","....ooo....","....ooo....",
@@ -768,33 +737,21 @@ static void gauge(const Game *g) {
         "......o....",".....oo....","....ooo....",".o..oooo...",
         ".oo.oooo..o",".ooooooo.oo","ooooowooooo","oooowwooooo",
         "ooowwwwwooo",".oowwwwwoo.",".ooowwwooo.","...ooooo..."};
-    box(246,3,71,15,INK);
-    Color c=fluidColor(g->fluid);
-    if (!g->tank) {
-        box(251,5,5,1,CREAM); box(249,7,9,8,CREAM); box(250,8,7,6,INK);
-    } else for (int j=0;j<12;j++) for (int i=0;i<11;i++) {
-        char p=(g->fluid==LAVA ? flame : drop)[j][i];
-        if (p!='.') dot(248+i,4+j,p=='w' ? CREAM : c);
+    static const char *earth[]={
+        "...........",".wwwwwwwwo.","wwwoooooooo","ooooooowooo",
+        "ooooooooooo","ooo..oooooo","ooooooo..oo","ooooooooooo",
+        "o..oooooooo","oooooo.oooo",".ooooooooo.","..........."};
+    Color c=materialColor(g->material);
+    const char **shape=g->material==ROCK ? earth : g->material==LAVA ? flame : drop;
+    const char *name=g->material==ROCK ? "EARTH" : g->material==LAVA ? "LAVA" : "WATER";
+    box(258,3,59,20,g->flash ? CREAM : c);
+    box(259,4,57,18,g->flash>15 ? 0x384259 : INK);
+    for (int j=0;j<12;j++) for (int i=0;i<11;i++) {
+        char p=shape[j][i];
+        if (p!='.') dot(263+i,7+j,p=='w' ? CREAM : c);
     }
-    box(260,5,53,11,CREAM); box(261,6,51,9,INK); box(313,8,2,5,CREAM);
-    for (int i=0;i<10;i++) {
-        int x=262+i*5,part=g->tank*10-i*CAPACITY;
-        box(x,7,4,7,0x293853);
-        if (part<=0) continue;
-        int w=part>=CAPACITY ? 4 : 1+part*3/CAPACITY;
-        box(x,7,w,7,c); box(x,7,w,1,g->fluid==LAVA ? GOLD : MINT);
-    }
-    box(286,4,1,3,CREAM); box(286,14,1,3,CREAM);
-    if (g->tank==CAPACITY) star(313,6,2,CREAM);
+    text(280,9,name,CREAM);
     if (g->mode!=PLAY) return;
-    if (g->pulse) {
-        int d=g->pulse>0 ? 1 : -1;
-        box(201,3,45,22,INK);
-        arrow(d>0 ? 234 : 212,14,d,CREAM);
-        int x=223-d*(12-(int)((g->tick-g->pulseStart)%12));
-        disk(x,14,5,fluidColor(g->pulseFluid)); star(x,14,2,CREAM);
-    }
-    if (g->pumping && g->pumpBlocked) stopped(g->pulse ? 188 : 236,14);
     if (g->saveError) {
         box(121,219,78,15,INK);
         center(160,223,"SAVE FAILED",PINK);
@@ -840,7 +797,7 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         else if (p->life>14) box(x,y,2,2,c);
         else dot(x,y,c);
     }
-    diver(g,cam); chart(g);
+    droplets(g,cam); diver(g,cam); chart(g);
     if (g->mode!=PLAY) panel(g,buttons);
-    gauge(g);
+    selection(g);
 }

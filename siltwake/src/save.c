@@ -33,9 +33,9 @@ static int flushDirectory(void) {
 }
 #endif
 
-// Little-endian SWCA. Keep the two slots independent, including their
+// Little-endian SWCB. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
-enum { LAVA_FLAG=256, MAGIC=0x41435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS+4*LAKES+5*RIVERS };
+enum { MAGIC=0x42435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS+4*LAKES+5*RIVERS };
 _Static_assert(RUBBLE<16,"cell materials must fit the save nibble");
 static uint8_t bytes[W*H+4*(FIELDS+1)];
 static uint32_t sequence;
@@ -48,7 +48,7 @@ static int path(char *out,int index) {
     const char *dir=getenv("XDG_DATA_HOME");
     if (!dir || !*dir) return 0;
 #endif
-    return snprintf(out,1024,"%s/siltwake-v10-%s",dir,
+    return snprintf(out,1024,"%s/siltwake-v11-%s",dir,
                     index==0 ? "0.sav" : index==1 ? "1.sav" : "write.tmp")<1024;
 }
 
@@ -76,7 +76,7 @@ int saveGame(const Game *g) {
     if (g->saveNow==NEW_GAME) damaged=0;
     if (damaged) return 0;
     uint32_t fields[FIELDS]={MAGIC,sequence+1,g->tick,g->seed,px(g),py(g),g->world,
-        g->tank | (g->fluid==LAVA ? LAVA_FLAG : 0),g->trip.x,g->trip.y,g->dx+1,g->dy+1};
+        g->material,g->trip.x,g->trip.y,g->dx+1,g->dy+1};
     int k=BASE;
     for (int i=0;i<LOGS;i++) {
         fields[k++]=g->logs[i].x; fields[k++]=g->logs[i].y;
@@ -133,8 +133,9 @@ static int decode(Game *g,int n) {
     if (n<FIELDS*4+4 || get(0)!=MAGIC || checksum(n-4)!=get(n-4)) return 0;
     uint32_t v[FIELDS];
     for (int i=0;i<FIELDS;i++) v[i]=get(i*4);
-    if (!v[1] || v[4]>=W || v[5]>=H || (v[7]&~LAVA_FLAG)>CAPACITY || v[7]==LAVA_FLAG || v[8]>=W || v[9]>=H ||
+    if (!v[1] || v[4]>=W || v[5]>=H || v[8]>=W || v[9]>=H ||
         v[10]>2 || v[11]>2 || (v[10]==1 && v[11]==1)) return 0;
+    if (v[7]!=WATER && v[7]!=LAVA && v[7]!=ROCK) return 0;
     memset(g,0,sizeof *g);
     int k=BASE;
     for (int i=0;i<LOGS;i++,k+=2) {
@@ -181,8 +182,7 @@ static int decode(Game *g,int n) {
     if (pos!=n-4) return 0;
     for (int y=0;y<H;y++) { g->left[y]=2; g->right[y]=W-3; }
     g->tick=v[2]; g->seed=v[3]; g->world=v[6];
-    g->tank=v[7]&~LAVA_FLAG;
-    g->fluid=!g->tank ? AIR : v[7]&LAVA_FLAG ? LAVA : WATER;
+    g->material=v[7];
     g->trip=(Point){v[8],v[9]};
     g->dx=(int)v[10]-1; g->dy=(int)v[11]-1;
     g->facing=g->dx ? g->dx : 1;

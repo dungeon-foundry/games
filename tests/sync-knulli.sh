@@ -627,9 +627,11 @@ for dir in monster-garden boom-caves siltwake; do
             awk -F"'" '/^    .Siltwake. +=>/ {print $6} /^    .Siltwake.sh. =>/ {getline; print $2}' > diver-stock
         git -C "$repo" show 51ee99ffcccf1b18f1a45100c5ba4a9b8ccd1131:handheld/gamelist.pl |
             awk -F"'" '/^    .Siltwake. +=>/ {print $6}' >> diver-stock
+        git -C "$repo" show dcf91662555da0cc382b337280069236404362ab:handheld/gamelist.pl |
+            awk -F"'" '/^    .Siltwake. +=>/ {print $6}' >> diver-stock
         git -C "$repo" show 14ae4bb58805331164f91ed4dde737f60be437fc:handheld/gamelist.pl |
             awk -F"'" '/^    .Siltwake. +=>/ {print $6}' >> diver-stock
-        [[ $(wc -l < diver-stock) -eq 4 ]]
+        [[ $(wc -l < diver-stock) -eq 5 ]]
         node="/gameList/game[path='./Siltwake.sh']/desc"
         cp "$list" diver-list
         while IFS= read -r description; do

@@ -12,9 +12,9 @@ unset SDL_GAMECONTROLLERCONFIG SDL_GAMECONTROLLERCONFIG_FILE
 export PAD_MAP=$(sed -n "s/^    mapping='\(.*\)'/\1/p" handheld/native/launcher.sh)
 clang -Dst_mtim=st_mtimespec -std=c11 -O2 -Wall -Wextra -Werror -Ihandheld/native siltwake/tests/play.c \
     siltwake/src/{game,art,save}.c $(pkg-config --cflags --libs sdl2) -o build/siltwake/test
-for slot in {7,8,9}-{0,1}; do echo "legacy $slot" > "$XDG_DATA_HOME/siltwake-v$slot.sav"; done
+for slot in {7,8,9,10}-{0,1}; do echo "legacy $slot" > "$XDG_DATA_HOME/siltwake-v$slot.sav"; done
 build/siltwake/test
-for slot in {7,8,9}-{0,1}; do echo "legacy $slot" | cmp - "$XDG_DATA_HOME/siltwake-v$slot.sav"; done
+for slot in {7,8,9,10}-{0,1}; do echo "legacy $slot" | cmp - "$XDG_DATA_HOME/siltwake-v$slot.sav"; done
 clang -std=c11 -O2 -Wall -Wextra -Werror -Isiltwake/src siltwake/tests/bench.c \
     siltwake/src/{game,art}.c -o build/siltwake/bench
 mkdir "$XDG_DATA_HOME/durability"

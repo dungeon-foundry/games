@@ -28,8 +28,7 @@ static int count(int material) {
 
 static int balance(void) {
     return count(WATER)+count(ICE)+(int)game.minedIce-(int)game.released-game.riverDelta
-        -count(LAVA)-count(ORE)-count(SAND)-(int)game.minedSand
-        +(game.fluid==LAVA ? -game.tank : game.tank);
+        -count(LAVA)-count(ORE)-count(SAND)-(int)game.minedSand-game.sprayDelta;
 }
 
 int main(int argc,char **argv) {
@@ -80,7 +79,7 @@ int main(int argc,char **argv) {
             int x=2*DX;
             while (x<3*DX && game.cell[35][x]!=ICE) x++;
             assert(x<3*DX && relocate(&game,(Point){x+11,66}));
-            for (int i=0;i<22;i++) step(&game,BRACE|DOWN|INTAKE,0);
+            cycleMaterial(&game);
         }
         int initial=balance(),gas=scenario==7 ? count(GAS) : 0;
         unsigned drained=game.rivers[1].drained;
@@ -92,7 +91,7 @@ int main(int argc,char **argv) {
             else if (scenario<=2) keys=FIRE|(t<160 ? RIGHT|JET : DOWN);
             else if (scenario==3) keys=0;
             else if (scenario==4) keys=i ? 0 : LEFT|FIRE|BRACE;
-            else if (scenario==5) keys=BRACE|UP|POUR;
+            else if (scenario==5) keys=BRACE|UP|SHOOT;
             else keys=scenario==6 && !i ? FIRE : 0;
             uint64_t start=clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
             step(&game,keys,0);

@@ -19,8 +19,8 @@ static int face(int id) {
     case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return DOWN;
     case SDL_GAMEPAD_BUTTON_EAST: return FIRE;
     case SDL_GAMEPAD_BUTTON_SOUTH: return JET;
-    case SDL_GAMEPAD_BUTTON_WEST: return INTAKE;
-    case SDL_GAMEPAD_BUTTON_NORTH: return POUR;
+    case SDL_GAMEPAD_BUTTON_WEST: return SHOOT;
+    case SDL_GAMEPAD_BUTTON_NORTH: return CYCLE;
     case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return BRACE;
     case SDL_GAMEPAD_BUTTON_START: return START;
     default: return 0;
@@ -40,8 +40,8 @@ static int key(int code) {
     case SDL_SCANCODE_DOWN: case SDL_SCANCODE_S: return DOWN;
     case SDL_SCANCODE_SPACE: case SDL_SCANCODE_C: return FIRE;
     case SDL_SCANCODE_Z: return JET;
-    case SDL_SCANCODE_Y: return INTAKE;
-    case SDL_SCANCODE_X: return POUR;
+    case SDL_SCANCODE_Y: return SHOOT;
+    case SDL_SCANCODE_X: return CYCLE;
     case SDL_SCANCODE_R: return BRACE;
     case SDL_SCANCODE_ESCAPE: case SDL_SCANCODE_RETURN: return START;
     default: return 0;
@@ -53,6 +53,7 @@ static int held(void) { return keys|alias|buttons|axis[0]|axis[1]; }
 
 static void input(void) {
     SDL_Event e;
+    game.tapMaterial=0;
     while (SDL_PollEvent(&e)) {
         int before=held();
         switch (e.type) {
@@ -89,19 +90,17 @@ static void input(void) {
         case SDL_EVENT_KEY_DOWN: case SDL_EVENT_KEY_UP:
             if (e.key.repeat) break;
             if (e.key.down) keyboard=1;
-            if (e.key.scancode==SDL_SCANCODE_V) alias=e.key.down ? INTAKE : 0;
+            if (e.key.scancode==SDL_SCANCODE_V) alias=e.key.down ? SHOOT : 0;
             else if (e.key.down) keys|=key(e.key.scancode);
             else keys&=~key(e.key.scancode);
             break;
 #endif
         }
-        // A fresh pump press after neutral supersedes a tap in this batch.
-        const int pumps=INTAKE|POUR;
-        int now=held();
-        if (!(before&pumps) && (now&pumps)) pressed&=~pumps;
-        pressed|=now&~before;
-        // One button may already be held and released before the next tick.
-        if ((now&pumps)==pumps) pressed|=pumps;
+        int down=held()&~before;
+        // A later selection in this batch must not recolor a completed tap.
+        if (down&SHOOT) game.tapMaterial=game.material;
+        if ((down&CYCLE) && game.mode==PLAY) cycleMaterial(&game);
+        pressed|=down&~CYCLE;
     }
 }
 

@@ -223,6 +223,7 @@ static void river(Game *g,int side) {
 void dive(Game *g,unsigned seed) {
     memset(g,0,sizeof *g);
     g->world=g->seed=seed;
+    g->material=WATER;
     g->x=102*SCALE; g->y=60*SCALE; g->dx=g->facing=g->grounded=1;
     memset(g->cell,ROCK,sizeof g->cell);
     Point rooms[ROWS][COLS];
@@ -761,8 +762,7 @@ void settle(Game *g) {
                 if (target>x) x=target;
                 if (m==WATER && feed>=0) {
                     scour(g,end,y+1,target,y,d);
-                    // A pump also leaves holes in a lake. Only impart drift
-                    // towards a real spill, pressure jet or open side exit.
+                    // Only impart drift towards a real spill, pressure jet or open side exit.
                     if (abs(feed-end)>=6 && g->flowCount<FLOWS) {
                         Point mouth=g->rivers[1].drain;
                         int spill=target!=end+d || (mouth.x && target<=mouth.x+1 && abs(y-mouth.y)<=8);
@@ -837,7 +837,6 @@ static int inSwing(const Game *g,int x,int y) {
 
 static void swing(Game *g) {
     int a=px(g),b=py(g);
-    g->pulse=0;
     g->cooldown=SWING;
     g->hit=(Point){0};
     for (int j=-REACH;j<=REACH;j++) for (int i=-REACH;i<=REACH;i++) {
@@ -866,35 +865,62 @@ static Point outlet(const Game *g,int i,int k) {
     return (Point){p.x+(i ? 0 : k),p.y+(i ? k : 0)};
 }
 
+// Follow a continuous fall back up through the pools that feed it.
+// Only inspect one run per row and cap lateral work in flooded rooms.
+static int feeds(const Game *g,Point p,Spring s) {
+    int budget=2*W;
+    int x=p.x;
+    for (int y=p.y;y>s.y;y--) {
+        if (y==s.y+1) return x==s.x;
+        const uint8_t *row=g->cell[y],*above=g->cell[y-1];
+        if (above[x]==WATER) continue;
+        int a=x,b=x;
+        while (row[a-1]==WATER) { if (!budget--) return 0; a--; }
+        while (row[b+1]==WATER) { if (!budget--) return 0; b++; }
+        // A drop can step diagonally off an open lip.
+        if (above[a]==AIR) a--;
+        if (above[b]==AIR) b++;
+        const uint8_t *feed=memchr(above+a,WATER,b-a+1);
+        if (!feed) return 0;
+        x=feed-above;
+    }
+    return 0;
+}
+
 static void leak(Game *g) {
+    // The two spring balances store one shared reserve.
+    int reserve=g->rivers[0].source.left+g->rivers[1].source.left;
+    int first=g->tick%RIVERS;
+    Point mouth={0};
     for (int i=0;i<RIVERS;i++) {
         River *r=&g->rivers[i];
         if (!r->source.x) continue;
-        // Keep the first drop local, then refill the lower reserve on each drop.
-        int paid=0;
         for (int k=-8;k<=8;k++) {
             Point p=outlet(g,i,k);
             int x=p.x,y=p.y;
             if (g->cell[y][x]!=WATER) continue;
             g->cell[y][x]=AIR;
             r->drained++;
+            first=i;
+            mouth=p;
             g->riverDelta--;
-            Spring *s=&r->source,*other=&g->rivers[1-i].source;
-            if ((paid || s->left==STOCK) && other->left<s->left) other->left++;
-            else if (s->left<STOCK) s->left++;
-            paid=1;
+            if (reserve<2*STOCK) reserve++;
             wake(g,x,x,y,y);
         }
     }
-    for (int i=0;i<RIVERS;i++) {
-        Spring *s=&g->rivers[i].source;
-        if (s->left && g->cell[s->y][s->x]==AIR) {
+    // A lone returning drop can come from the other river after digging.
+    if (reserve==1 && mouth.x && feeds(g,mouth,g->rivers[1-first].source)) first=1-first;
+    for (int i=0;i<RIVERS && reserve;i++) {
+        Spring *s=&g->rivers[(first+i)%RIVERS].source;
+        if (s->x && g->cell[s->y][s->x]==AIR) {
             g->cell[s->y][s->x]=WATER;
             g->riverDelta++;
-            s->left--;
+            reserve--;
             wake(g,s->x,s->x,s->y,s->y);
         }
     }
+    g->rivers[0].source.left=reserve/2;
+    g->rivers[1].source.left=reserve-reserve/2;
     for (int i=0;i<SPRINGS;i++) {
         Spring *s=&g->springs[i];
         if (!s->left) continue;
@@ -1116,110 +1142,102 @@ int relocate(Game *g,Point p) {
     }
     wake(g,px(g)-2,px(g)+2,py(g)-3,py(g)+3);
     g->x=p.x*SCALE; g->y=p.y*SCALE;
-    g->vx=g->vy=g->cooldown=g->pumping=0;
-    g->stream=g->pulse=0;
+    g->vx=g->vy=g->cooldown=g->shooting=g->shotCount=0;
     g->wet=liquid(g->cell[p.y][p.x]);
     g->grounded=!clear(g,p.x,p.y+1);
     return found;
 }
 
-// The original slope matters even when the transfer stopped partway along it.
-// Negative steps run along the barrel, zero is the mouth.
-static Point rayCell(const Game *g,Point start,Point ray,int k) {
-    if (k<=0) return (Point){start.x+(NOZZLE+k)*g->dx,start.y+(NOZZLE+k)*g->dy};
-    int n=span(ray);
-    return (Point){start.x+NOZZLE*g->dx+ray.x*k/n,start.y+NOZZLE*g->dy+ray.y*k/n};
+void cycleMaterial(Game *g) {
+    g->material=g->material==WATER ? LAVA : g->material==LAVA ? ROCK : WATER;
+    g->flash=24;
 }
 
-// Clip the wide spray back to its centerline. Beyond the tip, check from
-// the tip itself so even a one-cell wall stops the splash and halo.
-int hoseVisible(const Game *g,int x,int y) {
-    if ((unsigned)x>=W || (unsigned)y>=H || !openCell(g->cell[y][x])) return 0;
-    Point from={px(g),py(g)};
-    if (g->pulse) {
-        Point tip=g->trail;
-        if ((tip.x!=g->target.x || tip.y!=g->target.y) &&
-            (x-tip.x)*g->dx+(y-tip.y)*g->dy>0) return 0;
-        int along=abs(g->ray.x)>=abs(g->ray.y) ? (x-g->origin.x)*g->dx : (y-g->origin.y)*g->dy;
-        int length=span((Point){tip.x-g->origin.x,tip.y-g->origin.y});
-        from=rayCell(g,g->origin,g->ray,clamp(along,0,length)-NOZZLE);
+// Build only in empty space or water. Leave room for the diver, recall,
+// floating decks and every inlet and outlet.
+static int harden(Game *g,int x,int y) {
+    int m=g->cell[y][x];
+    if (m!=AIR && m!=WATER) return 0;
+    if ((abs(x-px(g))<=3 && abs(y-py(g))<=4) ||
+        (abs(x-home.x)<=3 && abs(y-home.y)<=4)) return 0;
+    for (int i=0;i<LOGS;i++) {
+        Point p=g->logs[i];
+        if (p.x && abs(x-p.x)<=HALF_LOG && abs(y-p.y)<=1) return 0;
     }
-    while (from.x!=x || from.y!=y) {
-        Point next={from.x+clamp(x-from.x,-1,1),from.y+clamp(y-from.y,-1,1)};
-        if (!openStep(g,from,next)) return 0;
-        from=next;
+    for (int i=0;i<RIVERS;i++) {
+        const River *r=&g->rivers[i];
+        if (x==r->source.x && y==r->source.y) return 0;
+        if (abs(x-r->drain.x)<=8 && abs(y-r->drain.y)<=8) return 0;
     }
+    for (int i=0;i<SPRINGS;i++)
+        if (x==g->springs[i].x && y==g->springs[i].y) return 0;
+    if (m==WATER) g->sprayDelta--;
+    g->cell[y][x]=ROCK;
+    wake(g,x,x,y,y);
     return 1;
 }
 
-// Follow the barrel first, then spread from its mouth. Stop at solids,
-// sealed diagonals and the other fluid. Don't spill at the diver's feet.
-static Point pumpRay(const Game *g,Point start,Point ray,int action) {
-    int in=action==INTAKE;
-    int n=span(ray);
-    Point last={0},previous=start;
-    int fluid=action ? g->fluid : g->pulseFluid;
-    for (int k=1-NOZZLE;k<=n;k++) {
-        Point p=rayCell(g,start,ray,k);
-        if (!openStep(g,previous,p)) break;
-        int m=g->cell[p.y][p.x];
-        if (m==OIL) break;
-        if (liquid(m)) {
-            if (fluid && fluid!=m) break;
-            fluid=m;
-            if (in) last=p;
-        } else if (action==POUR && k>=6 && m==AIR) last=p;
-        if (!action) {
-            last=p;
-            if (p.x-start.x==g->target.x-g->origin.x && p.y-start.y==g->target.y-g->origin.y) break;
-        }
-        previous=p;
+// The center must share an edge with a firm surface. Each side grain
+// then bonds to the center, so a thin wall can't leak shots through it.
+static void impact(Game *g,int x,int y) {
+    for (int i=0;i<4;i++) {
+        int m=g->cell[y+sides[i].y][x+sides[i].x];
+        if (m!=ROCK && m!=METAL && m!=ICE && m!=FRAGILE && m!=CRACK && m!=RIM) continue;
+        if (!harden(g,x,y)) { g->obstructed=1; return; }
+        for (int j=0;j<4;j++) harden(g,x+sides[j].x,y+sides[j].y);
+        return;
     }
-    return last;
 }
 
-static void pump(Game *g,int buttons) {
-    // A new jet reaches 16 cells immediately, then extends to 32.
-    g->jetReach=g->pumping==POUR && g->stream ? clamp(g->jetReach+4,16,32) : 16;
-    if (g->pulse) {
-        // Keep a receipt for a single cell even across six catch-up ticks.
-        if (buttons && buttons!=g->pumping) g->pulse=0;
-        else g->pulse+=g->pulse>0 ? -1 : 1;
+// Advance one cell at a time, including the barrel. The outer two
+// droplets fan out once clear of the suit. A diagonal never skips a cell.
+static int fly(Game *g,Shot *p) {
+    int x=p->x,y=p->y,m=p->material,here=g->cell[y][x];
+    if (!openCell(here)) return 0;
+    int u=p->dx,v=p->dy;
+    if (!(++p->age%7)) {
+        if (!v) v=p->lane;
+        else if (!u) u=p->lane;
+        else if (p->lane<0) u=0;
+        else if (p->lane>0) v=0;
     }
-    g->pumping=buttons;
-    g->stream=0;
-    Point here={px(g),py(g)};
-    int in=buttons==INTAKE;
-    int reach=(in ? 26 : g->jetReach)-NOZZLE;
-    for (int i=0;i<9 && (in ? g->tank<CAPACITY : buttons==POUR && g->tank);i++) {
-        int offset=i%2 ? -(i+1)/2 : i/2;
-        Point ray={reach*g->dx-offset*g->dy,reach*g->dy+offset*g->dx};
-        Point p=pumpRay(g,here,ray,buttons);
-        if (!p.x) continue;
-        if (in) g->fluid=g->cell[p.y][p.x];
-        g->cell[p.y][p.x]=in ? AIR : g->fluid;
-        if (in && g->fluid==WATER) refill(g,p.x,p.y);
-        g->tank+=in ? 1 : -1;
-        if (!g->stream) { g->target=p; g->ray=ray; }
-        g->stream=g->fluid;
-        if (!g->tank) g->fluid=AIR;
-        wake(g,p.x,p.x,p.y,p.y);
-    }
-    g->pumpBlocked=buttons && !g->stream && !g->pulse;
-    if (g->stream) {
-        g->origin=here;
-        g->trail=g->target;
-        if (!g->pulse) g->pulseStart=g->tick;
-        g->pulseFluid=g->stream;
-        g->pulse=in ? 12 : -12;
-    } else if (g->pulse) {
-        g->trail=pumpRay(g,g->origin,g->ray,0);
-        if (buttons) {
-            int dx=here.x-g->origin.x,dy=here.y-g->origin.y;
-            Point p=dx || dy ? pumpRay(g,here,g->ray,0) : g->trail;
-            g->pumpBlocked=p.x!=g->target.x+dx || p.y!=g->target.y+dy;
+    Point to={x+u,y+v};
+    int next=g->cell[to.y][to.x];
+    int clearPath=openStep(g,(Point){x,y},to);
+    if (m==ROCK) {
+        if (!clearPath) {
+            // On a convex corner, meet the exposed face instead of
+            // leaving a grain attached only by its tip.
+            if (u && v && openCell(g->cell[y][to.x]) && openCell(g->cell[to.y][x])) x=to.x;
+            impact(g,x,y);
+            return 0;
         }
+        if (next!=AIR && next!=WATER) return 0;
+    } else if (!clearPath || (next!=AIR && next!=m) || p->age==RANGE) {
+        if (p->age==RANGE && clearPath && next==AIR) { x=to.x; y=to.y; }
+        if (p->age>4 && g->cell[y][x]==AIR && !suit(g,x,y)) {
+            g->cell[y][x]=m;
+            g->sprayDelta+=m==WATER ? 1 : -1;
+            wake(g,x,x,y,y);
+        }
+        return 0;
     }
+    p->x=to.x; p->y=to.y;
+    return p->age<RANGE;
+}
+
+static void shoot(Game *g,int button) {
+    g->shooting=button ? (g->tapMaterial ? g->tapMaterial : g->material) : 0;
+    g->obstructed=0;
+    if (button) for (int lane=-1;lane<=1 && g->shotCount<SHOTS;lane++)
+        g->shots[g->shotCount++]=(Shot){px(g),py(g),g->dx,g->dy,lane,0,g->shooting};
+    int n=0;
+    for (int i=0;i<g->shotCount;i++) {
+        Shot p=g->shots[i];
+        if (fly(g,&p) && fly(g,&p)) g->shots[n++]=p;
+        else if (p.age<=4) g->obstructed=1;
+    }
+    g->shotCount=n;
 }
 
 static void menu(Game *g,int held,int pressed) {
@@ -1261,7 +1279,7 @@ static void menu(Game *g,int held,int pressed) {
             g->mode=NEW_WORLD; g->choice=g->neutral=0;
         }
     }
-    if (g->mode==PLAY) { g->blocked=held; g->pumping=g->stream=g->pulse=0; }
+    if (g->mode==PLAY) { g->blocked=held; g->shooting=0; }
 }
 
 void step(Game *g,int held,int pressed) {
@@ -1287,18 +1305,13 @@ void step(Game *g,int held,int pressed) {
         p->life--; p->x+=p->vx; p->y+=p->vy;
         p->vy+=p->kind==PUFF ? -10 : 17;
     }
-    int buttons=keys&(INTAKE|POUR);
-    // A chord stays blocked until both buttons have been released.
-    if (((held|pressed)&(INTAKE|POUR))==(INTAKE|POUR) ||
-        (buttons && !(pressed&buttons) && g->pumping==(INTAKE|POUR))) buttons=INTAKE|POUR;
-    // A previous downward dig must not steer a fresh or continuing jet.
-    int aim=buttons==POUR ? held&keys : keys;
+    if (g->flash) g->flash--;
+    int aim=keys&SHOOT ? held&keys : keys;
     int dx=!!(aim&RIGHT)-!!(aim&LEFT),dy=!!(aim&DOWN)-!!(aim&UP);
     if (dx) g->facing=dx;
-    if (dx || dy || buttons==POUR) {
-        int u=dx || dy ? dx : g->facing;
-        if (u!=g->dx || dy!=g->dy) g->pulse=0;
-        g->dx=u; g->dy=dy;
+    if (dx || dy || (keys&SHOOT)) {
+        g->dx=dx || dy ? dx : g->facing;
+        g->dy=dy;
     }
     if (g->cooldown) g->cooldown--;
     if ((keys&FIRE) && !g->cooldown) swing(g);
@@ -1306,5 +1319,5 @@ void step(Game *g,int held,int pressed) {
     settle(g);
     move(g,keys&BRACE ? 0 : dx,keys&BRACE ? 0 : dy,keys&JET,keys&FIRE);
     // Launch from the presented position. Gravity acts on deposits next tick.
-    pump(g,buttons);
+    shoot(g,keys&SHOOT);
 }

@@ -51,12 +51,6 @@ export function watchPad(active, change, connected, shoulder = false) {
       ready = false
       return
     }
-    // West is polled first. Release north before a direct switch to west
-    // so the pump only sees a chord when both are actually down.
-    if (shoulder && ready && last[3] && !pad.buttons[3]?.pressed) {
-      change(3, 0, letters)
-      last[3] = 0
-    }
     let neutral = true
     for (const key of inputs) {
       let value = key < 16 ? Number(!!pad.buttons[key]?.pressed) : pad.axes[key - 16]

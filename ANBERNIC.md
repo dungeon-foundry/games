@@ -171,7 +171,7 @@ From normal play, press **Start**, tap **↑** once and confirm the highlighted 
 
 | Game | First controller checks | Save and check after relaunch |
 |---|---|---|
-| [Siltwake](siltwake/) | Aim with the D-pad or stick. Hold **A** to swing the pickaxe, tap to confirm. **B** boosts or cancels. Hold **R1** to aim in place. Swim in water or lava with ↑/↓. Hold **Y** (west) to draw in liquid, **X** (north) to spray forward. Hold a direction to steer. Empty the tank before switching liquids. | **Save and Exit → A**. Check a tunnel and the tank on reload. |
+| [Siltwake](siltwake/) | Aim with the D-pad or stick. Hold **A** to swing the pickaxe, tap to confirm. **B** boosts or cancels. Hold **R1** to aim in place. Swim in water or lava with ↑/↓. Tap **X** (north) to cycle Water → Lava → Earth. Hold **Y** (west) to spray and steer with a direction. Aim Earth at a bank to build a bridge. | **Save and Exit → A**. Check a tunnel and the selected material on reload. |
 | [Pocket Digger](pocket-digger/src/play.h) | Move to dig and watch **DIGS** count down. A whole carrot uses one. **B** tries again, confirms or continues. Hold **B** to restart the cave. **A** pauses or goes back. Pause can swap A/B. | **Save and Exit → B**. Check the tunnel, digs left and beds on reload. |
 | [Monster Garden](monster-garden/src/main.c) | Run with ←/→ and aim in eight directions. Center to shoot straight ahead. Tap or hold **A** or **Y** to shoot. **B** or **X** jumps. Hold for height or press ↓ + jump to drop through a bed. **A** confirms and **B** backs out. Retry and sound are in Pause. | **Save + Quit → A**. At seed choice use Select. Check for the same wave with full hearts or the seed choice. |
 | [Boom Caves](boom-caves/src/app.h) | ↑/↓ angle, ←/→ power. **B** tosses, skips flight or chain, and confirms. **A** undoes or backs out. **Y** cycles bounces or stays for stars. **X** restarts. Select toggles sound. | **Save and Quit → B**. Check the settled board. An unfinished toss rewinds. |
@@ -182,7 +182,7 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 
 | Game | Save location |
 |---|---|
-| [Siltwake](siltwake/) | Keep both `conf/siltwake-v10-0.sav` and `conf/siltwake-v10-1.sav`, plus any older backups. After backup, remove only `Siltwake.sh` and `siltwake/`. |
+| [Siltwake](siltwake/) | Keep both `conf/siltwake-v11-0.sav` and `conf/siltwake-v11-1.sav`, plus any older backups. After backup, remove only `Siltwake.sh` and `siltwake/`. |
 | [Cairn Key](cairn-key/) | No new saves. Preserve older `quest0.sav` and `quest1.sav` under `cairnkey/conf/godot/app_userdata/Cairn Key/`. Keep the old digging files `cairn-1.sav` and `cairn-2.sav` there too. After backup, removal needs only `Cairn Key.sh` and `cairnkey/`. Keep the shared helper and FRT. |
 | [Quiver Deep](quiver-deep/) | Keep `quiver-1.sav` and `quiver-2.sav` together under `conf/godot/app_userdata/Quiver Deep/`. The launcher sets `XDG_DATA_HOME` to `quiverdeep/conf/`. See [recovery](quiver-deep/#saves-and-recovery). |
 | [Tiny Dungeon](tiny-dungeon/game/save.lua) | `conf/love/tiny-dungeon/trails/` holds `trail0.dat` and `trail1.dat`. The launcher sets `XDG_DATA_HOME` to `tinydungeon/conf/`. |

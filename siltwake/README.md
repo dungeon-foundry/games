@@ -1,8 +1,8 @@
 # Siltwake
 
-Explore an underground world with a pickaxe, a jet and a pump for water and lava. Follow a twisting shaft, dig your own shortcut or cut a lake loose and ride the waterfall.
+Explore an underground world with a pickaxe, a jet and an unlimited supply of water, lava and earth. Follow a twisting shaft, dig your own shortcut or cut a lake loose and ride the waterfall.
 
-![The diver pumps water onto lava beside a shelf of gold.](screenshots/gameplay.png)
+![The diver sprays Earth into a stream beside a waterfall.](screenshots/gameplay.png)
 
 ## Finding your way
 
@@ -12,11 +12,11 @@ Try digging straight down from the dry shelf, then hold Boost to fly back up. Th
 
 - **Rivers** — Boost up beside the left edge of the starting shelf, then go left over the low wall. Ride the log or swim with the current. Steer against it to turn back or boost out of a fall. Cut down through the pool floor to send the water another way. Look for pockets of gold behind the long falls. Look for dark pits at the left wall and the bottom. They swirl and pull while water drains into them. You can boost and steer away safely.
 - **Chain reaction** — From a fresh start, walk right until the wall stops you below the pink edge of the purple oil pool. Release right and tap **A** or **Space** once. Oil spills down to the lava. Fire runs across the oil and ignites the green gas. Watch the pillar break and the cracked orange shelf drop into the pool with the water behind it.
-- **Oil, gas and rubble** — Oil floats on water. The pump still takes only water or lava. Gas rises and collects under ledges. Try bringing lava to a pocket, or mine the rock supporting a cracked shelf. Rubble sinks, piles up and can be mined again. Fire and blasts leave the diver unharmed.
+- **Oil, gas and rubble** — Oil floats on water. Gas rises and collects under ledges. Try bringing lava to a pocket, or mine the rock supporting a cracked shelf. Rubble sinks, piles up and can be mined again. Fire and blasts leave the diver unharmed.
 - **Make a dam** — From a fresh start, hold left and boost over the low wall. Drop into the stream and boost up to the right end of the cracked shelf under the tan sand. Aim left with R1 and tap A, then back away to the right. Watch the left waterfall stop and the pool rise. Swim down on the right, then hold A and dig left through the pile. Angle down-left briefly as you float up, then continue left to reopen the fall.
 - **Springs** — Look just above and to the right of the starting shelf. Boost up to the glowing blue crack and swing upward. The trickle becomes a wide waterfall that runs for 40 seconds with a clear outlet. Look for more dripping cracks on cave ceilings.
 - **Pressure** — Cross the first lake to the right and drop down to the dry log. Stand against the wall on its left and swing left. The water pushes the log toward the drop. A deeper cut sends water farther. The jet shrinks as the level falls.
-- **Ice** — Mine the pale striped lakes and icicles, or melt them with lava. At the first lava pool, swim under the pocket of blue water between the icicles. Aim down and hold **Y** to collect lava, then aim up and hold **X**. Watch the meltwater break through and turn the pool into steam and sinking Obsidian.
+- **Ice** — Mine the pale striped lakes and icicles, or melt them with lava. At the first lava pool, swim under the pocket of blue water between the icicles. Select Lava with **X**, aim up and hold **Y**. Watch the meltwater break through and turn the pool into steam and sinking Obsidian.
 - **Sand and water** — Cut a notch near a sandy lake bed. Flow can carry grains out through the gap, widening the channel. Sand sinks through water and piles up downstream as the current fades. Still pools leave their banks alone.
 - **Logs** — Land on a log from above. It carries you downstream and rises and falls with the water. Walk off, boost away or hold ↓ to slip through.
 - **Obsidian and steam** — Each drop of water that touches lava cools one cell into a near-black grain of Obsidian. It sinks through either liquid, leaving fresh lava exposed. The grains pile up on the bottom and tumble again if you dig underneath. You can mine them. Cooling inside the suit waits until you move clear. The white plume lifts you for a few seconds. Walls and ceilings block the steam.
@@ -28,18 +28,22 @@ Beyond the opening, each world has its own paths and deposits. Look for high chi
 
 | RG40XX H | Keyboard | Touch | Action |
 |---|---|---|---|
-| D-pad or left stick | Arrows or WASD | D-pad | Walk, swim, aim in eight directions and choose. The pickaxe and intake remember your aim. |
+| D-pad or left stick | Arrows or WASD | D-pad | Walk, swim, aim in eight directions and choose. The pickaxe remembers your aim. |
 | A (east) | Space or C | A | Hold to swing the pickaxe. Tap to confirm. |
 | B (south) | Z | B | Boost upward. Go back in menus. |
-| Y (west) | Y or V | Y | Hold to draw in water or lava. |
-| X (north) | X | X | Hold to pour the stored liquid. |
+| Y (west) | Y or V | Y | Hold to spray the selected material continuously. |
+| X (north) | X | X | Tap to cycle Water → Lava → Earth → Water. |
 | R1 | R | R1 | Hold to aim without walking. Gravity and buoyancy still apply. |
 | Start | Esc or Enter | Pause | Pause or resume. |
 | Hold M and tap Start | Esc → ↑ → Space | Pause → ↑ → A | Save and exit from play. |
 
-Aim at the liquid and hold Y. The arrows point into the nozzle. Hold X to spray straight ahead. Hold a direction while spraying to steer, including up, down or diagonally. Let go of the direction to spray straight ahead again, even while falling. The jet reaches up to 32 cells before gravity takes over. Walls stop it. Step back if the nozzle is too close to a wall. The gauge in the top right shows ten segments of 24 cells each. A hollow canister means empty, a drop means water and a flame means lava. The middle notch marks half a tank. All ten segments light up when full. Empty the tank before switching liquids. A barred circle means the pump is blocked. The arrow beside the gauge briefly shows the last successful transfer. If you hold both buttons, release both before pumping again.
+The icon and name at the top right flash when you switch. Hold **Y** to spray ahead, then steer with a direction, including diagonals. Release the direction to spray straight ahead again. Each shot travels up to 32 cells. Walls stop the spray. If you see a barred circle, back up a step.
 
-In the browser, use the on-screen pad with touch or a mouse. On the game screen itself, hold the left mouse button to mine or the right button to boost. On a standard controller use the same positions as the handheld. For example, on an Xbox pad X draws in liquid, Y pours and RB steadies aim. Pause labels each action beside its button for the active layout. Release held buttons after a menu change.
+Water and Lava fall and flow on landing. Earth grains pass through water and stick to solid surfaces, growing mineable rock back toward you. Aim across a gap at the opposite bank to build a bridge. Stray grains fade in open air. All three materials are unlimited.
+
+**Try an Earth dam.** From a fresh start tap **X** twice. Hold left and boost over the low wall for about two thirds of a second. Release boost and keep moving left for about the same time. Just to the right of the sand shelf, boost briefly above the water. Hold **R1 + ↓ + Y** for about a second. The wall grows from the riverbed, the left fall dries up and the pool on the right rises. Mine down through the wall with **A** to restart the fall. Stop before cutting the riverbed.
+
+In the browser, use the on-screen pad with touch or a mouse. On the game screen itself, hold the left mouse button to mine or the right button to boost. On a standard controller use the same positions as the handheld. For example, on an Xbox pad X sprays, Y cycles materials and RB steadies aim. Pause labels each action beside its button for the active layout. Release held buttons after a menu change.
 
 ## Returning and starting fresh
 
@@ -56,11 +60,11 @@ In the browser, use the on-screen pad with touch or a mouse. On the game screen 
 
 ## Saves and removal
 
-Caves with rivers start fresh in v10 slots. Earlier saves stay untouched and can be used with their original builds. The game saves when creating a world, on pause, on voluntary travel, every 15 seconds of play and on normal exit. The browser also tries to save when leaving the page. Wait for Ports or the gallery after **Save and Exit**. Use one tab or copy at a time.
+This version starts a fresh cave in v11 slots. Earlier saves stay untouched and can be used with their original builds. The game saves when creating a world, on pause, on voluntary travel, every 15 seconds of play and on normal exit. The browser also tries to save when leaving the page. Wait for Ports or the gallery after **Save and Exit**. Use one tab or copy at a time.
 
-- **Handheld** — Back up both `siltwake/conf/siltwake-v10-0.sav` and `siltwake/conf/siltwake-v10-1.sav` together with the game closed.
-- **Browser** — The arcade stores both slots under `pixel-arcade/10/siltwake` in local storage for this origin. Confirming **Reset save** clears only the current version’s slots. There is no cloud sync.
-- **Recovery** — Each slot contains a sequence number, checksum, world seed, simulation state, compressed material grid, log positions, river mouths and reserves, remaining spring and lake supplies, active steam vents, diver position, aim, tank contents and return point. The newest valid slot wins. Reload resets momentum and particles. A blocked landing moves you nearby or home. If both slots are damaged, restore a backup or confirm **New World**.
+- **Handheld** — Back up both `siltwake/conf/siltwake-v11-0.sav` and `siltwake/conf/siltwake-v11-1.sav` together with the game closed.
+- **Browser** — The arcade stores both slots under `pixel-arcade/11/siltwake` in local storage for this origin. Confirming **Reset save** clears only the current version’s slots. There is no cloud sync.
+- **Recovery** — Each slot contains a sequence number, checksum, world seed, simulation state, compressed material grid, log positions, river mouths and reserves, remaining spring and lake supplies, active steam vents, diver position, aim, selected material and return point. The newest valid slot wins. Reload resets momentum and airborne particles. A blocked landing moves you nearby or home. If both slots are damaged, restore a backup or confirm **New World**.
 - **Save failed** — Check free space and retry. Unreadable or newer saves can prevent writes. Back up the entire folder before repairs. A second M + Start retries. To leave without saving, move right to **Leave Unsaved** and confirm. Choose **Exit Anyway** and confirm again to discard unsaved changes. Back or Start cancels.
 
 After backup, remove only `roms/ports/Siltwake.sh` and `roms/ports/siltwake/`, then update gamelists. Keep shared runtimes, other games, the list and artwork. See [recovery](../SYNC.md#recovery).
@@ -69,7 +73,7 @@ After backup, remove only `roms/ports/Siltwake.sh` and `roms/ports/siltwake/`, t
 
 The 2016×1440 material grid uses one byte per cell. Its 144 chambers are laid out in 12 rows and 12 columns. A cell spans 2×2 scene pixels or 4×4 display pixels at 640×480. The game draws nearby terrain and samples the whole map at 24 cells per chart pixel. The first simulation tick scans the full cave. Later ticks update unsettled spans, including offscreen flows. Both builds target 60 simulation ticks per second.
 
-Two open springs feed stepped pools from the upper galleries. Each releases one cell per tick while the mouth is clear. Together they can add at most 19,200 cells beyond what the drains have removed. Each outlet replenishes its own spring first each tick and shares excess flow with the other, so both streams can use one exit. A blocked stream can flood nearby rooms and build pressure until its reserve runs out. The grid holds the water in transit, so cuts and collapses can divert the river. Each tick up to 96 runs of moving water drive currents and waterfall effects. Longer drops throw up mist and churn shallow sediment.
+Two open springs feed stepped pools from the upper galleries. Each releases one cell per tick while the mouth is clear. Together they can add at most 19,200 cells beyond what the drains have removed. Both outlets refill a shared reserve, so either exit can sustain both springs. A blocked stream can flood nearby rooms and build pressure until the reserve runs out. The grid holds the water in transit, so cuts and collapses can divert the river. Each tick up to 96 runs of moving water drive currents and waterfall effects. Longer drops throw up mist and churn shallow sediment.
 
 Up to 36 cracks each release at most twelve drops while nearby and hold 7,200 more cells behind the rock. An opened spring keeps flowing offscreen until blocked or empty. Generated lakes have a finite reserve that feeds their surface as water flows out. A wider breach can empty a lake sooner, and a flooded outlet can stop the jet. A pressure jet redirects one existing water cell up to 48 cells each tick. The first 32 jets per tick draw streaks and can push logs. Other outlets still drain.
 
@@ -77,4 +81,4 @@ Fire spreads one layer per tick. Up to four gas bursts per tick break ordinary r
 
 To bound handheld drawing and save costs, the game tracks up to 16 steam vents. Water still hardens lava outside the suit even when the plume limit is reached. When the slots fill, plumes that reach the diver take priority, followed by nearby open shafts. Distant or blocked plumes can disappear early or never appear.
 
-On Mac with SDL2, Clang and pkg-config, run `bash siltwake/tests/run.sh`. The silent, headless suite uses disposable saves and virtual controls. It measures both outlets in twelve worlds, including 120,000 steady ticks in one, checks shared and split outlets over 12,000 ticks each, and tests blocked drains, recovery, erosion, drift and escape. In twelve fresh worlds it uses only the pad to drop a sand dam, stop the first fall, flood the pool and dig through to restart the fall. It triggers the chain with a single controller tap across 32 generated worlds, reloads during ignition, checks generated layouts with the five-by-seven-cell suit, compares active spans with full scans, checks generated springs, glacial lakes, pumping into ice, jets in both directions, erosion, riding, gold, sinking Obsidian and steam, soaks multiple worlds with pumping and mining, exercises recovery and save failures, checks both materials and blocked pump paths, compares scenery in both directions across all four depth boundaries and captures gameplay and menus under `build/siltwake/`. Separate 1,200-tick benchmarks report simulation and drawing time and peak resident memory for quiet play, breaches, thawing, mining, flooding, the starter chain, a flowing river, 80 gas pockets and synthetic full-grid turbulence. They exclude SDL presentation. Device performance, controls, suspend and return to Ports remain untested.
+On Mac with SDL2, Clang and pkg-config, run `bash siltwake/tests/run.sh`. The silent, headless suite uses disposable saves and virtual controls. It measures both outlets in twelve worlds, including 120,000 steady ticks in one, checks shared and split outlets over 12,000 ticks each, and tests blocked drains, recovery, erosion, drift and escape. In twelve fresh worlds it uses only the pad to drop a sand dam, stop the first fall, flood the pool and dig through to restart the fall. It triggers the chain with a single controller tap across 32 generated worlds, reloads during ignition, checks generated layouts with the five-by-seven-cell suit, compares active spans with full scans, checks generated springs, glacial lakes, spraying lava at ice, jets in both directions, erosion, riding, gold, sinking Obsidian and steam, soaks multiple worlds with spraying and mining, exercises recovery and save failures, checks all three materials, eight directions, blocked shots, building and reopening Earth dams, compares scenery in both directions across all four depth boundaries and captures gameplay and menus under `build/siltwake/`. Separate 1,200-tick benchmarks report simulation and drawing time and peak resident memory for quiet play, breaches, thawing, mining, flooding, the starter chain, a flowing river, 80 gas pockets and synthetic full-grid turbulence. They exclude SDL presentation. Device performance, controls, suspend and return to Ports remain untested.

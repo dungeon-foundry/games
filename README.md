@@ -30,12 +30,12 @@ and Quiver Deep uses Godot.
 | **[Bellforge](bellforge/)** | **[Quiver Deep](quiver-deep/)** |
 | ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | ![A hooded archer dodges across the Thorn Stag’s marked charge in Mosswood.](quiver-deep/screenshots/gameplay.png)<br>Find every crystal and hunt the Ash Dragon across nine stages. |
 | **[Cairn Key](cairn-key/)** | **[Siltwake](siltwake/)** |
-| ![A warrior faces the crowned guardian’s charge in the ruins.](cairn-key/screenshots/gameplay.png)<br>Choose a hero, cross the ruins and claim the Cairn King’s treasure. | ![A diver pumps water onto lava beside a shelf of gold.](siltwake/screenshots/gameplay.png)<br>Swim in lava, pump underground lakes and cool lava into Obsidian. |
+| ![A warrior faces the crowned guardian’s charge in the ruins.](cairn-key/screenshots/gameplay.png)<br>Choose a hero, cross the ruins and claim the Cairn King’s treasure. | ![A diver sprays Earth into a stream beside a waterfall.](siltwake/screenshots/gameplay.png)<br>Ride underground rivers, build dams and cool lava into Obsidian. |
 
 <details>
 <summary>Controls, builds and save recovery</summary>
 
-Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden, Duck & Cover, Sprout Spout, Crate Quay, Bellforge, Sunken Summit, Quiver Deep, Cairn Key and Siltwake. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to quit. Or hold **M** and tap **Start** to [save and exit](handheld/HOTKEY.md). Quiver Deep remembers the start of your stage and your chosen bow. Cairn Key always starts at hero choice. Siltwake remembers the cave and its pump contents. The remaining games save on exit. Handheld support is experimental. Testing on the device varies by game and build.
+Use the **D-pad or left stick** to move, aim and navigate menus. Use the letters printed on the RG40XX H. By default, **B** confirms in Pocket Digger, Tiny Dungeon and Boom Caves. **A** confirms in Monster Garden, Duck & Cover, Sprout Spout, Crate Quay, Bellforge, Sunken Summit, Quiver Deep, Cairn Key and Siltwake. See the [button layout and remap checks](ANBERNIC.md#quick-controller-check). From play, press **Start**, tap **↑** once and confirm to quit. Or hold **M** and tap **Start** to [save and exit](handheld/HOTKEY.md). Quiver Deep remembers the start of your stage and your chosen bow. Cairn Key always starts at hero choice. Siltwake remembers the cave and your selected material. The remaining games save on exit. Handheld support is experimental. Testing on the device varies by game and build.
 
 ## Play in a browser
 
@@ -77,7 +77,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Sunken Summit](sunken-summit/README.md) | Choose with the arrows and Return. Tap Space to hop or hold it for a high jump. | Esc → ↑ → Return to save and quit |
 | [Crate Quay](crate-quay/) | Arrows or WASD move. Z undoes, R restarts and Enter picks. | Esc → ↑ → Enter to save and exit |
 | [Bellforge](bellforge/) | Move with arrows or WASD. Hold C to slash. Tap Z to roll through foes. M toggles sound. | Esc → ↑ → Enter to save and exit |
-| [Siltwake](siltwake/) | In the browser, aim with arrows or WASD. Hold Space to swing the pickaxe, tap to confirm. Z boosts and R steadies aim. Hold Y or V to take in water or lava and X to pour. Pause for labeled controls. | Esc → ↑ → Space to save and exit |
+| [Siltwake](siltwake/) | In the browser, aim with arrows or WASD. Hold Space to swing the pickaxe, tap to confirm. Z boosts and R steadies aim. Tap X to cycle Water → Lava → Earth. Hold Y or V to spray. Pause for labeled controls. | Esc → ↑ → Space to save and exit |
 | [Cairn Key](cairn-key/) | Move with arrows or WASD. Choose with ← →. C or Space confirms. Hold to attack. Z dodges or goes back. Enter pauses. | Enter → ↑ → Space to exit |
 | [Quiver Deep](quiver-deep/) | Move with arrows or WASD. Tap C once per shot. Z dodges or goes back. Choose a bow with ← →, tap C to review and tap C again to confirm. Tap C to retry. | Esc → ↑ → C to quit. Resume at the stage entrance. |
 

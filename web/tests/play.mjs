@@ -372,6 +372,23 @@ const newestSiltwakeSlot = slots => Object.entries(slots).map(([name, data]) => 
     world: b.readUInt32LE(24) }
 }).sort((a, b) => b.seq - a.seq)[0]
 
+// Dripping changes water and spring stock even with no input. Compare
+// positions and lengths of one material at a time in the SWCB grid.
+const runsOf = ({ buffer }, material) => {
+  const runs = []
+  const header = 4 * (12 + 2 * 27 + 3 * 16 + 3 * 36 + 4 * 144 + 5 * 2) // fields, logs, vents, springs, lakes, rivers
+  let pos = 0
+  for (let i = header; i < buffer.length - 4;) {
+    const run = buffer[i++]
+    let n = 1 + (run & 15)
+    if (n === 16) n += buffer[i++]
+    if (run >> 4 === material) runs.push([pos, n])
+    pos += n
+  }
+  assert.equal(pos, 2016 * 1440)
+  return runs
+}
+
 async function siltwakeLayout(page) {
   const viewport = page.viewportSize()
   for (const size of [{ width: 320, height: 300 }, { width: 800, height: 600 }, viewport]) {
@@ -396,36 +413,30 @@ async function play(page, game) {
     assert.deepEqual(await page.locator('#controls kbd').allTextContents(),
       ['←↑↓→', 'WASD', 'C', 'Space', 'Z', 'Y', 'V', 'X', 'R', 'Esc / Enter'])
     await siltwakeLayout(page)
+    const checkpoint = async () => newestSiltwakeSlot(JSON.parse(await read()))
+    const cycle = page.locator('#face [data-pad="3"]')
+    await cycle.click()
     await page.locator('#pause').click()
     await paused(page, true)
+    const initial = await checkpoint()
+    assert.equal(initial.buffer.readUInt32LE(28), 5)
     await page.locator('#face [data-pad="1"]').click()
     await paused(page, false)
-    // Dripping changes water and spring stock even with no input. Compare
-    // positions and lengths of one material at a time in the SWCA grid.
-    const runsOf = ({ buffer }, material) => {
-      const runs = []
-      const header = 4 * (12 + 2 * 27 + 3 * 16 + 3 * 36 + 4 * 144 + 5 * 2) // fields, logs, vents, springs, lakes, rivers
-      let pos = 0
-      for (let i = header; i < buffer.length - 4;) {
-        const run = buffer[i++]
-        let n = 1 + (run & 15)
-        if (n === 16) n += buffer[i++]
-        if (run >> 4 === material) runs.push([pos, n])
-        pos += n
-      }
-      assert.equal(pos, 2016 * 1440)
-      return runs
-    }
+    await cycle.click()
+    await page.locator('#face [data-pad="2"]').click({ delay: 120 })
+    await frames(page, 24)
+    await cycle.click()
     const rocks = slot => runsOf(slot, 3)
-    const checkpoint = async () => newestSiltwakeSlot(JSON.parse(await read()))
-    const intact = await checkpoint()
-    const stream = runsOf(intact, 1)
+    const stream = runsOf(initial, 1)
     for (const y of [20, 30, 38]) {
       const cell = y * 2016 + 73
       assert.ok(stream.some(([start, n]) => start <= cell && cell < start + n), 'flow above the starter pool')
     }
     await page.locator('canvas').blur()
     await paused(page, true)
+    const intact = await checkpoint()
+    assert.equal(intact.buffer.readUInt32LE(28), 1)
+    assert.notDeepEqual(rocks(intact), rocks(initial), 'mouse Y builds with Earth after two X clicks')
     await page.locator('canvas').focus()
     await key(page, 'Enter')
     await paused(page, false)
@@ -452,7 +463,7 @@ async function play(page, game) {
     const cut = newestSiltwakeSlot(slots)
     assert.notDeepEqual(rocks(cut), rocks(intact), 'fresh swing must break the shelf')
     assert.deepEqual(Object.keys(slots).sort(), game.slots)
-    assert.ok(Object.values(slots).every(data => Buffer.from(data, 'base64').toString('ascii', 0, 4) === 'SWCA'))
+    assert.ok(Object.values(slots).every(data => Buffer.from(data, 'base64').toString('ascii', 0, 4) === 'SWCB'))
     assert.ok(cut.depth > launchDepth, 'one swing must let the diver fall below the shelf')
     // Pause checkpoints the first cut. Deepen the shaft with
     // no pause and leave before the next periodic save.
@@ -1765,31 +1776,15 @@ async function monsterFinish(page) {
   assert.equal(navigations, 1)
 }
 
-// Start at the surface of the guaranteed lake in this disposable world.
 // Drive the real host and SDL inputs, then read the rotating checkpoints.
-async function siltwakePump(page) {
+async function siltwakeMaterials(page) {
   const game = games.find(game => game.id === 'siltwake')
   const name = saveKey(game)
   const latest = async () => newestSiltwakeSlot(JSON.parse(await page.evaluate(k => localStorage.getItem(k), name))).buffer
-  const initial = await latest()
-  initial.writeUInt32LE(9, 28)
-  initial.writeUInt32LE(209, 16)
-  initial.writeUInt32LE(55, 20)
-  initial.writeUInt32LE(1, 40)
-  initial.writeUInt32LE(2, 44)
-  let hash = 2166136261
-  for (const byte of initial.subarray(0, -4)) hash = Math.imul(hash ^ byte, 16777619)
-  initial.writeUInt32LE(hash >>> 0, initial.length - 4)
-  // Leave the running game first so pagehide can't supersede the fixture.
-  await page.goto(url)
-  await page.evaluate(([key, data]) => localStorage.setItem(key, data),
-    [name, JSON.stringify({ [game.slots[0]]: initial.toString('base64') })])
-  await page.goto(url + '?play=siltwake')
-  await ready(page)
   assert.ok(await page.locator('#controls').isVisible())
   assert.deepEqual(await page.locator('#controls .lit').allTextContents(), ['A', 'B', 'Y', 'X'])
   assert.deepEqual(await page.locator('#controls dd').allTextContents(),
-    ['Move / aim', 'Mine / confirm', 'Boost / back', 'Suck', 'Spray', 'Aim in place'])
+    ['Move / aim', 'Mine / confirm', 'Boost / back', 'Spray', 'Tap to cycle material', 'Aim in place'])
   assert.equal(await page.locator('#controls kbd').textContent(), 'R1')
   assert.ok(await page.locator('#tip').isHidden())
   let touchGuide
@@ -1808,7 +1803,7 @@ async function siltwakePump(page) {
     touchGuide ??= guide
     assert.ok(guide === touchGuide, 'touch pause must restore the handheld glyphs')
     const b = await latest()
-    assert.equal(b.readUInt32LE(16), 209, 'aim should not walk')
+    assert.equal(b.readUInt32LE(16), 102, 'aim should not walk')
     await page.locator('#pause').tap()
     await paused(page, false)
     await frames(page)
@@ -1818,68 +1813,43 @@ async function siltwakePump(page) {
     await page.locator('[data-pad="' + index + '"]').tap()
     await frames(page)
   }
-  assert.equal(await checkpoint(), 9)
-  assert.equal((await latest()).toString('ascii', 0, 4), 'SWCA')
-  // Both presses and the first release arrive between animation frames.
-  for (const [first, second] of [['y', 'x'], ['x', 'y']]) {
-    await page.evaluate(([a, b]) => {
-      for (const [type, key] of [['keydown', a], ['keydown', b], ['keyup', a]]) {
-        document.activeElement.dispatchEvent(new KeyboardEvent(type, {
-          key, code: 'Key' + key.toUpperCase(), bubbles: true, cancelable: true,
-        }))
-      }
-    }, [first, second])
-    await frames(page)
-    await page.keyboard.up(second)
-    await frames(page)
-    assert.equal(await checkpoint(), 9)
-  }
-  await touch(2)
-  const amount = await checkpoint()
-  assert.ok(amount > 9 && amount <= 240)
+  const water = 1, lava = 5, earth = 3
+  assert.equal(await checkpoint(), water)
+  await key(page, 'x', 500)
+  assert.equal(await checkpoint(), lava)
+  await touch(3)
+  assert.equal(await checkpoint(), earth)
   await page.reload()
   await ready(page)
-  assert.equal(await checkpoint(), amount)
-  await touch(12)
-  await touch(3)
-  assert.ok(await checkpoint() < amount)
-  await page.keyboard.down('r')
-  await key(page, 'ArrowDown')
-  await page.keyboard.up('r')
-  const before = await checkpoint()
-  await key(page, 'y', 180)
-  const filled = await checkpoint()
-  assert.ok(filled > before)
-  // Two separate taps in the same frame are not a chord. The last tap wins.
-  await letters(page, ['x', 'KeyX'], ['y', 'KeyY'])
-  const drawn = await checkpoint()
-  assert.ok(drawn > filled && drawn <= filled + 9)
-  await key(page, 'ArrowUp')
-  await letters(page, ['y', 'KeyY'], ['x', 'KeyX'])
-  const released = await checkpoint()
-  assert.ok(released < drawn && released >= drawn - 9 && released > 0)
+  assert.equal(await checkpoint(), earth)
+  const rockCount = async () => runsOf({ buffer: await latest() }, 3).reduce((sum, [, n]) => sum + n, 0)
+  const before = await rockCount()
+  await touch(2)
+  await frames(page, 24)
+  assert.equal(await checkpoint(), earth)
+  const built = await rockCount()
+  assert.ok(built > before, 'touch Y builds against the starting wall')
+  await key(page, 'y', 350)
+  assert.equal(await checkpoint(), earth)
+  assert.ok(await rockCount() > built, 'held keyboard Y extends the wall')
+  await key(page, 'v')
+  assert.equal(await checkpoint(), earth)
+  await letters(page, ['x', 'KeyX'], ['x', 'KeyX'])
+  assert.equal(await checkpoint(), lava)
   await pad(page, 5, 0)
   await pad(page, 5, 1)
   assert.equal(await page.locator('#controls kbd').first().textContent(), 'RB')
   await tap(page, 15)
   await pad(page, 5, 0)
+  assert.deepEqual(await page.locator('#controls .lit').allTextContents(), ['B', 'A', 'X', 'Y'])
   await tap(page, 3)
-  const drained = await checkpoint()
-  assert.ok(drained < released)
-  await pad(page, 5, 1)
-  await pad(page, 13, 1)
-  await pad(page, 3, 1)
-  // The next sample switches north to west with no overlapping presses.
-  await page.evaluate(() => { window.controller(3, 0); window.controller(2, 1) })
-  await frames(page, 12)
-  await pad(page, 2, 0)
-  await pad(page, 13, 0)
-  await pad(page, 5, 0)
-  assert.ok(await checkpoint() > drained, 'a direct switch should start intake')
+  assert.equal(await checkpoint(), earth)
+  await tap(page, 2)
+  assert.equal(await checkpoint(), earth)
   page.once('dialog', dialog => dialog.accept())
   await Promise.all([page.waitForEvent('load'), page.locator('#reset').tap()])
   await ready(page)
-  assert.equal((await latest()).readUInt32LE(28), 0)
+  assert.equal((await latest()).readUInt32LE(28), water)
 }
 
 async function siltwakeArrows(page) {
@@ -1935,7 +1905,7 @@ async function touchChecks(browser) {
   await page.goto(url + '?play=siltwake')
   await ready(page)
   await siltwakeLayout(page)
-  await siltwakePump(page)
+  await siltwakeMaterials(page)
   // With the guide in Pause, use a short portrait viewport to exercise scrolling.
   await page.setViewportSize({ width: 393, height: 565 })
   await siltwakeArrows(page)
@@ -2086,6 +2056,7 @@ for (const name of engines) {
       localStorage.setItem('pixel-arcade/2/siltwake', 'dormant')
       localStorage.setItem('pixel-arcade/7/siltwake', 'dormant')
       localStorage.setItem('pixel-arcade/9/siltwake', 'dormant')
+      localStorage.setItem('pixel-arcade/10/siltwake', 'dormant')
     })
     const checkpoints = new Map()
     for (const game of games) {

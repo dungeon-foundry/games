@@ -369,7 +369,7 @@ async function cairnIsland(page) {
 const newestSiltwakeSlot = slots => Object.entries(slots).map(([name, data]) => {
   const b = Buffer.from(data, 'base64')
   return { name, buffer: b, seq: b.readUInt32LE(4), depth: b.readUInt32LE(20),
-    world: b.readUInt32LE(24), grid: b.subarray(48, -4) }
+    world: b.readUInt32LE(24) }
 }).sort((a, b) => b.seq - a.seq)[0]
 
 async function siltwakeLayout(page) {
@@ -400,7 +400,22 @@ async function play(page, game) {
     await paused(page, true)
     await page.locator('#face [data-pad="1"]').click()
     await paused(page, false)
-    // Compare logs, vents and the entire grid after the fixed header. The rocks below the shelf vary by world.
+    // Dripping changes water and spring stock even with no input. Compare
+    // only the positions and lengths of rock runs in the SWC7 grid.
+    const rocks = ({ buffer }) => {
+      const runs = []
+      const header = 4 * (12 + 2 * 27 + 3 * 16 + 3 * 36) // fields, logs, vents, springs
+      let pos = 0
+      for (let i = header; i < buffer.length - 4;) {
+        const run = buffer[i++]
+        let n = 1 + (run & 15)
+        if (n === 16) n += buffer[i++]
+        if (run >> 4 === 3) runs.push(pos, n)
+        pos += n
+      }
+      assert.equal(pos, 2016 * 1440)
+      return runs
+    }
     const checkpoint = async () => newestSiltwakeSlot(JSON.parse(await read()))
     const intact = await checkpoint()
     await page.locator('canvas').blur()
@@ -419,7 +434,7 @@ async function play(page, game) {
     await page.mouse.up()
     await key(page, 'Escape')
     await paused(page, true)
-    assert.ok((await checkpoint()).grid.equals(intact.grid), 'holding Resume must not mine')
+    assert.deepEqual(rocks(await checkpoint()), rocks(intact), 'holding Resume must not mine')
     await key(page, 'Escape')
     await paused(page, false)
     await letters(page, ['c', 'KeyC'])
@@ -429,9 +444,9 @@ async function play(page, game) {
     const beforeCut = await read()
     const slots = JSON.parse(beforeCut)
     const cut = newestSiltwakeSlot(slots)
-    assert.ok(!cut.grid.equals(intact.grid), 'fresh swing must break the shelf')
+    assert.notDeepEqual(rocks(cut), rocks(intact), 'fresh swing must break the shelf')
     assert.deepEqual(Object.keys(slots).sort(), game.slots)
-    assert.ok(Object.values(slots).every(data => Buffer.from(data, 'base64').toString('ascii', 0, 4) === 'SWC6'))
+    assert.ok(Object.values(slots).every(data => Buffer.from(data, 'base64').toString('ascii', 0, 4) === 'SWC7'))
     assert.ok(cut.depth > launchDepth, 'one swing must let the diver fall below the shelf')
     // Pause checkpoints the first cut. Deepen the shaft with
     // no pause and leave before the next periodic save.
@@ -446,7 +461,7 @@ async function play(page, game) {
     const active = await checkpoint()
     assert.ok(active.seq > reloaded.seq && active.depth >= reloaded.depth)
     assert.equal(active.world, cut.world)
-    assert.ok(!active.grid.equals(intact.grid), 'the tunnel survives a reload')
+    assert.notDeepEqual(rocks(active), rocks(intact), 'the tunnel survives a reload')
     await key(page, 'ArrowDown')
     await key(page, 'ArrowDown')
     await key(page, 'Space')
@@ -462,12 +477,12 @@ async function play(page, game) {
     await frames(page, 35)
     const fresh = await checkpoint()
     assert.notEqual(fresh.world, cut.world)
-    assert.ok(!fresh.grid.equals(intact.grid), 'new layout')
+    assert.notDeepEqual(rocks(fresh), rocks(intact), 'new layout')
     await page.keyboard.up('Space')
     await pad(page, 9, 0)
     await tap(page, 9)
     await paused(page, true)
-    assert.ok((await checkpoint()).grid.equals(fresh.grid), 'holding confirm must leave the new cave intact')
+    assert.deepEqual(rocks(await checkpoint()), rocks(fresh), 'holding confirm must leave the new cave intact')
     await tap(page, 17, -.9)
     await key(page, 'Space')
     await page.waitForSelector('#siltwake:focus')
@@ -478,7 +493,7 @@ async function play(page, game) {
     await paused(page, true)
     const reopened = await checkpoint()
     assert.ok(reopened.seq > saved.seq, 'reopened game wrote a fresh checkpoint')
-    assert.ok(reopened.grid.equals(fresh.grid), 'new world persists')
+    assert.deepEqual(rocks(reopened), rocks(fresh), 'new world persists')
     assert.equal(reopened.world, fresh.world)
     await key(page, 'Escape')
     await paused(page, false)
@@ -1787,7 +1802,7 @@ async function siltwakePump(page) {
     await frames(page)
   }
   assert.equal(await checkpoint(), 9)
-  assert.equal((await latest()).toString('ascii', 0, 4), 'SWC6')
+  assert.equal((await latest()).toString('ascii', 0, 4), 'SWC7')
   // Both presses and the first release arrive between animation frames.
   for (const [first, second] of [['y', 'x'], ['x', 'y']]) {
     await page.evaluate(([a, b]) => {

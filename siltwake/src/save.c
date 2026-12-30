@@ -33,9 +33,9 @@ static int flushDirectory(void) {
 }
 #endif
 
-// Little-endian SWC6. Keep the two slots independent, including their
+// Little-endian SWC7. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
-enum { LAVA_FLAG=256, MAGIC=0x36435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS };
+enum { LAVA_FLAG=256, MAGIC=0x37435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS };
 static uint8_t bytes[W*H+4*(FIELDS+1)];
 static uint32_t sequence;
 static int slot, locked, damaged;
@@ -47,7 +47,7 @@ static int path(char *out,int index) {
     const char *dir=getenv("XDG_DATA_HOME");
     if (!dir || !*dir) return 0;
 #endif
-    return snprintf(out,1024,"%s/siltwake-v6-%s",dir,
+    return snprintf(out,1024,"%s/siltwake-v7-%s",dir,
                     index==0 ? "0.sav" : index==1 ? "1.sav" : "write.tmp")<1024;
 }
 
@@ -83,17 +83,18 @@ int saveGame(const Game *g) {
     for (int i=0;i<VENTS;i++) {
         fields[k++]=g->vents[i].x; fields[k++]=g->vents[i].y; fields[k++]=g->vents[i].life;
     }
+    for (int i=0;i<SPRINGS;i++) {
+        fields[k++]=g->springs[i].x; fields[k++]=g->springs[i].y; fields[k++]=g->springs[i].left;
+    }
     for (int i=0;i<FIELDS;i++) put(4*i,fields[i]);
     int n=FIELDS*4;
-    // 3 material bits, 5 length bits, optional extension for long spans.
+    // 4 material bits, 4 length bits, optional extension for long spans.
     for (int y=0;y<H;y++) for (int x=0;x<W;) {
         int start=x,m=g->cell[y][x++];
-        while (x<W && x-start<287 && g->cell[y][x]==m) x++;
-        // Inside the border the unused RIM code represents Obsidian.
-        if (m==OBSIDIAN) m=RIM;
+        while (x<W && x-start<271 && g->cell[y][x]==m) x++;
         int len=x-start;
-        bytes[n++]=m*32+(len<32 ? len-1 : 31);
-        if (len>=32) bytes[n++]=len-32;
+        bytes[n++]=m*16+(len<16 ? len-1 : 15);
+        if (len>=16) bytes[n++]=len-16;
     }
     put(n,checksum(n));
     n+=4;
@@ -133,19 +134,24 @@ static int decode(Game *g,int n) {
         if (v[k]<2 || v[k]>=W-2 || v[k+1]<2 || v[k+1]>=H-2 || v[k+2]>STEAM) return 0;
         g->vents[i]=(Vent){v[k],v[k+1],v[k+2]};
     }
+    for (int i=0;i<SPRINGS;i++,k+=3) {
+        if (!v[k+2]) continue;
+        if (v[k]<3 || v[k]>=W-3 || v[k+1]<2 || v[k+1]>=H-3 || v[k+2]>SEALED+DRIPS) return 0;
+        g->springs[i]=(Spring){v[k],v[k+1],v[k+2]};
+    }
     int pos=4*FIELDS;
     for (int y=0;y<H;y++) for (int x=0;x<W;) {
         if (pos>=n-4) return 0;
-        int b=bytes[pos++],m=b>>5,len=(b&31)+1;
-        if (len==32) {
+        int b=bytes[pos++],m=b>>4,len=(b&15)+1;
+        if (len==16) {
             if (pos>=n-4) return 0;
             len+=bytes[pos++];
         }
-        if (x+len>W || m>ORE) return 0;
+        if (x+len>W || m>CRACK) return 0;
         for (int j=0;j<len;j++,x++) {
             int border=x<2 || x>=W-2 || y<2 || y>=H-2;
-            if (border && m!=RIM) return 0;
-            g->cell[y][x]=!border && m==RIM ? OBSIDIAN : m;
+            if (border!=(m==RIM)) return 0;
+            g->cell[y][x]=m;
         }
     }
     if (pos!=n-4) return 0;

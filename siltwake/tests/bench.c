@@ -26,6 +26,12 @@ static int count(int material) {
     return total;
 }
 
+static int balance(void) {
+    return count(WATER)+count(ICE)+(int)game.minedIce-(int)game.released
+        -count(LAVA)-count(ORE)-count(SAND)-(int)game.minedSand
+        +(game.fluid==LAVA ? -game.tank : game.tank);
+}
+
 int main(int argc,char **argv) {
     enum { N=1200, P95=N*95/100-1 };
     static double sim[N],draws[N],frames[N];
@@ -33,8 +39,9 @@ int main(int argc,char **argv) {
     double used=0;
     assert(argc==2);
     int scenario=atoi(argv[1]);
-    assert(scenario>=0 && scenario<=2);
-    const char *label=scenario==0 ? "route" : scenario==1 ? "flood" : "turbulence";
+    assert(scenario>=0 && scenario<=5);
+    const char *label[]={"route","flood","turbulence","quiet","breach","thaw"};
+    int active=0;
     dive(&game,42);
     draw(&game,pixels,"BAYX");
     for (int k=0;k<N;) {
@@ -47,23 +54,44 @@ int main(int argc,char **argv) {
                 game.cell[y][x]=(int[]){SAND,WATER,WATER,AIR}[state>>30];
             }
         }
-        int balance=count(WATER)-count(LAVA)-count(ORE)-count(SAND);
+        // Measure the live encounters separately from generation and the first scan.
+        if (scenario>=3) step(&game,0,0);
+        if (scenario==4) {
+            Point log=game.logs[1];
+            assert(relocate(&game,(Point){log.x-10,log.y-3}));
+        } else if (scenario==5) {
+            int x=2*DX;
+            while (x<3*DX && game.cell[35][x]!=ICE) x++;
+            assert(x<3*DX && relocate(&game,(Point){x+11,66}));
+            for (int i=0;i<22;i++) step(&game,BRACE|DOWN|INTAKE,0);
+        }
+        int initial=balance();
         double startCPU=cpu();
-        for (int i=0;i<(scenario==2 ? 8 : 400);i++,k++) {
+        for (int i=0;i<(scenario==2 ? 8 : scenario>=4 ? 40 : 400);i++,k++) {
             int t=k%400;
-            int keys=scenario ? (t<160 ? RIGHT|JET : DOWN) : (t<100 ? LEFT : t<170 ? DOWN : RIGHT);
+            int keys;
+            if (scenario==0) keys=FIRE|(t<100 ? LEFT : t<170 ? DOWN : RIGHT);
+            else if (scenario<=2) keys=FIRE|(t<160 ? RIGHT|JET : DOWN);
+            else if (scenario==3) keys=0;
+            else if (scenario==4) keys=i ? 0 : LEFT|FIRE|BRACE;
+            else keys=BRACE|UP|POUR;
             uint64_t start=clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
-            step(&game,keys|FIRE,0);
+            step(&game,keys,0);
             uint64_t mid=clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
             draw(&game,pixels,"BAYX");
             uint64_t end=clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
             sim[k]=(mid-start)/1e6;
             draws[k]=(end-mid)/1e6;
             frames[k]=(end-start)/1e6;
+            if (scenario==4 ? game.jetCount : game.vents[0].life) active++;
             assert(clear(&game,px(&game),py(&game)));
         }
         used+=cpu()-startCPU;
-        assert(count(WATER)-count(LAVA)-count(ORE)-count(SAND)-(int)game.minedSand==balance);
+        assert(balance()==initial);
+    }
+    if (scenario>=4) {
+        printf("%d frames with %s, ",active,scenario==4 ? "jets" : "steam");
+        assert(active>N/2);
     }
     qsort(sim,N,sizeof *sim,order);
     qsort(draws,N,sizeof *draws,order);
@@ -72,5 +100,5 @@ int main(int argc,char **argv) {
     assert(!getrusage(RUSAGE_SELF,&r));
     printf("%dx%d Game %zu bytes, %s %d ticks, CPU %.4f ms/tick, peak RSS %ld bytes, "
            "simulation/draw p95 %.4f/%.4f ms, frame median/p95/max %.4f/%.4f/%.4f ms\n",
-           W,H,sizeof game,label,N,used/N,r.ru_maxrss,sim[P95],draws[P95],frames[N/2],frames[P95],frames[N-1]);
+           W,H,sizeof game,label[scenario],N,used/N,r.ru_maxrss,sim[P95],draws[P95],frames[N/2],frames[P95],frames[N-1]);
 }

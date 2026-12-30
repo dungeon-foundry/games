@@ -173,7 +173,15 @@ static void terrain(const Game *g,Point cam) {
                     box(x,y,2,1,CREAM);
                     if (noise%4==0) dot(x,y-((t+i)%11),GOLD);
                 }
-            } else if (m==ROCK) {
+            } else if (m==ICE) {
+                int facet=(i+j/2+wave(i-j,16)/2)%13;
+                Color c=facet<3 ? 0x659ddd : facet<8 ? 0x94dafa : 0xbaf5ff;
+                if (g->cell[j][i-1]!=ICE || above!=ICE || below!=ICE) c=0xedffff;
+                else if (g->cell[j][i+1]!=ICE || !facet) c=0x4168b4;
+                box(x,y,2,2,c);
+                if (noise%19==0) dot(x+1,y,0xffffff);
+                if ((noise+t/3)%503==0) star(x,y,3,0xffffff);
+            } else if (m==ROCK || m==CRACK) {
                 int seam=j+wave(i+8,32)/3+wave(i,8)/3;
                 int chunk=hash((i+seam/3)/6,seam/4)%6;
                 Color c=stone[chunk];
@@ -251,6 +259,46 @@ static void puff(const Game *g,Point cam,int x,int y,int r,Color c) {
     for (int j=-r;j<=r;j++) for (int i=-r;i<=r;i++)
         if (i*i+j*j<=r*r+r/2 && steamAt(g,(x+i-cam.x)/2,(y+j-cam.y)/2,0))
             dot(x+i,y+j,c);
+}
+
+static void currents(const Game *g,Point cam) {
+    for (int i=0;i<SPRINGS;i++) {
+        const Spring *s=&g->springs[i];
+        if (!s->left || abs(s->x-px(g))>86 || abs(s->y-py(g))>100) continue;
+        int x=2*s->x+cam.x,y=2*s->y+cam.y;
+        if (g->cell[s->y][s->x]==CRACK) {
+            halo(x,y,16,0x24dfff);
+            for (int k=0;k<14;k++) {
+                int u=x+wave(k,4)-2;
+                box(u-2,y-k,5,1,INK);
+                box(u-1,y-k,2,1,k%3 ? MINT : 0xffffff);
+                if (k>4) dot(x+5-k,y-k,MINT);
+            }
+            int age=g->tick%42;
+            int h=age<22 ? 0 : (age-22)*(age-22)/10;
+            int j=0;
+            while (j<=h+1 && g->cell[s->y+1+j][s->x]==AIR) j++;
+            if (j>h+1) {
+                disk(x,y+3+2*h,age<10 ? 1 : 2,0x19baff);
+                box(x-1,y+1+2*h,2,3,0xcbffff);
+            }
+        } else if (s->left<=FALL) {
+            for (int j=1;j<80 && g->cell[s->y+j][s->x]==WATER;j++) {
+                if ((j-g->tick)%13<4) box(x,y+j*2,2,2,0xdfffff);
+            }
+        }
+    }
+    for (int i=0;i<g->jetCount;i++) {
+        Jet j=g->jets[i];
+        int d=j.dx>0 ? 1 : -1;
+        for (int k=1;k<=abs(j.dx);k++) {
+            int a=j.x+d*k;
+            if (g->cell[j.y][a]>=SAND) break;
+            int x=2*a+cam.x,y=2*j.y+cam.y;
+            box(x,y,2,2,0x1999ed);
+            box(x,y,2,1,(k+j.y-g->tick*2)%11<4 ? 0xe7ffff : 0x58eaff);
+        }
+    }
 }
 
 static void floats(const Game *g,Point cam) {
@@ -591,9 +639,9 @@ static void chart(const Game *g) {
         for (unsigned k=0;k<sizeof samples/sizeof samples[0];k++) {
             int sample=g->cell[y+samples[k].y][x+samples[k].x];
             if (sample==LAVA) { m=LAVA; break; }
-            if ((m==AIR || m==ROCK) && (sample==WATER || sample==SAND || sample==ORE)) m=sample;
+            if ((m==AIR || m==ROCK) && (sample==ICE || sample==WATER || sample==SAND || sample==ORE)) m=sample;
         }
-        dot(7+i,7+j,m==WATER ? 0x36bdf5 : m==LAVA ? 0xff5539 :
+        dot(7+i,7+j,m==ICE ? 0xd4faff : m==WATER ? 0x36bdf5 : m==LAVA ? 0xff5539 :
                      m==ORE ? 0xffed57 : m==SAND ? 0xb7a692 : m==AIR ? 0x54758b : 0x101327);
     }
     int x=7+home.x/STEP,y=7+home.y/STEP;
@@ -671,12 +719,13 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         int a=((i-160)*(i-160)+(j-120)*(j-120))/110;
         dot(i,j,mix(screen[j][i],0x04061b,(a>219 ? 219 : a)*darkness/256));
     }
+    currents(g,cam);
     floats(g,cam);
     for (int i=0;i<MOTES;i++) {
         const Mote *p=&g->motes[i];
         if (!p->life) continue;
         int x=p->x/128+cam.x,y=p->y/128+cam.y;
-        Color c=(Color[]){CREAM,MINT,0xd8cbb1,0xb08cac,INK,0xff6329,INK,0xffff76,0x555962,0xffeee0}[p->kind];
+        Color c=(Color[]){CREAM,MINT,0xd8cbb1,0xb08cac,INK,0xff6329,INK,0xffff76,0x555962,0xcfffff,MINT,0xffeee0}[p->kind];
         if (p->kind==PUFF) puff(g,cam,x,y,2,c);
         else if (p->life>14) box(x,y,2,2,c);
         else dot(x,y,c);

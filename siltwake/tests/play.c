@@ -1116,6 +1116,13 @@ static void discoveries(void) {
             }
         }
         assert(lake);
+
+        // Revisit the same hanging ice with Fire selected on the wheel.
+        dive(&game,seed);
+        assert(relocate(&game,(Point){x+11,66}));
+        pickMaterial(UP);
+        drive(24,BRACE|UP|SHOOT); drive(60,0);
+        assert(count(ICE)<ice && !game.minedIce && materialBalance()==balance);
     }
     puts("PASS 12 generated springs, spillways, log pushes and ice cascades");
 }
@@ -1791,6 +1798,131 @@ static void sprayChamber(void) {
     box(260,150,80,54,AIR);
     box(260,204,80,1,METAL);
     assert(relocate(&game,(Point){300,200}));
+}
+
+// Hidden ice stops a diagonal like rock. The flame still lands beside the fuel.
+static void cornerIgnition(int x,int fuel) {
+    for (int ice=0;ice<=1;ice++) {
+        sprayChamber();
+        if (x==303) {
+            box(302,195,3,1,ROCK);
+            game.cell[196][305]=ROCK;
+        } else {
+            box(304,195,3,3,ROCK);
+            game.cell[196][304]=AIR;
+        }
+        int tip=ice ? ICE : ROCK;
+        game.cell[196][x]=fuel;
+        game.cell[195][305]=tip;
+        pickMaterial(UP);
+        drive(1,BRACE|RIGHT|UP|SHOOT); drive(2,0);
+        assert(game.cell[196][304]==FLAME && game.cell[195][305]==tip);
+        drive(1,0);
+        assert(game.cell[196][x]==(fuel==GAS ? FLAME : HOT_OIL));
+    }
+}
+
+static void fireThaw(void) {
+    // At suit clearance the three lanes still coincide. Hit the ice before
+    // there's room to deposit a flame, then let the drops run down the face.
+    sprayChamber();
+    box(303,170,15,34,ICE);
+    pickMaterial(UP);
+    assert(game.material==FLAME);
+    drive(2,BRACE|RIGHT|SHOOT);
+    assert(!game.obstructed && game.cell[200][303]==WATER);
+    assert(nearby(ICE,303,170,15,34)==15*34-4 && nearby(WATER,260,150,80,54)==4);
+    drive(60,BRACE|RIGHT|SHOOT); drive(20,0);
+    assert(nearby(WATER,260,150,80,54)>4 && nearby(WATER,260,203,80,1));
+
+    // Freeze a finite pool through a slot, switch back on the wheel and
+    // widen the thaw with the fan even after the first drops have pooled.
+    sprayChamber();
+    box(260,204,80,40,ROCK);
+    box(299,204,3,7,AIR);
+    box(280,211,41,27,AIR);
+    box(280,230,41,8,WATER);
+    pickMaterial(LEFT);
+    drive(30,BRACE|DOWN|SHOOT); drive(20,0);
+    int ice=nearby(ICE,280,211,41,27);
+    assert(ice && ice+nearby(WATER,280,211,41,27)==41*8);
+    pickMaterial(UP);
+    drive(1,BRACE|DOWN|SHOOT); drive(16,0);
+    int left=nearby(ICE,280,211,41,27);
+    assert(left && left<ice && left+nearby(WATER,280,211,41,27)==41*8);
+    assert(saveGame(&game) && loadGame(&game) && game.material==FLAME);
+    assert(nearby(ICE,280,211,41,27)==left);
+    drive(60,BRACE|DOWN|SHOOT); drive(20,0);
+    ice=nearby(ICE,280,211,41,27);
+    assert(ice<left && ice+nearby(WATER,280,211,41,27)==41*8 && !game.sprayDelta);
+
+    // A drop in the narrow opening stops the center lane. Rock stops the rest.
+    sprayChamber();
+    box(310,150,1,54,ROCK);
+    game.cell[201][309]=ROCK;
+    game.cell[200][310]=WATER;
+    box(311,150,1,54,ICE);
+    pickMaterial(UP);
+    drive(30,BRACE|RIGHT|SHOOT); drive(20,0);
+    assert(game.cell[200][310]==WATER && nearby(ICE,311,150,1,54)==54);
+
+    // At a concave corner the two faces are exposed. A wet or solid
+    // corner must shield the tip even though water is passable to the suit.
+    for (int d=1;d<8;d+=2) for (int i=0;i<4;i++) {
+        sprayChamber();
+        int aim=compass[d],dx=aim&RIGHT ? 1 : -1,dy=aim&DOWN ? 1 : -1;
+        int x=300+4*dx,y=200+4*dy;
+        int face=(int[]){ICE,AIR,WATER,METAL}[i];
+        int blocked=face==WATER || face==METAL;
+        if (face==WATER) box(x-1,y-dy+1,3,1,METAL);
+        game.cell[y][x-dx]=blocked ? ROCK : face;
+        game.cell[y-dy][x]=face;
+        game.cell[y][x]=ICE;
+        pickMaterial(UP);
+        drive(2,BRACE|aim|SHOOT);
+        assert(game.obstructed==blocked && game.cell[y][x]==(blocked ? ICE : WATER));
+        if (face==ICE) assert(game.cell[y][x-dx]==WATER && game.cell[y-dy][x]==WATER);
+        drive(1,0);
+    }
+
+    // A shot into the floor succeeds once. Subsequent close hits meet water.
+    sprayChamber();
+    box(280,204,40,8,ICE);
+    pickMaterial(UP);
+    drive(2,BRACE|DOWN|SHOOT);
+    assert(!game.obstructed && game.cell[204][300]==WATER);
+    drive(1,BRACE|DOWN|SHOOT);
+    assert(game.obstructed && nearby(WATER,280,204,40,8)==4);
+    drive(1,0);
+
+    // At five steps the flame lands in front of water and lights trapped Gas.
+    sprayChamber();
+    box(303,198,3,1,ROCK);
+    box(304,201,3,1,ROCK);
+    game.cell[200][305]=WATER;
+    game.cell[199][304]=GAS;
+    pickMaterial(UP);
+    drive(3,BRACE|RIGHT|SHOOT);
+    assert(game.cell[200][304]==FLAME && game.cell[200][305]==WATER);
+    drive(1,0);
+    assert(game.cell[199][304]==FLAME);
+
+    cornerIgnition(303,GAS);
+    cornerIgnition(305,GAS);
+    cornerIgnition(305,OIL);
+
+    for (int burning=0;burning<=1;burning++) {
+        isolatedTank();
+        box(280,180,40,40,ROCK);
+        game.cell[200][300]=burning ? HOT_OIL : FLAME;
+        game.cell[200][301]=game.cell[200][298]=game.cell[199][299]=ICE;
+        game.cell[201][300]=WATER;
+        drive(1,0);
+        assert(game.cell[200][301]==WATER && game.cell[201][300]==WATER);
+        assert(game.cell[200][300]==(burning ? HOT_OIL : AIR));
+        assert(game.cell[200][298]==ICE && game.cell[199][299]==ICE);
+    }
+    puts("PASS Fire wheel, close and angled hits, sustained Frost thaw, reload, flames and burning oil");
 }
 
 static void fan(void) {
@@ -2697,6 +2829,7 @@ int main(void) {
     ignition();
     gasBlasts();
     sprayFire();
+    fireThaw();
     ingredients();
     survey();
     rivers();

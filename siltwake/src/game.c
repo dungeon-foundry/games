@@ -542,21 +542,26 @@ static void steam(Game *g,int x,int y) {
 
 static const Point sides[]={{0,-1},{-1,0},{1,0},{0,1}};
 
+// Melt the hit cell and one connected layer. The drops move like lake water.
+static void thaw(Game *g,int x,int y) {
+    g->cell[y][x]=WATER;
+    for (int k=0;k<4;k++) {
+        int a=x+sides[k].x,b=y+sides[k].y;
+        if (g->cell[b][a]==ICE) g->cell[b][a]=WATER;
+    }
+    wake(g,x-1,x+1,y-1,y+1);
+}
+
 static void cool(Game *g,int x,int y) {
-    // Thaw one connected layer around each contact. One drop can cool
-    // this cell immediately, leaving the rest to run down into the pool.
+    int m=g->cell[y][x];
     for (int k=0;k<4;k++) {
         int a=x+sides[k].x,b=y+sides[k].y;
         if (g->cell[b][a]!=ICE) continue;
-        g->cell[b][a]=WATER;
-        for (int j=0;j<4;j++) {
-            int u=a+sides[j].x,v=b+sides[j].y;
-            if (g->cell[v][u]==ICE) g->cell[v][u]=WATER;
-        }
-        wake(g,a-1,a+1,b-1,b+1);
+        thaw(g,a,b);
+        if (m==FLAME) g->cell[y][x]=AIR;
     }
-    // Leave both liquids intact inside the suit. Moving wakes this footprint.
-    if (suit(g,x,y)) return;
+    // Only lava consumes a drop. Leave both liquids intact inside the suit.
+    if (m!=LAVA || suit(g,x,y)) return;
     for (int k=0;k<4;k++) {
         int a=x+sides[k].x,b=y+sides[k].y;
         if (g->cell[b][a]!=WATER) continue;
@@ -705,8 +710,14 @@ static void react(Game *g,uint8_t melted[H]) {
     // Existing lava gets first use of water, then freshly melted grains.
     for (int y=2;y<H-2;y++) {
         int left=g->left[y],right=g->right[y];
-        if (left>right || !memchr(&g->cell[y][left],LAVA,right-left+1)) continue;
-        for (int x=left;x<=right;x++) if (g->cell[y][x]==LAVA) cool(g,x,y);
+        if (left>right) continue;
+        uint8_t *row=&g->cell[y][left];
+        int length=right-left+1;
+        if (!memchr(row,LAVA,length) && !memchr(row,FLAME,length) && !memchr(row,HOT_OIL,length)) continue;
+        for (int x=left;x<=right;x++) {
+            int m=g->cell[y][x];
+            if (m==LAVA || m==FLAME || m==HOT_OIL) cool(g,x,y);
+        }
     }
     for (int y=2;y<H-2;y++) if (melted[y]) {
         for (int x=g->left[y];x<=g->right[y];x++) if (g->cell[y][x]==MELTING) {
@@ -1455,7 +1466,7 @@ static int spread(int age,int lane) {
     return age>=7 && abs(lane)>=3 && !offset ? 1 : offset;
 }
 
-static int fly(Game *g,Shot *p) {
+static int fly(Game *g,Shot *p,int *thawed) {
     int x=p->x,y=p->y,m=p->material,here=g->cell[y][x];
     if (!openCell(here)) return 0;
     int u=p->dx,v=p->dy;
@@ -1466,6 +1477,18 @@ static int fly(Game *g,Shot *p) {
         else if (!u) u=side;
         else if (side<0) u=0;
         else v=0;
+    }
+    int exposed=1;
+    if (m==FLAME && u && v) {
+        // A diagonal needs one dry opening. Otherwise hit the near face.
+        int a=g->cell[y][x+u],b=g->cell[y+v][x];
+        if (a!=AIR && a!=FLAME && b!=AIR && b!=FLAME) {
+            if (a==ICE) v=0;
+            else if (b==ICE) u=0;
+            else if (a==WATER) v=0;
+            else if (b==WATER) u=0;
+            else exposed=0; // Land normally without thawing the hidden tip.
+        }
     }
     Point to={x+u,y+v};
     int next=g->cell[to.y][to.x];
@@ -1486,6 +1509,19 @@ static int fly(Game *g,Shot *p) {
         if (!clearPath) return 0;
         if (freeze(g,to.x,to.y)) return 0;
         if (next!=AIR && next!=WATER) return 0;
+    } else if (m==FLAME && next==ICE && exposed) {
+        // Even inside the barrel clearance, the ice itself takes the hit.
+        if (here==WATER) return 0;
+        thaw(g,to.x,to.y);
+        // Fan the splash past the boots, even when firing straight down.
+        for (int i=-3;i<=3;i++) {
+            Mote *drop=spray(g,to.x,to.y,WATER);
+            drop->vx=i*100;
+            drop->vy=-280+abs(i)*24;
+            drop->life=28;
+        }
+        if (p->age<=4) *thawed=1;
+        return 0;
     } else if (m==FLAME && clearPath && (next==OIL || next==GAS)) {
         // A diagonal hit must light the fuel itself. The previous cell
         // only touches its corner, outside the normal heat check.
@@ -1526,12 +1562,14 @@ static void shoot(Game *g,int button) {
     g->obstructed=0;
     if (button) for (int lane=-1;lane<=1 && g->shotCount<SHOTS;lane++)
         g->shots[g->shotCount++]=(Shot){px(g),py(g),g->dx,g->dy,5*lane+offsets[g->fan],0,g->shooting};
-    int n=0;
+    int n=0,thawed=0;
     for (int i=0;i<g->shotCount;i++) {
         Shot p=g->shots[i];
-        if (fly(g,&p) && fly(g,&p)) g->shots[n++]=p;
+        if (fly(g,&p,&thawed) && fly(g,&p,&thawed)) g->shots[n++]=p;
         else if (p.age<=4) g->obstructed=1;
     }
+    // The following lanes hit the water made by the first one.
+    if (thawed) g->obstructed=0;
     g->shotCount=n;
 }
 

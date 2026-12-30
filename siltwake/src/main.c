@@ -101,6 +101,9 @@ static void input(void) {
         if (down&SHOOT) game.tapMaterial=game.material;
         if (down&START) game.wheel=0;
         if ((down&CYCLE) && game.mode==PLAY && !((pressed|down)&START)) game.wheel=1;
+        // A fresh spray press at the hub picks Fire. Returning the stick
+        // to center and releasing the wheel alone still keeps the tool.
+        if (game.wheel==WHEEL && (down&SHOOT) && !(held()&15)) selectMaterial(&game,SHOOT);
         if (game.wheel && !(held()&CYCLE)) {
             if (game.wheel<WHEEL) cycleMaterial(&game);
             else {
@@ -153,7 +156,7 @@ static void frame(void) {
 #endif
     if (game.mode!=EXIT) {
         const char *labels=NULL;
-        if (game.mode==PAUSED) {
+        if (game.mode==PAUSED || game.wheel==WHEEL) {
 #ifdef __EMSCRIPTEN__
             static char layout[5];
             for (int i=0;i<4;i++) layout[i]=*webLabel(i);

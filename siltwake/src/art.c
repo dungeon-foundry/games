@@ -168,7 +168,7 @@ static void terrain(const Game *g,Point cam) {
                     box(x,y,2,1,CREAM);
                     if (noise%4==0) dot(x,y-((t+i)%11),GOLD);
                 }
-            } else if (m==OIL || m==HOT_OIL) {
+            } else if (m==OIL) {
                 int sheen=wave(i+2*j+t/3,16);
                 box(x,y,2,2,sheen<3 ? 0x874484 : sheen<6 ? 0x542962 : 0x281638);
                 if (above!=OIL) box(x,y,2,1,0xff89c5);
@@ -182,8 +182,8 @@ static void terrain(const Game *g,Point cam) {
                     disk(x,y,1,0xd4ff79);
                     dot(x,y,0x437147);
                 }
-            } else if (m==FLAME) {
-                int h=above==AIR ? 2+wave(i*3+t,4) : 0;
+            } else if (m==FLAME || m==HOT_OIL) {
+                int h=above==AIR ? 2+wave(i*3+t,m==HOT_OIL ? 8 : 4) : 0;
                 box(x,y-h,2,h+2,0xff5523);
                 box(x,y-h/2,1,h/2+2,0xffeb68);
             } else if (m==FRAGILE || m==RUBBLE) {
@@ -414,7 +414,7 @@ static void floats(const Game *g,Point cam) {
 static Color materialColor(int m) {
     static const Color colors[]={
         [WATER]=0x24dfff,[LAVA]=0xff6329,[ROCK]=0xe9a05a,[OIL]=0xee79c0,
-        [SAND]=0xe3d8bf,[ICE]=0xa7cdff,[ORE]=0xffd12e,[GAS]=0xb8ed70};
+        [SAND]=0xe3d8bf,[ICE]=0xa7cdff,[ORE]=0xffd12e,[GAS]=0xb8ed70,[FLAME]=0xff8e26};
     return colors[m];
 }
 
@@ -426,9 +426,7 @@ static void stopped(int x,int y) {
 static void droplets(const Game *g,Point cam) {
     for (int i=0;i<g->shotCount;i++) {
         const Shot *p=&g->shots[i];
-        // Stagger the outer grains so the stream still moves during held fire.
-        unsigned pulse=g->tick-p->age/2;
-        if (p->age<5 || (p->lane && (pulse+p->lane)%3)) continue;
+        if (p->age<5) continue;
         int cell=g->cell[p->y][p->x];
         if (cell!=AIR && cell!=WATER && cell!=LAVA && cell!=OIL && cell!=GAS) continue;
         int x=2*p->x+1+cam.x,y=2*p->y+1+cam.y;
@@ -440,6 +438,8 @@ static void droplets(const Game *g,Point cam) {
             star(x,y,2,c); dot(x,y,p->material==ICE ? CREAM : GOLD);
         } else if (p->material==SAND || p->material==ORE) {
             box(x-1,y-1,3,3,c); dot(x+2,y+1,c);
+        } else if (p->material==FLAME) {
+            disk(x,y,2,0xff4623); box(x-1,y-2,2,3,GOLD); dot(x,y,CREAM);
         } else if (p->material==GAS) {
             disk(x,y,2,c); disk(x,y,1,INK);
         } else {
@@ -685,7 +685,7 @@ static void panel(const Game *g,const char *labels) {
 static void badge(int x,int y,int m,int focus) {
     static const char *names[]={
         [WATER]="WATER",[LAVA]="LAVA",[ROCK]="EARTH",[OIL]="OIL",
-        [SAND]="SAND",[ICE]="FROST",[ORE]="GOLD",[GAS]="GAS"};
+        [SAND]="SAND",[ICE]="FROST",[ORE]="GOLD",[GAS]="GAS",[FLAME]="FIRE"};
     Color c=materialColor(m);
     box(x-30,y-11,60,22,focus ? CREAM : c);
     box(x-29,y-10,58,20,focus ? 0x454161 : INK);
@@ -702,6 +702,10 @@ static void badge(int x,int y,int m,int focus) {
     } else if (m==ORE) {
         for (int i=-5;i<=5;i++) box(x-6+abs(i),y+i,13-2*abs(i),1,c);
         star(x-2,y-1,2,CREAM);
+    } else if (m==FLAME) {
+        disk(x,y+2,5,0xff4623);
+        for (int i=0;i<6;i++) box(x-1-i/2,y-7+i,2+i,2,c);
+        disk(x,y+3,3,GOLD); box(x,y,2,5,CREAM);
     } else if (m==GAS) {
         disk(x-3,y+1,3,c); disk(x+3,y+2,3,c); disk(x+1,y-4,2,c);
     } else {
@@ -713,18 +717,34 @@ static void badge(int x,int y,int m,int focus) {
     }
 }
 
-static void selection(const Game *g) {
+static void selection(const Game *g,const char *buttons) {
     badge(287,14,g->material,g->flash);
     if (g->wheel==WHEEL) {
         disk(160,120,87,INK);
         for (int i=0;i<MATERIALS;i++) {
             int d=compass[i],u=!!(d&RIGHT)-!!(d&LEFT),v=!!(d&DOWN)-!!(d&UP);
+            if (d==SHOOT) {
+                badge(160,120,FLAME,!g->direction && g->material==FLAME);
+                continue;
+            }
             int focus=d==g->direction;
             int x=u*(v ? 62 : 83),y=v*(u ? 49 : 74);
-            disk(160+x/3,120+y/3,focus ? 5 : 2,focus ? CREAM : materialColor(loadout[i]));
+            disk(160+x/2,120+y/2,focus ? 5 : 2,focus ? CREAM : materialColor(loadout[i]));
             badge(160+x,120+y,loadout[i],focus);
         }
-        center(160,117,g->direction ? "SET" : "KEEP",CREAM);
+        if (g->direction) center(160,138,"SET",CREAM);
+        else {
+            text(142,138,"TAP",CREAM);
+            if (buttons[2]==' ') {
+                disk(169,142,5,GOLD);
+                disk(177,136,3,0x607a99);
+                disk(185,142,3,0x607a99);
+                disk(177,148,3,0x607a99);
+            } else {
+                disk(171,141,7,GOLD);
+                text(169,138,(char[]){buttons[2],0},INK);
+            }
+        }
         return;
     }
     if (g->mode!=PLAY) return;
@@ -768,13 +788,14 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         Color c=colors[p->kind];
         if (p->kind==PUFF) puff(g,cam,x,y,2,c);
         else if (p->kind==FLAME) {
-            box(x,y,2,2,0xff5924);
-            if (p->life>7) star(x,y,1,CREAM);
+            box(x-p->vx/128,y-p->vy/128,2,2,0xec4529);
+            disk(x,y,p->life>6 ? 2 : 1,0xff7224);
+            if (p->life>4) star(x,y,1,GOLD);
         }
         else if (p->life>14) box(x,y,2,2,c);
         else dot(x,y,c);
     }
     droplets(g,cam); diver(g,cam);
     if (g->mode!=PLAY) panel(g,buttons);
-    selection(g);
+    selection(g,buttons);
 }

@@ -17,7 +17,7 @@ typedef struct { int x, y, life; } Vent;
 typedef struct { int x, y, left; } Spring; // SEALED + drips, or remaining waterfall cells
 typedef struct { int a, b, y, left; } Lake;
 typedef struct { Spring source; Point drain; unsigned drained; } River;
-enum { MAX_HEAD=24, WHEEL=16, MATERIALS=8 };
+enum { MAX_HEAD=24, WHEEL=16, MATERIALS=9 };
 typedef struct { int x, y, dx; uint8_t drop[2*MAX_HEAD+1]; } Jet;
 typedef struct { int x, y, dx, dy; } Flow;
 typedef struct {
@@ -46,7 +46,7 @@ typedef struct {
     int wheel, direction;
     int material, flash, tapMaterial, shooting, obstructed, returnBlocked;
     Shot shots[SHOTS];
-    int shotCount, sprayDelta;
+    int shotCount, sprayDelta, fan;
     Point trip;
     int exitFrom, exitChoice, saveNow, saveError;
 } Game;

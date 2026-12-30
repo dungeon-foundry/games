@@ -1827,7 +1827,7 @@ async function siltwakeMaterials(page) {
   assert.equal(await checkpoint(), water)
   await key(page, 'x', 500)
   assert.equal(await checkpoint(), water, 'neutral hold keeps the current tool')
-  for (const material of [lava, earth, 11, 2, 9, 7, 12, water, lava]) {
+  for (const material of [lava, earth, 11, 2, 9, 7, 12, 13, water, lava]) {
     await key(page, 'x')
     assert.equal(await checkpoint(), material)
   }
@@ -1903,10 +1903,17 @@ async function siltwakeMaterials(page) {
     await finger('touchMove', point)
     await finger('touchEnd')
     assert.equal(await checkpoint(), 12, 'centering before release keeps Gas')
+    const spray = await page.locator('#face [data-pad="2"]').boundingBox()
+    await finger('touchStart', point)
+    await page.waitForTimeout(420)
+    await finger('touchStart', point, { x: spray.x + spray.width / 2, y: spray.y + spray.height / 2 })
+    await frames(page)
+    await finger('touchEnd')
+    assert.equal(await checkpoint(), 13, 'tap Y at the center for Fire')
     await session.detach()
     await page.reload()
     await ready(page)
-    assert.equal(await checkpoint(), 12)
+    assert.equal(await checkpoint(), 13)
   }
   page.once('dialog', dialog => dialog.accept())
   await Promise.all([page.waitForEvent('load'), page.locator('#reset').tap()])

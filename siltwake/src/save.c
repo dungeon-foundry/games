@@ -110,7 +110,7 @@ int saveGame(const Game *g) {
     for (int y=0;y<H;y++) for (int x=0;x<W;) {
         int start=x,m=g->cell[y][x++];
         int limit=!y && !start ? firstRun : 271;
-        // Split the two left rim cells to mark a row with queued oil.
+        // Split the two left rim cells to mark burning oil, including old queued drops.
         // On marked rows only sealed springs use the normal CRACK tile.
         if (!start && y>=2 && y<H-2 && memchr(g->cell[y],HOT_OIL,W)) limit=1;
         while (x<W && x-start<limit && g->cell[y][x]==m) x++;

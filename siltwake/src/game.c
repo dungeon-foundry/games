@@ -1,4 +1,5 @@
 #include "game.h"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -450,8 +451,9 @@ static int suit(const Game *g,int x,int y) {
     return abs(x-px(g))<=2 && abs(y-py(g))<=3;
 }
 
-static int liquid(int m) { return m==WATER || m==LAVA || m==OIL; }
-static int light(int m) { return m==AIR || m==WATER || m==GAS || m==PRIMED || m==HOT_OIL || m==FLAME || m==OIL; }
+static int oil(int m) { return m==OIL || m==HOT_OIL; }
+static int liquid(int m) { return m==WATER || m==LAVA || oil(m); }
+static int light(int m) { return m==AIR || m==WATER || m==GAS || m==PRIMED || m==FLAME || oil(m); }
 static int openCell(int m) { return light(m) || m==LAVA; }
 static int mineable(int m) {
     return m==ROCK || m==SAND || m==OBSIDIAN || m==ICE || m==CRACK || m==FRAGILE || m==RUBBLE;
@@ -589,33 +591,55 @@ static void cool(Game *g,int x,int y) {
     }
 }
 
-enum { IGNITING=PUFF+1, MELTING, RISING, BLAST=8 };
+enum { IGNITING=PUFF+1, LIGHTING_OIL, MELTING, RISING };
 
-// No recursion. A neighboring pocket can light on the next tick.
-static void burst(Game *g,int x,int y,int radius) {
-    for (int j=-radius;j<=radius;j++) for (int i=-radius;i<=radius;i++) {
-        int a=x+i,b=y+j;
-        if (i*i+j*j>radius*radius || a<2 || a>=W-2 || b<2 || b>=H-2) continue;
-        int m=g->cell[b][a];
-        if (m==ROCK || (m==AIR && radius!=BLAST)) g->cell[b][a]=radius==BLAST ? AIR : IGNITING;
-        if (radius==BLAST && (m==GAS || m==PRIMED)) g->cell[b][a]=IGNITING;
+// Mark connected fuel before opening the crater. Even a cavern full of
+// gas only burns one bounded front per burst, with no recursive calls.
+static void burst(Game *g,int x,int y) {
+    enum { LIMIT=4096 };
+    Point pocket[LIMIT];
+    pocket[0]=(Point){x,y};
+    int fuel=1;
+    g->cell[y][x]=IGNITING;
+    for (int i=0;i<fuel;i++) {
+        Point p=pocket[i];
+        wake(g,p.x,p.x,p.y,p.y);
+        for (int k=0;k<4 && fuel<LIMIT;k++) {
+            int a=p.x+sides[k].x,b=p.y+sides[k].y;
+            int m=g->cell[b][a];
+            if (m!=GAS && m!=PRIMED) continue;
+            g->cell[b][a]=IGNITING;
+            pocket[fuel++]=(Point){a,b};
+        }
     }
-    wake(g,x-BLAST,x+BLAST,y-BLAST,y+BLAST);
-    for (int i=0;i<32;i++) {
+
+    // Crater area grows with fuel. Only ordinary rock is excavated.
+    int r=clamp(14+(int)sqrt(4*(fuel-1)),14,48);
+    for (int j=-r;j<=r;j++) for (int i=-r;i<=r;i++) {
+        int a=x+i,b=y+j;
+        if (i*i+j*j>r*r || a<2 || a>=W-2 || b<2 || b>=H-2) continue;
+        if (g->cell[b][a]==ROCK) g->cell[b][a]=AIR;
+    }
+    wake(g,x-r,x+r,y-r,y+r);
+
+    // An expanding rim of sparks reaches the crater edge in 18 ticks.
+    for (int i=0;i<2*r;i++) {
         Mote *p=spray(g,x,y,FLAME);
-        p->vx*=2;
-        p->vy=2*p->vy+260;
+        double angle=i*3.141592653589793/r;
+        int speed=r*SCALE/18;
+        p->vx=(int)(cos(angle)*speed);
+        p->vy=(int)(sin(angle)*speed);
+        p->life=18+p->life%7;
     }
 }
 
 static int heat(const Game *g,int x,int y) {
-    int flame=0;
     for (int k=0;k<4;k++) {
         int m=g->cell[y+sides[k].y][x+sides[k].x];
-        if (m==LAVA) return LAVA;
-        if (m==FLAME) flame=FLAME;
+        if (m==LAVA || m==FLAME) return 1;
+        if (m==HOT_OIL && (g->cell[y][x]==GAS || !(g->tick%4))) return 1;
     }
-    return flame;
+    return 0;
 }
 
 // The reaction pass runs top down. Mark bubbles so gravity wakes
@@ -663,17 +687,14 @@ static void react(Game *g,uint8_t melted[H]) {
         g->right[y]=right;
         int length=right-left+1;
         uint8_t *row=&g->cell[y][left];
-        if (!memchr(row,LAVA,length) && !memchr(row,OIL,length) && !memchr(row,GAS,length) && !memchr(row,PRIMED,length) && !memchr(row,HOT_OIL,length)) continue;
+        if (!memchr(row,LAVA,length) && !memchr(row,OIL,length) && !memchr(row,GAS,length) && !memchr(row,PRIMED,length)) continue;
         for (int x=left;x<=right;x++) {
             int m=g->cell[y][x];
-            int hot=m==OIL || m==GAS ? heat(g,x,y) : 0;
-            if (m==PRIMED || m==HOT_OIL || hot) {
-                int oil=m==OIL || m==HOT_OIL;
-                if (m==OIL && hot==FLAME) g->cell[y][x]=IGNITING;
-                else if (!bursts) g->cell[y][x]=oil ? HOT_OIL : PRIMED;
+            if (m==PRIMED || ((m==OIL || m==GAS) && heat(g,x,y))) {
+                if (m==OIL) g->cell[y][x]=LIGHTING_OIL;
+                else if (!bursts) g->cell[y][x]=PRIMED;
                 else {
-                    burst(g,x,y,oil ? 3 : BLAST);
-                    if (oil) g->cell[y][x]=IGNITING;
+                    burst(g,x,y);
                     bursts--;
                 }
                 wake(g,x,x,y,y);
@@ -733,7 +754,7 @@ static void collapse(Game *g,int y) {
 }
 
 static int sinks(int m,int below) {
-    return below==AIR || below==GAS || (m==WATER && below==OIL);
+    return below==AIR || below==GAS || (m==WATER && oil(below));
 }
 
 // A sloping bank can put the roof several cells beyond the sill. Look
@@ -796,7 +817,7 @@ static void carry(Game *g,Flow f) {
         if (g->cell[f.y][x]!=WATER) continue;
         int y=f.y-1;
         while (y>f.y-4 && g->cell[y][x]==WATER) y--;
-        if (g->cell[y][x]!=OIL) {
+        if (!oil(g->cell[y][x])) {
             y=f.y+1;
             while (y<f.y+7 && g->cell[y][x]==WATER) y++;
             if (g->cell[y][x]!=SAND && g->cell[y][x]!=RUBBLE) continue;
@@ -836,7 +857,14 @@ void settle(Game *g) {
             }
             int m=g->cell[y][x];
             if (m==AIR || m==ROCK) continue;
-            if (m==PRIMED || m==HOT_OIL) { wake(g,x,x,y,y); continue; }
+            if (m==PRIMED) { wake(g,x,x,y,y); continue; }
+            // Stagger consumption over 26 seconds. With the traveling fire
+            // front, a broad floating slick burns for about half a minute.
+            if (m==LIGHTING_OIL || m==HOT_OIL) {
+                m=m==HOT_OIL && !((g->tick+37*x+61*y)%(26*60)) ? IGNITING : HOT_OIL;
+                g->cell[y][x]=m;
+                wake(g,x,x,y,y);
+            }
             if (m==RISING) g->cell[y][x]=GAS;
             else if (m==IGNITING || m==FLAME) {
                 // Stagger burnout across the surface instead of flashing a whole pool.
@@ -1321,8 +1349,8 @@ int relocate(Game *g,Point p) {
     return found;
 }
 
-const int loadout[MATERIALS]={WATER,LAVA,ROCK,OIL,SAND,ICE,ORE,GAS};
-const int compass[MATERIALS]={UP,UP|RIGHT,RIGHT,DOWN|RIGHT,DOWN,DOWN|LEFT,LEFT,UP|LEFT};
+const int loadout[MATERIALS]={WATER,LAVA,ROCK,OIL,SAND,ICE,ORE,GAS,FLAME};
+const int compass[MATERIALS]={UP,UP|RIGHT,RIGHT,DOWN|RIGHT,DOWN,DOWN|LEFT,LEFT,UP|LEFT,SHOOT};
 
 void selectMaterial(Game *g,int direction) {
     for (int i=0;i<MATERIALS;i++) if (direction==compass[i]) {
@@ -1431,26 +1459,37 @@ static int freeze(Game *g,int x,int y) {
     return 0;
 }
 
-// Advance one cell at a time, including the barrel. The outer two
-// droplets fan out once clear of the suit. A diagonal never skips a cell.
+// Lane is the signed spread at full range. Step sideways only when
+// the integer offset changes, so each step still checks for obstacles.
+static int spread(int age,int lane) {
+    // The outer bands separate at the original seventh step, even on a tap.
+    int offset=(age-4)*abs(lane)/(RANGE-4);
+    return age>=7 && abs(lane)>=3 && !offset ? 1 : offset;
+}
+
 static int fly(Game *g,Shot *p) {
     int x=p->x,y=p->y,m=p->material,here=g->cell[y][x];
     if (!openCell(here)) return 0;
     int u=p->dx,v=p->dy;
-    if (!(++p->age%7)) {
-        if (!v) v=p->lane;
-        else if (!u) u=p->lane;
-        else if (p->lane<0) u=0;
-        else if (p->lane>0) v=0;
+    p->age++;
+    if (p->age>4 && spread(p->age,p->lane)!=spread(p->age-1,p->lane)) {
+        int side=p->lane<0 ? -1 : 1;
+        if (!v) v=side;
+        else if (!u) u=side;
+        else if (side<0) u=0;
+        else v=0;
     }
     Point to={x+u,y+v};
     int next=g->cell[to.y][to.x];
     int clearPath=openStep(g,(Point){x,y},to);
+    int corner=!clearPath && u && v && openCell(g->cell[y][to.x]) && openCell(g->cell[to.y][x]);
+    // Let upward shots pass through falling oil. Other shots feed the slick.
+    int pile=m==GAS || (m==OIL && p->dy>=0);
     if (m==ROCK) {
         if (!clearPath) {
             // On a convex corner, meet the exposed face instead of
             // leaving a grain attached only by its tip.
-            if (u && v && openCell(g->cell[y][to.x]) && openCell(g->cell[to.y][x])) x=to.x;
+            if (corner) x=to.x;
             impact(g,x,y,p->dy>0);
             return 0;
         }
@@ -1459,8 +1498,24 @@ static int fly(Game *g,Shot *p) {
         if (!clearPath) return 0;
         if (freeze(g,to.x,to.y)) return 0;
         if (next!=AIR && next!=WATER) return 0;
-    } else if (!clearPath || (next!=AIR && (next!=m || m==GAS)) || p->age==RANGE) {
-        if (p->age==RANGE && clearPath && next==AIR) { x=to.x; y=to.y; }
+    } else if (m==FLAME && clearPath && (next==OIL || next==GAS)) {
+        // A diagonal hit must light the fuel itself. The previous cell
+        // only touches its corner, outside the normal heat check.
+        if (p->age>4 && !suit(g,to.x,to.y)) {
+            g->cell[to.y][to.x]=next==OIL ? HOT_OIL : PRIMED;
+            wake(g,to.x,to.x,to.y,to.y);
+        }
+        return 0;
+    } else if (!clearPath || (next!=AIR && (next!=m || pile)) || p->age==RANGE) {
+        // As with Earth, land on an exposed face of a diagonal corner.
+        // When a cardinal fan first splits, leave the forward cell for the center lane.
+        if (corner) {
+            int freeX=g->cell[y][to.x]==AIR,freeY=g->cell[to.y][x]==AIR;
+            int firstSplit=(!p->dx || !p->dy) && !spread(p->age-1,p->lane);
+            int preferY=firstSplit ? !p->dy : p->lane<0;
+            if (freeY && (preferY || !freeX)) y=to.y;
+            else if (freeX) x=to.x;
+        } else if (p->age==RANGE && clearPath && next==AIR) { x=to.x; y=to.y; }
         if (p->age>4 && g->cell[y][x]==AIR && !suit(g,x,y)) {
             g->cell[y][x]=m;
             if (m==WATER) g->sprayDelta++;
@@ -1474,10 +1529,15 @@ static int fly(Game *g,Shot *p) {
 }
 
 static void shoot(Game *g,int button) {
+    // Each group sweeps the same five lanes. Vary their order on horizontal
+    // shots so falling drops don't keep blocking the same rows on a wall.
+    static const int offsets[]={0,2,-1,1,-2, 2,-1,1,-2,0, -2,2,0,-1,1};
+    int period=g->dy ? 5 : 15;
+    g->fan=button && g->shooting ? (g->fan+1)%period : 0;
     g->shooting=button ? (g->tapMaterial ? g->tapMaterial : g->material) : 0;
     g->obstructed=0;
     if (button) for (int lane=-1;lane<=1 && g->shotCount<SHOTS;lane++)
-        g->shots[g->shotCount++]=(Shot){px(g),py(g),g->dx,g->dy,lane,0,g->shooting};
+        g->shots[g->shotCount++]=(Shot){px(g),py(g),g->dx,g->dy,5*lane+offsets[g->fan],0,g->shooting};
     int n=0;
     for (int i=0;i<g->shotCount;i++) {
         Shot p=g->shots[i];
@@ -1557,7 +1617,7 @@ void step(Game *g,int held,int pressed) {
         Mote *p=&g->motes[i];
         if (!p->life) continue;
         p->life--; p->x+=p->vx; p->y+=p->vy;
-        p->vy+=p->kind==PUFF ? -10 : 17;
+        if (p->kind!=FLAME) p->vy+=p->kind==PUFF ? -10 : 17;
     }
     if (g->flash) g->flash--;
     int aim=keys&SHOOT ? held&keys : keys;

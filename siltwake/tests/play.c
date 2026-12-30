@@ -406,7 +406,9 @@ static void returnTrip(void) {
     travel();
     assert(px(&game)==home.x && !game.trip.x && game.returnBlocked);
     assert(loadGame(&game) && !game.trip.x);
-    drive(80,RIGHT|FIRE);
+    // Stay on the dry ledge. Buoyancy in the crater moves the diver
+    // on the first live tick after returning.
+    drive(48,RIGHT);
     Point fresh={px(&game),py(&game)};
     assert(fresh.y<y);
     for (int i=0;i<2;i++) {
@@ -848,7 +850,7 @@ static void chain(void) {
         for (int t=1;t<=300;t++) {
             drive(1,t==1 ? FIRE : 0);
             if (!spill && nearby(OIL,126,70,4,17)) spill=t;
-            if (!fire && nearby(FLAME,132,86,5,3)) {
+            if (!fire && nearby(HOT_OIL,132,86,5,3)) {
                 fire=t;
                 assert(spill && spill<t && game.cell[85][132]==GAS);
                 if (!seed) {
@@ -871,8 +873,8 @@ static void chain(void) {
                 if (!seed) capture("burst");
             }
         }
-        assert(fall && count(RUBBLE)==30 && !count(FLAME));
-        assert(nearby(RUBBLE,117,94,32,18)>15 && nearby(WATER,117,94,32,18)>150);
+        assert(fall && count(RUBBLE)==30 && !nearby(GAS,132,80,5,6));
+        assert(nearby(RUBBLE,110,94,50,30)>15 && nearby(WATER,110,94,50,30)>100);
         assert(materialBalance()==balance && clear(&game,px(&game),py(&game)));
         if (!seed) capture("rubble");
     }
@@ -890,7 +892,7 @@ static void ignition(void) {
         else game.cell[210][300-d]=WATER;
         if (test==2) game.cell[209][300+d]=AIR;
         step(&game,0,0);
-        assert(game.cell[210][300+d]==FLAME && game.vents[0].life);
+        assert(game.cell[210][300+d]==(test==2 ? FLAME : HOT_OIL) && game.vents[0].life);
     }
 
     for (int d=-1;d<=1;d+=2) {
@@ -922,7 +924,7 @@ static void ignition(void) {
     static Game full;
     dive(&game,42);
     box(280,190,40,40,ROCK);
-    game.cell[209][292]=game.cell[210][300]=GAS;
+    game.cell[209][286]=game.cell[210][300]=GAS;
     game.cell[210][301]=LAVA;
     step(&game,0,0);
     assert(saveGame(&game) && loadGame(&full));
@@ -931,41 +933,33 @@ static void ignition(void) {
         step(&full,0,0);
         assert(!memcmp(game.cell,full.cell,sizeof game.cell));
     }
-    assert(game.cell[209][292]==AIR && nearby(GAS,290,200,20,9)==1);
+    assert(game.cell[209][286]==AIR && nearby(GAS,280,195,30,14)==1);
 
     // All five contacts lose their flame this tick. Four bursts run now,
     // the fifth must survive a save without access to the original heat.
     dive(&game,42);
     box(2,2,130,30,ROCK);
-    for (int x=2;x<=98;x+=24) {
+    for (int x=2;x<=130;x+=32) {
         game.cell[2][x]=GAS;
         game.cell[3][x]=FLAME;
     }
     game.tick=2; // tick 3 + 3*x + 5*3 is a multiple of 24
     game.cell[2][4]=METAL;
     step(&game,0,0);
-    assert(game.cell[2][1]==RIM && game.cell[2][4]==METAL && game.cell[2][11]==ROCK);
-    assert(game.cell[2][10]==AIR && game.cell[2][98]==PRIMED && game.cell[3][98]==AIR);
+    assert(game.cell[2][1]==RIM && game.cell[2][4]==METAL && game.cell[2][17]==ROCK);
+    assert(game.cell[2][16]==AIR && game.cell[2][130]==PRIMED && game.cell[3][130]==AIR);
     assert(saveGame(&game) && loadGame(&full) && !memcmp(game.cell,full.cell,sizeof game.cell));
     step(&game,0,0);
     step(&full,0,0);
-    assert(game.cell[2][98]==FLAME && !memcmp(game.cell,full.cell,sizeof game.cell));
-    // Oil shares the four-burst limit. The fifth contact must still
-    // break rock next tick, even if its lava has since drained away.
+    assert(game.cell[2][130]==FLAME && !memcmp(game.cell,full.cell,sizeof game.cell));
+    // Before this change the fifth oil contact was queued for a burst.
+    // Even an old pending drop now burns without damaging its neighbors.
     dive(&game,42);
     box(2,2,130,30,ROCK);
-    for (int x=2;x<=98;x+=24) {
-        game.cell[2][x]=OIL;
-        game.cell[3][x]=LAVA;
-    }
-    game.cell[3][99]=WATER; // Cool the fifth contact before the save.
-    step(&game,0,0);
-    for (int x=2;x<98;x+=24) assert(game.cell[2][x+1]==FLAME);
-    assert(game.cell[2][99]==ROCK && game.cell[2][98]==HOT_OIL && game.cell[3][98]==OBSIDIAN);
-    assert(saveGame(&game) && loadGame(&full) && !memcmp(game.cell,full.cell,sizeof game.cell));
-    step(&game,0,0);
-    step(&full,0,0);
-    assert(game.cell[2][99]==FLAME && !memcmp(game.cell,full.cell,sizeof game.cell));
+    game.cell[2][98]=HOT_OIL;
+    assert(saveGame(&game) && loadGame(&game));
+    drive(27*60,0);
+    assert(game.cell[2][98]==AIR && nearby(ROCK,2,2,130,30)==130*30-1);
 
     // Queued drops can share a row with sealed springs, gas and ordinary oil.
     dive(&game,42);
@@ -994,7 +988,7 @@ static void ingredients(void) {
     for (int i=0;i<20;i++) step(&game,BRACE|DOWN|SHOOT,0);
     assert(nearby(OIL,280,190,40,40)==400);
 
-    // Heat travels one layer per tick in either direction, never through rock.
+    // A flame lights adjacent oil immediately. The fire travels one cell every four ticks.
     for (int d=-1;d<=1;d+=2) {
         dive(&game,42);
         box(270,180,60,64,ROCK);
@@ -1002,12 +996,12 @@ static void ingredients(void) {
         for (int i=1;i<=12;i++) game.cell[210][300+d*i]=OIL;
         game.cell[210][300+d*14]=GAS;
         for (int i=1;i<=12;i++) {
-            step(&game,0,0);
-            assert(game.cell[210][300+d*i]==FLAME && game.cell[210][300+d*14]==GAS);
+            drive(i==1 ? 1 : i==2 ? 3 : 4,0);
+            assert(game.cell[210][300+d*i]==HOT_OIL && game.cell[210][300+d*14]==GAS);
             if (i<12) assert(game.cell[210][300+d*(i+1)]==OIL);
         }
-        for (int i=0;i<30;i++) step(&game,0,0);
-        assert(!count(FLAME));
+        drive(27*60,0);
+        assert(!count(HOT_OIL) && !count(FLAME));
     }
 
     // A side cut misses the ceiling itself. The whole seam loses its
@@ -1546,7 +1540,10 @@ static void materials(void) {
         }
     }
     stick=0;
-    drive(90,CYCLE); drive(1,0);
+    drive(90,CYCLE);
+    draw(&game,pixels,"    ");
+    assert((pixels[142][169]&0xffffff)==0xffc257 && (pixels[142][185]&0xffffff)==0x607a99);
+    drive(1,0);
     assert(game.material==WATER);
     drive(20,CYCLE); drive(1,CYCLE|LEFT); drive(1,CYCLE|START);
     assert(game.mode==PAUSED && !game.wheel);
@@ -1589,6 +1586,7 @@ static void materials(void) {
     const SDL_Scancode dirs[]={SDL_SCANCODE_LEFT,SDL_SCANCODE_RIGHT,SDL_SCANCODE_UP,SDL_SCANCODE_DOWN};
     for (int i=0;i<MATERIALS;i++) {
         sendKey(SDL_SCANCODE_X,1); drive(WHEEL,0);
+        if (loadout[i]==FLAME) tapKey(SDL_SCANCODE_Y);
         for (int d=0;d<4;d++) if (compass[i]&(1<<d)) sendKey(dirs[d],1);
         tick();
         sendKey(SDL_SCANCODE_X,0);
@@ -1606,7 +1604,195 @@ static void materials(void) {
         tick();
         assert(game.material==(centered ? WATER : ROCK) && !held());
     }
-    puts("PASS eight tools, D-pad and stick wheel, pause, blur, tap order, Y/V spray and reload");
+    puts("PASS nine tools, D-pad and stick wheel, pause, blur, tap order, Y/V spray and reload");
+}
+
+static void gasBlasts(void) {
+    // A bubble must ignite before it rises, even between oil spread ticks.
+    for (int phase=0;phase<4;phase++) {
+        isolatedTank();
+        box(290,190,20,20,AIR);
+        game.tick=phase;
+        game.cell[200][300]=HOT_OIL;
+        game.cell[199][300]=GAS;
+        step(&game,0,0);
+        assert(game.cell[199][300]==FLAME && game.cell[198][300]==AIR);
+    }
+
+    // Keep the ignition point fixed. An isolated pocket inside the crater
+    // must not increase the radius, even if the wall between them breaks.
+    for (int w=1;w<=21;w+=4) {
+        isolatedTank();
+        box(245,145,111,111,ROCK);
+        box(300,201-w,w,w,GAS);
+        box(288,196,10,5,GAS);
+        game.cell[201][300]=FLAME;
+        int before=nearby(ROCK,245,145,111,111);
+        step(&game,0,0);
+        int r=0;
+        while (game.cell[200][301+r]!=ROCK) r++;
+        int lost=before-nearby(ROCK,245,145,111,111);
+        printf("Gas %d cells, radius %d, rock removed %d\n",w*w,r,lost);
+        assert(r==((int[]){14,23,31,39,47,48})[w/4]);
+        for (int d=-1;d<=1;d+=2) {
+            assert(game.cell[200][300+d*r]==AIR && game.cell[200][300+d*(r+1)]==ROCK);
+            assert(game.cell[200+d*r][300]==AIR && game.cell[200+d*(r+1)][300]==ROCK);
+        }
+        assert(nearby(GAS,245,145,111,111)==50 && nearby(FLAME,300,201-w,w,w)==w*w);
+    }
+
+    // A full queue at the corner cannot cross either rim or consume
+    // the whole cavern in one tick.
+    isolatedTank();
+    box(2,2,100,100,GAS);
+    game.cell[2][2]=FLAME;
+    step(&game,0,0);
+    assert(nearby(FLAME,2,2,100,100)==4097);
+    assert(count(RIM)==W*H-(W-4)*(H-4));
+}
+
+static void sprayFire(void) {
+    // Build the slick with the pad and ignite it with a single tap.
+    isolatedTank();
+    box(245,150,110,110,ROCK);
+    box(250,175,100,54,AIR);
+    box(250,218,100,11,WATER);
+    box(297,204,7,5,METAL);
+    assert(relocate(&game,(Point){300,200}));
+    int rock=nearby(ROCK,245,150,110,110);
+    drive(WHEEL,CYCLE); drive(2,CYCLE|DOWN|RIGHT); drive(1,DOWN|RIGHT); drive(1,0);
+    drive(40,BRACE|DOWN|RIGHT|SHOOT); drive(90,0);
+    assert(nearby(OIL,250,217,100,1)==100);
+    drive(WHEEL,CYCLE); drive(1,CYCLE|SHOOT); drive(1,CYCLE); drive(1,0);
+    assert(game.material==FLAME && !game.shotCount);
+    drive(1,BRACE|DOWN|RIGHT|SHOOT);
+    drive(59,0);
+    assert(nearby(HOT_OIL,250,215,100,3)>10 && nearby(OIL,250,215,100,3)>40);
+    capture("slick");
+    assert(saveGame(&game) && loadGame(&game) && game.material==FLAME);
+    drive(14*60,0);
+    int halfway=nearby(HOT_OIL,250,215,100,3);
+    assert(halfway>30 && halfway<80);
+    drive(12*60,0);
+    int remaining=nearby(HOT_OIL,250,215,100,3);
+    assert(remaining>0 && remaining<halfway);
+    drive(6*60,0);
+    assert(!nearby(OIL,250,175,100,54) && !nearby(HOT_OIL,250,175,100,54) && !nearby(FLAME,250,175,100,54));
+    assert(nearby(WATER,250,218,100,11)==1100 && nearby(ROCK,245,150,110,110)==rock);
+
+    // Repeat the same diagonal tap on three separate floating drops.
+    drive(WHEEL,CYCLE); drive(1,CYCLE|DOWN|RIGHT); drive(1,DOWN|RIGHT); drive(1,0);
+    drive(1,BRACE|DOWN|RIGHT|SHOOT); drive(20,0);
+    assert(nearby(OIL,250,217,100,1)==3);
+    drive(WHEEL,CYCLE); drive(1,CYCLE|SHOOT); drive(1,0);
+    drive(1,BRACE|DOWN|RIGHT|SHOOT); drive(30,0);
+    assert(!nearby(OIL,250,217,100,1) && nearby(HOT_OIL,250,217,100,1));
+
+    // From spawn, build a large ceiling pocket and switch from Gas to Fire.
+    dive(&game,1);
+    drive(WHEEL,CYCLE); drive(1,CYCLE|UP|LEFT); drive(1,UP|LEFT); drive(1,0);
+    drive(180,BRACE|UP|SHOOT); drive(30,0);
+    assert(nearby(GAS,40,2,130,62)>400);
+    rock=nearby(ROCK,40,2,130,93);
+    drive(1,CYCLE); drive(1,0);
+    assert(game.material==FLAME);
+    drive(1,BRACE|UP|SHOOT); drive(24,0);
+    assert(game.mode==PLAY && nearby(GAS,40,2,130,62)<100);
+    assert(rock-nearby(ROCK,40,2,130,93)>1000);
+    capture("gas-blast");
+    puts("PASS floating oil, sustained fire, burnout, reload and sprayed gas blast");
+}
+
+static void sprayChamber(void) {
+    isolatedTank();
+    box(260,150,80,54,AIR);
+    box(260,204,80,1,METAL);
+    assert(relocate(&game,(Point){300,200}));
+}
+
+static void fan(void) {
+    sprayChamber();
+    box(260,192,80,1,METAL);
+    drive(1,BRACE|UP|SHOOT);
+    drive(3,0);
+    assert(nearby(WATER,299,193,3,1)==3);
+
+    // At a one-cell recess, both shoulders and the center must get a drop
+    // on the impact tick, before gravity moves any water.
+    for (int i=0;i<8;i+=2) {
+        int aim=compass[i];
+        int dx=!!(aim&RIGHT)-!!(aim&LEFT),dy=!!(aim&DOWN)-!!(aim&UP);
+        int x=300+7*dx,y=200+7*dy;
+        sprayChamber();
+        box(299,204,3,5,AIR); // Leave footing on both sides of the downward shot.
+        game.cell[y+dy][x+dx]=METAL;
+        for (int side=-1;side<=1;side+=2) game.cell[y+side*dx][x+side*dy]=METAL;
+        drive(1,BRACE|aim|SHOOT);
+        drive(3,0);
+        assert(game.cell[y][x]==WATER);
+        for (int side=-1;side<=1;side+=2)
+            assert(game.cell[y-dy+side*dx][x-dx+side*dy]==WATER);
+    }
+
+    // Falling oil must not catch the next volley on its way to the ceiling.
+    sprayChamber();
+    box(260,175,80,1,METAL);
+    game.material=OIL;
+    for (int i=0;i<33;i++) {
+        drive(1,i<21 ? BRACE|UP|SHOOT : 0);
+        if (i>=12) assert(nearby(OIL,260,176,80,1)==3);
+    }
+
+    // A diagonal staircase has two exposed faces at each corner.
+    for (int d=-1;d<=1;d+=2) {
+        sprayChamber();
+        for (int x=260;x<340;x++) for (int y=150;y<204;y++)
+            if (d*(x-300)+200-y>32) game.cell[y][x]=METAL;
+        drive(21,BRACE|SHOOT|UP|(d<0 ? LEFT : RIGHT));
+        drive(16,0);
+        assert(game.sprayDelta==63 && nearby(WATER,260,150,80,54)==63);
+    }
+
+    // Let each volley fall clear of the ceiling. Count actual deposits
+    // before they reach the floor and flow sideways.
+    for (int distance=24;distance<=32;distance+=8) {
+        sprayChamber();
+        int y=200-distance;
+        box(260,y-1,80,1,METAL);
+        drive(5,BRACE|UP|SHOOT);
+        drive(distance/2-5,0);
+        if (distance<RANGE) drive(1,0);
+        assert(game.cell[y][300]==WATER && nearby(WATER,260,y,80,1)==3);
+        drive(4,0);
+        int width=distance==24 ? 11 : 15;
+        assert(game.sprayDelta==15 && !game.shotCount);
+        for (int x=300-width/2;x<=300+width/2;x++)
+            assert(nearby(WATER,x,y,1,5));
+        assert(!nearby(WATER,260,150,80,y-150));
+    }
+
+    // The outer shots must hit the near face even after the fan opens.
+    isolatedTank();
+    box(260,150,80,90,AIR);
+    box(298,204,5,1,METAL);
+    box(325,150,1,90,METAL);
+    assert(relocate(&game,(Point){300,200}));
+    // Water falls one row each tick. Count only new impacts, so runoff
+    // cannot fill holes in the measured spray pattern.
+    int hit[11]={0};
+    for (int i=0;i<21+RANGE/2;i++) {
+        int falling[11];
+        for (int j=0;j<11;j++) falling[j]=game.cell[194+j][324]==WATER;
+        drive(1,i<21 ? BRACE|RIGHT|SHOOT : 0);
+        for (int j=0;j<11;j++) if (!falling[j] && game.cell[195+j][324]==WATER) hit[j]=1;
+    }
+    for (int i=0;i<11;i++) assert(hit[i]);
+    game.material=ROCK;
+    drive(15,BRACE|RIGHT|SHOOT);
+    drive(16,0);
+    for (int y=195;y<=205;y++) assert(nearby(ROCK,323,y,2,1));
+    assert(!nearby(ROCK,326,150,14,90));
+    puts("PASS centered spray, continuous ceiling coverage and Earth wall");
 }
 
 static void projectiles(void) {
@@ -1714,9 +1900,9 @@ static void sprayTools(void) {
         drive(32,BRACE|RIGHT|SHOOT);
         if (i<2) assert(nearby(LAVA,310,170,25,34)>57);
         else {
-            assert(nearby(FLAME,310,180,30,30)>0);
-            assert(nearby(ROCK,310,204,30,10)<before);
-            if (i==2) capture("oil-blast");
+            assert(nearby(HOT_OIL,310,180,30,30)>0);
+            assert(nearby(ROCK,310,204,30,10)==before);
+            if (i==2) capture("oil-fire");
         }
         drive(1,0);
     }
@@ -2427,6 +2613,8 @@ int main(void) {
     assert(!loadGame(&game) && !game.saveError);
     chain();
     ignition();
+    gasBlasts();
+    sprayFire();
     ingredients();
     survey();
     rivers();
@@ -2475,6 +2663,7 @@ int main(void) {
     invincible();
     goldEscape();
     materials();
+    fan();
     projectiles();
     sprayTools();
     cavities();

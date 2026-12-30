@@ -35,7 +35,8 @@ static int flushDirectory(void) {
 
 // Little-endian SWCB. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
-enum { MAGIC=0x42435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS+4*LAKES+5*RIVERS };
+enum { LEGACY_LAKES=ROWS*COLS };
+enum { MAGIC=0x42435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS+4*LEGACY_LAKES+5*RIVERS };
 _Static_assert(RUBBLE<16,"cell materials must fit the save nibble");
 static uint8_t bytes[W*H+4*(FIELDS+1)];
 static uint32_t sequence;
@@ -95,10 +96,7 @@ int saveGame(const Game *g) {
     for (int i=0;i<SPRINGS;i++) {
         fields[k++]=g->springs[i].x; fields[k++]=g->springs[i].y; fields[k++]=g->springs[i].left;
     }
-    for (int i=0;i<LAKES;i++) {
-        Lake l=g->lakes[i];
-        fields[k++]=l.a; fields[k++]=l.b; fields[k++]=l.y; fields[k++]=l.left;
-    }
+    k+=4*LEGACY_LAKES; // Leave the old v11 lake records zeroed.
     for (int i=0;i<RIVERS;i++) {
         River r=g->rivers[i];
         fields[k++]=r.source.x; fields[k++]=r.source.y; fields[k++]=r.source.left;
@@ -166,9 +164,9 @@ static int decode(Game *g,int n) {
         if (v[k]<3 || v[k]>=W-3 || v[k+1]<2 || v[k+1]>=H-3 || v[k+2]>SEALED+DRIPS) return 0;
         g->springs[i]=(Spring){v[k],v[k+1],v[k+2]};
     }
-    for (int i=0;i<LAKES;i++,k+=4) {
+    // Validate old records without restoring their hidden water.
+    for (int i=0;i<LEGACY_LAKES;i++,k+=4) {
         if (v[k]>v[k+1] || v[k+1]>=W || v[k+2]>=H || v[k+3]>9*DX*DY) return 0;
-        g->lakes[i]=(Lake){v[k],v[k+1],v[k+2],v[k+3]};
     }
     for (int i=0;i<RIVERS;i++,k+=5) {
         if (!v[k]) continue;

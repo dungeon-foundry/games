@@ -186,7 +186,6 @@ static void soak(void) {
         assert(saveGame(&game) && loadGame(&game) && game.world==seed);
         assert(!memcmp(game.cell,saved.cell,sizeof game.cell));
         assert(!memcmp(game.logs,saved.logs,sizeof game.logs));
-        assert(!memcmp(game.lakes,saved.lakes,sizeof game.lakes));
         assert(px(&game)==px(&saved) && py(&game)==py(&saved));
     }
     puts("PASS 24 steam vents, 57600 mining and flood ticks, material balance and reload");
@@ -1074,7 +1073,7 @@ static void discoveries(void) {
         balance=materialBalance();
         Point log=game.logs[1];
         assert(relocate(&game,(Point){log.x-10,log.y-3}));
-        int active=0,stock=game.lakes[1].left;
+        int active=0;
         for (int i=0;i<3600;i++) {
             step(&game,i ? 0 : LEFT|FIRE|BRACE,0);
             active+=game.jetCount>0;
@@ -1082,8 +1081,7 @@ static void discoveries(void) {
             if (i==159) assert(active>=30 && game.logs[1].x>=log.x+8);
             if (!seed && i==28) capture("breach");
         }
-        assert(active>=3500 && materialBalance()==balance);
-        assert(game.lakes[1].left<stock && game.lakes[1].left>0);
+        assert(active>=160 && !game.jetCount && !game.released && materialBalance()==balance);
 
         dive(&game,seed);
         balance=materialBalance();
@@ -1143,39 +1141,41 @@ static void openingRoute(void) {
     puts("PASS spring, log and thaw from spawn using controller input");
 }
 
-static void lakeReserves(void) {
-    // The west bank crosses into column zero. Only the matching span can pay.
+static void finiteLake(void) {
+    // Cooling a lake surface spends one real drop.
     dive(&game,27);
-    Lake *lake=&game.lakes[1];
-    assert(lake->a==164 && lake->b==254 && lake->y==59);
-    game.lakes[0]=(Lake){30,80,59,100};
-    int stock=lake->left;
-    game.cell[60][166]=AIR;
-    step(&game,0,0);
-    assert(game.cell[60][166]==WATER && game.cell[59][165]==WATER);
-    assert(lake->left==stock-1 && game.lakes[0].left==100 && game.released==1);
-
-    // Cooling also consumes a surface cell without leaving the lake disconnected.
+    int water=count(WATER);
     game.cell[58][200]=LAVA;
-    game.left[58]=game.right[58]=200;
-    int balance=materialBalance();
     step(&game,0,0);
-    assert(lake->left==stock-2 && game.released==2 && materialBalance()==balance);
+    assert(!game.released && count(WATER)-game.riverDelta==water-1);
 
-    // Reload before opening the bank, then exhaust its reserve.
-    dive(&game,0);
-    stock=lake->left;
-    int total=count(WATER)+stock;
-    assert(saveGame(&game) && loadGame(&game) && lake->left==stock);
-    Point log=game.logs[1];
-    assert(relocate(&game,(Point){log.x-10,log.y-3}));
-    for (int i=0;i<10000;i++) {
-        step(&game,i ? 0 : LEFT|FIRE|BRACE,0);
-        if (i==599) assert(game.jetCount && lake->left>0 && lake->left<stock);
+    for (int mine=0;mine<=1;mine++) {
+        // Keep the generated lake and its floor above an empty catch basin.
+        dive(&game,11);
+        memset(game.rivers,0,sizeof game.rivers);
+        memset(game.springs,0,sizeof game.springs);
+        box(2,2,W-4,283,ROCK);
+        box(2,285,538,85,ROCK);
+        box(640,285,W-642,85,ROCK);
+        box(2,370,W-4,H-372,ROCK);
+        box(470,370,240,170,AIR);
+        assert(count(WATER)==1590);
+        assert(relocate(&game,(Point){578,mine ? 352 : 362}));
+        if (mine) {
+            step(&game,UP|FIRE,0);
+        } else {
+            for (int t=1;t<=32;t++) {
+                game.material=t<19 ? GAS : FLAME;
+                step(&game,t<=4 || t==19 ? UP|SHOOT : 0,0);
+            }
+            Blast b=game.blasts[BLASTS-1];
+            assert(b.life==BLAST_TICKS && b.x==575 && b.y==349);
+        }
+        for (int i=0;i<2400;i++) step(&game,0,0);
+        assert(nearby(WATER,470,370,240,170)>1000);
+        assert(!game.released && count(WATER)==1590);
     }
-    assert(!lake->left && game.released==(unsigned)stock && count(WATER)-game.riverDelta==total);
-    assert(saveGame(&game) && loadGame(&game) && !lake->left);
-    puts("PASS cross-chamber bank, cooling, reserve depletion and reload");
+    puts("PASS generated lake retains 1590 water cells across blast and pickaxe breaches");
 }
 
 // Mirror one narrow outlet. A dry shaft catches the discharge. A wall
@@ -1183,33 +1183,29 @@ static void lakeReserves(void) {
 static void pressure(void) {
     // The upper lip starts three cells beyond the lower ledge.
     dive(&game,78);
+    int water=count(WATER);
     assert(relocate(&game,(Point){984,76}));
     step(&game,LEFT|BRACE|FIRE,0);
     assert(game.jetCount && game.jets[0].y==79 && game.jets[0].dx>20);
 
-    Lake *lake=&game.lakes[5];
-    int stock=lake->left;
     for (int i=0;i<600;i++) step(&game,0,0);
-    assert(lake->left>0 && lake->left<stock);
-    stock=lake->left;
-    assert(saveGame(&game) && loadGame(&game) && lake->left==stock);
+    assert(game.jetCount && !game.released && count(WATER)-game.riverDelta==water);
+    assert(saveGame(&game) && loadGame(&game));
+    water=count(WATER);
     for (int i=0;i<600;i++) step(&game,0,0);
-    assert(lake->left<stock);
+    assert(!game.jetCount && !game.released && count(WATER)-game.riverDelta==water);
 
     // A broad waterfall hits an open floor and spreads without a jet.
     isolatedTank();
     box(2,2,W-4,H-4,ROCK);
     box(80,20,180,51,AIR);
     box(197,40,7,22,WATER);
-    // Empty air and an isolated drop crossing an old waterline cannot tap it.
-    game.lakes[1]=(Lake){214,238,49,100};
-    game.cell[48][220]=WATER;
     for (int i=0;i<60;i++) {
         step(&game,0,0);
         assert(!game.jetCount);
     }
 
-    assert(game.lakes[1].left==100 && count(WATER)==7*22+1);
+    assert(count(WATER)==7*22);
 
     enum { SHALLOW, DEEP, WALL, STOP, SLOPE, FLOODED, RECESS, RAISED, TWO, DROP, BEND, FROZEN, FLOOR, ARC, SCREEN };
     for (int d=-1;d<=1;d+=2) for (int trial=SHALLOW;trial<=SCREEN;trial++) {
@@ -1250,10 +1246,6 @@ static void pressure(void) {
             game.cell[70][edge+6*d]=ROCK;
             game.cell[69][edge+7*d]=AIR;
         }
-        // Replace the generated terrain and sources with one measured reservoir.
-        memset(game.lakes,0,sizeof game.lakes);
-        int stock=trial==DEEP ? 9*41*(depth-HEAD) : 0;
-        if (stock) game.lakes[1]=(Lake){180,220,surface,stock};
         int water=count(WATER);
         if (trial==FROZEN) {
             // A Frost pellet crosses the airborne streak before its landing.
@@ -1289,25 +1281,24 @@ static void pressure(void) {
         if (trial==DEEP) {
             static Game resumed;
             int active=1;
-            for (int i=1;i<8000;i++) {
-                if (i==3600) assert(saveGame(&game) && loadGame(&resumed));
+            for (int i=1;i<1000;i++) {
+                if (i==360) assert(saveGame(&game) && loadGame(&resumed));
                 step(&game,0,0);
                 active+=game.jetCount>0;
                 if (i==59) {
-                    assert(active==60 && game.jets[0].dx==reach*d);
+                    assert(active==60 && abs(game.jets[0].dx)<reach);
                     assert(nearby(WATER,d>0 ? 221 : 120,70,60,120)==60);
                 }
-                if (i==3600) {
+                if (i==360) {
                     step(&resumed,0,0);
                     assert(game.jetCount && resumed.jetCount && game.jets[0].dx==resumed.jets[0].dx);
-                    assert(game.lakes[1].left==resumed.lakes[1].left);
                     assert(!memcmp(game.cell,resumed.cell,sizeof game.cell));
                 }
             }
-            assert(active>=7200 && active<=7600 && !game.jetCount && !game.lakes[1].left);
+            assert(active>=720 && active<=760 && !game.jetCount);
             printf("41x22 outlet %+d, %d active ticks, %.2f seconds\n",d,active,active/60.);
         }
-        assert(count(WATER)==water+stock);
+        assert(count(WATER)==water);
     }
 }
 
@@ -2716,7 +2707,7 @@ int main(void) {
     sandDam();
     discoveries();
     openingRoute();
-    lakeReserves();
+    finiteLake();
     pressure();
     soak();
     edges();

@@ -5,7 +5,7 @@
 enum { COLS=12, ROWS=12, DX=168, DY=120, W=COLS*DX, H=ROWS*DY };
 enum { SCALE = 256, REACH = 11, SWING = 9, MOTES = 144, RANGE=32, SHOTS=48, LOGS=27, HALF_LOG=8, VENTS=16, STEAM=150 };
 enum { AIR, WATER, SAND, ROCK, METAL, LAVA, RIM, ORE, OBSIDIAN, ICE, CRACK, OIL, GAS, FLAME, FRAGILE, RUBBLE, PRIMED, HOT_OIL, PUFF };
-enum { SPRINGS=ROWS*3, FALL=7200, LAKES=ROWS*COLS, HEAD=4, SEALED=FALL+1, DRIPS=12, JETS=32 };
+enum { SPRINGS=ROWS*3, FALL=7200, HEAD=4, SEALED=FALL+1, DRIPS=12, JETS=32 };
 enum { RIVERS=2, STOCK=9600, FLOWS=96 };
 enum { LEFT=1, RIGHT=2, UP=4, DOWN=8, FIRE=16, JET=32, START=64, BRACE=128, CYCLE=256, SHOOT=512 };
 enum { PLAY, PAUSED, NEW_WORLD, FAILED, DISCARD, EXIT };
@@ -18,7 +18,6 @@ typedef struct { int x, y, radius, life; } Blast;
 typedef struct { int x, y, dx, dy, lane, age, material; } Shot;
 typedef struct { int x, y, life; } Vent;
 typedef struct { int x, y, left; } Spring; // SEALED + drips, or remaining waterfall cells
-typedef struct { int a, b, y, left; } Lake;
 typedef struct { Spring source; Point drain; unsigned drained; } River;
 enum { MAX_HEAD=24, WHEEL=16, MATERIALS=8 };
 typedef struct { int x, y, dx; uint8_t drop[2*MAX_HEAD+1]; } Jet;
@@ -40,7 +39,6 @@ typedef struct {
     Spring springs[SPRINGS];
     River rivers[RIVERS];
     int riverDelta;
-    Lake lakes[LAKES];
     Jet jets[JETS];
     int jetCount;
     Flow flows[FLOWS];

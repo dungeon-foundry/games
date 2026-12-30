@@ -114,11 +114,6 @@ static void basin(Game *g,int x,int y,int w,int depth,int m) {
             g->cell[y+j][x+i]=edge ? ROCK : dune ? AIR : material;
         }
     }
-    // Size the reserve from the surface span and head above the sandy bed.
-    if (m==WATER) {
-        int a=x-w+3,b=x+w-3;
-        g->lakes[y/DY*COLS+x/DX]=(Lake){a,b,y,9*(b-a+1)*(depth-5-HEAD)};
-    }
     fill(g,x-w+3,y-34,2*w-5,34,AIR);
     if (m==ICE) icicles(g,x-w+3,y/DY*DY,2*w-5);
     if (m==LAVA) {
@@ -547,23 +542,6 @@ static void steam(Game *g,int x,int y) {
 
 static const Point sides[]={{0,-1},{-1,0},{1,0},{0,1}};
 
-// A generated lake feeds its original surface only when water moves out.
-static void refill(Game *g,int x,int y) {
-    // The lake is stored in its center chamber, but its bank can cross the boundary.
-    int col=x/DX;
-    for (int i=col-1;i<=col+1;i++) {
-        if (i<0 || i>=COLS) continue;
-        Lake *lake=&g->lakes[y/DY*COLS+i];
-        if (y!=lake->y || x<lake->a || x>lake->b || !lake->left) continue;
-        if (g->cell[y][x]!=AIR || g->cell[y+1][x]!=WATER || g->cell[y+2][x]!=WATER) return;
-        if (g->cell[y][x-1]!=WATER && g->cell[y][x+1]!=WATER) return;
-        g->cell[y][x]=WATER;
-        lake->left--;
-        g->released++;
-        return;
-    }
-}
-
 static void cool(Game *g,int x,int y) {
     // Thaw one connected layer around each contact. One drop can cool
     // this cell immediately, leaving the rest to run down into the pool.
@@ -584,7 +562,6 @@ static void cool(Game *g,int x,int y) {
         if (g->cell[b][a]!=WATER) continue;
         g->cell[b][a]=AIR;
         g->cell[y][x]=OBSIDIAN;
-        refill(g,a,b);
         steam(g,x,y);
         wake(g,x-1,x+1,y-1,y+1);
         return;
@@ -894,7 +871,6 @@ void settle(Game *g) {
                 g->cell[y][x]=g->cell[y+1][x+d];
                 g->cell[y+1][x+d]=m;
                 if (m==WATER) {
-                    refill(g,x,y);
                     if (d && g->cell[y+1][x]==SAND) scour(g,x,y+1,x+d,y+1,d);
                     else if (!((x+y+g->tick)&3)) scour(g,x+dir,y,x+d,y+1,0);
                     if (!d && g->flowCount<FLOWS) {
@@ -942,7 +918,6 @@ void settle(Game *g) {
                 Point from=feed>=0 ? (Point){feed,y-1} : (Point){end,y};
                 g->cell[from.y][from.x]=AIR;
                 g->cell[target.y][target.x]=m;
-                if (m==WATER) refill(g,from.x,from.y);
                 // Skip the airborne drop even when a full scan reaches its landing.
                 if (target.y==y && target.x>x) x=target.x;
                 if (m==WATER && feed>=0) {

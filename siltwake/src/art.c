@@ -173,6 +173,29 @@ static void terrain(const Game *g,Point cam) {
                     box(x,y,2,1,CREAM);
                     if (noise%4==0) dot(x,y-((t+i)%11),GOLD);
                 }
+            } else if (m==OIL) {
+                int sheen=wave(i+2*j+t/3,16);
+                box(x,y,2,2,sheen<3 ? 0x874484 : sheen<6 ? 0x542962 : 0x281638);
+                if (above!=OIL) box(x,y,2,1,0xff89c5);
+                if (below==WATER) box(x,y+1,2,1,0xa36eff);
+            } else if (m==GAS || m==PRIMED) {
+                int curl=wave(i+wave(j+t/4,4)+t/3,8);
+                box(x,y,2,2,curl<3 ? 0x88cc53 : 0x54894b);
+                if (below!=GAS || noise%9==0) box(x,y+1,2,1,0xd4ff79);
+                if (below==AIR && i%4==0) dot(x,y+3+curl/3,0xb4f764);
+                if (above==GAS && noise%11==0) {
+                    disk(x,y,1,0xd4ff79);
+                    dot(x,y,0x437147);
+                }
+            } else if (m==FLAME) {
+                int h=above==AIR ? 2+wave(i*3+t,4) : 0;
+                box(x,y-h,2,h+2,0xff5523);
+                box(x,y-h/2,1,h/2+2,0xffeb68);
+            } else if (m==FRAGILE || m==RUBBLE) {
+                int crack=(i+j%2)%5==0;
+                box(x,y,2,2,crack ? 0x563339 : noise%2 ? 0xb66049 : 0xd98057);
+                if (above!=m || !crack) box(x,y,2,1,0xffb67d);
+                if (below!=m) dot(x+1,y+1,0x522641);
             } else if (m==ICE) {
                 int facet=(i+j/2+wave(i-j,16)/2)%13;
                 Color c=facet<3 ? 0x659ddd : facet<8 ? 0x94dafa : 0xbaf5ff;
@@ -635,13 +658,16 @@ static void chart(const Game *g) {
         // A pool can be just two cells deep over a ridge. Sample down
         // the middle and across the bottom for narrow gold shelves.
         static const Point samples[]={{0,-5},{0,-3},{0,-1},{0,1},{0,3},{0,5},{0,7},{0,9},
-                                      {-8,11},{0,11},{8,11}};
+                                      {-8,11},{0,11},{8,11},{-8,0},{8,0},
+                                      {-10,-8},{-5,-8},{0,-8},{5,-8},{10,-8}};
         for (unsigned k=0;k<sizeof samples/sizeof samples[0];k++) {
             int sample=g->cell[y+samples[k].y][x+samples[k].x];
             if (sample==LAVA) { m=LAVA; break; }
-            if ((m==AIR || m==ROCK) && (sample==ICE || sample==WATER || sample==SAND || sample==ORE)) m=sample;
+            if ((m==AIR || m==ROCK) && (sample==ICE || sample==WATER || sample==SAND || sample==ORE ||
+                                         sample==OIL || sample==GAS)) m=sample;
         }
         dot(7+i,7+j,m==ICE ? 0xd4faff : m==WATER ? 0x36bdf5 : m==LAVA ? 0xff5539 :
+                     m==OIL ? 0xff89c5 : m==GAS ? 0xd4ff79 :
                      m==ORE ? 0xffed57 : m==SAND ? 0xb7a692 : m==AIR ? 0x54758b : 0x101327);
     }
     int x=7+home.x/STEP,y=7+home.y/STEP;
@@ -725,8 +751,14 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         const Mote *p=&g->motes[i];
         if (!p->life) continue;
         int x=p->x/128+cam.x,y=p->y/128+cam.y;
-        Color c=(Color[]){CREAM,MINT,0xd8cbb1,0xb08cac,INK,0xff6329,INK,0xffff76,0x555962,0xcfffff,MINT,0xffeee0}[p->kind];
+        static const Color colors[]={CREAM,MINT,0xd8cbb1,0xb08cac,INK,0xff6329,INK,0xffff76,
+            0x555962,0xcfffff,MINT,0xff89c5,0xd4ff79,GOLD,0xffb67d,0xffb67d,0xd4ff79,0xffeee0};
+        Color c=colors[p->kind];
         if (p->kind==PUFF) puff(g,cam,x,y,2,c);
+        else if (p->kind==FLAME) {
+            box(x,y,2,2,0xff5924);
+            if (p->life>7) star(x,y,1,CREAM);
+        }
         else if (p->life>14) box(x,y,2,2,c);
         else dot(x,y,c);
     }

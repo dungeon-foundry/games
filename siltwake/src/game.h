@@ -3,8 +3,8 @@
 
 enum { COLS=12, ROWS=12, DX=168, DY=120, W=COLS*DX, H=ROWS*DY };
 enum { SCALE = 256, REACH = 11, SWING = 9, MOTES = 144, CAPACITY=240, NOZZLE=6, LOGS=27, HALF_LOG=8, VENTS=16, STEAM=150 };
-enum { AIR, WATER, SAND, ROCK, METAL, LAVA, RIM, ORE, OBSIDIAN, ICE, CRACK, PUFF };
-enum { SPRINGS=ROWS*3, FALL=720, SEALED=FALL+1, DRIPS=12, JETS=32 };
+enum { AIR, WATER, SAND, ROCK, METAL, LAVA, RIM, ORE, OBSIDIAN, ICE, CRACK, OIL, GAS, FLAME, FRAGILE, RUBBLE, PRIMED, PUFF };
+enum { SPRINGS=ROWS*3, FALL=7200, LAKES=ROWS*COLS, HEAD=4, SEALED=FALL+1, DRIPS=12, JETS=32 };
 enum { LEFT=1, RIGHT=2, UP=4, DOWN=8, FIRE=16, JET=32, START=64, BRACE=128, INTAKE=256, POUR=512 };
 enum { PLAY, PAUSED, NEW_WORLD, FAILED, DISCARD, EXIT };
 enum { CHECKPOINT=1, NEW_GAME };
@@ -13,6 +13,7 @@ typedef struct { int x, y; } Point;
 typedef struct { int x, y, vx, vy, life, kind; } Mote;
 typedef struct { int x, y, life; } Vent;
 typedef struct { int x, y, left; } Spring; // SEALED + drips, or remaining waterfall cells
+typedef struct { int a, b, y, left; } Lake;
 typedef struct { int x, y, dx; } Jet;
 typedef struct {
     uint8_t cell[H][W];
@@ -28,6 +29,7 @@ typedef struct {
     Point logs[LOGS];
     Vent vents[VENTS];
     Spring springs[SPRINGS];
+    Lake lakes[LAKES];
     Jet jets[JETS];
     int jetCount;
 

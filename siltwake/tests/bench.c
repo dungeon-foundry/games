@@ -39,8 +39,9 @@ int main(int argc,char **argv) {
     double used=0;
     assert(argc==2);
     int scenario=atoi(argv[1]);
-    assert(scenario>=0 && scenario<=5);
-    const char *label[]={"route","flood","turbulence","quiet","breach","thaw"};
+    assert(scenario>=0 && scenario<=7);
+    const char *label[]={"route","flood","turbulence","quiet","breach","thaw","chain","gas stress"};
+    const int ticks[]={400,400,8,400,N,40,120,40};
     int active=0;
     dive(&game,42);
     draw(&game,pixels,"BAYX");
@@ -56,7 +57,19 @@ int main(int argc,char **argv) {
         }
         // Measure the live encounters separately from generation and the first scan.
         if (scenario>=3) step(&game,0,0);
-        if (scenario==4) {
+        if (scenario==6) {
+            for (int i=0;i<50;i++) step(&game,RIGHT,0);
+        } else if (scenario==7) {
+            // Dense simultaneous contacts, one grid of pockets per viewport.
+            for (int j=0;j<8;j++) for (int i=0;i<10;i++) {
+                int x=150+i*18,y=200+j*18;
+                for (int b=y-9;b<y+9;b++) for (int a=x-9;a<x+9;a++)
+                    game.cell[b][a]=abs(a-x)<5 && abs(b-y)<5 ? GAS : ROCK;
+                game.cell[y][x]=LAVA;
+                game.left[y]=140; game.right[y]=321;
+            }
+            assert(relocate(&game,(Point){150,200}));
+        } else if (scenario==4) {
             Point log=game.logs[1];
             assert(relocate(&game,(Point){log.x-10,log.y-3}));
         } else if (scenario==5) {
@@ -65,16 +78,17 @@ int main(int argc,char **argv) {
             assert(x<3*DX && relocate(&game,(Point){x+11,66}));
             for (int i=0;i<22;i++) step(&game,BRACE|DOWN|INTAKE,0);
         }
-        int initial=balance();
+        int initial=balance(),gas=scenario==7 ? count(GAS) : 0;
         double startCPU=cpu();
-        for (int i=0;i<(scenario==2 ? 8 : scenario>=4 ? 40 : 400);i++,k++) {
+        for (int i=0;i<ticks[scenario];i++,k++) {
             int t=k%400;
             int keys;
             if (scenario==0) keys=FIRE|(t<100 ? LEFT : t<170 ? DOWN : RIGHT);
             else if (scenario<=2) keys=FIRE|(t<160 ? RIGHT|JET : DOWN);
             else if (scenario==3) keys=0;
             else if (scenario==4) keys=i ? 0 : LEFT|FIRE|BRACE;
-            else keys=BRACE|UP|POUR;
+            else if (scenario==5) keys=BRACE|UP|POUR;
+            else keys=scenario==6 && !i ? FIRE : 0;
             uint64_t start=clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
             step(&game,keys,0);
             uint64_t mid=clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
@@ -88,8 +102,10 @@ int main(int argc,char **argv) {
         }
         used+=cpu()-startCPU;
         assert(balance()==initial);
+        if (scenario==6) assert(count(RUBBLE)==30);
+        if (scenario==7) assert(gas-count(GAS)==80*80);
     }
-    if (scenario>=4) {
+    if (scenario==4 || scenario==5) {
         printf("%d frames with %s, ",active,scenario==4 ? "jets" : "steam");
         assert(active>N/2);
     }

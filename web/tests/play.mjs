@@ -401,21 +401,22 @@ async function play(page, game) {
     await page.locator('#face [data-pad="1"]').click()
     await paused(page, false)
     // Dripping changes water and spring stock even with no input. Compare
-    // only the positions and lengths of rock runs in the SWC7 grid.
-    const rocks = ({ buffer }) => {
+    // positions and lengths of one material at a time in the SWC9 grid.
+    const runsOf = ({ buffer }, material) => {
       const runs = []
-      const header = 4 * (12 + 2 * 27 + 3 * 16 + 3 * 36) // fields, logs, vents, springs
+      const header = 4 * (12 + 2 * 27 + 3 * 16 + 3 * 36 + 4 * 144) // fields, logs, vents, springs, lakes
       let pos = 0
       for (let i = header; i < buffer.length - 4;) {
         const run = buffer[i++]
         let n = 1 + (run & 15)
         if (n === 16) n += buffer[i++]
-        if (run >> 4 === 3) runs.push(pos, n)
+        if (run >> 4 === material) runs.push([pos, n])
         pos += n
       }
       assert.equal(pos, 2016 * 1440)
       return runs
     }
+    const rocks = slot => runsOf(slot, 3)
     const checkpoint = async () => newestSiltwakeSlot(JSON.parse(await read()))
     const intact = await checkpoint()
     await page.locator('canvas').blur()
@@ -446,7 +447,7 @@ async function play(page, game) {
     const cut = newestSiltwakeSlot(slots)
     assert.notDeepEqual(rocks(cut), rocks(intact), 'fresh swing must break the shelf')
     assert.deepEqual(Object.keys(slots).sort(), game.slots)
-    assert.ok(Object.values(slots).every(data => Buffer.from(data, 'base64').toString('ascii', 0, 4) === 'SWC7'))
+    assert.ok(Object.values(slots).every(data => Buffer.from(data, 'base64').toString('ascii', 0, 4) === 'SWC9'))
     assert.ok(cut.depth > launchDepth, 'one swing must let the diver fall below the shelf')
     // Pause checkpoints the first cut. Deepen the shaft with
     // no pause and leave before the next periodic save.
@@ -495,6 +496,17 @@ async function play(page, game) {
     assert.ok(reopened.seq > saved.seq, 'reopened game wrote a fresh checkpoint')
     assert.deepEqual(rocks(reopened), rocks(fresh), 'new world persists')
     assert.equal(reopened.world, fresh.world)
+    await key(page, 'Escape')
+    await paused(page, false)
+    // Walk into the starter wall and send a single tap between frames.
+    assert.deepEqual(runsOf(reopened, 15), [])
+    await key(page, 'ArrowRight', 1000)
+    await letters(page, ['c', 'KeyC'])
+    await frames(page, 100)
+    await key(page, 'Escape')
+    await paused(page, true)
+    const debris = runsOf(await checkpoint(), 15)
+    assert.equal(debris.reduce((total, [, length]) => total + length, 0), 30)
     await key(page, 'Escape')
     await paused(page, false)
     await key(page, 'ArrowDown')
@@ -1802,7 +1814,7 @@ async function siltwakePump(page) {
     await frames(page)
   }
   assert.equal(await checkpoint(), 9)
-  assert.equal((await latest()).toString('ascii', 0, 4), 'SWC7')
+  assert.equal((await latest()).toString('ascii', 0, 4), 'SWC9')
   // Both presses and the first release arrive between animation frames.
   for (const [first, second] of [['y', 'x'], ['x', 'y']]) {
     await page.evaluate(([a, b]) => {
@@ -2067,6 +2079,7 @@ for (const name of engines) {
     await page.evaluate(() => {
       localStorage.setItem('pixel-arcade/1/siltwake', 'dormant')
       localStorage.setItem('pixel-arcade/2/siltwake', 'dormant')
+      localStorage.setItem('pixel-arcade/7/siltwake', 'dormant')
     })
     const checkpoints = new Map()
     for (const game of games) {

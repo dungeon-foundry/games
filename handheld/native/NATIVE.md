@@ -15,7 +15,7 @@ The output is in `build/knulli/ports/`. Each folder contains `SDL3-LICENSE.txt` 
 | Pocket Digger.sh | `pocketdigger/pocketdigger.aarch64` | `conf/` via `POCKET_SAVE_DIR` |
 | Monster Garden.sh | `monstergarden/monstergarden.aarch64` | `conf/Library/Application Support/Monster Garden/` via a private `HOME` |
 | Boom Caves.sh | `boomcaves/boomcaves.aarch64` | `conf/` via `BOOM_CAVES_SAVE` |
-| Siltwake.sh | `siltwake/siltwake.aarch64` | `conf/siltwake-v7-0.sav` and `conf/siltwake-v7-1.sav` via `XDG_DATA_HOME` |
+| Siltwake.sh | `siltwake/siltwake.aarch64` | `conf/siltwake-v9-0.sav` and `conf/siltwake-v9-1.sav` via `XDG_DATA_HOME` |
 
 ## Compatibility
 

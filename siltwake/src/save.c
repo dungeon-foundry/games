@@ -33,9 +33,10 @@ static int flushDirectory(void) {
 }
 #endif
 
-// Little-endian SWC7. Keep the two slots independent, including their
+// Little-endian SWC9. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
-enum { LAVA_FLAG=256, MAGIC=0x37435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS };
+enum { LAVA_FLAG=256, MAGIC=0x39435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS+4*LAKES };
+_Static_assert(RUBBLE<16,"cell materials must fit the save nibble");
 static uint8_t bytes[W*H+4*(FIELDS+1)];
 static uint32_t sequence;
 static int slot, locked, damaged;
@@ -47,7 +48,7 @@ static int path(char *out,int index) {
     const char *dir=getenv("XDG_DATA_HOME");
     if (!dir || !*dir) return 0;
 #endif
-    return snprintf(out,1024,"%s/siltwake-v7-%s",dir,
+    return snprintf(out,1024,"%s/siltwake-v9-%s",dir,
                     index==0 ? "0.sav" : index==1 ? "1.sav" : "write.tmp")<1024;
 }
 
@@ -86,6 +87,10 @@ int saveGame(const Game *g) {
     for (int i=0;i<SPRINGS;i++) {
         fields[k++]=g->springs[i].x; fields[k++]=g->springs[i].y; fields[k++]=g->springs[i].left;
     }
+    for (int i=0;i<LAKES;i++) {
+        Lake l=g->lakes[i];
+        fields[k++]=l.a; fields[k++]=l.b; fields[k++]=l.y; fields[k++]=l.left;
+    }
     for (int i=0;i<FIELDS;i++) put(4*i,fields[i]);
     int n=FIELDS*4;
     // 4 material bits, 4 length bits, optional extension for long spans.
@@ -93,6 +98,9 @@ int saveGame(const Game *g) {
         int start=x,m=g->cell[y][x++];
         while (x<W && x-start<271 && g->cell[y][x]==m) x++;
         int len=x-start;
+        // Rim exists only on the border. Reuse its code inside the
+        // cave for gas that must burst even if its heat source is gone.
+        if (m==PRIMED) m=RIM;
         bytes[n++]=m*16+(len<16 ? len-1 : 15);
         if (len>=16) bytes[n++]=len-16;
     }
@@ -139,6 +147,10 @@ static int decode(Game *g,int n) {
         if (v[k]<3 || v[k]>=W-3 || v[k+1]<2 || v[k+1]>=H-3 || v[k+2]>SEALED+DRIPS) return 0;
         g->springs[i]=(Spring){v[k],v[k+1],v[k+2]};
     }
+    for (int i=0;i<LAKES;i++,k+=4) {
+        if (v[k]>v[k+1] || v[k+1]>=W || v[k+2]>=H || v[k+3]>9*DX*DY) return 0;
+        g->lakes[i]=(Lake){v[k],v[k+1],v[k+2],v[k+3]};
+    }
     int pos=4*FIELDS;
     for (int y=0;y<H;y++) for (int x=0;x<W;) {
         if (pos>=n-4) return 0;
@@ -147,11 +159,11 @@ static int decode(Game *g,int n) {
             if (pos>=n-4) return 0;
             len+=bytes[pos++];
         }
-        if (x+len>W || m>CRACK) return 0;
+        if (x+len>W) return 0;
         for (int j=0;j<len;j++,x++) {
             int border=x<2 || x>=W-2 || y<2 || y>=H-2;
-            if (border!=(m==RIM)) return 0;
-            g->cell[y][x]=m;
+            if (border && m!=RIM) return 0;
+            g->cell[y][x]=!border && m==RIM ? PRIMED : m;
         }
     }
     if (pos!=n-4) return 0;

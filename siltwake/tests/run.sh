@@ -12,10 +12,12 @@ unset SDL_GAMECONTROLLERCONFIG SDL_GAMECONTROLLERCONFIG_FILE
 export PAD_MAP=$(sed -n "s/^    mapping='\(.*\)'/\1/p" handheld/native/launcher.sh)
 clang -Dst_mtim=st_mtimespec -std=c11 -O2 -Wall -Wextra -Werror -Ihandheld/native siltwake/tests/play.c \
     siltwake/src/{game,art,save}.c $(pkg-config --cflags --libs sdl2) -o build/siltwake/test
+for slot in {7,8}-{0,1}; do echo "legacy $slot" > "$XDG_DATA_HOME/siltwake-v$slot.sav"; done
 build/siltwake/test
+for slot in {7,8}-{0,1}; do echo "legacy $slot" | cmp - "$XDG_DATA_HOME/siltwake-v$slot.sav"; done
 clang -std=c11 -O2 -Wall -Wextra -Werror -Isiltwake/src siltwake/tests/bench.c \
     siltwake/src/{game,art}.c -o build/siltwake/bench
 mkdir "$XDG_DATA_HOME/durability"
 clang -std=c11 -O2 -Wall -Wextra -Werror siltwake/tests/durability.c siltwake/src/game.c -o build/siltwake/durability
 XDG_DATA_HOME="$XDG_DATA_HOME/durability" build/siltwake/durability
-for scenario in 0 1 2 3 4 5; do build/siltwake/bench "$scenario"; done
+for scenario in 0 1 2 3 4 5 6 7; do build/siltwake/bench "$scenario"; done

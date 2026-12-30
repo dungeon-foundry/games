@@ -16,7 +16,7 @@ static int count(int material) {
     int n=0;
     for (int j=0;j<H;j++) for (int i=0;i<W;i++) {
         int m=game.cell[j][i];
-        assert(m<=CRACK);
+        assert(m<=PRIMED);
         assert((m==RIM)==(i<2 || j<2 || i>=W-2 || j>=H-2));
         n+=m==material;
     }
@@ -98,8 +98,9 @@ static void survey(void) {
         uint64_t layout=14695981039346656037ULL;
         for (int y=0;y<H;y++) for (int x=0;x<W;x++) {
             int m=game.cell[y][x];
-            // The starter lake can extend a few cells into the spawn room.
-            if (m==LAVA || (m==WATER && (x>=DX || y>=DY))) pools[y/DY][x/DX]=m;
+            // The home and diver markers cover the pools in the starting chamber.
+            if ((x>=DX || y>=DY) && (m==LAVA || m==WATER || m==GAS || m==OIL))
+                pools[y/DY][x/DX]|=1<<m;
             int rock=m==ROCK;
             different+=rock!=(previous.cell[y][x]==ROCK);
             layout=(layout^rock)*1099511628211ULL;
@@ -134,10 +135,15 @@ static void survey(void) {
             int marked=0;
             for (int y=0;y<ROOM_H;y++) for (int x=0;x<ROOM_W;x++) {
                 uint32_t color=pixels[7+row*ROOM_H+y][7+col*ROOM_W+x];
-                if (color==0xffff5539) marked=LAVA;
-                if (color==0xff36bdf5) marked=WATER;
+                if (color==0xffff5539) marked|=1<<LAVA;
+                if (color==0xff36bdf5) marked|=1<<WATER;
+                if (color==0xffff89c5) marked|=1<<OIL;
+                if (color==0xffd4ff79) marked|=1<<GAS;
             }
-            assert(marked==pools[row][col]);
+            // The first lava room also contains a small ice-bound reservoir.
+            int expected=pools[row][col];
+            if (expected & (1<<LAVA)) expected&=~(1<<WATER);
+            assert((marked&expected)==expected);
         }
     }
     puts("PASS 128 distinct layouts, stable deposits and suit paths to all 144 chambers");
@@ -170,6 +176,7 @@ static void soak(void) {
         assert(saveGame(&game) && loadGame(&game) && game.world==seed);
         assert(!memcmp(game.cell,saved.cell,sizeof game.cell));
         assert(!memcmp(game.logs,saved.logs,sizeof game.logs));
+        assert(!memcmp(game.lakes,saved.lakes,sizeof game.lakes));
         assert(px(&game)==px(&saved) && py(&game)==py(&saved));
     }
     puts("PASS 24 pumped vents, 57600 mining and flood ticks, material balance and reload");
@@ -419,13 +426,13 @@ static void interactions(void) {
     dive(&game,42);
     relocate(&game,(Point){209,64});
     assert(game.wet);
-    int water=count(WATER);
+    int water=count(WATER)+game.lakes[1].left;
     drive(12,INTAKE|BRACE);
-    assert(game.tank>50 && game.tank+count(WATER)==water);
+    assert(game.tank>50 && game.tank+count(WATER)+game.lakes[1].left==water);
     drive(1,0);
     relocate(&game,home);
     drive(90,POUR|UP|BRACE);
-    assert(!game.tank && count(WATER)==water);
+    assert(!game.tank && count(WATER)+game.lakes[1].left==water);
     drive(1,0);
 
     // A single touching drop makes a mineable grain and steam.
@@ -443,6 +450,186 @@ static void interactions(void) {
 
 static void box(int x,int y,int w,int h,int m) {
     for (int j=0;j<h;j++) memset(&game.cell[y+j][x],m,w);
+}
+
+static int nearby(int m,int x,int y,int w,int h) {
+    int n=0;
+    for (int j=y;j<y+h;j++) for (int i=x;i<x+w;i++) n+=game.cell[j][i]==m;
+    return n;
+}
+
+// Only virtual pad input from a fresh world. Stop at the plug, release
+// the direction, tap once and watch each stage without moving the diver.
+static void chain(void) {
+    static Game saved;
+    for (unsigned seed=0;seed<32;seed++) {
+        dive(&game,seed*2654435761u);
+        int balance=materialBalance();
+        drive(seed ? 120+seed : 3600,0);
+        drive(50,RIGHT); drive(2,0);
+        assert(px(&game)==123 && py(&game)==60);
+        assert(nearby(OIL,130,54,17,9)==153 && nearby(GAS,132,80,5,6)==30);
+        assert(nearby(WATER,132,66,15,12)==180 && !count(FLAME) && !count(RUBBLE));
+        if (!seed) capture("chain");
+        int spill=0,fire=0,blast=0,fall=0;
+        for (int t=1;t<=180;t++) {
+            drive(1,t==1 ? FIRE : 0);
+            if (!spill && nearby(OIL,126,70,4,17)) spill=t;
+            if (!fire && nearby(FLAME,132,86,5,3)) {
+                fire=t;
+                assert(spill && spill<t && game.cell[85][132]==GAS);
+                if (!seed) {
+                    drive(1,START);
+                    saved=game;
+                    drive(12,0);
+                    assert(game.mode==PAUSED && game.tick==saved.tick && !memcmp(game.cell,saved.cell,sizeof game.cell));
+                    assert(loadGame(&game) && game.tick==saved.tick && !memcmp(game.cell,saved.cell,sizeof game.cell));
+                    balance+=saved.released; // Accounting restarts on load.
+                }
+            }
+            if (!blast && !nearby(GAS,132,80,5,6)) {
+                blast=t;
+                assert(fire && fire<t && game.cell[80][137]!=ROCK && nearby(FLAME,132,80,5,6)>20);
+                assert(!nearby(WATER,132,80,15,10));
+            }
+            if (!fall && nearby(RUBBLE,132,87,15,10)) {
+                fall=t;
+                assert(blast && blast<t && nearby(WATER,132,80,15,10)>0);
+                if (!seed) capture("burst");
+            }
+        }
+        assert(fall && count(RUBBLE)==30 && !count(FLAME));
+        assert(nearby(RUBBLE,117,94,32,18)>15 && nearby(WATER,117,94,32,18)>150);
+        assert(materialBalance()==balance && clear(&game,px(&game),py(&game)));
+        if (!seed) capture("rubble");
+    }
+    puts("PASS 32 idle worlds, one pad swing, spill, ignition, pause/reload, blast, rubble and flood");
+}
+
+static void ignition(void) {
+    // Mirror a sealed row, a floating slick and a gas bubble free to rise.
+    for (int d=-1;d<=1;d+=2) for (int test=0;test<3;test++) {
+        dive(&game,42);
+        box(280,190,40,40,ROCK);
+        game.cell[210][300]=LAVA;
+        game.cell[210][300+d]=test==2 ? GAS : OIL;
+        if (test==1) box(d<0 ? 299 : 300,211,2,1,WATER);
+        else game.cell[210][300-d]=WATER;
+        if (test==2) game.cell[209][300+d]=AIR;
+        step(&game,0,0);
+        assert(game.cell[210][300+d]==FLAME && game.vents[0].life);
+    }
+
+    for (int d=-1;d<=1;d+=2) {
+        // Cooling opens the only diagonal route, even when gas scans first.
+        dive(&game,42);
+        box(280,190,40,40,ROCK);
+        game.cell[210][300-d]=GAS;
+        game.cell[210][300]=WATER;
+        game.cell[210][300+d]=LAVA;
+        game.cell[209][300]=AIR;
+        step(&game,0,0);
+        assert(game.cell[209][300]==GAS);
+
+        // Existing lava consumes the water before the freshly melted sand.
+        dive(&game,42);
+        box(280,190,40,40,ROCK);
+        game.cell[210][300-d]=game.cell[210][300+2*d]=LAVA;
+        game.cell[210][300]=SAND;
+        game.cell[210][300+d]=WATER;
+        game.cell[209][300]=GAS;
+        step(&game,0,0);
+        assert(game.cell[210][300]==LAVA && game.cell[210][300+2*d]==OBSIDIAN);
+        step(&game,0,0);
+        assert(game.cell[209][300]==FLAME);
+    }
+
+    // The second bubble starts outside the blast. Its diagonal exit opens
+    // on a later row. Compare active spans with the full scan on reload.
+    static Game full;
+    dive(&game,42);
+    box(280,190,40,40,ROCK);
+    game.cell[209][292]=game.cell[210][300]=GAS;
+    game.cell[210][301]=LAVA;
+    step(&game,0,0);
+    assert(saveGame(&game) && loadGame(&full));
+    for (int t=0;t<10;t++) {
+        step(&game,0,0);
+        step(&full,0,0);
+        assert(!memcmp(game.cell,full.cell,sizeof game.cell));
+    }
+    assert(game.cell[209][292]==AIR && nearby(GAS,290,200,20,9)==1);
+
+    // All five contacts lose their flame this tick. Four bursts run now,
+    // the fifth must survive a save without access to the original heat.
+    dive(&game,42);
+    box(2,2,130,30,ROCK);
+    for (int x=2;x<=98;x+=24) {
+        game.cell[2][x]=GAS;
+        game.cell[3][x]=FLAME;
+    }
+    game.tick=2; // tick 3 + 3*x + 5*3 is a multiple of 24
+    game.cell[2][4]=METAL;
+    step(&game,0,0);
+    assert(game.cell[2][1]==RIM && game.cell[2][4]==METAL && game.cell[2][11]==ROCK);
+    assert(game.cell[2][10]==AIR && game.cell[2][98]==PRIMED && game.cell[3][98]==AIR);
+    assert(saveGame(&game) && loadGame(&full) && !memcmp(game.cell,full.cell,sizeof game.cell));
+    step(&game,0,0);
+    step(&full,0,0);
+    assert(game.cell[2][98]==FLAME && !memcmp(game.cell,full.cell,sizeof game.cell));
+    puts("PASS mirrored ignition, blast wake and deferred burst across reload");
+}
+
+static void ingredients(void) {
+    dive(&game,42);
+    box(270,180,60,64,ROCK);
+    box(280,190,40,40,AIR);
+    box(280,210,40,10,WATER);
+    box(280,220,40,10,OIL);
+    box(295,202,10,3,GAS);
+    for (int i=0;i<80;i++) step(&game,0,0);
+    assert(nearby(OIL,280,210,40,10)==400 && nearby(WATER,280,220,40,10)==400);
+    assert(nearby(GAS,280,190,40,3)==30);
+    assert(relocate(&game,(Point){300,205}));
+    step(&game,BRACE|DOWN|INTAKE,0);
+    assert(!game.tank && game.pumpBlocked);
+
+    // Heat travels one layer per tick in either direction, never through rock.
+    for (int d=-1;d<=1;d+=2) {
+        dive(&game,42);
+        box(270,180,60,64,ROCK);
+        game.cell[210][300]=LAVA;
+        for (int i=1;i<=12;i++) game.cell[210][300+d*i]=OIL;
+        game.cell[210][300+d*14]=GAS;
+        for (int i=1;i<=12;i++) {
+            step(&game,0,0);
+            assert(game.cell[210][300+d*i]==FLAME && game.cell[210][300+d*14]==GAS);
+            if (i<12) assert(game.cell[210][300+d*(i+1)]==OIL);
+        }
+        for (int i=0;i<30;i++) step(&game,0,0);
+        assert(!count(FLAME));
+    }
+
+    // A side cut misses the ceiling itself. The whole seam loses its
+    // support, sinks through the pool and can be mined again on the bed.
+    dive(&game,42);
+    box(270,180,60,64,ROCK);
+    box(280,190,40,40,AIR);
+    box(280,223,40,7,WATER);
+    box(285,210,30,1,FRAGILE);
+    box(299,211,2,10,ROCK);
+    assert(relocate(&game,(Point){307,217}));
+    step(&game,0,0);
+    assert(count(RUBBLE)==0);
+    step(&game,LEFT|BRACE|FIRE,0);
+    assert(count(RUBBLE)==30);
+    assert(relocate(&game,(Point){300,201}));
+    for (int i=0;i<150;i++) step(&game,JET,0);
+    assert(nearby(RUBBLE,280,229,40,1)==30 && nearby(WATER,280,220,40,10)==280);
+    assert(relocate(&game,(Point){300,224}));
+    step(&game,DOWN|FIRE,0);
+    assert(count(RUBBLE)<30 && clear(&game,px(&game),py(&game)));
+    puts("PASS flotation, trapped gas, pump exclusion, fire fronts, burst limit, mined supports and debris");
 }
 
 // Use generated terrain and the ordinary controls for the three opening encounters.
@@ -471,22 +658,30 @@ static void discoveries(void) {
             for (int i=0;i<60;i++) step(&game,FIRE|UP,0);
             assert(game.mode==PAUSED && s->left==left);
             assert(saveGame(&game) && loadGame(&game) && s->left==left);
-            for (int i=0;i<400;i++) step(&game,0,0);
-            assert(!s->left && game.released==(unsigned)left);
+            for (int i=26;i<1200;i++) step(&game,0,0);
+            assert(s->left==3600 && game.released+3600==(unsigned)left);
+            assert(saveGame(&game) && loadGame(&game) && s->left==3600);
+            for (int i=0;i<1200;i++) {
+                step(&game,0,0);
+                assert(s->left==3600-3*(i+1));
+            }
+            assert(game.released==3600);
         }
 
         dive(&game,seed);
         balance=materialBalance();
         Point log=game.logs[1];
         assert(relocate(&game,(Point){log.x-10,log.y-3}));
-        int active=0;
-        for (int i=0;i<160;i++) {
+        int active=0,stock=game.lakes[1].left;
+        for (int i=0;i<3600;i++) {
             step(&game,i ? 0 : LEFT|FIRE|BRACE,0);
             active+=game.jetCount>0;
             if (!i) assert(game.jetCount && game.jets[0].dx>=32);
+            if (i==159) assert(active>=30 && game.logs[1].x>=log.x+8);
             if (!seed && i==6) capture("breach");
         }
-        assert(active>=30 && game.logs[1].x>=log.x+8 && materialBalance()==balance);
+        assert(active>=3500 && materialBalance()==balance);
+        assert(game.lakes[1].left<stock && game.lakes[1].left>0);
 
         dive(&game,seed);
         balance=materialBalance();
@@ -547,6 +742,49 @@ static void openingRoute(void) {
     puts("PASS spring, log and thaw from spawn using controller input");
 }
 
+static void lakeReserves(void) {
+    // The west bank crosses into column zero. Only the matching span can pay.
+    dive(&game,27);
+    Lake *lake=&game.lakes[1];
+    assert(lake->a==164 && lake->b==254 && lake->y==59);
+    game.lakes[0]=(Lake){30,80,59,100};
+    int stock=lake->left;
+    game.cell[60][166]=AIR;
+    step(&game,0,0);
+    assert(game.cell[60][166]==WATER && game.cell[59][165]==WATER);
+    assert(lake->left==stock-1 && game.lakes[0].left==100 && game.released==1);
+
+    // Cooling also consumes a surface cell without leaving the lake disconnected.
+    game.cell[58][200]=LAVA;
+    game.left[58]=game.right[58]=200;
+    int balance=materialBalance();
+    step(&game,0,0);
+    assert(lake->left==stock-2 && game.released==2 && materialBalance()==balance);
+
+    // Skim the entire original waterline, reload, then cut the bank normally.
+    dive(&game,0);
+    const int taps[]={178,187,196,205,214,223,232,240};
+    stock=lake->left;
+    int total=count(WATER)+stock;
+    for (size_t i=0;i<sizeof taps/sizeof taps[0];i++) {
+        assert(relocate(&game,(Point){taps[i],33}));
+        step(&game,DOWN|BRACE|INTAKE,INTAKE);
+    }
+    assert(game.tank==72 && lake->left==stock-game.tank);
+    assert(count(WATER)+lake->left+game.tank==total);
+    stock=lake->left;
+    assert(saveGame(&game) && loadGame(&game) && lake->left==stock && game.tank==72);
+    Point log=game.logs[1];
+    assert(relocate(&game,(Point){log.x-10,log.y-3}));
+    for (int i=0;i<10000;i++) {
+        step(&game,i ? 0 : LEFT|FIRE|BRACE,0);
+        if (i==599) assert(game.jetCount && lake->left>0 && lake->left<stock);
+    }
+    assert(!lake->left && game.released==(unsigned)stock && count(WATER)+game.tank==total);
+    assert(saveGame(&game) && loadGame(&game) && !lake->left);
+    puts("PASS cross-chamber bank, cooling, surface intake, reserve depletion and reload");
+}
+
 // Mirror one narrow outlet. A dry shaft catches the discharge. A wall
 // between the opening and the log must stop both water and impulse.
 static void pressure(void) {
@@ -556,18 +794,32 @@ static void pressure(void) {
     step(&game,LEFT|BRACE|FIRE,0);
     assert(game.jetCount && game.jets[0].y==79 && game.jets[0].dx>20);
 
+    Lake *lake=&game.lakes[5];
+    int stock=lake->left;
+    for (int i=0;i<600;i++) step(&game,0,0);
+    assert(lake->left>0 && lake->left<stock);
+    stock=lake->left;
+    assert(saveGame(&game) && loadGame(&game) && lake->left==stock);
+    for (int i=0;i<600;i++) step(&game,0,0);
+    assert(lake->left<stock);
+
     // A broad waterfall hits an open floor and spreads without a jet.
     dive(&game,42);
     box(2,2,W-4,H-4,ROCK);
     box(80,20,180,51,AIR);
     box(197,40,7,22,WATER);
+    // Empty air and an isolated drop crossing an old waterline cannot tap it.
+    game.lakes[1]=(Lake){214,238,49,100};
+    game.cell[48][220]=WATER;
     for (int i=0;i<60;i++) {
         step(&game,0,0);
         assert(!game.jetCount);
     }
 
-    enum { SHALLOW, DEEP, WALL, STOP, SLOPE, FLOODED, RECESS, RAISED };
-    for (int d=-1;d<=1;d+=2) for (int trial=SHALLOW;trial<=RAISED;trial++) {
+    assert(game.lakes[1].left==100 && count(WATER)==7*22+1);
+
+    enum { SHALLOW, DEEP, WALL, STOP, SLOPE, FLOODED, RECESS, RAISED, TWO, DROP };
+    for (int d=-1;d<=1;d+=2) for (int trial=SHALLOW;trial<=DROP;trial++) {
         dive(&game,42);
         box(2,2,W-4,H-4,ROCK);
         box(80,40,40,30,AIR);
@@ -577,8 +829,8 @@ static void pressure(void) {
         box(180,30,41,surface-30,AIR);
         box(180,surface,41,depth,WATER);
         box(d>0 ? 221 : 120,y,60,1,AIR);
-        box(d>0 ? 224 : 120,71,57,80,AIR);
-        if (trial>=FLOODED) {
+        box(d>0 ? 224 : 120,71,57,trial==DEEP ? 200 : 80,AIR);
+        if (trial>=FLOODED && trial<=RAISED) {
             // The same deep pool feeds a low tunnel or a five-cell recess.
             // Moving the only outlet up one row must shorten the jet.
             int height=trial==FLOODED ? 1 : 5;
@@ -595,21 +847,52 @@ static void pressure(void) {
             box(d>0 ? 221 : 120,30,60,40,AIR);
             game.cell[61][edge+5*d]=ROCK;
         }
+        if (trial==TWO || trial==DROP) game.tick=1;
+        if (trial==TWO) box(d>0 ? 221 : 120,64,60,1,AIR);
+        if (trial==DROP) {
+            game.cell[69][edge+6*d]=WATER;
+            game.cell[70][edge+6*d]=ROCK;
+            game.cell[69][edge+7*d]=AIR;
+        }
+        // Replace the generated terrain and sources with one measured reservoir.
+        memset(game.lakes,0,sizeof game.lakes);
+        int stock=trial==DEEP ? 9*41*(depth-HEAD) : 0;
+        if (stock) game.lakes[1]=(Lake){180,220,surface,stock};
         int water=count(WATER);
         step(&game,0,0);
-        int reach=trial==WALL ? 7 : trial==STOP ? 20+HALF_LOG : 2*(y-surface);
+        if (trial==DROP) assert(game.cell[70][edge+7*d]==WATER);
+        int reach=trial==DROP ? 5 : trial==WALL ? 7 : trial==STOP ? 20+HALF_LOG : 2*(y-surface);
         assert(game.jetCount && game.jets[0].y==y && game.jets[0].dx==reach*d);
         assert(game.cell[y][edge+reach*d]==WATER);
-        int pushed=trial==DEEP || trial>=SLOPE;
+        int pushed=trial==DEEP || (trial>=SLOPE && trial!=DROP);
         assert(game.logs[0].x==log+(pushed ? d : 0));
-        if (trial==DEEP) {
-            for (int i=1;i<=1000;i++) {
-                step(&game,0,0);
-                if (i==500) assert(game.jetCount && abs(game.jets[0].dx)<reach/2);
-            }
-            assert(!game.jetCount);
+        if (trial==TWO) {
+            // The original row scan feeds the left upper outlet on tick four.
+            if (d<0) for (int i=0;i<3;i++) step(&game,0,0);
+            assert(game.jetCount==2 && game.jets[1].y==64);
         }
-        assert(count(WATER)==water);
+        if (trial==DEEP) {
+            static Game resumed;
+            int active=1;
+            for (int i=1;i<8000;i++) {
+                if (i==3600) assert(saveGame(&game) && loadGame(&resumed));
+                step(&game,0,0);
+                active+=game.jetCount>0;
+                if (i==59) {
+                    assert(active==60 && game.jets[0].dx==reach*d);
+                    assert(nearby(WATER,d>0 ? 221 : 120,70,60,61)==60);
+                }
+                if (i==3600) {
+                    step(&resumed,0,0);
+                    assert(game.jetCount && resumed.jetCount && game.jets[0].dx==resumed.jets[0].dx);
+                    assert(game.lakes[1].left==resumed.lakes[1].left);
+                    assert(!memcmp(game.cell,resumed.cell,sizeof game.cell));
+                }
+            }
+            assert(active>=7200 && active<=7600 && !game.jetCount && !game.lakes[1].left);
+            printf("41x22 outlet %+d, %d active ticks, %.2f seconds\n",d,active,active/60.);
+        }
+        assert(count(WATER)==water+stock);
     }
 }
 
@@ -1222,7 +1505,7 @@ static void steamPixels(void) {
     static uint32_t dry[240][320];
     for (int d=-1;d<=1;d+=2) {
         dive(&game,42);
-        box(137,35,27,45,AIR);
+        box(124,35,40,75,AIR);
         box(150+d,35,1,45,ROCK);
         box(137,52,27,1,ROCK);
         game.cell[75][150]=LAVA;
@@ -1381,7 +1664,7 @@ static void undermine(void) {
 }
 
 static void sealedCorners(void) {
-    const int materials[]={ORE,SAND,WATER,LAVA,OBSIDIAN};
+    const int materials[]={ORE,SAND,WATER,LAVA,OBSIDIAN,OIL,RUBBLE};
     for (int d=-1;d<=1;d+=2) for (size_t i=0;i<sizeof materials/sizeof materials[0];i++) {
         dive(&game,42);
         box(147,58,7,6,ROCK);
@@ -1550,7 +1833,7 @@ static void saves(void) {
     char paths[2][1024];
     unsigned seq[2];
     for (int i=0;i<2;i++) {
-        snprintf(paths[i],sizeof paths[i],"%s/siltwake-v7-%d.sav",getenv("XDG_DATA_HOME"),i);
+        snprintf(paths[i],sizeof paths[i],"%s/siltwake-v9-%d.sav",getenv("XDG_DATA_HOME"),i);
         FILE *f=fopen(paths[i],"rb");
         assert(f && !fseek(f,4,SEEK_SET) && fread(&seq[i],4,1,f)==1);
         assert(!fseek(f,0,SEEK_END) && ftell(f)<135000);
@@ -1570,7 +1853,7 @@ static void saves(void) {
     memset(&game.cell[py(&game)][px(&game)-2],SAND,5);
     assert(saveGame(&game) && loadGame(&game) && clear(&game,px(&game),py(&game)));
     char tmp[1024];
-    snprintf(tmp,sizeof tmp,"%s/siltwake-v7-write.tmp",getenv("XDG_DATA_HOME"));
+    snprintf(tmp,sizeof tmp,"%s/siltwake-v9-write.tmp",getenv("XDG_DATA_HOME"));
     assert(!mkdir(tmp,0700));
     char blocker[1100];
     snprintf(blocker,sizeof blocker,"%s/keep",tmp);
@@ -1633,6 +1916,8 @@ static void spans(int scenario) {
                                       y>=58 && y<68 ? WATER : AIR,W-4);
         settle(&game);
         for (int y=2;y<H-2;y++) assert(game.left[y]>game.right[y]);
+    } else if (scenario==3) {
+        for (int i=0;i<50;i++) step(&game,RIGHT,0);
     } else if (scenario==2) {
         Point log=game.logs[1];
         assert(relocate(&game,(Point){log.x-10,log.y-3}));
@@ -1644,6 +1929,7 @@ static void spans(int scenario) {
     for (int i=0;i<400;i++) {
         int keys=scenario<0 ? (i<80 ? DOWN|FIRE : RIGHT|FIRE|JET) : command(i,scenario);
         if (scenario==2) keys=i ? 0 : LEFT|FIRE|BRACE;
+        if (scenario==3) keys=i ? 0 : FIRE;
         for (int y=2;y<H-2;y++) {
             full.left[y]=2;
             full.right[y]=W-3;
@@ -1783,9 +2069,13 @@ int main(void) {
     assert(!strcmp(padLabels(SDL_GAMEPAD_TYPE_XBOXONE),"ABXY"));
     SDL_FlushEvents(SDL_FIRSTEVENT,SDL_LASTEVENT);
     assert(!loadGame(&game) && !game.saveError);
+    chain();
+    ignition();
+    ingredients();
     survey();
     discoveries();
     openingRoute();
+    lakeReserves();
     pressure();
     soak();
     edges();
@@ -1846,7 +2136,7 @@ int main(void) {
     rafting();
     foundry();
     saves();
-    for (int i=-1;i<=2;i++) spans(i);
+    for (int i=-1;i<=3;i++) spans(i);
     for (int i=-1;i<=1;i++) paced(i);
     SDL_CloseGamepad(pad);
     SDL_JoystickClose(js);

@@ -103,6 +103,11 @@ static void basin(Game *g,int x,int y,int w,int depth,int m) {
             g->cell[y+j][x+i]=edge ? ROCK : dune ? AIR : material;
         }
     }
+    // Size the reserve from the surface span and head above the sandy bed.
+    if (m==WATER) {
+        int a=x-w+3,b=x+w-3;
+        g->lakes[y/DY*COLS+x/DX]=(Lake){a,b,y,9*(b-a+1)*(depth-5-HEAD)};
+    }
     fill(g,x-w+3,y-34,2*w-5,34,AIR);
     if (m==ICE) icicles(g,x-w+3,y/DY*DY,2*w-5);
     if (m==LAVA) {
@@ -132,6 +137,36 @@ static void spring(Game *g,int index,int x,int y) {
         g->springs[index]=(Spring){x,j,SEALED+DRIPS};
         break;
     }
+}
+
+// A cracked shelf held up by a narrow rock pillar, with gas under its lip.
+static void shelf(Game *g,int x,int y,int width) {
+    fill(g,x,y,width,2,FRAGILE);
+    fill(g,x+5,y+2,2,11,ROCK);
+    fill(g,x,y+2,5,6,GAS);
+}
+
+static void spillway(Game *g) {
+    // The right wall plugs a chute. Its foot bends under the gas pocket
+    // so the oil has to reach lava before the pillar can break.
+    fill(g,120,64,4,7,ROCK);
+    fill(g,124,64,2,27,ROCK);
+    fill(g,126,53,23,55,ROCK);
+    fill(g,130,53,17,1,AIR);
+    fill(g,130,54,17,9,OIL);
+    fill(g,126,64,4,23,AIR);
+    fill(g,130,85,2,2,AIR);
+    fill(g,132,66,15,12,WATER);
+    fill(g,132,80,15,18,AIR);
+    fill(g,117,91,32,22,ROCK);
+    hollow(g,133,99,15,12);
+    for (int y=106;y<=111;y++) for (int x=118;x<=148;x++)
+        if (g->cell[y][x]==AIR) g->cell[y][x]=WATER;
+    shelf(g,132,78,15);
+    fill(g,126,87,13,7,ROCK);
+    fill(g,132,87,5,2,AIR);
+    fill(g,132,89,5,4,LAVA);
+    fill(g,149,48,10,66,AIR); // Keep the passage to the next chamber open.
 }
 
 void dive(Game *g,unsigned seed) {
@@ -168,7 +203,9 @@ void dive(Game *g,unsigned seed) {
     int bank=209+lakeWidth+2,bed=59+lakeDepth-6;
     fill(g,bank,40,52,bed-40,AIR);
     fill(g,bank,bed,21,3,ROCK);
-    fill(g,bank+21,bed,31,20,AIR);
+    // Give the spill a way into the chamber below before it backs up over the log.
+    fill(g,bank+21,bed,2*DX-bank-21,DY+48-bed,AIR);
+    fill(g,2*DX-16,DY+48,4,2*DY,AIR);
     g->logs[1]=(Point){bank+12,bed-1};
     int vent=seed%COLS;
     for (int j=0;j<ROWS;j++) for (int i=0;i<COLS;i++) {
@@ -189,6 +226,14 @@ void dive(Game *g,unsigned seed) {
             continue;
         }
         if (j*DY==boundaries[2] && i==vent) roll=0;
+        if (roll==8) {
+            int x=p.x-16,y=j*DY+62,w=12+p.x%9;
+            fill(g,x-2,y-2,w+4,33,ROCK);
+            fill(g,x,y-2,w,11,OIL);
+            hollow(g,x+w/2,y+26,w,10);
+            fill(g,x,y+11,w,9,AIR);
+            shelf(g,x,y+9,w);
+        }
         if (roll>=8) continue;
         int m=zone==3 && roll<4 ? LAVA : roll<(zone==1 ? 6 : zone==4 ? 1 : 3) ? SAND : WATER;
         int w=range(g,23,zone==4 ? 58 : 51);
@@ -206,6 +251,9 @@ void dive(Game *g,unsigned seed) {
     fill(g,72,64,48,7,ROCK);
     fill(g,76,64,16,2,METAL);
     hollow(g,106,94,34,23);
+    spillway(g);
+    // Drain the spring through a slot narrower than the diver.
+    fill(g,114,64,3,90,AIR);
     basin(g,37,55,range(g,21,30),range(g,18,31),SAND);
     for (int j=2;j<=32;j++) {
         int r=4+(32-j)/3;
@@ -234,30 +282,34 @@ void newWorld(Game *g) {
     g->saveNow=NEW_GAME;
 }
 
-static void spray(Game *g,int x,int y,int kind) {
+static Mote *spray(Game *g,int x,int y,int kind) {
     Mote *p=&g->motes[g->next];
     g->next=(g->next+1)%MOTES;
     *p=(Mote){x*SCALE,y*SCALE,(int)(randomBits(g)%321)-160,
         -(int)(randomBits(g)%260),12+(int)(randomBits(g)%14),kind};
+    return p;
 }
 
 static int suit(const Game *g,int x,int y) {
     return abs(x-px(g))<=2 && abs(y-py(g))<=3;
 }
 
-static int liquid(int m) { return m==WATER || m==LAVA; }
-static int openCell(int m) { return m==AIR || liquid(m); }
-static int mineable(int m) { return m==ROCK || m==SAND || m==OBSIDIAN || m==ICE || m==CRACK; }
+static int liquid(int m) { return m==WATER || m==LAVA || m==OIL; }
+static int light(int m) { return m==AIR || m==WATER || m==GAS || m==PRIMED || m==FLAME || m==OIL; }
+static int openCell(int m) { return light(m) || m==LAVA; }
+static int mineable(int m) {
+    return m==ROCK || m==SAND || m==OBSIDIAN || m==ICE || m==CRACK || m==FRAGILE || m==RUBBLE;
+}
 
-// Only Obsidian sinks through lava. Never cut a sealed corner or enter the suit.
+// Never cut a sealed corner or enter the suit.
 static int grain(Game *g,int x,int y,int d) {
     int m=g->cell[y+1][x+d];
     if (suit(g,x+d,y+1)) return 0;
-    if (g->cell[y][x]==OBSIDIAN) {
-        if (!openCell(m) || (d && !openCell(g->cell[y][x+d]))) return 0;
+    if (!openCell(m) || (d && !openCell(g->cell[y][x+d]))) return 0;
+    if (g->cell[y][x]==OBSIDIAN || g->cell[y][x]==RUBBLE) {
         // Stagger submerged grains. A pause keeps the row active for another turn.
         if (liquid(m) && !(randomBits(g)%3)) return 1;
-    } else if (m>=SAND || (d && g->cell[y][x+d]>=SAND)) return 0;
+    } else if (m==LAVA || (d && g->cell[y][x+d]==LAVA)) return 0;
     g->cell[y+1][x+d]=g->cell[y][x];
     g->cell[y][x]=m;
     return 1;
@@ -285,7 +337,7 @@ static void scour(Game *g,int x,int y,int toX,int toY,int drift) {
 // Drawing and lift use the same height, including low rock ceilings.
 int plume(const Game *g,const Vent *v) {
     int h=0;
-    while (h<32 && g->cell[v->y-h-1][v->x]<SAND) h++;
+    while (h<32 && light(g->cell[v->y-h-1][v->x])) h++;
     return h;
 }
 
@@ -296,7 +348,7 @@ static int reaches(const Game *g,const Vent *v,int x,int y,int halfHeight) {
     for (int j=y-halfHeight;j<=y+halfHeight && j<v->y;j++) {
         if (j<top) continue;
         int a=v->x;
-        while (a!=x && g->cell[j][a+d]<SAND) a+=d;
+        while (a!=x && light(g->cell[j][a+d])) a+=d;
         if (a==x) return 1;
     }
     return 0;
@@ -310,7 +362,7 @@ int steamAt(const Game *g,int x,int y,int halfHeight) {
 // Keep lift at the suit first, then nearby open shafts, then covered sources.
 static int ventPriority(const Game *g,const Vent *v) {
     if (!v->life) return -1;
-    if (g->cell[v->y-1][v->x]>=SAND) return 0;
+    if (!light(g->cell[v->y-1][v->x])) return 0;
     if (reaches(g,v,px(g),py(g),3)) return W+H;
     return W+H-abs(v->x-px(g))-abs(v->y-py(g));
 }
@@ -337,6 +389,23 @@ static void steam(Game *g,int x,int y) {
 
 static const Point sides[]={{0,-1},{-1,0},{1,0},{0,1}};
 
+// A generated lake feeds its original surface only when water moves out.
+static void refill(Game *g,int x,int y) {
+    // The lake is stored in its center chamber, but its bank can cross the boundary.
+    int col=x/DX;
+    for (int i=col-1;i<=col+1;i++) {
+        if (i<0 || i>=COLS) continue;
+        Lake *lake=&g->lakes[y/DY*COLS+i];
+        if (y!=lake->y || x<lake->a || x>lake->b || !lake->left) continue;
+        if (g->cell[y][x]!=AIR || g->cell[y+1][x]!=WATER || g->cell[y+2][x]!=WATER) return;
+        if (g->cell[y][x-1]!=WATER && g->cell[y][x+1]!=WATER) return;
+        g->cell[y][x]=WATER;
+        lake->left--;
+        g->released++;
+        return;
+    }
+}
+
 static void cool(Game *g,int x,int y) {
     // Thaw one connected layer around each contact. One drop can cool
     // this cell immediately, leaving the rest to run down into the pool.
@@ -357,8 +426,50 @@ static void cool(Game *g,int x,int y) {
         if (g->cell[b][a]!=WATER) continue;
         g->cell[b][a]=AIR;
         g->cell[y][x]=OBSIDIAN;
+        refill(g,a,b);
         steam(g,x,y);
         wake(g,x-1,x+1,y-1,y+1);
+        return;
+    }
+}
+
+enum { IGNITING=PUFF+1, MELTING, RISING, BLAST=8 };
+
+// No recursion. A neighboring pocket can light on the next tick.
+static void burst(Game *g,int x,int y) {
+    for (int j=-BLAST;j<=BLAST;j++) for (int i=-BLAST;i<=BLAST;i++) {
+        int a=x+i,b=y+j;
+        if (i*i+j*j>BLAST*BLAST || a<2 || a>=W-2 || b<2 || b>=H-2) continue;
+        int m=g->cell[b][a];
+        if (m==ROCK) g->cell[b][a]=AIR;
+        if (m==GAS || m==PRIMED) g->cell[b][a]=IGNITING;
+    }
+    wake(g,x-BLAST,x+BLAST,y-BLAST,y+BLAST);
+    for (int i=0;i<32;i++) {
+        Mote *p=spray(g,x,y,FLAME);
+        p->vx*=2;
+        p->vy=2*p->vy+260;
+    }
+}
+
+static int hot(const Game *g,int x,int y) {
+    for (int k=0;k<4;k++) {
+        int m=g->cell[y+sides[k].y][x+sides[k].x];
+        if (m==LAVA || m==FLAME) return 1;
+    }
+    return 0;
+}
+
+// The reaction pass runs top down. Mark bubbles so gravity wakes
+// their new neighbors, even when the rest of the row was asleep.
+static void rise(Game *g,int x,int y) {
+    int side=(x+y+g->tick)&1 ? 1 : -1;
+    for (int i=0;i<3;i++) {
+        int d=i==0 ? 0 : i==1 ? side : -side;
+        if (g->cell[y-1][x+d]!=AIR || (d && g->cell[y][x+d]!=AIR)) continue;
+        g->cell[y-1][x+d]=RISING;
+        g->cell[y][x]=AIR;
+        wake(g,x-1,x+1,y-1,y);
         return;
     }
 }
@@ -366,7 +477,7 @@ static void cool(Game *g,int x,int y) {
 // Only lava present at the start of the tick melts sand and gold. Mark new liquid
 // until the pass ends so scan direction and reload spans cannot extend a seam.
 static void react(Game *g,uint8_t melted[H]) {
-    enum { MELTING=PUFF+1 };
+    int bursts=4;
     for (int y=2;y<H-2;y++) {
         int left=g->left[y],right=g->right[y];
         // Bottom-up settling can consume the wake above a moving row
@@ -375,9 +486,25 @@ static void react(Game *g,uint8_t melted[H]) {
             if (g->left[y+1]<left) left=g->left[y+1];
             if (g->right[y+1]>right) right=g->right[y+1];
         }
-        if (left>right || !memchr(&g->cell[y][left],LAVA,right-left+1)) continue;
+        if (left>right) continue;
+        g->left[y]=left;
+        g->right[y]=right;
+        int length=right-left+1;
+        uint8_t *row=&g->cell[y][left];
+        if (!memchr(row,LAVA,length) && !memchr(row,OIL,length) && !memchr(row,GAS,length) && !memchr(row,PRIMED,length)) continue;
         for (int x=left;x<=right;x++) {
-            if (g->cell[y][x]!=LAVA) continue;
+            int m=g->cell[y][x];
+            if (m==PRIMED || ((m==OIL || m==GAS) && hot(g,x,y))) {
+                if (m!=OIL && bursts) {
+                    burst(g,x,y);
+                    bursts--;
+                } else {
+                    g->cell[y][x]=m==OIL ? IGNITING : PRIMED;
+                    wake(g,x,x,y,y);
+                }
+                continue;
+            }
+            if (m!=LAVA) continue;
             for (int k=0;k<4;k++) {
                 int a=x+sides[k].x,b=y+sides[k].y;
                 int grain=g->cell[b][a];
@@ -387,17 +514,51 @@ static void react(Game *g,uint8_t melted[H]) {
                 spray(g,a,b,grain);
                 wake(g,a,a,b,b);
             }
-            cool(g,x,y);
         }
     }
-    // Both old and freshly melted lava must cool before gravity separates them.
+    // Existing lava gets first use of water, then freshly melted grains.
+    for (int y=2;y<H-2;y++) {
+        int left=g->left[y],right=g->right[y];
+        if (left>right || !memchr(&g->cell[y][left],LAVA,right-left+1)) continue;
+        for (int x=left;x<=right;x++) if (g->cell[y][x]==LAVA) cool(g,x,y);
+    }
     for (int y=2;y<H-2;y++) if (melted[y]) {
-        for (int x=g->left[y];x<=g->right[y];x++) {
-            if (g->cell[y][x]!=MELTING) continue;
+        for (int x=g->left[y];x<=g->right[y];x++) if (g->cell[y][x]==MELTING) {
             g->cell[y][x]=LAVA;
             cool(g,x,y);
         }
     }
+    // Both cooling and blasts can open a diagonal escape on a later row.
+    for (int y=2;y<H-2;y++) {
+        int left=g->left[y],right=g->right[y];
+        if (left>right || !memchr(&g->cell[y][left],GAS,right-left+1)) continue;
+        for (int x=left;x<=right;x++) if (g->cell[y][x]==GAS) rise(g,x,y);
+    }
+}
+
+// A continuous cracked seam shares its supports. Splitting it by mining
+// leaves each side to stand or fall on its own.
+static void collapse(Game *g,int y) {
+    int x=g->left[y],right=g->right[y];
+    while (x<=right) {
+        uint8_t *seam=memchr(&g->cell[y][x],FRAGILE,right-x+1);
+        if (!seam) break;
+        int start=(int)(seam-g->cell[y]);
+        while (g->cell[y][start-1]==FRAGILE) start--;
+        int held=0;
+        for (x=start;g->cell[y][x]==FRAGILE;x++) {
+            int m=g->cell[y+1][x];
+            held|=m==ROCK || m==FRAGILE || m==METAL || m==RIM;
+        }
+        if (!held) {
+            fill(g,start,y,x-start,1,RUBBLE);
+            wake(g,start,x-1,y,y);
+        }
+    }
+}
+
+static int sinks(int m,int below) {
+    return below==AIR || below==GAS || (m==WATER && below==OIL);
 }
 
 // A sloping bank can put the roof several cells beyond the sill. Look
@@ -426,7 +587,7 @@ static int outflow(Game *g,int end,int y,int d,int width) {
         while (head<MAX_HEAD && g->cell[y-head-1][x]==WATER && g->cell[y-head-1][x+d]==WATER) head++;
         if (head>best) best=head;
     }
-    if (best<4 || !bankAbove(g,end,y,d)) return lip;
+    if (best<HEAD || !bankAbove(g,end,y,d)) return lip;
     int n=1;
     while (n<2*best && g->cell[y][end+(n+1)*d]==AIR) n++;
     if (n>1) {
@@ -442,25 +603,32 @@ void settle(Game *g) {
     react(g,melted);
     for (int y=H-3;y>=2;y--) {
         int dir=randomBits(g)&1 ? 1 : -1;
+        if (g->left[y]>g->right[y]) continue;
+        collapse(g,y);
         int left=g->left[y],right=g->right[y];
-        if (left>right) continue;
         g->left[y]=W;
         g->right[y]=0;
         int first=W,last=0;
         for (int x=dir>0 ? left : right;x>=left && x<=right;x+=dir) {
             int m=g->cell[y][x];
-            if (m==SAND || m==ORE || m==OBSIDIAN) {
+            if (m==PRIMED) { wake(g,x,x,y,y); continue; }
+            if (m==RISING) g->cell[y][x]=GAS;
+            else if (m==IGNITING || m==FLAME) {
+                // Stagger burnout across the surface instead of flashing a whole pool.
+                g->cell[y][x]=m==FLAME && !((g->tick+3*x+5*y)%24) ? AIR : FLAME;
+            } else if (m==SAND || m==ORE || m==OBSIDIAN || m==RUBBLE) {
                 if (!grain(g,x,y,0) && !grain(g,x,y,dir) && !grain(g,x,y,-dir)) continue;
             } else if (liquid(m)) {
                 int d=0;
-                if (g->cell[y+1][x]!=AIR) {
-                    if (g->cell[y][x+dir]<SAND && g->cell[y+1][x+dir]==AIR) d=dir;
-                    else if (g->cell[y][x-dir]<SAND && g->cell[y+1][x-dir]==AIR) d=-dir;
+                if (!sinks(m,g->cell[y+1][x])) {
+                    if (g->cell[y][x+dir]<SAND && sinks(m,g->cell[y+1][x+dir])) d=dir;
+                    else if (g->cell[y][x-dir]<SAND && sinks(m,g->cell[y+1][x-dir])) d=-dir;
                     else continue;
                 }
+                g->cell[y][x]=g->cell[y+1][x+d];
                 g->cell[y+1][x+d]=m;
-                g->cell[y][x]=AIR;
                 if (m==WATER) {
+                    refill(g,x,y);
                     if (d && g->cell[y+1][x]==SAND) scour(g,x,y+1,x+d,y+1,d);
                     else if (!((x+y+g->tick)&3)) scour(g,x+dir,y,x+d,y+1,0);
                     if (g->cell[y+2][x+d]!=AIR && !(randomBits(g)%12)) spray(g,x+d,y,WATER);
@@ -489,12 +657,11 @@ void settle(Game *g) {
                 int end=d>0 ? b : a;
                 if (g->cell[y][end+d]!=AIR) continue;
                 int target=m==WATER && feed>=0 ? outflow(g,end,y,d,b-a+1) : end+d;
-                if (feed>=0) g->cell[y-1][feed]=AIR;
-                else {
-                    if (g->cell[y+1][end+d]!=AIR) continue;
-                    g->cell[y][end]=AIR;
-                }
+                if (feed<0 && g->cell[y+1][end+d]!=AIR) continue;
+                Point from=feed>=0 ? (Point){feed,y-1} : (Point){end,y};
+                g->cell[from.y][from.x]=AIR;
                 g->cell[y][target]=m;
+                if (m==WATER) refill(g,from.x,from.y);
                 // Skip the airborne drop even when a full scan reaches its landing.
                 if (target>x) x=target;
                 if (m==WATER && feed>=0) scour(g,end,y+1,target,y,d);
@@ -603,8 +770,8 @@ static int ride(Game *g,int vertical,int boost) {
         for (int x=p->x-HALF_LOG;x<=p->x+HALF_LOG;x++) {
             wet+=g->cell[p->y][x]==WATER;
             above+=g->cell[p->y-1][x]==WATER;
-            floor|=g->cell[p->y+1][x]>=SAND;
-            roof|=g->cell[p->y-1][x]>=SAND;
+            floor|=!light(g->cell[p->y+1][x]);
+            roof|=!light(g->cell[p->y-1][x]);
         }
         int dy=above>HALF_LOG && !roof ? -1 : wet<=HALF_LOG && !floor ? 1 : 0;
         // A rising deck can cross the feet before gravity advances the suit.
@@ -662,8 +829,7 @@ static void move(Game *g,int horizontal,int vertical,int boost,int digging) {
     int standing=ride(g,vertical,boost);
     if (boost) {
         g->vy=-250;
-        spray(g,x,y+3,wet ? m : AIR);
-        g->motes[(g->next+MOTES-1)%MOTES].vy=196;
+        spray(g,x,y+3,wet ? m : AIR)->vy=196;
     } else if (steamAt(g,px(g),py(g),3)) {
         g->vy=-224;
         standing=0;
@@ -777,11 +943,12 @@ static Point pumpRay(const Game *g,Point start,Point ray,int action) {
         Point p=rayCell(g,start,ray,k);
         if (!openStep(g,previous,p)) break;
         int m=g->cell[p.y][p.x];
+        if (m==OIL) break;
         if (liquid(m)) {
             if (fluid && fluid!=m) break;
             fluid=m;
             if (in) last=p;
-        } else if (action==POUR && k>=6) last=p;
+        } else if (action==POUR && k>=6 && m==AIR) last=p;
         if (!action) {
             last=p;
             if (p.x-start.x==g->target.x-g->origin.x && p.y-start.y==g->target.y-g->origin.y) break;
@@ -811,6 +978,7 @@ static void pump(Game *g,int buttons) {
         if (!p.x) continue;
         if (in) g->fluid=g->cell[p.y][p.x];
         g->cell[p.y][p.x]=in ? AIR : g->fluid;
+        if (in && g->fluid==WATER) refill(g,p.x,p.y);
         g->tank+=in ? 1 : -1;
         if (!g->stream) { g->target=p; g->ray=ray; }
         g->stream=g->fluid;

@@ -622,6 +622,19 @@ static void burst(Game *g,int x,int y) {
     }
     wake(g,x-r,x+r,y-r,y+r);
 
+    // Retire the farthest effect first, oldest on ties.
+    Point cam=camera(g);
+    Blast next={x,y,r,BLAST_TICKS};
+    int drop=0, farthest=blastDistance(g->blasts[0],cam);
+    for (int i=1;i<BLASTS;i++) {
+        int d=blastDistance(g->blasts[i],cam);
+        if (d>farthest) { drop=i; farthest=d; }
+    }
+    if (blastDistance(next,cam)<=farthest) {
+        memmove(g->blasts+drop,g->blasts+drop+1,(BLASTS-1-drop)*sizeof(Blast));
+        g->blasts[BLASTS-1]=next;
+    }
+
     // An expanding rim of sparks reaches the crater edge in 18 ticks.
     for (int i=0;i<2*r;i++) {
         Mote *p=spray(g,x,y,FLAME);
@@ -1611,6 +1624,7 @@ void step(Game *g,int held,int pressed) {
         return;
     }
     g->tick++;
+    for (int i=0;i<BLASTS;i++) if (g->blasts[i].life) g->blasts[i].life--;
     if (g->returnBlocked) g->returnBlocked--;
     for (int i=0;i<VENTS;i++) if (g->vents[i].life) g->vents[i].life--;
     for (int i=0;i<MOTES;i++) {

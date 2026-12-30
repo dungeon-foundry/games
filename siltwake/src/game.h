@@ -1,4 +1,5 @@
 #pragma once
+#include <limits.h>
 #include <stdint.h>
 
 enum { COLS=12, ROWS=12, DX=168, DY=120, W=COLS*DX, H=ROWS*DY };
@@ -12,6 +13,8 @@ enum { CHECKPOINT=1, NEW_GAME };
 
 typedef struct { int x, y; } Point;
 typedef struct { int x, y, vx, vy, life, kind; } Mote;
+enum { BLASTS=8, BLAST_TICKS=40 };
+typedef struct { int x, y, radius, life; } Blast;
 typedef struct { int x, y, dx, dy, lane, age, material; } Shot;
 typedef struct { int x, y, life; } Vent;
 typedef struct { int x, y, left; } Spring; // SEALED + drips, or remaining waterfall cells
@@ -49,6 +52,7 @@ typedef struct {
     int shotCount, sprayDelta, fan;
     Point trip;
     int exitFrom, exitChoice, saveNow, saveError;
+    Blast blasts[BLASTS];
 } Game;
 
 extern const Point home;
@@ -57,6 +61,17 @@ static inline int py(const Game *g) { return g->y / SCALE; }
 // World to scene translation in whole 320x240 pixels, including at the rim.
 static inline Point camera(const Game *g) {
     return (Point){160-g->x/128-1,120-g->y/128-1};
+}
+// Distance to the viewport in scene pixels. Unreachable effects go first.
+static inline int blastDistance(Blast b,Point cam) {
+    if (!b.life) return INT_MAX;
+    int x=2*b.x+1+cam.x,y=2*b.y+1+cam.y;
+    int dx=x<0 ? -x : x>=320 ? x-319 : 0;
+    int dy=y<0 ? -y : y>=240 ? y-239 : 0;
+    // Chips travel up to 33 ticks. Gravity only extends the vertical reach.
+    int reach=5*b.radius;
+    if (dx>reach || dy>reach+112) return INT_MAX;
+    return dx>dy ? dx : dy;
 }
 void dive(Game *g,unsigned seed);
 void newWorld(Game *g);
@@ -69,6 +84,7 @@ extern const int compass[MATERIALS];
 void cycleMaterial(Game *g);
 void selectMaterial(Game *g,int direction);
 void draw(const Game *g, uint32_t pixels[240][320], const char *buttons);
+void drawFPS(unsigned fps);
 int region(int y);
 extern const int boundaries[4];
 int plume(const Game *g,const Vent *v);

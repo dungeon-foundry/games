@@ -956,6 +956,7 @@ static void ignition(void) {
     assert(game.cell[2][1]==RIM && game.cell[2][4]==METAL && game.cell[2][17]==ROCK);
     assert(game.cell[2][16]==AIR && game.cell[2][130]==PRIMED && game.cell[3][130]==AIR);
     assert(saveGame(&game) && loadGame(&full) && !memcmp(game.cell,full.cell,sizeof game.cell));
+    for (int i=0;i<BLASTS;i++) assert(!full.blasts[i].life);
     step(&game,0,0);
     step(&full,0,0);
     assert(game.cell[2][130]==FLAME && !memcmp(game.cell,full.cell,sizeof game.cell));
@@ -1616,6 +1617,35 @@ static void materials(void) {
     puts("PASS eight tools, D-pad and stick wheel, pause, blur, tap order, Y/V spray and reload");
 }
 
+static uint32_t comparison[240][320];
+
+static void checkFPS(Uint64 now,unsigned expected) {
+    draw(&game,pixels,"BAYX");
+    present(now);
+    draw(&game,comparison,"BAYX");
+    if (game.mode==PLAY) {
+        assert(memcmp(pixels,comparison,sizeof pixels));
+        drawFPS(expected);
+    }
+    assert(!memcmp(pixels,comparison,sizeof pixels));
+}
+
+static void frameRates(void) {
+    dive(&game,42);
+    game.blasts[0]=(Blast){26,5,48,BLAST_TICKS-8};
+    // Keep simulation frozen while presenting at 60 and then 30 Hz.
+    for (int i=0;i<30;i++) checkFPS(i*1000000000ULL/60,0);
+    for (int i=0;i<15;i++) checkFPS(500000000+i*1000000000ULL/30,60);
+    checkFPS(1000000000,30);
+    checkFPS(4000000000ULL,0);
+    for (int i=1;i<=10;i++) checkFPS(4000000000ULL+i*50000000,i==10 ? 20 : 0);
+    game.mode=PAUSED;
+    checkFPS(4510000000ULL,0);
+    game.mode=PLAY;
+    checkFPS(4520000000ULL,0);
+    puts("PASS presented FPS at 60, 30 and 20 Hz, suspension, pause and blast overlap");
+}
+
 static void gasBlasts(void) {
     // A bubble must ignite before it rises, even between oil spread ticks.
     for (int phase=0;phase<4;phase++) {
@@ -1643,6 +1673,8 @@ static void gasBlasts(void) {
         int lost=before-nearby(ROCK,245,145,111,111);
         printf("Gas %d cells, radius %d, rock removed %d\n",w*w,r,lost);
         assert(r==((int[]){14,23,31,39,47,48})[w/4]);
+        Blast b=game.blasts[BLASTS-1];
+        assert(b.x==300 && b.y==200 && b.radius==r && b.life==BLAST_TICKS);
         for (int d=-1;d<=1;d+=2) {
             assert(game.cell[200][300+d*r]==AIR && game.cell[200][300+d*(r+1)]==ROCK);
             assert(game.cell[200+d*r][300]==AIR && game.cell[200+d*(r+1)][300]==ROCK);
@@ -1658,6 +1690,51 @@ static void gasBlasts(void) {
     step(&game,0,0);
     assert(nearby(FLAME,2,2,100,100)==4097);
     assert(count(RIM)==W*H-(W-4)*(H-4));
+
+    // Eight distant ignitions must not evict the two bursts at the left edge.
+    dive(&game,42);
+    game.cell[50][22]=game.cell[50][30]=PRIMED;
+    for (int i=0;i<BLASTS;i++) game.cell[100][600+4*i]=PRIMED;
+    step(&game,0,0);
+    for (int i=0;i<BLAST_TICKS;i++) {
+        int visible=0;
+        for (int j=0;j<BLASTS;j++)
+            if (game.blasts[j].y==50 && game.blasts[j].life==BLAST_TICKS-i) visible++;
+        assert(visible==2);
+        draw(&game,pixels,"BAYX");
+        step(&game,0,0);
+    }
+    drive(2,0); // The four-burst limit defers the last two ignitions by two ticks.
+    assert(!nearby(PRIMED,600,100,4*BLASTS,1));
+    for (int i=0;i<BLASTS;i++) assert(!game.blasts[i].life);
+
+    // The ninth ignition moves into view after the two full batches to its right.
+    for (int x=241;x>=201;x-=40) {
+        dive(&game,42);
+        for (int i=0;i<BLASTS;i++) game.cell[30][x+4*i]=PRIMED;
+        game.cell[50][182]=PRIMED;
+        step(&game,0,0);
+        step(&game,RIGHT,0);
+        step(&game,RIGHT,0);
+        Blast b=game.blasts[BLASTS-1];
+        assert(b.x==182 && b.y==50 && b.life==BLAST_TICKS);
+    }
+
+    // A small blast 57 scene pixels above the frame still drops chips into view.
+    dive(&game,42);
+    game.y=200*SCALE+128;
+    draw(&game,comparison,"BAYX");
+    game.blasts[0]=(Blast){94,112,14,BLAST_TICKS-34};
+    draw(&game,pixels,"BAYX");
+    assert(memcmp(comparison,pixels,sizeof pixels));
+}
+
+static void burnOil(int ticks) {
+    drive(0,0);
+    for (int t=0;t<ticks;t++) {
+        tick();
+        for (int i=0;i<BLASTS;i++) assert(!game.blasts[i].life);
+    }
 }
 
 static void sprayFire(void) {
@@ -1675,17 +1752,17 @@ static void sprayFire(void) {
     pickMaterial(UP);
     assert(game.material==FLAME && !game.shotCount);
     drive(1,BRACE|DOWN|RIGHT|SHOOT);
-    drive(59,0);
+    burnOil(59);
     assert(nearby(HOT_OIL,250,215,100,3)>10 && nearby(OIL,250,215,100,3)>40);
     capture("slick");
     assert(saveGame(&game) && loadGame(&game) && game.material==FLAME);
-    drive(14*60,0);
+    burnOil(14*60);
     int halfway=nearby(HOT_OIL,250,215,100,3);
     assert(halfway>30 && halfway<80);
-    drive(12*60,0);
+    burnOil(12*60);
     int remaining=nearby(HOT_OIL,250,215,100,3);
     assert(remaining>0 && remaining<halfway);
-    drive(6*60,0);
+    burnOil(6*60);
     assert(!nearby(OIL,250,175,100,54) && !nearby(HOT_OIL,250,175,100,54) && !nearby(FLAME,250,175,100,54));
     assert(nearby(WATER,250,218,100,11)==1100 && nearby(ROCK,245,150,110,110)==rock);
 
@@ -1694,7 +1771,7 @@ static void sprayFire(void) {
     drive(1,BRACE|DOWN|RIGHT|SHOOT); drive(20,0);
     assert(nearby(OIL,250,217,100,1)==3);
     pickMaterial(UP);
-    drive(1,BRACE|DOWN|RIGHT|SHOOT); drive(30,0);
+    drive(1,BRACE|DOWN|RIGHT|SHOOT); burnOil(30);
     assert(!nearby(OIL,250,217,100,1) && nearby(HOT_OIL,250,217,100,1));
 
     // From spawn, build a large ceiling pocket and switch from Gas to Fire.
@@ -1709,6 +1786,12 @@ static void sprayFire(void) {
     assert(game.mode==PLAY && nearby(GAS,40,2,130,62)<100);
     assert(rock-nearby(ROCK,40,2,130,93)>1000);
     capture("gas-blast");
+    drive(1,START); drive(60,0); drive(1,START);
+    draw(&game,comparison,"BAYX");
+    assert(!memcmp(comparison,pixels,sizeof pixels));
+    memset(game.blasts,0,sizeof game.blasts);
+    draw(&game,comparison,"BAYX");
+    assert(memcmp(comparison,pixels,sizeof pixels));
     puts("PASS floating oil, sustained fire, burnout, reload and sprayed gas blast");
 }
 
@@ -2619,6 +2702,7 @@ int main(void) {
     SDL_FlushEvents(SDL_FIRSTEVENT,SDL_LASTEVENT);
     assert(!loadGame(&game) && !game.saveError);
     chain();
+    frameRates();
     ignition();
     gasBlasts();
     sprayFire();

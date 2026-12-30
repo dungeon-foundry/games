@@ -1,4 +1,6 @@
 #include "game.h"
+#include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -449,6 +451,91 @@ static void droplets(const Game *g,Point cam) {
     }
 }
 
+// A thin broken front outruns the fire. The wider falloff lights the stone
+// beyond the cut, even where the front itself has gaps.
+static void shockwave(int x,int y,int r,int t) {
+    int front=r*(2+t)/12, reach=front+r/3;
+    for (int j=-reach;j<=reach;j++) for (int i=-reach;i<=reach;i++) {
+        int d=i*i+j*j;
+        if (d>=reach*reach || (unsigned)(x+i)>=320 || (unsigned)(y+j)>=240) continue;
+        int light=(reach*reach-d)*(17-t)*10/(reach*reach);
+        Color c=mix(screen[y+j][x+i],0xff6422,light);
+        int rim=front*front-d;
+        if (rim>=0 && rim<6*front && abs(2*i+j)>front/4 && abs(i-2*j)>front/3 && abs(i+j)>front/6)
+            c=mix(c,rim<2*front ? CREAM : GOLD,(17-t)*(rim<2*front ? 15 : 7));
+        dot(x+i,y+j,c);
+    }
+}
+
+static void smoke(int x,int y,int r,int opacity) {
+    for (int j=-r;j<=r;j++) for (int i=-r;i<=r;i++) {
+        int d=i*i+j*j;
+        if (d>r*r || (unsigned)(x+i)>=320 || (unsigned)(y+j)>=240) continue;
+        Color ash=d>(r-2)*(r-2) ? 0x39263f : j<-r/2 ? 0x995668 : 0x59405e;
+        dot(x+i,y+j,mix(screen[y+j][x+i],ash,opacity));
+    }
+}
+
+static void explosion(const Blast *b,Point cam) {
+    int x=2*b->x+1+cam.x,y=2*b->y+1+cam.y,r=2*b->radius,t=BLAST_TICKS-b->life;
+    if (t<17) shockwave(x,y,r,t);
+    unsigned seed=hash(b->x,b->y);
+    int count=8+r/10;
+    for (int i=0;i<count;i++) {
+        unsigned h=hash(seed,i);
+        double angle=(i+(h%90)/100.)*6.283185307/count+seed%17;
+        double u=cos(angle),v=sin(angle);
+        int age=t-(int)(h%5);
+        if (age<0 || age>=36) continue;
+
+        // Stagger the rolls. The hot face recedes first, leaving curls of ash.
+        int travel=age<16 ? age*(32-age) : 256;
+        int d=r*(22+(int)(h>>8)%52)*travel/25600;
+        int bx=x+u*d,by=y+v*d-age*age/48;
+        int size=r*(16+(int)(h>>16)%18)/100;
+        int s=age<8 ? size*(age+2)/10 : size*(44-age)/36;
+        if (age>=12) {
+            smoke(bx,by,s,(36-age)*10);
+            smoke(bx-v*s,by+u*s-s/2,s*2/3,(36-age)*9);
+        }
+        if (age<20) {
+            int f=age<12 ? s : s*(20-age)/8;
+            int roll=f*age/24;
+            disk(bx,by,f,0xb42539);
+            disk(bx+v*f,by-u*f,f*2/3,0xe83922);
+            disk(bx-u*f/4,by-v*f/4,f*7/8,0xff6821);
+            disk(bx-u*f/2,by-v*f/2,f*2/3,GOLD);
+            disk(bx+v*f,by-u*f,f/2,0xff9521);
+            disk(bx+v*roll,by-u*roll,roll,0xed3a22);
+            disk(bx-v*f/2,by+u*f/2,f/3,age<12 ? 0xffde60 : 0xff8a1f);
+            if (age<12) disk(bx-u*f*2/3,by-v*f*2/3,f*(12-age)/14,CREAM);
+        }
+
+        // Chips carry their lit edge around the arc, then fall under gravity.
+        if (age>=5 && age<23+(int)(h%12)) {
+            int speed=35+(h>>24)%48;
+            int dx=u*r*speed/100,dy=v*r*speed/100-r/3;
+            int cx=x+dx*age/12,cy=y+dy*age/12+age*age/10;
+            int chip=age<20 ? 2 : 1;
+            disk(cx,cy,chip,INK);
+            box(cx-chip+1,cy-chip+1,chip+1,chip+1,0x82516a);
+            box(cx-chip+1,cy-chip,chip,1,age<16 ? GOLD : 0xc68a8f);
+        }
+    }
+    if (t<14) {
+        int core=r*(t<4 ? 2+2*t : 14-t)/32;
+        disk(x,y,core,GOLD);
+        disk(x,y,core*3/4,CREAM);
+        for (int i=0;i<9;i++) {
+            double angle=i*.698+seed%11;
+            double u=cos(angle),v=sin(angle);
+            int length=core*(6+hash(i,seed)%10)/6;
+            for (int j=length;j>0;j--)
+                disk(x+u*j,y+v*j,(length-j)/6,j>core ? GOLD : CREAM);
+        }
+    }
+}
+
 static void diver(const Game *g,Point cam) {
     static const char *sprite[]={
         "......###......",
@@ -540,6 +627,14 @@ static void text(int x,int y,const char *s,Color color) {
 
 static void center(int x,int y,const char *s,Color color) {
     text(x-3*(int)strlen(s),y,s,color);
+}
+
+void drawFPS(unsigned fps) {
+    char number[12];
+    snprintf(number,sizeof number,"%u",fps);
+    box(3,3,44,13,INK);
+    center(15,6,fps ? number : "--",CREAM);
+    text(27,6,"FPS",MINT);
 }
 
 enum { RESUME, HOME, DIVE, WORLD, SAVE, CANCEL, REPLACE, RETRY, LEAVE,
@@ -768,13 +863,20 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         Color c=colors[p->kind];
         if (p->kind==PUFF) puff(g,cam,x,y,2,c);
         else if (p->kind==FLAME) {
-            box(x-p->vx/128,y-p->vy/128,2,2,0xec4529);
-            disk(x,y,p->life>6 ? 2 : 1,0xff7224);
-            if (p->life>4) star(x,y,1,GOLD);
+            unsigned h=hash(p->vx,p->vy);
+            if (h%3) continue;
+            int lead=(int)(h>>16)%12*(24-p->life)/16;
+            x+=p->vx*lead/128; y+=p->vy*lead/128;
+            int length=p->life>6 ? 8+(h>>8)%16 : p->life;
+            for (int j=length;j>0;j--)
+                dot(x-p->vx*j/640,y-p->vy*j/640,j>length/2 ? 0xff4222 : GOLD);
+            if (p->life>6) disk(x,y,1,CREAM);
+            else dot(x,y,GOLD);
         }
         else if (p->life>14) box(x,y,2,2,c);
         else dot(x,y,c);
     }
+    for (int i=0;i<BLASTS;i++) if (blastDistance(g->blasts[i],cam)!=INT_MAX) explosion(&g->blasts[i],cam);
     droplets(g,cam); diver(g,cam);
     if (g->mode!=PLAY) panel(g,buttons);
     selection(g);

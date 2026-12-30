@@ -134,6 +134,26 @@ static void webTick(void) {
     }
 }
 
+// A browser callback can run several ticks or skip presentation entirely.
+static void present(Uint64 now) {
+    static Uint64 start,last;
+    static unsigned frames,fps;
+    if (game.mode!=PLAY || now-last>=1000000000) frames=fps=0;
+    last=now;
+    if (!frames) start=now;
+    Uint64 elapsed=now-start;
+    if (elapsed>=500000000) {
+        fps=(frames*1000000000ULL+elapsed/2)/elapsed;
+        frames=0;
+        start=now;
+    }
+    if (game.mode==PLAY) drawFPS(fps);
+    SDL_UpdateTexture(texture,NULL,pixels,sizeof pixels[0]);
+    SDL_RenderClear(renderer);
+    SDL_RenderTexture(renderer,texture,NULL,NULL);
+    if (SDL_RenderPresent(renderer) && game.mode==PLAY) frames++;
+}
+
 static void frame(void) {
 #ifdef __EMSCRIPTEN__
     // Start halfway between tick boundaries so small variations in callback
@@ -163,10 +183,7 @@ static void frame(void) {
 #endif
         }
         draw(&game,pixels,labels);
-        SDL_UpdateTexture(texture,NULL,pixels,sizeof pixels[0]);
-        SDL_RenderClear(renderer);
-        SDL_RenderTexture(renderer,texture,NULL,NULL);
-        SDL_RenderPresent(renderer);
+        present(SDL_GetTicksNS());
     }
 #ifdef __EMSCRIPTEN__
     EM_ASM({ Module['wheel'] = $0; }, game.wheel==WHEEL);

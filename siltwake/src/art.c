@@ -379,6 +379,85 @@ static void currents(const Game *g,Point cam) {
     }
 }
 
+static void waterwheel(Point p,Mill m,Point cam) {
+    int x=2*p.x+cam.x+1,y=2*p.y+cam.y+1;
+    if (!p.x || x<-80 || x>400 || y<-80 || y>320) return;
+    if (m.light) {
+        // Light the rock and the negative space behind the spray.
+        for (int j=-76;j<76;j+=2) for (int i=-76;i<76;i+=2) {
+            int fade=76*76-i*i-j*j;
+            if (fade<=0 || (unsigned)(x+i)>=319 || (unsigned)(y+j)>=239) continue;
+            int light=fade*m.light/(GLOW*64);
+            for (int b=y+j;b<y+j+2;b++) for (int a=x+i;a<x+i+2;a++)
+                dot(a,b,mix(screen[b][a],0xffb94a,light));
+        }
+    }
+    static const int arc[]={0,6,12,18,24,30,36,41,45,49,53,56,59,61,63,64,
+                            64,64,63,61,59,56,53,49,45,41,36,30,24,18,12,6};
+    for (int j=-11;j<=11;j++) for (int i=-11;i<=11;i++) {
+        int r=i*i+j*j;
+        if (r>=64 && r<120) dot(x+i,y+j,r<75 || r>=100 ? INK : j<0 ? 0xf6a449 : 0x9d5037);
+    }
+    for (int layer=0;layer<=1;layer++) for (int k=0;k<8;k++) {
+        int a=(m.turn+8*k)&63,b=(a+16)&63;
+        int u=arc[a&31]*(a<32 ? 1 : -1),v=arc[b&31]*(b<32 ? 1 : -1);
+        for (int r=3;r<=11;r++) {
+            int i=x+u*r/64,j=y+v*r/64;
+            if (!layer) box(i-1,j-1,3,3,INK);
+            else dot(i,j,0xec9741);
+        }
+        int i=x+u*12/64,j=y+v*12/64;
+        for (int d=-2;d<=2;d++) {
+            int h=i+d*v/64,l=j-d*u/64;
+            if (!layer) box(h-1,l-1,3,4,INK);
+            else { box(h,l,1,2,0xa45638); dot(h,l,m.light ? CREAM : GOLD); }
+        }
+    }
+    disk(x,y,5,INK); disk(x,y,4,0xc86a32); disk(x,y,3,0x552444);
+    disk(x,y,2,m.light ? CREAM : 0x978396);
+    if (m.light) {
+        halo(x,y,8,GOLD);
+        for (int i=-1;i<=1;i++) star(x+19*i,y-20+abs(i)*6,2,CREAM);
+    }
+}
+
+static void growth(const Game *g,Point cam) {
+    for (int i=0;i<VINES;i++) {
+        Site v=g->vines[i];
+        if (!v.x) continue;
+        int x=v.x*2+cam.x,y=v.y*2+cam.y;
+        int d=(v.x+v.y)%2 ? 1 : -1;
+        if (v.age>=EMBER) {
+            halo(x,y,8,0xff6822);
+            disk(x,y,2,0xff4521);
+            box(x,y-2,2,3,GOLD);
+        } else {
+            box(x-1,y-1,4,4,0x0b4136);
+            box(x,y,2,2,0x81d747);
+            if ((v.x+v.y)%3) continue;
+            box(x+d*2-1,y-2,4,3,0x147544);
+            box(x+d*2,y-2,2,2,0xb7f347);
+            dot(x+d*4,y-3,0xd3ff6e);
+        }
+    }
+    for (int i=0;i<FROST;i++) {
+        Site s=g->frost[i];
+        if (!s.x || g->cell[s.y][s.x]!=ICE || g->cell[s.y-1][s.x]==ICE) continue;
+        int x=2*s.x+cam.x,y=2*s.y+cam.y;
+        box(x,y-2,2,2,0xffffff);
+        box(x,y,2,2,0xa1ebff);
+        box(x,y+2,2,1,0x3569b3);
+        if (s.age && !(s.x%4)) {
+            box(x,y-2,1,2,INK); box(x+1,y,1,2,0x222d70); dot(x,y+2,INK);
+            if (s.age<CRACK_TICKS) {
+                int h=s.age/3;
+                star(x,y-3,1+wave(h,4),CREAM);
+                box(x+h-6,y-4-h,2,2,0xa0faff);
+            }
+        }
+    }
+}
+
 static void floats(const Game *g,Point cam) {
     for (int i=0;i<LOGS;i++) {
         Point p=g->logs[i];
@@ -850,7 +929,9 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         int a=((i-160)*(i-160)+(j-120)*(j-120))/110;
         dot(i,j,mix(screen[j][i],0x04061b,(a>219 ? 219 : a)*darkness/256));
     }
+    for (int i=0;i<MILLS;i++) waterwheel(millCenter(g,i),g->mills[i],cam);
     torrents(g,cam);
+    growth(g,cam);
     currents(g,cam);
     floats(g,cam);
     for (int i=0;i<MOTES;i++) {

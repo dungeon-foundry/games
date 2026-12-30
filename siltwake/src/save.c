@@ -96,7 +96,21 @@ int saveGame(const Game *g) {
     for (int i=0;i<SPRINGS;i++) {
         fields[k++]=g->springs[i].x; fields[k++]=g->springs[i].y; fields[k++]=g->springs[i].left;
     }
-    k+=4*LEGACY_LAKES; // Leave the old v11 lake records zeroed.
+    // Retired lake records are ignored by existing v11 readers. A marker
+    // on the bottom rim distinguishes these sites from real legacy lakes.
+    _Static_assert(2+VINES+FROST+MILLS<=LEGACY_LAKES,"site records must fit");
+    fields[k+2]=H-1;
+    fields[k+3]=g->nextFrost+1;
+    int pos=k+4;
+    for (int i=0;i<VINES+FROST;i++,pos+=4) {
+        Site s=i<VINES ? g->vines[i] : g->frost[i-VINES];
+        fields[pos+1]=s.x; fields[pos+2]=s.y; fields[pos+3]=s.age;
+    }
+    for (int i=0;i<MILLS;i++,pos+=4) {
+        fields[pos+1]=g->mills[i].turn; fields[pos+2]=g->mills[i].light;
+    }
+    fields[pos+1]=g->home.x; fields[pos+2]=g->home.y;
+    k+=4*LEGACY_LAKES;
     for (int i=0;i<RIVERS;i++) {
         River r=g->rivers[i];
         fields[k++]=r.source.x; fields[k++]=r.source.y; fields[k++]=r.source.left;
@@ -160,9 +174,30 @@ static int decode(Game *g,int n) {
         g->vents[i]=(Vent){v[k],v[k+1],v[k+2]};
     }
     for (int i=0;i<SPRINGS;i++,k+=3) {
-        if (!v[k+2]) continue;
+        if (!v[k] && !v[k+2]) continue; // Empty springs still locate their wheels.
         if (v[k]<3 || v[k]>=W-3 || v[k+1]<2 || v[k+1]>=H-3 || v[k+2]>SEALED+DRIPS) return 0;
         g->springs[i]=(Spring){v[k],v[k+1],v[k+2]};
+    }
+    g->home=(Point){85,60}; // Original v11 landing.
+    if (!v[k] && !v[k+1] && v[k+2]==H-1 && v[k+3]) {
+        if (v[k+3]>FROST) return 0;
+        g->nextFrost=v[k+3]-1;
+        int pos=k+4;
+        for (int i=0;i<VINES+FROST;i++,pos+=4) {
+            unsigned x=v[pos+1],y=v[pos+2],age=v[pos+3];
+            if (x && (x<2 || x>=W-2 || y<2 || y>=H-2)) return 0;
+            if (age>(i<VINES ? BURNED-1 : CRACK_TICKS)) return 0;
+            Site *s=i<VINES ? &g->vines[i] : &g->frost[i-VINES];
+            *s=(Site){x,y,age};
+        }
+        for (int i=0;i<MILLS;i++,pos+=4) {
+            if (v[pos+1]>=64 || v[pos+2]>GLOW) return 0;
+            g->mills[i]=(Mill){v[pos+1],v[pos+2]};
+        }
+        if (v[pos+1]) {
+            if (v[pos+1]<4 || v[pos+1]>W-5 || v[pos+2]<5 || v[pos+2]>H-6) return 0;
+            g->home=(Point){v[pos+1],v[pos+2]};
+        }
     }
     // Validate old records without restoring their hidden water.
     for (int i=0;i<LEGACY_LAKES;i++,k+=4) {

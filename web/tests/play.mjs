@@ -530,14 +530,17 @@ async function play(page, game) {
     await key(page, 'Escape')
     await paused(page, false)
     // Walk into the starter wall and send a single tap between frames.
-    assert.deepEqual(runsOf(reopened, 15), [])
+    const startX = reopened.buffer.readUInt32LE(16)
+    assert.ok(Math.abs(startX - 1008) < 84 && Math.abs(reopened.depth - 720) < 60)
+    const wall = reopened.depth * 2016 + startX + 24
+    const hasWall = slot => rocks(slot).some(([start, n]) => start <= wall && wall < start + n)
+    assert.ok(hasWall(reopened))
     await key(page, 'ArrowRight', 1000)
     await letters(page, ['c', 'KeyC'])
     await frames(page, 100)
     await key(page, 'Escape')
     await paused(page, true)
-    const debris = runsOf(await checkpoint(), 15)
-    assert.equal(debris.reduce((total, [, length]) => total + length, 0), 30)
+    assert.ok(!hasWall(await checkpoint()), 'one tap opens the wall by the wheel')
     await key(page, 'Escape')
     await paused(page, false)
     await key(page, 'ArrowDown')
@@ -556,7 +559,7 @@ async function play(page, game) {
     await ready(page)
     await key(page, 'Escape')
     const repaired = Object.values(JSON.parse(await read())).map(data => Buffer.from(data, 'base64'))
-    assert.ok(repaired.every(record => record.readUInt32LE(20) > launchDepth))
+    assert.ok(repaired.every(record => record.readUInt32LE(20) > reopened.depth))
     await key(page, 'ArrowUp')
     const intactSave = await read()
     await fillStorage(page)
@@ -1803,6 +1806,7 @@ async function siltwakeMaterials(page) {
   assert.equal(await page.locator('#controls kbd').textContent(), 'R1')
   assert.ok(await page.locator('#tip').isHidden())
   let touchGuide
+  const startX = (await latest()).readUInt32LE(16)
   const checkpoint = async () => {
     await page.locator('#pause').tap()
     await paused(page, true)
@@ -1818,7 +1822,7 @@ async function siltwakeMaterials(page) {
     touchGuide ??= guide
     assert.ok(guide === touchGuide, 'touch pause must restore the handheld glyphs')
     const b = await latest()
-    assert.equal(b.readUInt32LE(16), 102, 'aim should not walk')
+    assert.equal(b.readUInt32LE(16), startX, 'aim should not walk')
     await page.locator('#pause').tap()
     await paused(page, false)
     await frames(page)

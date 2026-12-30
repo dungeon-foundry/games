@@ -54,6 +54,9 @@ int main(int argc,char **argv) {
                 game.cell[y][x]=(int[]){SAND,WATER,WATER,AIR}[state>>30];
             }
         }
+        // Start the breach and chain in the upper gallery before the first
+        // scan. Nearby splashes consume random draws during that scan.
+        if (scenario==4 || scenario==6) assert(relocate(&game,(Point){102,60}));
         // Measure the live encounters separately from generation and the first scan.
         if (scenario>=3) step(&game,0,0);
         if (scenario==8) {

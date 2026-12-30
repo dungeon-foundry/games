@@ -22,9 +22,15 @@ typedef struct { Spring source; Point drain; unsigned drained; } River;
 enum { MAX_HEAD=24, WHEEL=16, MATERIALS=8 };
 typedef struct { int x, y, dx; uint8_t drop[2*MAX_HEAD+1]; } Jet;
 typedef struct { int x, y, dx, dy; } Flow;
+enum { VINES=40, FROST=96, MILLS=5, CRACK_TICKS=36, GLOW=60 };
+enum { MILL_STEP=12, HOME_MILL=4, HOME_SPRING=(HOME_MILL-RIVERS)*MILL_STEP };
+// A vine counts down its remaining growth, then up while burning.
+enum { GROWTH=10, EMBER=GROWTH+1, BURNED=EMBER+6 };
+typedef struct { int x, y, age; } Site;
+typedef struct { int turn, light; } Mill;
 typedef struct {
     uint8_t cell[H][W];
-    uint32_t active[H]; // awake 64-cell blocks between the two bounds
+    uint64_t active[H]; // awake 32-cell blocks between the two bounds
     int left[H], right[H]; // inclusive bounds of unsettled cells per row
     int x, y, vx, vy; // center of diver, in 1/256 cells
     int dx, dy, facing, cooldown, wet, grounded;
@@ -43,17 +49,19 @@ typedef struct {
     int jetCount;
     Flow flows[FLOWS];
     int flowCount;
+    Site vines[VINES], frost[FROST];
+    Mill mills[MILLS];
+    int nextFrost;
 
     int wheel, direction;
     int material, flash, tapMaterial, shooting, obstructed, returnBlocked;
     Shot shots[SHOTS];
     int shotCount, sprayDelta, fan;
-    Point trip;
+    Point home,trip;
     int exitFrom, exitChoice, saveNow, saveError;
     Blast blasts[BLASTS];
 } Game;
 
-extern const Point home;
 static inline int px(const Game *g) { return g->x / SCALE; }
 static inline int py(const Game *g) { return g->y / SCALE; }
 // World to scene translation in whole 320x240 pixels, including at the rim.
@@ -75,6 +83,7 @@ void dive(Game *g,unsigned seed);
 void newWorld(Game *g);
 void step(Game *g, int held, int pressed);
 void settle(Game *g);
+Point millCenter(const Game *g,int i);
 int draining(const Game *g,int i,int x,int y);
 int clear(const Game *g, int x, int y);
 extern const int loadout[MATERIALS];

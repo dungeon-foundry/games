@@ -68,4 +68,19 @@ int main(void) {
     assert(path(latest,slot^1) && !remove(latest));
     assert(loadGame(&game) && game.tick==4);
     puts("PASS interrupted writes, sync failures, retry and durable fallback");
+
+    // Earlier v11 saves left the retired lake records empty. Keep the
+    // original terrain and do not insert starter features on reload.
+    static Game old;
+    assert(path(latest,slot^1));
+    FILE *f=fopen(latest,"rb");
+    assert(f);
+    int n=fread(bytes,1,sizeof bytes,f);
+    assert(!fclose(f) && n>4*FIELDS);
+    memset(bytes+4*(FIELDS-5*RIVERS-4*LEGACY_LAKES),0,16*LEGACY_LAKES);
+    put(n-4,checksum(n-4));
+    assert(decode(&old,n) && !memcmp(game.cell,old.cell,sizeof old.cell));
+    assert(old.home.x==85 && old.home.y==60 && px(&old)==px(&game) && py(&old)==py(&game));
+    assert(!old.vines[0].x && !old.frost[0].x && !old.nextFrost);
+    puts("PASS earlier v11 terrain and empty site records");
 }

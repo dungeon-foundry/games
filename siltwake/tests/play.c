@@ -91,10 +91,13 @@ static void survey(void) {
         dive(&game,seed);
         assert(clear(&game,102,60) && !clear(&game,102,61) && clear(&game,home.x,home.y));
         assert(count(WATER)>8000 && count(SAND)>1500 && count(LAVA)>0);
-        int different=0;
+        int different=0, pools[ROWS][COLS]={0};
         uint64_t layout=14695981039346656037ULL;
         for (int y=0;y<H;y++) for (int x=0;x<W;x++) {
-            int rock=game.cell[y][x]==ROCK;
+            int m=game.cell[y][x];
+            // The starter lake can extend a few cells into the spawn room.
+            if (m==LAVA || (m==WATER && (x>=DX || y>=DY))) pools[y/DY][x/DX]=m;
+            int rock=m==ROCK;
             different+=rock!=(previous.cell[y][x]==ROCK);
             layout=(layout^rock)*1099511628211ULL;
         }
@@ -117,14 +120,24 @@ static void survey(void) {
         assert(seen[60][102]==1 && seen[55][game.logs[0].x]==1);
         int a=firstGoldX();
         assert(game.cell[73][a]==LAVA && seen[65][a-12]==1);
-        for (int row=0;row<8;row++) for (int col=0;col<8;col++) {
+        draw(&game,pixels,"BAYX");
+        for (int row=0;row<ROWS;row++) for (int col=0;col<COLS;col++) {
             int reached=0;
             for (int y=27;y<=48;y++) for (int x=61;x<=107;x++)
-                reached+=seen[row*120+y][col*168+x]==1;
+                reached+=seen[row*DY+y][col*DX+x]==1;
             assert(reached>100);
+            // Each generated pool should appear in its own room.
+            enum { ROOM_W=DX/24, ROOM_H=DY/24 };
+            int marked=0;
+            for (int y=0;y<ROOM_H;y++) for (int x=0;x<ROOM_W;x++) {
+                uint32_t color=pixels[7+row*ROOM_H+y][7+col*ROOM_W+x];
+                if (color==0xffff5539) marked=LAVA;
+                if (color==0xff36bdf5) marked=WATER;
+            }
+            assert(marked==pools[row][col]);
         }
     }
-    puts("PASS 128 distinct layouts, stable deposits and suit paths to all 64 chambers");
+    puts("PASS 128 distinct layouts, stable deposits and suit paths to all 144 chambers");
 }
 
 // Pump from the first lake onto the nearby lava, then keep digging and
@@ -142,6 +155,8 @@ static void soak(void) {
         for (int t=0;t<10;t++) step(&game,POUR|BRACE|DOWN,t ? 0 : POUR);
         assert(game.vents[0].life && py(&game)<60);
         if (i==1) capture("geysers");
+        // Start half the mining runs in the far eastern Magma Depths.
+        if (i%2==0) assert(relocate(&game,(Point){W-DX/2,boundaries[3]-DY+36}));
         for (int t=0;t<2400;t++) {
             int keys=(t%600<400 ? DOWN : RIGHT|JET)|FIRE;
             step(&game,keys|(t%100<25 ? (t%200<100 ? POUR : INTAKE) : 0),0);
@@ -152,6 +167,7 @@ static void soak(void) {
         assert(saveGame(&game) && loadGame(&game) && game.world==seed);
         assert(!memcmp(game.cell,saved.cell,sizeof game.cell));
         assert(!memcmp(game.logs,saved.logs,sizeof game.logs));
+        assert(px(&game)==px(&saved) && py(&game)==py(&saved));
     }
     puts("PASS 24 pumped vents, 57600 mining and flood ticks, material balance and reload");
 }
@@ -1347,41 +1363,6 @@ static void foundry(void) {
     drive(1,0);
 }
 
-// Make a checksummed water-only predecessor in the disposable directory.
-static void migrate(void) {
-    char old[1024],current[1024];
-    snprintf(old,sizeof old,"%s/siltwake-v3-0.sav",getenv("XDG_DATA_HOME"));
-    snprintf(current,sizeof current,"%s/siltwake-v4-0.sav",getenv("XDG_DATA_HOME"));
-    dive(&game,42);
-    game.tank=37; game.fluid=WATER;
-    assert(saveGame(&game));
-    unsigned char data[60000],check[60000];
-    FILE *f=fopen(current,"rb");
-    assert(f);
-    size_t n=fread(data,1,sizeof data,f);
-    assert(n>48 && n<sizeof data && !fclose(f) && !memcmp(data,"SWC4",4));
-    data[3]='3';
-    uint32_t hash=2166136261u;
-    for (size_t i=0;i<n-4;i++) hash=(hash^data[i])*16777619u;
-    for (int i=0;i<4;i++) data[n-4+i]=hash>>(8*i);
-    f=fopen(old,"wb");
-    assert(f && fwrite(data,1,n,f)==n && !fclose(f) && !remove(current));
-    char sibling[1024];
-    snprintf(sibling,sizeof sibling,"%s/siltwake-v3-1.sav",getenv("XDG_DATA_HOME"));
-    assert(!mkdir(sibling,0700)); // a directory is unreadable as a slot
-    assert(loadGame(&game) && !game.saveError);
-    assert(game.tank==37 && game.fluid==WATER && game.saveNow);
-    game.tank=23; game.fluid=LAVA;
-    assert(saveGame(&game) && loadGame(&game) && game.tank==23 && game.fluid==LAVA);
-    assert(!remove(sibling));
-    snprintf(sibling,sizeof sibling,"%s/siltwake-v4-1.sav",getenv("XDG_DATA_HOME"));
-    assert(!mkdir(sibling,0700));
-    assert(loadGame(&game) && game.saveError && !saveGame(&game));
-    assert(!remove(sibling) && loadGame(&game) && !game.saveError);
-    f=fopen(old,"rb");
-    assert(f && fread(check,1,sizeof check,f)==n && !memcmp(data,check,n) && !fclose(f));
-}
-
 static void saves(void) {
     static Game saved;
     dive(&game,42);
@@ -1398,22 +1379,27 @@ static void saves(void) {
     char paths[2][1024];
     unsigned seq[2];
     for (int i=0;i<2;i++) {
-        snprintf(paths[i],sizeof paths[i],"%s/siltwake-v4-%d.sav",getenv("XDG_DATA_HOME"),i);
+        snprintf(paths[i],sizeof paths[i],"%s/siltwake-v6-%d.sav",getenv("XDG_DATA_HOME"),i);
         FILE *f=fopen(paths[i],"rb");
         assert(f && !fseek(f,4,SEEK_SET) && fread(&seq[i],4,1,f)==1);
-        assert(!fseek(f,0,SEEK_END) && ftell(f)<60000);
+        assert(!fseek(f,0,SEEK_END) && ftell(f)<135000);
         printf("slot %d: %ld bytes\n",i,ftell(f));
         assert(!fclose(f));
     }
-    FILE *f=fopen(paths[seq[0]<seq[1]],"wb");
+    char *latest=paths[seq[0]<seq[1]];
+    FILE *f=fopen(latest,"wb");
     assert(f && fputs("broken",f)>=0 && !fclose(f));
     assert(loadGame(&game) && game.tank==45 && !memcmp(game.cell,saved.cell,sizeof game.cell));
+    // An unreadable sibling must block writes even with one good slot.
+    assert(!remove(latest) && !mkdir(latest,0700));
+    assert(loadGame(&game) && game.saveError && !saveGame(&game));
+    assert(!remove(latest) && loadGame(&game) && !game.saveError);
     assert(saveGame(&game));
     // The safe landing search cannot respawn inside shifted material.
     memset(&game.cell[py(&game)][px(&game)-2],SAND,5);
     assert(saveGame(&game) && loadGame(&game) && clear(&game,px(&game),py(&game)));
     char tmp[1024];
-    snprintf(tmp,sizeof tmp,"%s/siltwake-v4-write.tmp",getenv("XDG_DATA_HOME"));
+    snprintf(tmp,sizeof tmp,"%s/siltwake-v6-write.tmp",getenv("XDG_DATA_HOME"));
     assert(!mkdir(tmp,0700));
     char blocker[1100];
     snprintf(blocker,sizeof blocker,"%s/keep",tmp);
@@ -1507,7 +1493,9 @@ static void edges(void) {
         for (int sub=0;sub<SCALE;sub+=127) {
             game.x=x*SCALE+sub; game.y=y*SCALE+sub;
             draw(&game,pixels,"BAYX");
-            assert(pixels[7+y/16][7+x/16]==0xfffff7ce);
+            int mx=7+x/24,my=7+y/24;
+            assert(pixels[my][mx]==0xfffff7ce);
+            assert(pixels[my+(v>0 ? -2 : 2)][mx+(u>0 ? -3 : 3)]==0xff99b9d8);
             // Red belt and gold suit stay on the same pixels.
             assert(pixels[120][160]==0xfff84651 && pixels[119][158]==0xffdf8736);
             int varied=0, i=160+u*100,j=120+v*60;
@@ -1516,6 +1504,15 @@ static void edges(void) {
         }
     }
     capture("rim");
+
+    // Thin deposits on the last row of a chart tile and a mixed pool.
+    game.cell[71][244]=ORE;
+    game.cell[71][284]=SAND;
+    game.cell[60][300]=WATER;
+    game.cell[69][300]=LAVA;
+    draw(&game,pixels,"BAYX");
+    assert(pixels[9][17]==0xffffed57 && pixels[9][18]==0xffb7a692);
+    assert(pixels[9][19]==0xffff5539);
 }
 
 // Sweep the same empty shaft in both directions. Fixed scenery should never
@@ -1610,7 +1607,6 @@ int main(void) {
     assert(!strcmp(padLabels(SDL_GAMEPAD_TYPE_XBOXONE),"ABXY"));
     SDL_FlushEvents(SDL_FIRSTEVENT,SDL_LASTEVENT);
     assert(!loadGame(&game) && !game.saveError);
-    migrate();
     survey();
     soak();
     edges();

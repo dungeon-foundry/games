@@ -5,7 +5,7 @@
 
 const Point home={85,60};
 
-const int boundaries[]={240,360,600,840};
+const int boundaries[]={3*DY,5*DY,7*DY,10*DY};
 
 int region(int y) {
     int z=0;
@@ -117,7 +117,6 @@ void dive(Game *g,unsigned seed) {
     g->world=g->seed=seed;
     g->x=102*SCALE; g->y=60*SCALE; g->dx=g->facing=g->grounded=1;
     memset(g->cell,ROCK,sizeof g->cell);
-    enum { COLS=8, ROWS=8, DX=W/COLS, DY=H/ROWS };
     Point rooms[ROWS][COLS];
     for (int j=0;j<ROWS;j++) for (int i=0;i<COLS;i++) {
         Point p={i*DX+range(g,61,107),j*DY+range(g,27,48)};
@@ -152,7 +151,7 @@ void dive(Game *g,unsigned seed) {
             basin(g,2*DX+range(g,70,95),73,range(g,34,44),10,LAVA);
             continue;
         }
-        if (j==5 && i==vent) roll=0;
+        if (j*DY==boundaries[2] && i==vent) roll=0;
         if (roll>=8) continue;
         int m=zone==3 && roll<4 ? LAVA : roll<(zone==1 ? 6 : zone==4 ? 1 : 3) ? SAND : WATER;
         int w=range(g,23,zone==4 ? 58 : 51);

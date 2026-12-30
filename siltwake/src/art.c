@@ -578,21 +578,29 @@ static void panel(const Game *g,const char *labels) {
 }
 
 static void chart(const Game *g) {
-    enum { STEP=16, COLS=W/STEP, ROWS=H/STEP };
+    enum { STEP=24, COLS=W/STEP, ROWS=H/STEP };
     box(4,4,COLS+6,ROWS+6,INK);
     box(5,5,COLS+4,ROWS+4,0x405372);
     box(6,6,COLS+2,ROWS+2,0x17203d);
     for (int j=0;j<ROWS;j++) for (int i=0;i<COLS;i++) {
-        int x=i*STEP+8,y=j*STEP+8,m=g->cell[y][x];
-        if (g->cell[y-5][x]==LAVA || g->cell[y+5][x]==LAVA) m=LAVA;
+        int x=i*STEP+STEP/2,y=j*STEP+STEP/2,m=g->cell[y][x];
+        // A pool can be just two cells deep over a ridge. Sample down
+        // the middle and across the bottom for narrow gold shelves.
+        static const Point samples[]={{0,-5},{0,-3},{0,-1},{0,1},{0,3},{0,5},{0,7},{0,9},
+                                      {-8,11},{0,11},{8,11}};
+        for (unsigned k=0;k<sizeof samples/sizeof samples[0];k++) {
+            int sample=g->cell[y+samples[k].y][x+samples[k].x];
+            if (sample==LAVA) { m=LAVA; break; }
+            if ((m==AIR || m==ROCK) && (sample==WATER || sample==SAND || sample==ORE)) m=sample;
+        }
         dot(7+i,7+j,m==WATER ? 0x36bdf5 : m==LAVA ? 0xff5539 :
                      m==ORE ? 0xffed57 : m==SAND ? 0xb7a692 : m==AIR ? 0x54758b : 0x101327);
     }
     int x=7+home.x/STEP,y=7+home.y/STEP;
-    box(x-2,y,5,3,MINT); star(x,y,1,MINT);
+    box(x-2,y-1,5,4,MINT);
     int u=7+px(g)/STEP,v=7+py(g)/STEP;
     for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2) {
-        int a=u+i*5,b=v+j*3;
+        int a=u+i*3,b=v+j*2;
         if (a<7 || a>=7+COLS || b<7 || b>=7+ROWS) continue;
         dot(a,b,0x99b9d8); dot(a-i,b,0x99b9d8); dot(a,b-j,0x99b9d8);
     }

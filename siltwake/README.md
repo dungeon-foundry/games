@@ -49,18 +49,18 @@ In the browser, use the on-screen pad with touch or a mouse. On the game screen 
 
 ## Saves and removal
 
-With no v4 save, the game imports your latest valid v3 cave and water tank. It writes only v4 slots. Older builds keep using v3, so progress on the two versions stays separate. Back up both versions before switching. The game saves when creating a world, on pause, on voluntary travel, every 15 seconds of play and on normal exit. The browser also tries to save when leaving the page. Wait for Ports or the gallery after **Save and Exit**. Use one tab or copy at a time.
+The larger cave starts fresh in v6 slots. Earlier saves stay untouched and can be used with their original builds. The game saves when creating a world, on pause, on voluntary travel, every 15 seconds of play and on normal exit. The browser also tries to save when leaving the page. Wait for Ports or the gallery after **Save and Exit**. Use one tab or copy at a time.
 
-- **Handheld** — Back up both `siltwake/conf/siltwake-v4-0.sav` and `siltwake/conf/siltwake-v4-1.sav` together with the game closed.
-- **Browser** — The arcade stores both slots under `pixel-arcade/4/siltwake` in local storage for this origin. Confirming **Reset save** starts fresh without importing v3 again. There is no cloud sync.
-- **Recovery** — The same v4 slots use SWC5 when the cave contains Obsidian. Older builds cannot load those checkpoints and disable saving when they encounter one. Each slot contains a sequence number, checksum, world seed, simulation state, compressed material grid, log positions, active steam vents, diver position, aim, tank contents and return point. The newest valid slot wins. Reload resets momentum and particles. A blocked landing moves you nearby or home. If both slots are damaged, restore a backup or confirm **New World**.
+- **Handheld** — Back up both `siltwake/conf/siltwake-v6-0.sav` and `siltwake/conf/siltwake-v6-1.sav` together with the game closed.
+- **Browser** — The arcade stores both slots under `pixel-arcade/6/siltwake` in local storage for this origin. Confirming **Reset save** clears only the current version’s slots. There is no cloud sync.
+- **Recovery** — Each slot contains a sequence number, checksum, world seed, simulation state, compressed material grid, log positions, active steam vents, diver position, aim, tank contents and return point. The newest valid slot wins. Reload resets momentum and particles. A blocked landing moves you nearby or home. If both slots are damaged, restore a backup or confirm **New World**.
 - **Save failed** — Check free space and retry. Unreadable or newer saves can prevent writes. Back up the entire folder before repairs. A second M + Start retries. To leave without saving, move right to **Leave Unsaved** and confirm. Choose **Exit Anyway** and confirm again to discard unsaved changes. Back or Start cancels.
 
 After backup, remove only `roms/ports/Siltwake.sh` and `roms/ports/siltwake/`, then update gamelists. Keep shared runtimes, other games, the list and artwork. See [recovery](../SYNC.md#recovery).
 
 ## Implementation and checks
 
-The 1344×960 material grid uses one byte per cell. A cell spans 2×2 scene pixels or 4×4 display pixels at 640×480. The game draws nearby terrain and samples the whole map. The first simulation tick scans the full cave. Later ticks update unsettled spans, including offscreen flows. Both builds target 60 simulation ticks per second.
+The 2016×1440 material grid uses one byte per cell. Its 144 chambers are laid out in 12 rows and 12 columns. A cell spans 2×2 scene pixels or 4×4 display pixels at 640×480. The game draws nearby terrain and samples the whole map at 24 cells per chart pixel. The first simulation tick scans the full cave. Later ticks update unsettled spans, including offscreen flows. Both builds target 60 simulation ticks per second.
 
 To bound handheld drawing and save costs, the game tracks up to 16 steam vents. Water still hardens lava outside the suit even when the plume limit is reached. When the slots fill, plumes that reach the diver take priority, followed by nearby open shafts. Distant or blocked plumes can disappear early or never appear.
 

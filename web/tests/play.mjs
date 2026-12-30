@@ -431,7 +431,7 @@ async function play(page, game) {
     const cut = newestSiltwakeSlot(slots)
     assert.ok(!cut.grid.equals(intact.grid), 'fresh swing must break the shelf')
     assert.deepEqual(Object.keys(slots).sort(), game.slots)
-    assert.ok(Object.values(slots).every(data => Buffer.from(data, 'base64').toString('ascii', 0, 4) === 'SWC4'))
+    assert.ok(Object.values(slots).every(data => Buffer.from(data, 'base64').toString('ascii', 0, 4) === 'SWC6'))
     assert.ok(cut.depth > launchDepth, 'one swing must let the diver fall below the shelf')
     // Pause checkpoints the first cut. Deepen the shaft with
     // no pause and leave before the next periodic save.
@@ -1736,10 +1736,10 @@ async function monsterFinish(page) {
 // Start at the surface of the guaranteed lake in this disposable world.
 // Drive the real host and SDL inputs, then read the rotating checkpoints.
 async function siltwakePump(page) {
-  const name = saveKey(games.find(game => game.id === 'siltwake'))
+  const game = games.find(game => game.id === 'siltwake')
+  const name = saveKey(game)
   const latest = async () => newestSiltwakeSlot(JSON.parse(await page.evaluate(k => localStorage.getItem(k), name))).buffer
   const initial = await latest()
-  initial.write('SWC3')
   initial.writeUInt32LE(9, 28)
   initial.writeUInt32LE(209, 16)
   initial.writeUInt32LE(55, 20)
@@ -1750,12 +1750,8 @@ async function siltwakePump(page) {
   initial.writeUInt32LE(hash >>> 0, initial.length - 4)
   // Leave the running game first so pagehide can't supersede the fixture.
   await page.goto(url)
-  const legacy = 'pixel-arcade/3/siltwake'
-  const original = JSON.stringify({ 'siltwake-v3-0.sav': initial.toString('base64'), 'siltwake-v3-1.sav': '!!' })
-  await page.evaluate(([key, old, data]) => {
-    localStorage.removeItem(key)
-    localStorage.setItem(old, data)
-  }, [name, legacy, original])
+  await page.evaluate(([key, data]) => localStorage.setItem(key, data),
+    [name, JSON.stringify({ [game.slots[0]]: initial.toString('base64') })])
   await page.goto(url + '?play=siltwake')
   await ready(page)
   assert.ok(await page.locator('#controls').isVisible())
@@ -1790,8 +1786,8 @@ async function siltwakePump(page) {
     await page.locator('[data-pad="' + index + '"]').tap()
     await frames(page)
   }
-  assert.equal(await checkpoint(), 9, 'import SWC3 water')
-  assert.equal((await latest()).toString('ascii', 0, 4), 'SWC4')
+  assert.equal(await checkpoint(), 9)
+  assert.equal((await latest()).toString('ascii', 0, 4), 'SWC6')
   // Both presses and the first release arrive between animation frames.
   for (const [first, second] of [['y', 'x'], ['x', 'y']]) {
     await page.evaluate(([a, b]) => {
@@ -1848,12 +1844,10 @@ async function siltwakePump(page) {
   await pad(page, 13, 0)
   await pad(page, 5, 0)
   assert.ok(await checkpoint() > drained, 'a direct switch should start intake')
-  assert.equal((await snapshot(page))[legacy], original)
   page.once('dialog', dialog => dialog.accept())
   await Promise.all([page.waitForEvent('load'), page.locator('#reset').tap()])
   await ready(page)
-  assert.equal((await latest()).readUInt32LE(28), 0, 'reset must not import again')
-  assert.equal((await snapshot(page))[legacy], original)
+  assert.equal((await latest()).readUInt32LE(28), 0)
 }
 
 async function siltwakeArrows(page) {

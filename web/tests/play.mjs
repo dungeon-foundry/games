@@ -366,6 +366,10 @@ async function cairnIsland(page) {
   assert.deepEqual(await islandFiles(page), legacy)
 }
 
+// Test the v11 material IDs out of cycle order so an accidental tap fails.
+const water = 1, lava = 5, earth = 3, oil = 11, sand = 2, frost = 9, gas = 12, fire = 13
+const wheel = [[1,-1,lava],[0,-1,fire],[-1,-1,gas],[-1,0,frost],
+               [-1,1,sand],[0,1,oil],[1,1,earth],[1,0,water]]
 const siltwakeHeader = 4 * (12 + 2 * 27 + 3 * 16 + 3 * 36 + 4 * 144 + 5 * 2)
 const selection = b => (b[siltwakeHeader] & 15) === 15 ? b.readUInt32LE(28) : 1 + (b[siltwakeHeader] & 15)
 
@@ -417,21 +421,22 @@ async function play(page, game) {
     await siltwakeLayout(page)
     const checkpoint = async () => newestSiltwakeSlot(JSON.parse(await read()))
     const cycle = page.locator('#face [data-pad="3"]')
-    // Drag the on-screen X northeast with one pointer to select Lava.
     const button = await cycle.boundingBox()
     const x = button.x + button.width / 2, y = button.y + button.height / 2
-    await page.mouse.move(x, y)
-    await page.mouse.down()
-    await page.waitForTimeout(420)
-    await page.mouse.move(x + 24, y - 24)
-    await frames(page)
-    await page.mouse.up()
-    await page.locator('#pause').click()
-    await paused(page, true)
+    for (const [dx, dy, tool] of wheel) {
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.waitForTimeout(420)
+      await page.mouse.move(x + dx * 24, y + dy * 24)
+      await frames(page)
+      await page.mouse.up()
+      await page.locator('#pause').click()
+      await paused(page, true)
+      assert.equal(selection((await checkpoint()).buffer), tool, 'mouse wheel')
+      await page.locator('#face [data-pad="1"]').click()
+      await paused(page, false)
+    }
     const initial = await checkpoint()
-    assert.equal(initial.buffer.readUInt32LE(28), 5)
-    await page.locator('#face [data-pad="1"]').click()
-    await paused(page, false)
     await cycle.click()
     await page.locator('#face [data-pad="2"]').click({ delay: 120 })
     await frames(page, 24)
@@ -445,8 +450,8 @@ async function play(page, game) {
     await page.locator('canvas').blur()
     await paused(page, true)
     const intact = await checkpoint()
-    assert.equal(selection(intact.buffer), 11)
-    assert.notDeepEqual(rocks(intact), rocks(initial), 'mouse Y builds with Earth after two X clicks')
+    assert.equal(selection(intact.buffer), oil)
+    assert.notDeepEqual(rocks(intact), rocks(initial), 'mouse Y builds with Earth after one X click')
     await page.locator('canvas').focus()
     await key(page, 'Enter')
     await paused(page, false)
@@ -1794,7 +1799,7 @@ async function siltwakeMaterials(page) {
   assert.ok(await page.locator('#controls').isVisible())
   assert.deepEqual(await page.locator('#controls .lit').allTextContents(), ['A', 'B', 'Y', 'X'])
   assert.deepEqual(await page.locator('#controls dd').allTextContents(),
-    ['Move / aim', 'Mine / confirm', 'Boost / back', 'Spray', 'Tap to cycle, hold for wheel', 'Aim in place'])
+    ['Move / aim', 'Mine / confirm', 'Boost / back', 'Spray', 'Tap to cycle. Hold, aim, release.', 'Aim in place'])
   assert.equal(await page.locator('#controls kbd').textContent(), 'R1')
   assert.ok(await page.locator('#tip').isHidden())
   let touchGuide
@@ -1823,11 +1828,10 @@ async function siltwakeMaterials(page) {
     await page.locator('[data-pad="' + index + '"]').tap()
     await frames(page)
   }
-  const water = 1, lava = 5, earth = 3
   assert.equal(await checkpoint(), water)
   await key(page, 'x', 500)
   assert.equal(await checkpoint(), water, 'neutral hold keeps the current tool')
-  for (const material of [lava, earth, 11, 2, 9, 7, 12, 13, water, lava]) {
+  for (const material of [earth, oil, sand, frost, gas, fire, lava, water]) {
     await key(page, 'x')
     assert.equal(await checkpoint(), material)
   }
@@ -1849,23 +1853,34 @@ async function siltwakeMaterials(page) {
   await key(page, 'v')
   assert.equal(await checkpoint(), earth)
   await letters(page, ['x', 'KeyX'], ['x', 'KeyX'])
-  assert.equal(await checkpoint(), 2)
-  await page.keyboard.down('x')
-  await page.waitForTimeout(420)
-  await page.keyboard.down('ArrowUp')
-  await page.keyboard.down('ArrowRight')
-  await frames(page)
-  await page.keyboard.up('x')
-  await page.keyboard.up('ArrowUp')
-  await page.keyboard.up('ArrowRight')
-  await frames(page)
-  assert.equal(await checkpoint(), lava)
+  assert.equal(await checkpoint(), sand)
+  for (const [dx, dy, tool] of wheel) {
+    await page.keyboard.down('x')
+    await page.waitForTimeout(420)
+    const keys = [dx && (dx < 0 ? 'ArrowLeft' : 'ArrowRight'), dy && (dy < 0 ? 'ArrowUp' : 'ArrowDown')].filter(Boolean)
+    for (const key of keys) await page.keyboard.down(key)
+    await frames(page)
+    await page.keyboard.up('x')
+    for (const key of keys) await page.keyboard.up(key)
+    await frames(page)
+    assert.equal(await checkpoint(), tool, 'keyboard wheel')
+  }
   await pad(page, 5, 0)
   await pad(page, 5, 1)
   assert.equal(await page.locator('#controls kbd').first().textContent(), 'RB')
   await tap(page, 15)
   await pad(page, 5, 0)
   assert.deepEqual(await page.locator('#controls .lit').allTextContents(), ['B', 'A', 'X', 'Y'])
+  for (const [dx, dy, tool] of wheel) {
+    await pad(page, 3, 1)
+    await page.waitForTimeout(420)
+    await pad(page, 16, dx)
+    await pad(page, 17, dy)
+    await pad(page, 3, 0)
+    await pad(page, 16, 0)
+    await pad(page, 17, 0)
+    assert.equal(await checkpoint(), tool, 'controller wheel')
+  }
   await tap(page, 3)
   assert.equal(await checkpoint(), earth)
   await tap(page, 2)
@@ -1881,14 +1896,13 @@ async function siltwakeMaterials(page) {
     await finger('touchMove', right)
     await frames(page, 3)
     await finger('touchEnd')
-    assert.equal(await checkpoint(), 11)
+    assert.equal(await checkpoint(), oil)
     await finger('touchStart', point)
     await finger('touchMove', right)
     await page.waitForTimeout(420)
     await finger('touchEnd')
-    assert.equal(await checkpoint(), earth)
-    for (const [dx, dy, tool] of [[0,-1,water],[1,-1,lava],[1,0,earth],[1,1,11],
-                                   [0,1,2],[-1,1,9],[-1,0,7],[-1,-1,12]]) {
+    assert.equal(await checkpoint(), water)
+    for (const [dx, dy, tool] of wheel) {
       await finger('touchStart', point)
       await page.waitForTimeout(420)
       await finger('touchMove', { x: point.x + dx * 22, y: point.y + dy * 22 })
@@ -1896,24 +1910,31 @@ async function siltwakeMaterials(page) {
       await finger('touchEnd')
       assert.equal(await checkpoint(), tool)
     }
+    // Select Gas, then cancel a switch to Water.
+    await finger('touchStart', point)
+    await page.waitForTimeout(420)
+    await finger('touchMove', { x: point.x - 22, y: point.y - 22 })
+    await frames(page)
+    await finger('touchEnd')
     await finger('touchStart', point)
     await page.waitForTimeout(420)
     await finger('touchMove', right)
     await frames(page)
     await finger('touchMove', point)
     await finger('touchEnd')
-    assert.equal(await checkpoint(), 12, 'centering before release keeps Gas')
+    assert.equal(await checkpoint(), gas, 'centering before release keeps Gas')
     const spray = await page.locator('#face [data-pad="2"]').boundingBox()
     await finger('touchStart', point)
     await page.waitForTimeout(420)
     await finger('touchStart', point, { x: spray.x + spray.width / 2, y: spray.y + spray.height / 2 })
     await frames(page)
     await finger('touchEnd')
-    assert.equal(await checkpoint(), 13, 'tap Y at the center for Fire')
+    assert.equal(await checkpoint(), gas, 'Y on the open wheel must not change materials')
     await session.detach()
+    await touch(3)
     await page.reload()
     await ready(page)
-    assert.equal(await checkpoint(), 13)
+    assert.equal(await checkpoint(), fire)
   }
   page.once('dialog', dialog => dialog.accept())
   await Promise.all([page.waitForEvent('load'), page.locator('#reset').tap()])

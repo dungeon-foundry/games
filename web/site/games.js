@@ -105,6 +105,6 @@ export const games = [
     saveVersion: 11, slots: ['siltwake-v11-0.sav', 'siltwake-v11-1.sav'],
     start: ['Pause', 'Resume', 'Back', 'Back', 'Back'],
     aliases: { Space: 1, Enter: 9, Escape: 9, KeyV: 2 },
-    actions: [['C', 1, 'Mine / confirm'], ['Z', 0, 'Boost / back'], ['Y', 2, 'Spray', 'hold'], ['X', 3, 'Tap to cycle, hold for wheel'], ['R', 5, 'Aim in place']],
+    actions: [['C', 1, 'Mine / confirm'], ['Z', 0, 'Boost / back'], ['Y', 2, 'Spray', 'hold'], ['X', 3, 'Tap to cycle. Hold, aim, release.'], ['R', 5, 'Aim in place']],
   },
 ]

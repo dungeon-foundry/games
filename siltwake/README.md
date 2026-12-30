@@ -1,6 +1,6 @@
 # Siltwake
 
-Explore an underground world with a pickaxe, a jet and an unlimited nine-material sprayer. Follow a twisting shaft, dig your own shortcut or cut a lake loose and ride the waterfall.
+Explore an underground world with a pickaxe, a jet and an unlimited eight-material sprayer. Follow a twisting shaft, dig your own shortcut or cut a lake loose and ride the waterfall.
 
 ![The diver sprays Earth into a stream beside a waterfall.](screenshots/gameplay.png)
 
@@ -32,18 +32,22 @@ Beyond the opening, each world has its own paths and deposits. Look for high chi
 | A (east) | Space or C | A | Hold to swing the pickaxe. Tap to confirm. |
 | B (south) | Z | B | Boost upward. Go back in menus. |
 | Y (west) | Y or V | Y | Hold to spray the selected material continuously. |
-| X (north) | X | X | Tap to cycle Water → Lava → Earth → Oil → Sand → Frost → Gold → Gas → Fire. Hold X, steer and release to choose directly. For Fire, hold X until the wheel opens, then tap Y with the direction centered. |
+| X (north) | X | X | Tap to cycle clockwise. Hold X, aim and release X to select. Release without aiming to cancel. |
 | R1 | R | R1 | Hold to aim without walking. Gravity and buoyancy still apply. |
 | Start | Esc or Enter | Pause | Pause or resume. |
 | Hold M and tap Start | Esc → ↑ → Space | Pause → ↑ → A | Save and exit from play. |
 
 The icon and name at the top right flash when you switch. Hold **Y** to spray ahead, then steer with a direction, including diagonals. Release the direction to spray straight ahead again. A short tap shoots down the center and to either side. Hold to fill a fan that widens with distance. Each shot travels up to 32 cells. Walls stop the spray. If you see a barred circle, back up a step.
 
-**Material wheel.** Hold X for a quarter second. Starting at ↑ and going clockwise, choose Water, Lava, Earth, Oil, Sand, Frost, Gold or Gas. Steer with the stick, D-pad or movement keys. Release X while pointing to choose, or return to center to keep your current material. The center shows **Fire**. Keep the direction neutral and tap the spray button while the wheel is open, then release X. On screen, drag from X for a direction or use a second thumb to tap Y for Fire. Release and press Y again to spray.
+**Material wheel.** You start with Water. Hold X for a quarter second, aim with the stick, D-pad or movement keys, then release X. On screen, drag from X and lift to select. Return to center before releasing to cancel. Each tap of X moves one step clockwise, from Gas back to Fire.
 
-Water and Lava fall and flow on landing. Earth grains pass through water and stick to solid surfaces. Aim down into a hole to pack the floor with plain mineable rock. Aim across a gap at the opposite bank to build a bridge. Stray grains fade in open air. All nine materials are unlimited. Sand and Gold pile up and melt into more lava. Frost needs water. Gas drifts upward.
+| ↑ | ↗ | → | ↘ | ↓ | ↙ | ← | ↖ |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Fire | Lava | Water | Earth | Oil | Sand | Frost | Gas |
 
-**Try an Earth dam.** Select Earth with two taps of **X** from Water. Find the upper pool with the log and hanging sand. Just to the right of the sand shelf, boost briefly above the water. Hold **R1 + ↓ + Y** for about a second. The wall grows from the riverbed, the left fall dries up and the pool on the right rises. Mine down through the wall with **A** to restart the fall. Stop before cutting the riverbed.
+Water and Lava fall and flow on landing. Earth grains pass through water and stick to solid surfaces. Aim down into a hole to pack the floor with plain mineable rock. Aim across a gap at the opposite bank to build a bridge. Stray grains fade in open air. All eight sprays are unlimited. Sand and gold from the cave pile up and melt into more lava. Frost needs water. Gas drifts upward.
+
+**Try an Earth dam.** Select Earth with one tap of **X** from Water. Find the upper pool with the log and hanging sand. Just to the right of the sand shelf, boost briefly above the water. Hold **R1 + ↓ + Y** for about a second. The wall grows from the riverbed, the left fall dries up and the pool on the right rises. Mine down through the wall with **A** to restart the fall. Stop before cutting the riverbed.
 
 In the browser, use the on-screen pad with touch or a mouse. On the game screen itself, hold the left mouse button to mine or the right button to boost. On a standard controller use the same positions as the handheld. For example, on an Xbox pad X sprays, Y cycles materials or opens the wheel and RB steadies aim. Pause labels each action beside its button for the active layout. Release held buttons after a menu change.
 
@@ -62,7 +66,7 @@ In the browser, use the on-screen pad with touch or a mouse. On the game screen 
 
 ## Saves and removal
 
-Existing v11 caves keep their terrain. Oil queued for an explosion in an older save now burns. Choose New World to generate new river courses, deeper lava pools and gold veins. Earlier save versions stay untouched. Older v11 builds show Water for tools they lack. The game saves when creating a world, on pause, on voluntary travel, every 15 seconds of play and on normal exit. The browser also tries to save when leaving the page. Wait for Ports or the gallery after **Save and Exit**. Use one tab or copy at a time.
+Existing v11 caves keep their terrain, including any gold you sprayed. If you had Gold selected, you resume with Water. All other selections stay the same. Oil queued for an explosion in an older save now burns. Choose New World to generate new river courses, deeper lava pools and gold veins. Earlier save versions stay untouched. Older v11 builds show Water for tools they lack. The game saves when creating a world, on pause, on voluntary travel, every 15 seconds of play and on normal exit. The browser also tries to save when leaving the page. Wait for Ports or the gallery after **Save and Exit**. Use one tab or copy at a time.
 
 - **Handheld** — Back up both `siltwake/conf/siltwake-v11-0.sav` and `siltwake/conf/siltwake-v11-1.sav` together with the game closed.
 - **Browser** — The arcade stores both slots under `pixel-arcade/11/siltwake` in local storage for this origin. Confirming **Reset save** clears only the current version’s slots. There is no cloud sync.
@@ -83,4 +87,4 @@ Burning oil spreads fire to neighboring oil every four ticks. Gas blasts break o
 
 To bound handheld drawing and save costs, the game tracks up to 16 steam vents. Water still hardens lava outside the suit even when the plume limit is reached. When the slots fill, plumes that reach the diver take priority, followed by nearby open shafts. Distant or blocked plumes can disappear early or never appear.
 
-On Mac with SDL2, Clang and pkg-config, run `bash siltwake/tests/run.sh`. The silent, headless suite uses disposable saves and virtual controls. It measures both outlets in twelve worlds, including 120,000 steady ticks in one, checks shared and split outlets over 12,000 ticks each, and tests blocked drains, recovery, erosion, drift and escape. In twelve fresh worlds it uses only the pad to drop a sand dam, stop the first fall, flood the pool and dig through to restart the fall. It triggers the chain with a single controller tap across 32 generated worlds, reloads during ignition, checks generated layouts with the five-by-seven-cell suit, compares active spans with full scans, checks generated springs, glacial lakes, spraying lava at ice, jets in both directions, erosion, riding, gold, sinking Obsidian and steam, soaks multiple worlds with spraying and mining, exercises recovery and save failures, checks all nine materials and the wheel, eight directions, blocked shots, building and reopening Earth dams, compares scenery in both directions across all four depth boundaries and captures gameplay and menus under `build/siltwake/`. Separate 1,200-tick benchmarks report simulation and drawing time and peak resident memory for quiet play, breaches, thawing, mining, flooding, the starter chain, a flowing river, 80 gas pockets and synthetic full-grid turbulence. They exclude SDL presentation. Device performance, controls, suspend and return to Ports remain untested.
+On Mac with SDL2, Clang and pkg-config, run `bash siltwake/tests/run.sh`. The silent, headless suite uses disposable saves and virtual controls. It measures both outlets in twelve worlds, including 120,000 steady ticks in one, checks shared and split outlets over 12,000 ticks each, and tests blocked drains, recovery, erosion, drift and escape. In twelve fresh worlds it uses only the pad to drop a sand dam, stop the first fall, flood the pool and dig through to restart the fall. It triggers the chain with a single controller tap across 32 generated worlds, reloads during ignition, checks generated layouts with the five-by-seven-cell suit, compares active spans with full scans, checks generated springs, glacial lakes, spraying lava at ice, jets in both directions, erosion, riding, gold, sinking Obsidian and steam, soaks multiple worlds with spraying and mining, exercises recovery and save failures, checks all eight sprays and the wheel, eight directions, blocked shots, building and reopening Earth dams, compares scenery in both directions across all four depth boundaries and captures gameplay and menus under `build/siltwake/`. Separate 1,200-tick benchmarks report simulation and drawing time and peak resident memory for quiet play, breaches, thawing, mining, flooding, the starter chain, a flowing river, 80 gas pockets and synthetic full-grid turbulence. They exclude SDL presentation. Device performance, controls, suspend and return to Ports remain untested.

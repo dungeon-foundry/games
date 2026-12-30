@@ -1349,8 +1349,8 @@ int relocate(Game *g,Point p) {
     return found;
 }
 
-const int loadout[MATERIALS]={WATER,LAVA,ROCK,OIL,SAND,ICE,ORE,GAS,FLAME};
-const int compass[MATERIALS]={UP,UP|RIGHT,RIGHT,DOWN|RIGHT,DOWN,DOWN|LEFT,LEFT,UP|LEFT,SHOOT};
+const int loadout[MATERIALS]={FLAME,LAVA,WATER,ROCK,OIL,SAND,ICE,GAS};
+const int compass[MATERIALS]={UP,UP|RIGHT,RIGHT,DOWN|RIGHT,DOWN,DOWN|LEFT,LEFT,UP|LEFT};
 
 void selectMaterial(Game *g,int direction) {
     for (int i=0;i<MATERIALS;i++) if (direction==compass[i]) {
@@ -1519,7 +1519,7 @@ static int fly(Game *g,Shot *p) {
         if (p->age>4 && g->cell[y][x]==AIR && !suit(g,x,y)) {
             g->cell[y][x]=m;
             if (m==WATER) g->sprayDelta++;
-            if (m==LAVA || m==SAND || m==ORE) g->sprayDelta--;
+            if (m==LAVA || m==SAND) g->sprayDelta--;
             wake(g,x,x,y,y);
         }
         return 0;

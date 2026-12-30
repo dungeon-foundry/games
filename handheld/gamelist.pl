@@ -9,7 +9,7 @@ use File::Spec;
 use XML::Parser;
 
 my %games = (
-    'Siltwake'       => ['Action', 'Explore winding rivers and underground lakes. Spray nine materials, light oil slicks and blast through rock with gas.'],
+    'Siltwake'       => ['Action', 'Explore winding rivers and underground lakes. Spray eight materials, light oil slicks and blast through rock with gas.'],
     'Pocket Digger'  => ['Adventure', 'Dig tunnels through carrots and soil so the little rabbits can run home to their mother.', 'Pocket Digger contributors'],
     'Monster Garden' => ['Shooter', 'Jump between flower beds, shoot in eight directions and pierce rows of garden monsters.', 'Monster Garden contributors'],
     'Boom Caves'     => ['Puzzle-Game', 'Aim a bouncing bomb and set off a chain of blasts to free the purple puffs.', 'Boom Caves contributors'],
@@ -33,7 +33,8 @@ my %stock = (
                  '71efa4dacf4277157917b19590f3592e32a39a012b51cdcdff466a92b93a634a',
                  'b34831fa534a820ffebfcd7417d022015814cfe6ee9c4dea5c6cf95289a37acc',
                  'a205a091a0a9f21023f6cea33a4474831c707ff978ae842d63fdc7682f749d6f',
-                 '711f03c4fb732f74dcb8f8021539d1cec60b75c392588cfb89b122401f9afc86'],
+                 '711f03c4fb732f74dcb8f8021539d1cec60b75c392588cfb89b122401f9afc86',
+                 '0e03eee58060c50cf33272ad8cd429ff9161d071405c0233543f75944dee2bfe'],
     },
     'Cairn Key.sh' => {
         desc => ['Dig at three sparkling spots on the island. Find all three gems and open the treasure chest!',

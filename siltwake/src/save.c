@@ -203,7 +203,7 @@ static int decode(Game *g,int n) {
     g->tick=v[2]; g->seed=v[3]; g->world=v[6];
     g->material=v[7];
     int firstRun=1+(bytes[FIELDS*4]&15);
-    for (int i=3;i<MATERIALS;i++) if (firstRun==loadout[i]) g->material=firstRun;
+    for (int i=0;i<MATERIALS;i++) if (firstRun==loadout[i]) g->material=firstRun;
     g->trip=(Point){v[8],v[9]};
     g->dx=(int)v[10]-1; g->dy=(int)v[11]-1;
     g->facing=g->dx ? g->dx : 1;

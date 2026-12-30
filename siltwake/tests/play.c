@@ -54,6 +54,13 @@ static void drive(int n,int command) {
     for (int i=0;i<n;i++) tick();
 }
 
+static void pickMaterial(int aim) {
+    drive(WHEEL,CYCLE);
+    drive(1,CYCLE|aim);
+    drive(1,aim);
+    drive(1,0);
+}
+
 static void captureLayout(const char *name,const char *labels) {
     char path[80];
     snprintf(path,sizeof path,"build/siltwake/%s.bmp",name);
@@ -608,7 +615,7 @@ static void bridgePass(int x,int y,int aim,int ticks) {
 // through the bank to carry the side spring into the bottom river.
 static void crossing(void) {
     dive(&game,217);
-    drive(1,CYCLE); drive(1,0); drive(1,CYCLE); drive(97,0);
+    drive(1,CYCLE); drive(99,0);
     bridgePass(155,314,LEFT,36);
     bridgePass(146,314,RIGHT,36);
     bridgePass(152,325,UP,45);
@@ -1083,7 +1090,7 @@ static void discoveries(void) {
         while (x<3*DX && game.cell[35][x]!=ICE) x++;
         assert(x<3*DX && relocate(&game,(Point){x+11,66}));
         int ice=count(ICE),water=count(WATER);
-        cycleMaterial(&game);
+        selectMaterial(&game,UP|RIGHT);
         for (int i=0;i<25;i++) step(&game,BRACE|UP|SHOOT,0);
         assert(count(ICE)<ice && count(WATER)+count(OBSIDIAN)-game.riverDelta>water && game.vents[0].life);
         if (!seed) capture("thaw");
@@ -1127,7 +1134,7 @@ static void openingRoute(void) {
     drive(40,JET);
     for (int i=0;i<178;i++) drive(1,RIGHT|FIRE|(py(&game)>46 ? JET : 0));
     drive(38,DOWN); drive(38,RIGHT);
-    drive(1,CYCLE); drive(1,0);
+    pickMaterial(UP|RIGHT);
     assert(game.material==LAVA && !game.minedIce && !count(OBSIDIAN));
     int ice=count(ICE);
     drive(24,BRACE|UP|SHOOT); drive(60,0);
@@ -1514,37 +1521,36 @@ static void tapKey(SDL_Scancode code) {
 }
 
 static void materials(void) {
+    const int aim[]={UP,UP|RIGHT,RIGHT,DOWN|RIGHT,DOWN,DOWN|LEFT,LEFT,UP|LEFT};
+    const int tool[]={FLAME,LAVA,WATER,ROCK,OIL,SAND,ICE,GAS};
     dive(&game,42);
     assert(game.material==WATER);
     for (stick=0;stick<=1;stick++) {
-        for (int i=0;i<MATERIALS;i++) {
-            drive(1,CYCLE); drive(1,0);
-            assert(game.material==loadout[(i+1)%MATERIALS]);
+        for (int i=0;i<8;i++) {
             drive(WHEEL-2,CYCLE);
             assert(game.wheel<WHEEL);
             drive(2,CYCLE);
             unsigned frozen=game.tick;
-            drive(40,CYCLE|compass[i]|SHOOT|FIRE|JET);
+            drive(40,CYCLE|aim[i]|SHOOT|FIRE|JET);
             assert(game.wheel==WHEEL && game.tick==frozen && !game.shooting);
-            if (i==5 && !stick) capture("wheel");
-            drive(1,compass[i]|SHOOT|FIRE|JET);
+            if (!i && !stick) capture("wheel");
+            drive(1,aim[i]|SHOOT|FIRE|JET);
             assert(!game.wheel && !game.shotCount && !game.cooldown);
             drive(1,0);
-            assert(game.material==loadout[i] && px(&game)==102 && py(&game)==60);
-            assert(saveGame(&game) && loadGame(&game) && game.material==loadout[i]);
+            assert(game.material==tool[i] && px(&game)==102 && py(&game)==60);
+            assert(saveGame(&game) && loadGame(&game) && game.material==tool[i]);
             drive(1,SHOOT);
-            assert(game.shooting==loadout[i] && game.shots[0].material==loadout[i]);
+            assert(game.shooting==tool[i] && game.shots[0].material==tool[i]);
             drive(1,0);
+            drive(1,CYCLE); drive(1,0);
+            assert(game.material==tool[(i+1)%8]);
             dive(&game,42);
-            game.material=loadout[(i+1)%MATERIALS];
         }
     }
     stick=0;
     drive(90,CYCLE);
-    draw(&game,pixels,"    ");
-    assert((pixels[142][169]&0xffffff)==0xffc257 && (pixels[142][185]&0xffffff)==0x607a99);
-    drive(1,0);
-    assert(game.material==WATER);
+    drive(1,CYCLE|SHOOT); drive(2,SHOOT); drive(1,0);
+    assert(game.material==WATER && !game.shotCount && !game.shooting);
     drive(20,CYCLE); drive(1,CYCLE|LEFT); drive(1,CYCLE|START);
     assert(game.mode==PAUSED && !game.wheel);
     drive(1,0); drive(1,START); drive(1,0);
@@ -1555,22 +1561,20 @@ static void materials(void) {
     assert(game.mode==PAUSED && game.material==WATER && !game.wheel);
     drive(1,START); drive(1,0);
     drive(1,CYCLE); drive(1,0);
-    assert(game.material==LAVA);
-    drive(1,0); drive(1,CYCLE); drive(1,0);
     assert(game.material==ROCK && game.flash);
     capture("earth");
     drive(1,START); drive(1,0);
     capture("materials");
     drive(1,JET); drive(1,0);
     assert(saveGame(&game) && loadGame(&game) && game.material==ROCK);
-    for (int i=2;i<MATERIALS;i++) { drive(1,CYCLE); drive(1,0); }
+    for (int i=1;i<8;i++) { drive(1,CYCLE); drive(1,0); }
     assert(game.material==WATER);
     sendKey(SDL_SCANCODE_Y,1); tick();
     sendKey(SDL_SCANCODE_V,1); sendKey(SDL_SCANCODE_Y,0); tick();
     assert(game.shooting && game.material==WATER);
     sendKey(SDL_SCANCODE_V,0); tick();
     assert(!held() && !game.shooting);
-    tapKey(SDL_SCANCODE_X); tapKey(SDL_SCANCODE_X);
+    tapKey(SDL_SCANCODE_X);
     tick();
     assert(game.material==ROCK);
     for (int selectFirst=0;selectFirst<=1;selectFirst++) {
@@ -1578,33 +1582,38 @@ static void materials(void) {
         if (selectFirst) { tapKey(SDL_SCANCODE_X); tapKey(SDL_SCANCODE_Y); }
         else { tapKey(SDL_SCANCODE_Y); tapKey(SDL_SCANCODE_X); }
         tick();
-        assert(game.material==LAVA && game.shotCount==3);
-        for (int i=0;i<3;i++) assert(game.shots[i].material==(selectFirst ? LAVA : WATER));
+        assert(game.material==ROCK && game.shotCount==3);
+        for (int i=0;i<3;i++) assert(game.shots[i].material==(selectFirst ? ROCK : WATER));
         tick();
         assert(!game.shooting && !held());
     }
     const SDL_Scancode dirs[]={SDL_SCANCODE_LEFT,SDL_SCANCODE_RIGHT,SDL_SCANCODE_UP,SDL_SCANCODE_DOWN};
-    for (int i=0;i<MATERIALS;i++) {
+    for (int i=0;i<8;i++) {
         sendKey(SDL_SCANCODE_X,1); drive(WHEEL,0);
-        if (loadout[i]==FLAME) tapKey(SDL_SCANCODE_Y);
-        for (int d=0;d<4;d++) if (compass[i]&(1<<d)) sendKey(dirs[d],1);
+        for (int d=0;d<4;d++) if (aim[i]&(1<<d)) sendKey(dirs[d],1);
         tick();
         sendKey(SDL_SCANCODE_X,0);
         for (int d=0;d<4;d++) sendKey(dirs[d],0);
         tapKey(SDL_SCANCODE_Y); tick();
-        assert(game.material==loadout[i] && game.shooting==loadout[i]);
+        assert(game.material==tool[i] && game.shooting==tool[i]);
     }
     for (int centered=0;centered<=1;centered++) {
         dive(&game,42);
         sendKey(SDL_SCANCODE_X,1); drive(WHEEL,0);
-        sendKey(SDL_SCANCODE_RIGHT,1); tick();
-        if (centered) sendKey(SDL_SCANCODE_RIGHT,0);
+        sendKey(SDL_SCANCODE_DOWN,1); tick();
+        if (centered) sendKey(SDL_SCANCODE_DOWN,0);
         sendKey(SDL_SCANCODE_X,0);
-        if (!centered) sendKey(SDL_SCANCODE_RIGHT,0);
+        if (!centered) sendKey(SDL_SCANCODE_DOWN,0);
         tick();
-        assert(game.material==(centered ? WATER : ROCK) && !held());
+        assert(game.material==(centered ? WATER : OIL) && !held());
     }
-    puts("PASS nine tools, D-pad and stick wheel, pause, blur, tap order, Y/V spray and reload");
+    // v11 stored the selected tool separately from deposited gold.
+    game.cell[50][102]=ORE;
+    int gold=count(ORE);
+    game.material=ORE;
+    assert(saveGame(&game) && loadGame(&game) && game.material==WATER);
+    assert(game.cell[50][102]==ORE && count(ORE)==gold);
+    puts("PASS eight tools, D-pad and stick wheel, pause, blur, tap order, Y/V spray and reload");
 }
 
 static void gasBlasts(void) {
@@ -1660,10 +1669,10 @@ static void sprayFire(void) {
     box(297,204,7,5,METAL);
     assert(relocate(&game,(Point){300,200}));
     int rock=nearby(ROCK,245,150,110,110);
-    drive(WHEEL,CYCLE); drive(2,CYCLE|DOWN|RIGHT); drive(1,DOWN|RIGHT); drive(1,0);
+    pickMaterial(DOWN);
     drive(40,BRACE|DOWN|RIGHT|SHOOT); drive(90,0);
     assert(nearby(OIL,250,217,100,1)==100);
-    drive(WHEEL,CYCLE); drive(1,CYCLE|SHOOT); drive(1,CYCLE); drive(1,0);
+    pickMaterial(UP);
     assert(game.material==FLAME && !game.shotCount);
     drive(1,BRACE|DOWN|RIGHT|SHOOT);
     drive(59,0);
@@ -1681,16 +1690,16 @@ static void sprayFire(void) {
     assert(nearby(WATER,250,218,100,11)==1100 && nearby(ROCK,245,150,110,110)==rock);
 
     // Repeat the same diagonal tap on three separate floating drops.
-    drive(WHEEL,CYCLE); drive(1,CYCLE|DOWN|RIGHT); drive(1,DOWN|RIGHT); drive(1,0);
+    pickMaterial(DOWN);
     drive(1,BRACE|DOWN|RIGHT|SHOOT); drive(20,0);
     assert(nearby(OIL,250,217,100,1)==3);
-    drive(WHEEL,CYCLE); drive(1,CYCLE|SHOOT); drive(1,0);
+    pickMaterial(UP);
     drive(1,BRACE|DOWN|RIGHT|SHOOT); drive(30,0);
     assert(!nearby(OIL,250,217,100,1) && nearby(HOT_OIL,250,217,100,1));
 
     // From spawn, build a large ceiling pocket and switch from Gas to Fire.
     dive(&game,1);
-    drive(WHEEL,CYCLE); drive(1,CYCLE|UP|LEFT); drive(1,UP|LEFT); drive(1,0);
+    pickMaterial(UP|LEFT);
     drive(180,BRACE|UP|SHOOT); drive(30,0);
     assert(nearby(GAS,40,2,130,62)>400);
     rock=nearby(ROCK,40,2,130,93);
@@ -1886,9 +1895,8 @@ static void projectiles(void) {
 }
 
 static void sprayTools(void) {
-    // All four contacts use the normal flight and reaction passes.
-    for (int i=0;i<4;i++) {
-        int kind=(int[]){SAND,ORE,OIL,LAVA}[i],pool=kind==LAVA ? OIL : LAVA;
+    for (int i=0;i<3;i++) {
+        int kind=(int[]){SAND,OIL,LAVA}[i],pool=kind==LAVA ? OIL : LAVA;
         isolatedTank();
         box(260,160,80,70,ROCK);
         box(265,165,70,39,AIR);
@@ -1898,11 +1906,11 @@ static void sprayTools(void) {
         game.material=kind;
         int before=nearby(ROCK,310,204,30,10);
         drive(32,BRACE|RIGHT|SHOOT);
-        if (i<2) assert(nearby(LAVA,310,170,25,34)>57);
+        if (kind==SAND) assert(nearby(LAVA,310,170,25,34)>57);
         else {
             assert(nearby(HOT_OIL,310,180,30,30)>0);
             assert(nearby(ROCK,310,204,30,10)==before);
-            if (i==2) capture("oil-fire");
+            if (kind==OIL) capture("oil-fire");
         }
         drive(1,0);
     }
@@ -1919,7 +1927,7 @@ static void sprayTools(void) {
     assert(relocate(&game,(Point){300,182}));
     drive(1,BRACE|UP|FIRE); drive(80,0);
     assert(nearby(GAS,265,160,70,14)>0);
-    puts("PASS sprayed sand/gold melt, oil/lava both orders, gas ceiling and release");
+    puts("PASS sprayed sand melt, oil/lava both orders, gas ceiling and release");
 }
 
 static void cavities(void) {
@@ -1992,8 +2000,7 @@ static void frost(void) {
 static void earthDam(void) {
     for (unsigned seed=0;seed<12;seed++) {
         dive(&game,seed*7);
-        drive(1,CYCLE|LEFT|JET); drive(1,LEFT|JET);
-        drive(1,CYCLE|LEFT|JET); drive(37,LEFT|JET);
+        drive(1,CYCLE|LEFT|JET); drive(39,LEFT|JET);
         drive(42,LEFT); drive(14,JET);
         assert(game.material==ROCK && nearby(WATER,2,57,11,41)>=41);
         drive(10,BRACE|DOWN|SHOOT);

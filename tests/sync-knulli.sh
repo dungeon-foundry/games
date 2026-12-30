@@ -127,7 +127,7 @@ check_all() {
                $(xpath "string($node/desc)") == *'B to dodge'* ]]
         elif [[ $title == Siltwake ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Action &&
-               $(xpath "string($node/desc)") == *'underground lakes'* ]]
+               $(xpath "string($node/desc)") == *'underground lakes'*'Spray eight materials'* ]]
         elif [[ $title == Bellforge ]]; then
             [[ $(xpath "count($node/developer)") == 0 && $(xpath "string($node/genre)") == Action &&
                $(xpath "string($node/desc)") == *'sleeping bells'* ]]
@@ -633,7 +633,9 @@ for dir in monster-garden boom-caves siltwake; do
             awk -F"'" '/^    .Siltwake. +=>/ {print $6}' >> diver-stock
         git -C "$repo" show 5c4ed0072cf891ced9a6b6b332afd44e52ba15cd:handheld/gamelist.pl |
             awk -F"'" '/^    .Siltwake. +=>/ {print $6}' >> diver-stock
-        [[ $(wc -l < diver-stock) -eq 6 ]]
+        git -C "$repo" show 9152c9fbecc4a982068e745cb5a52a4370f0ea30:handheld/gamelist.pl |
+            awk -F"'" '/^    .Siltwake. +=>/ {print $6}' >> diver-stock
+        [[ $(wc -l < diver-stock) -eq 7 ]]
         node="/gameList/game[path='./Siltwake.sh']/desc"
         cp "$list" diver-list
         while IFS= read -r description; do

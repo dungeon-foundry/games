@@ -79,7 +79,7 @@ int main(int argc,char **argv) {
             int x=2*DX;
             while (x<3*DX && game.cell[35][x]!=ICE) x++;
             assert(x<3*DX && relocate(&game,(Point){x+11,66}));
-            cycleMaterial(&game);
+            selectMaterial(&game,UP|RIGHT);
         }
         int initial=balance(),gas=scenario==7 ? count(GAS) : 0;
         unsigned drained=game.rivers[1].drained;

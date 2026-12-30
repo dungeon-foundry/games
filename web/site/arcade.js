@@ -236,6 +236,7 @@ function player(game) {
         update()
       }
     }
+    pad.steer()
     if (mode !== state || swap !== swapped) {
       if (game.id === 'monster-garden') {
         // Jump taps can continue onto the seed cards, ending and its map.
@@ -432,7 +433,7 @@ function player(game) {
     focus()
     prompts(touchLetters, true)
     return true
-  }, (key, value) => button('touch' + key, key, value))
+  }, (key, value) => button('touch' + key, key, value), () => runtime?.wheel)
   focus()
   start(game, canvas, letters, frame, warn, fail).then(module => {
     runtime = module

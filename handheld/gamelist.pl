@@ -9,7 +9,7 @@ use File::Spec;
 use XML::Parser;
 
 my %games = (
-    'Siltwake'       => ['Action', 'Dig winding tunnels, drain underground lakes and swim in lava. Spray water, lava or earth to build bridges and dams.'],
+    'Siltwake'       => ['Action', 'Explore winding rivers and underground lakes. Spray eight materials, build bridges and freeze waterfalls.'],
     'Pocket Digger'  => ['Adventure', 'Dig tunnels through carrots and soil so the little rabbits can run home to their mother.', 'Pocket Digger contributors'],
     'Monster Garden' => ['Shooter', 'Jump between flower beds, shoot in eight directions and pierce rows of garden monsters.', 'Monster Garden contributors'],
     'Boom Caves'     => ['Puzzle-Game', 'Aim a bouncing bomb and set off a chain of blasts to free the purple puffs.', 'Boom Caves contributors'],
@@ -27,7 +27,8 @@ my %games = (
 my %stock = (
     'Siltwake.sh' => {
         # Recognize retired descriptions without shipping their text.
-        desc => ['237fec763fac02d47ae48921417fc9f588f8331e3655d3dbaaf386502d733ce1',
+        desc => ['516277fce87c4735e8f165811fbbd0270970bd6c3fa0d8e17ee261eef70180b0',
+                 '237fec763fac02d47ae48921417fc9f588f8331e3655d3dbaaf386502d733ce1',
                  '71efa4dacf4277157917b19590f3592e32a39a012b51cdcdff466a92b93a634a',
                  'b34831fa534a820ffebfcd7417d022015814cfe6ee9c4dea5c6cf95289a37acc',
                  'a205a091a0a9f21023f6cea33a4474831c707ff978ae842d63fdc7682f749d6f',

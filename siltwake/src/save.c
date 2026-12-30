@@ -77,6 +77,14 @@ int saveGame(const Game *g) {
     if (damaged) return 0;
     uint32_t fields[FIELDS]={MAGIC,sequence+1,g->tick,g->seed,px(g),py(g),g->world,
         g->material,g->trip.x,g->trip.y,g->dx+1,g->dy+1};
+    // Older v11 readers only accept the original three selectors. For
+    // extra tools keep Water as their fallback and split the uniform
+    // top rim at the tool ID. Both encodings expand to identical cells.
+    int firstRun=271;
+    if (g->material!=WATER && g->material!=LAVA && g->material!=ROCK) {
+        fields[7]=WATER;
+        firstRun=g->material;
+    }
     int k=BASE;
     for (int i=0;i<LOGS;i++) {
         fields[k++]=g->logs[i].x; fields[k++]=g->logs[i].y;
@@ -101,11 +109,16 @@ int saveGame(const Game *g) {
     // 4 material bits, 4 length bits, optional extension for long spans.
     for (int y=0;y<H;y++) for (int x=0;x<W;) {
         int start=x,m=g->cell[y][x++];
-        while (x<W && x-start<271 && g->cell[y][x]==m) x++;
+        int limit=!y && !start ? firstRun : 271;
+        // Split the two left rim cells to mark a row with queued oil.
+        // On marked rows only sealed springs use the normal CRACK tile.
+        if (!start && y>=2 && y<H-2 && memchr(g->cell[y],HOT_OIL,W)) limit=1;
+        while (x<W && x-start<limit && g->cell[y][x]==m) x++;
         int len=x-start;
         // Rim exists only on the border. Reuse its code inside the
         // cave for gas that must burst even if its heat source is gone.
         if (m==PRIMED) m=RIM;
+        if (m==HOT_OIL) m=CRACK;
         bytes[n++]=m*16+(len<16 ? len-1 : 15);
         if (len>=16) bytes[n++]=len-16;
     }
@@ -164,7 +177,7 @@ static int decode(Game *g,int n) {
                 v[k+4]!=H-3 || v[k+3]<10 || v[k+3]>=W-10) return 0;
         g->rivers[i]=(River){{v[k],v[k+1],v[k+2]},{v[k+3],v[k+4]},0};
     }
-    int pos=4*FIELDS;
+    int pos=4*FIELDS,queued=0;
     for (int y=0;y<H;y++) for (int x=0;x<W;) {
         if (pos>=n-4) return 0;
         int b=bytes[pos++],m=b>>4,len=(b&15)+1;
@@ -173,6 +186,8 @@ static int decode(Game *g,int n) {
             len+=bytes[pos++];
         }
         if (x+len>W) return 0;
+        if (!x) queued=y>=2 && y<H-2 && len==1;
+        if (queued && m==CRACK) m=HOT_OIL;
         for (int j=0;j<len;j++,x++) {
             int border=x<2 || x>=W-2 || y<2 || y>=H-2;
             if (border && m!=RIM) return 0;
@@ -180,9 +195,15 @@ static int decode(Game *g,int n) {
         }
     }
     if (pos!=n-4) return 0;
+    for (int i=0;i<SPRINGS;i++) {
+        Spring s=g->springs[i];
+        if (s.left>FALL && g->cell[s.y][s.x]==HOT_OIL) g->cell[s.y][s.x]=CRACK;
+    }
     for (int y=0;y<H;y++) { g->left[y]=2; g->right[y]=W-3; }
     g->tick=v[2]; g->seed=v[3]; g->world=v[6];
     g->material=v[7];
+    int firstRun=1+(bytes[FIELDS*4]&15);
+    for (int i=3;i<MATERIALS;i++) if (firstRun==loadout[i]) g->material=firstRun;
     g->trip=(Point){v[8],v[9]};
     g->dx=(int)v[10]-1; g->dy=(int)v[11]-1;
     g->facing=g->dx ? g->dx : 1;

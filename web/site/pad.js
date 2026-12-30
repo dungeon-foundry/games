@@ -73,7 +73,7 @@ export function watchPad(active, change, connected, shoulder = false) {
 
 // One captured thumb slides around the D-pad. Each face button can be held
 // independently, even when another finger moves or is cancelled.
-export function touchPad(root, begin, change) {
+export function touchPad(root, begin, change, wheelOpen) {
   // Pointer events drive these controls. Cancel any compatibility click too.
   for (const type of ['touchstart', 'click']) {
     root.addEventListener(type, event => event.preventDefault(), { passive: false })
@@ -99,6 +99,28 @@ export function touchPad(root, begin, change) {
     press(down, y > 2 / 3)
   }
   dpad.addEventListener('pointermove', slide)
+  // Drag from Siltwake's X with one pointer, or use a second thumb on the pad.
+  const wheel = root.closest('.siltwake') && root.querySelector('#face [data-pad="3"]')
+  // A swipe before the wheel opens must never become a walking input.
+  let pending
+  function steer() {
+    if (!pending || !wheelOpen()) return
+    const event = pending
+    pending = undefined
+    const origin = fingers.get(wheel)
+    if (fingers.has(dpad)) return
+    const x = event.clientX - origin.clientX, y = event.clientY - origin.clientY
+    const threshold = Math.max(12, Math.hypot(x, y) * .38)
+    press(up, y < -threshold)
+    press(down, y > threshold)
+    press(left, x < -threshold)
+    press(right, x > threshold)
+  }
+  wheel?.addEventListener('pointermove', event => {
+    if (fingers.get(wheel)?.pointerId !== event.pointerId) return
+    pending = event
+    steer()
+  })
   for (const area of [dpad, ...root.querySelectorAll('#face button')]) {
     area.addEventListener('pointerdown', event => {
       event.preventDefault()
@@ -116,15 +138,20 @@ export function touchPad(root, begin, change) {
         endingTap = true
         requestAnimationFrame(() => { endingTap = false })
       }
-      if (area === dpad) for (const button of dpad.children) press(button, false)
-      else press(area, false)
+      if (area === wheel) pending = undefined
+      if (area !== dpad) press(area, false)
+      if (area === dpad || (area === wheel && !fingers.has(dpad))) {
+        for (const button of dpad.children) press(button, false)
+      }
     }
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) area.addEventListener(type, release)
   }
   return {
+    steer,
     get touching() { return endingTap || [...fingers.values()].some(event => event.pointerType === 'touch') },
     reset() {
       endingTap = false
+      pending = undefined
       fingers.clear()
       for (const button of root.querySelectorAll('.held')) button.classList.remove('held')
     },

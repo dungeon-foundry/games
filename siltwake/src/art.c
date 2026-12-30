@@ -168,7 +168,7 @@ static void terrain(const Game *g,Point cam) {
                     box(x,y,2,1,CREAM);
                     if (noise%4==0) dot(x,y-((t+i)%11),GOLD);
                 }
-            } else if (m==OIL) {
+            } else if (m==OIL || m==HOT_OIL) {
                 int sheen=wave(i+2*j+t/3,16);
                 box(x,y,2,2,sheen<3 ? 0x874484 : sheen<6 ? 0x542962 : 0x281638);
                 if (above!=OIL) box(x,y,2,1,0xff89c5);
@@ -218,10 +218,6 @@ static void terrain(const Game *g,Point cam) {
                 }
                 if (above<SAND) {
                     box(x,y,2,1,above==WATER ? 0x6bdbed : 0xd4a9aa);
-                    if (wave(i+j/2,16)<7 && above==AIR) {
-                        box(x,y,2,2,0x338688); box(x,y-1,2,1,0x70dbb5);
-                        if (noise%4==0) box(x,y-3,1,3,0x58b39b);
-                    }
                 } else if (noise%13==0) box(x,y,2,1,0x605179);
                 else if (noise%31==0) dot(x,y,0xc68a8f);
             } else if (m==OBSIDIAN) {
@@ -257,19 +253,6 @@ static void terrain(const Game *g,Point cam) {
         }
     }
     // Crystal fans grow only on surviving, exposed ledges.
-    for (int j=top;j<=py(g)+66;j++) for (int i=left;i<=px(g)+84;i++) {
-        if (i<2 || j<2 || i>=W-2 || j>=H-2) continue;
-        if (g->cell[j][i]!=ROCK || g->cell[j-1][i]!=AIR || hash(i,j)%11) continue;
-        int x=i*2+cam.x,y=j*2+cam.y-1;
-        for (int d=-1;d<=1;d++) {
-            int h=4+hash(i+d,j)%7;
-            for (int k=0;k<h;k++) {
-                int a=x+d*(2+k/3);
-                box(a-1,y-k,k<h-2 ? 3 : 2,1,0x365985);
-                dot(a-1,y-k,k<h-3 ? 0x52a7be : 0x94ffe0);
-            }
-        }
-    }
 }
 
 // Clip the whole puff, including its rim, to cells reached by steam.
@@ -384,10 +367,12 @@ static void currents(const Game *g,Point cam) {
         int d=j.dx>0 ? 1 : -1;
         for (int k=1;k<=abs(j.dx);k++) {
             int a=j.x+d*k;
-            if (g->cell[j.y][a]>=SAND) break;
-            int x=2*a+cam.x,y=2*j.y+cam.y;
-            box(x,y,2,2,0x1999ed);
-            box(x,y,2,1,(k+j.y-g->tick*2)%11<4 ? 0xe7ffff : 0x58eaff);
+            int x=2*a+cam.x,y=2*(j.y+j.drop[k-1])+cam.y;
+            int h=2+2*(j.drop[k]-j.drop[k-1]);
+            int phase=(k+j.y-g->tick*2)%13;
+            box(x,y,2,h,phase<6 ? 0x1999ed : 0x2184cb);
+            box(x,y,2,1,phase<3 ? 0xe7ffff : 0x58eaff);
+            if (phase==7) dot(x,y-2,MINT);
         }
     }
 }
@@ -427,7 +412,10 @@ static void floats(const Game *g,Point cam) {
 }
 
 static Color materialColor(int m) {
-    return m==ROCK ? 0xe9a05a : m==LAVA ? 0xff6329 : 0x24dfff;
+    static const Color colors[]={
+        [WATER]=0x24dfff,[LAVA]=0xff6329,[ROCK]=0xe9a05a,[OIL]=0xee79c0,
+        [SAND]=0xe3d8bf,[ICE]=0xa7cdff,[ORE]=0xffd12e,[GAS]=0xb8ed70};
+    return colors[m];
 }
 
 static void stopped(int x,int y) {
@@ -442,14 +430,18 @@ static void droplets(const Game *g,Point cam) {
         unsigned pulse=g->tick-p->age/2;
         if (p->age<5 || (p->lane && (pulse+p->lane)%3)) continue;
         int cell=g->cell[p->y][p->x];
-        if (cell!=AIR && cell!=WATER && cell!=LAVA) continue;
+        if (cell!=AIR && cell!=WATER && cell!=LAVA && cell!=OIL && cell!=GAS) continue;
         int x=2*p->x+1+cam.x,y=2*p->y+1+cam.y;
         Color c=materialColor(p->material);
         if (p->material==ROCK) {
             box(x-2,y-2,4,4,INK);
             box(x-1,y-1,3,3,c); dot(x-1,y-1,CREAM);
-        } else if (p->material==LAVA) {
-            star(x,y,2,c); dot(x,y,GOLD);
+        } else if (p->material==LAVA || p->material==ICE) {
+            star(x,y,2,c); dot(x,y,p->material==ICE ? CREAM : GOLD);
+        } else if (p->material==SAND || p->material==ORE) {
+            box(x-1,y-1,3,3,c); dot(x+2,y+1,c);
+        } else if (p->material==GAS) {
+            disk(x,y,2,c); disk(x,y,1,INK);
         } else {
             disk(x,y,2,INK); disk(x,y,1,c);
             dot(x-p->dx,y-p->dy,MINT);
@@ -609,10 +601,10 @@ static void icon(int x,int y,int id) {
         for (int i=0;i<6;i++) box(x-5+i,y+4+i,11-2*i,1,i<3 ? GOLD : 0xff6633);
         break;
     case CHANGE:
-        disk(x-10,y,4,materialColor(WATER));
-        star(x,y,5,materialColor(LAVA));
-        box(x+7,y-3,7,7,materialColor(ROCK));
-        arrow(x,y+9,1,CREAM);
+        for (int i=0;i<MATERIALS;i++) {
+            int dir=compass[i];
+            disk(x+9*(!!(dir&RIGHT)-!!(dir&LEFT)),y+9*(!!(dir&DOWN)-!!(dir&UP)),3,materialColor(loadout[i]));
+        }
         break;
     case RELEASE:
         box(x-16,y-6,5,13,GOLD); box(x-17,y-3,6,7,0xa0bdd9);
@@ -666,7 +658,7 @@ static void panel(const Game *g,const char *labels) {
     box(160,45,1,180,0x4c6084);
     int keyboard=labels[0]=='Z';
     int actions[]={PICK,BOOST,RELEASE,CHANGE,AIM,MOVE};
-    const char *words[]={"MINE","BOOST","SPRAY","CYCLE","AIM","MOVE"};
+    const char *words[]={"MINE","BOOST","SPRAY","TAP NEXT","AIM","MOVE"};
     for (int i=0;i<6;i++) {
         int y=57+i*31;
         if (i<4) {
@@ -684,73 +676,57 @@ static void panel(const Game *g,const char *labels) {
             box(176,y-3,21,7,GOLD); box(183,y-10,7,21,GOLD); disk(186,y,2,INK);
         }
         text(211,y-(i<4 ? 9 : 3),words[i],CREAM);
-        if (i<4) text(211,y+2,(const char*[]){"CONFIRM","BACK","HOLD","TAP"}[i],MINT);
-        icon(278,y,actions[i]);
+        if (i<4) text(211,y+2,(const char*[]){"CONFIRM","BACK","HOLD","HOLD MENU"}[i],MINT);
+        icon(284,y,actions[i]);
     }
     if (g->saveError) center(85,217,"SAVE FAILED",PINK);
 }
 
-static void chart(const Game *g) {
-    enum { STEP=24, COLS=W/STEP, ROWS=H/STEP };
-    box(4,4,COLS+6,ROWS+6,INK);
-    box(5,5,COLS+4,ROWS+4,0x405372);
-    box(6,6,COLS+2,ROWS+2,0x17203d);
-    for (int j=0;j<ROWS;j++) for (int i=0;i<COLS;i++) {
-        int x=i*STEP+STEP/2,y=j*STEP+STEP/2,m=g->cell[y][x];
-        // A pool can be just two cells deep over a ridge. Sample down
-        // the middle and across the bottom for narrow gold shelves.
-        static const Point samples[]={{0,-5},{0,-3},{0,-1},{0,1},{0,3},{0,5},{0,7},{0,9},
-                                      {-8,11},{0,11},{8,11},{-8,0},{8,0},
-                                      {-10,-8},{-5,-8},{0,-8},{5,-8},{10,-8}};
-        for (unsigned k=0;k<sizeof samples/sizeof samples[0];k++) {
-            int sample=g->cell[y+samples[k].y][x+samples[k].x];
-            if (sample==LAVA) { m=LAVA; break; }
-            if ((m==AIR || m==ROCK) && (sample==ICE || sample==WATER || sample==SAND || sample==ORE ||
-                                         sample==OIL || sample==GAS)) m=sample;
-        }
-        dot(7+i,7+j,m==ICE ? 0xd4faff : m==WATER ? 0x36bdf5 : m==LAVA ? 0xff5539 :
-                     m==OIL ? 0xff89c5 : m==GAS ? 0xd4ff79 :
-                     m==ORE ? 0xffed57 : m==SAND ? 0xb7a692 : m==AIR ? 0x54758b : 0x101327);
+static void badge(int x,int y,int m,int focus) {
+    static const char *names[]={
+        [WATER]="WATER",[LAVA]="LAVA",[ROCK]="EARTH",[OIL]="OIL",
+        [SAND]="SAND",[ICE]="FROST",[ORE]="GOLD",[GAS]="GAS"};
+    Color c=materialColor(m);
+    box(x-30,y-11,60,22,focus ? CREAM : c);
+    box(x-29,y-10,58,20,focus ? 0x454161 : INK);
+    text(x-8,y-3,names[m],CREAM);
+    x-=19;
+    if (m==ROCK) {
+        box(x-6,y-4,12,10,c); box(x-6,y-5,12,2,CREAM);
+    } else if (m==ICE) {
+        star(x,y,6,c);
+        for (int i=-4;i<=4;i++) { dot(x+i,y-i,CREAM); dot(x+i,y+i,CREAM); }
+    } else if (m==SAND) {
+        for (int i=0;i<6;i++) box(x-i,y-2+i,2*i+1,1,c);
+        dot(x+2,y-5,c); dot(x-2,y-4,c);
+    } else if (m==ORE) {
+        for (int i=-5;i<=5;i++) box(x-6+abs(i),y+i,13-2*abs(i),1,c);
+        star(x-2,y-1,2,CREAM);
+    } else if (m==GAS) {
+        disk(x-3,y+1,3,c); disk(x+3,y+2,3,c); disk(x+1,y-4,2,c);
+    } else {
+        disk(x,y+2,5,c);
+        for (int i=0;i<5;i++) box(x-i,y-6+i,1+2*i,2,c);
+        if (m==LAVA) star(x,y+2,3,GOLD);
+        else if (m==OIL) box(x-4,y+2,9,3,0x552865);
+        dot(x-2,y,CREAM);
     }
-    for (int i=0;i<g->flowCount;i++) {
-        Flow f=g->flows[i];
-        for (int j=0;j<f.dy;j+=STEP) dot(7+f.x/STEP,7+(f.y+j)/STEP,0x36bdf5);
-    }
-    int x=7+home.x/STEP,y=7+home.y/STEP;
-    box(x-2,y-1,5,4,MINT);
-    int u=7+px(g)/STEP,v=7+py(g)/STEP;
-    for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2) {
-        int a=u+i*3,b=v+j*2;
-        if (a<7 || a>=7+COLS || b<7 || b>=7+ROWS) continue;
-        dot(a,b,0x99b9d8); dot(a-i,b,0x99b9d8); dot(a,b-j,0x99b9d8);
-    }
-    box(u-1,v-1,3,3,GOLD); dot(u,v,CREAM);
 }
 
 static void selection(const Game *g) {
-    // One scene pixel per sprite pixel, with a three-pixel top and right margin.
-    static const char *drop[]={
-        ".....o.....",".....o.....","....ooo....","....ooo....",
-        "...ooooo...","..ooooooo..",".oowoooooo.",".owwoooooo.",
-        ".owooooooo.",".ooooooooo.","..ooooooo..","...ooooo..."};
-    static const char *flame[]={
-        "......o....",".....oo....","....ooo....",".o..oooo...",
-        ".oo.oooo..o",".ooooooo.oo","ooooowooooo","oooowwooooo",
-        "ooowwwwwooo",".oowwwwwoo.",".ooowwwooo.","...ooooo..."};
-    static const char *earth[]={
-        "...........",".wwwwwwwwo.","wwwoooooooo","ooooooowooo",
-        "ooooooooooo","ooo..oooooo","ooooooo..oo","ooooooooooo",
-        "o..oooooooo","oooooo.oooo",".ooooooooo.","..........."};
-    Color c=materialColor(g->material);
-    const char **shape=g->material==ROCK ? earth : g->material==LAVA ? flame : drop;
-    const char *name=g->material==ROCK ? "EARTH" : g->material==LAVA ? "LAVA" : "WATER";
-    box(258,3,59,20,g->flash ? CREAM : c);
-    box(259,4,57,18,g->flash>15 ? 0x384259 : INK);
-    for (int j=0;j<12;j++) for (int i=0;i<11;i++) {
-        char p=shape[j][i];
-        if (p!='.') dot(263+i,7+j,p=='w' ? CREAM : c);
+    badge(287,14,g->material,g->flash);
+    if (g->wheel==WHEEL) {
+        disk(160,120,87,INK);
+        for (int i=0;i<MATERIALS;i++) {
+            int d=compass[i],u=!!(d&RIGHT)-!!(d&LEFT),v=!!(d&DOWN)-!!(d&UP);
+            int focus=d==g->direction;
+            int x=u*(v ? 62 : 83),y=v*(u ? 49 : 74);
+            disk(160+x/3,120+y/3,focus ? 5 : 2,focus ? CREAM : materialColor(loadout[i]));
+            badge(160+x,120+y,loadout[i],focus);
+        }
+        center(160,117,g->direction ? "SET" : "KEEP",CREAM);
+        return;
     }
-    text(280,9,name,CREAM);
     if (g->mode!=PLAY) return;
     if (g->saveError) {
         box(121,219,78,15,INK);
@@ -787,7 +763,8 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         if (!p->life) continue;
         int x=p->x/128+cam.x,y=p->y/128+cam.y;
         static const Color colors[]={CREAM,MINT,0xd8cbb1,0xb08cac,INK,0xff6329,INK,0xffff76,
-            0x555962,0xcfffff,MINT,0xff89c5,0xd4ff79,GOLD,0xffb67d,0xffb67d,0xd4ff79,0xffeee0};
+            0x555962,0xcfffff,MINT,0xff89c5,0xd4ff79,GOLD,0xffb67d,0xffb67d,0xd4ff79,0xff89c5,0xffeee0};
+        _Static_assert(sizeof colors/sizeof *colors==PUFF+1,"missing particle color");
         Color c=colors[p->kind];
         if (p->kind==PUFF) puff(g,cam,x,y,2,c);
         else if (p->kind==FLAME) {
@@ -797,7 +774,7 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         else if (p->life>14) box(x,y,2,2,c);
         else dot(x,y,c);
     }
-    droplets(g,cam); diver(g,cam); chart(g);
+    droplets(g,cam); diver(g,cam);
     if (g->mode!=PLAY) panel(g,buttons);
     selection(g);
 }

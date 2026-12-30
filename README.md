@@ -77,7 +77,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Sunken Summit](sunken-summit/README.md) | Choose with the arrows and Return. Tap Space to hop or hold it for a high jump. | Esc → ↑ → Return to save and quit |
 | [Crate Quay](crate-quay/) | Arrows or WASD move. Z undoes, R restarts and Enter picks. | Esc → ↑ → Enter to save and exit |
 | [Bellforge](bellforge/) | Move with arrows or WASD. Hold C to slash. Tap Z to roll through foes. M toggles sound. | Esc → ↑ → Enter to save and exit |
-| [Siltwake](siltwake/) | In the browser, aim with arrows or WASD. Hold Space to swing the pickaxe, tap to confirm. Z boosts and R steadies aim. Tap X to cycle Water → Lava → Earth. Hold Y or V to spray. Pause for labeled controls. | Esc → ↑ → Space to save and exit |
+| [Siltwake](siltwake/) | In the browser, aim with arrows or WASD. Hold Space to swing the pickaxe, tap to confirm. Z boosts and R steadies aim. Tap X to cycle Water → Lava → Earth → Oil → Sand → Frost → Gold → Gas. Hold X, steer and release to choose directly. Hold Y or V to spray. Pause for labeled controls. | Esc → ↑ → Space to save and exit |
 | [Cairn Key](cairn-key/) | Move with arrows or WASD. Choose with ← →. C or Space confirms. Hold to attack. Z dodges or goes back. Enter pauses. | Enter → ↑ → Space to exit |
 | [Quiver Deep](quiver-deep/) | Move with arrows or WASD. Tap C once per shot. Z dodges or goes back. Choose a bow with ← →, tap C to review and tap C again to confirm. Tap C to retry. | Esc → ↑ → C to quit. Resume at the stage entrance. |
 

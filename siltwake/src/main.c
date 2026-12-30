@@ -69,7 +69,7 @@ static void input(void) {
             pad=NULL;
             // fall through
         case SDL_EVENT_WINDOW_FOCUS_LOST:
-            keys=alias=buttons=axis[0]=axis[1]=pressed=0;
+            keys=alias=buttons=axis[0]=axis[1]=pressed=game.wheel=0;
             if (game.mode==PLAY) pressed=START;
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP:
@@ -99,7 +99,17 @@ static void input(void) {
         int down=held()&~before;
         // A later selection in this batch must not recolor a completed tap.
         if (down&SHOOT) game.tapMaterial=game.material;
-        if ((down&CYCLE) && game.mode==PLAY) cycleMaterial(&game);
+        if (down&START) game.wheel=0;
+        if ((down&CYCLE) && game.mode==PLAY && !((pressed|down)&START)) game.wheel=1;
+        if (game.wheel && !(held()&CYCLE)) {
+            if (game.wheel<WHEEL) cycleMaterial(&game);
+            else {
+                selectMaterial(&game,before&15);
+                game.blocked|=held();
+                pressed&=START;
+            }
+            game.wheel=0;
+        }
         pressed|=down&~CYCLE;
     }
 }
@@ -112,7 +122,7 @@ static void webTick(void) {
     int discard=before==DISCARD && game.mode==EXIT && (pressed&FIRE) && !closing;
     pressed=closing=0;
     if (!discard && (game.mode==EXIT || game.saveNow ||
-        (game.mode==PLAY && game.tick && !(game.tick%900)))) {
+        (game.mode==PLAY && game.wheel!=WHEEL && game.tick && !(game.tick%900)))) {
         game.saveError=!saveGame(&game);
         game.saveNow=0;
         if (game.saveError && game.mode==EXIT) {
@@ -159,6 +169,7 @@ static void frame(void) {
         SDL_RenderPresent(renderer);
     }
 #ifdef __EMSCRIPTEN__
+    EM_ASM({ Module['wheel'] = $0; }, game.wheel==WHEEL);
     webStatus(game.mode,0,game.mode==EXIT);
 #endif
 }

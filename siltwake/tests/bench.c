@@ -27,7 +27,7 @@ static int count(int material) {
 }
 
 static int balance(void) {
-    return count(WATER)+count(ICE)+(int)game.minedIce-(int)game.released-game.riverDelta
+    return count(WATER)+count(ICE)-(int)game.released-game.riverDelta
         -count(LAVA)-count(ORE)-count(SAND)-(int)game.minedSand-game.sprayDelta;
 }
 

@@ -284,6 +284,79 @@ static void puff(const Game *g,Point cam,int x,int y,int r,Color c) {
             dot(x+i,y+j,c);
 }
 
+// Follow the solver's actual transfers, including new cuts and dry lips.
+static void torrents(const Game *g,Point cam) {
+    int t=g->tick&65535;
+    for (int i=0;i<g->flowCount;i++) {
+        Flow f=g->flows[i];
+        int x=2*f.x+cam.x,y=2*f.y+cam.y;
+        if (f.dx) {
+            if (y<-4 || y>240) continue;
+            int d=f.dx>0 ? 1 : -1;
+            for (int j=(t/2)%9;j<abs(f.dx);j+=9) {
+                if (g->cell[f.y][f.x+j*d]!=WATER) continue;
+                box(x+2*j*d,y,5,1,0xbaffff);
+                dot(x+2*j*d+6*d,y+1,0xffffff);
+            }
+            continue;
+        }
+        if (x<-24 || x>344 || y>264 || y+2*f.dy<0) continue;
+        for (int j=0;j<f.dy;j++) {
+            int v=y+2*j;
+            if (v<0 || v>=240 || g->cell[f.y+j][f.x]!=WATER) continue;
+            int phase=(j+f.x-t)&31;
+            int w=f.dy>60 ? 3+wave(phase,8)/5 : 1;
+            box(x-w,v,2*w+2,2,0x178edb);
+            box(x-1,v,4,2,phase<9 ? 0xbaffff : 0x4feaff);
+            int a=x+wave(phase/3,4)-2;
+            if (phase%11<5) box(a,v,1,2,0xffffff);
+            if (w>1) {
+                int side=phase&8 ? -1 : 1;
+                if (phase%8<5) box(x+side*(w-1),v,1,2,0xa0faff);
+                if (phase%6==0) dot(x+side*(w+3),v,MINT);
+            }
+        }
+        y+=2*f.dy;
+        if (g->cell[f.y+f.dy][f.x]==AIR) continue;
+        if (f.dy>40) {
+            for (int k=0;k<6;k++) {
+                int age=(t+11*k)%32;
+                halo(x+(k%2 ? 1 : -1)*(age/3+2),y-age/2,5+age/6,0xc0faff);
+            }
+        }
+        for (int j=-3;j<=3;j++) {
+            int h=wave(t/3+3*j,4);
+            disk(x+3*j,y-h,3,0x6bdfff);
+            disk(x+3*j,y-h-1,2,0xffffff);
+        }
+    }
+    for (int i=0;i<RIVERS;i++) {
+        River r=g->rivers[i];
+        if (!r.source.x) continue;
+        int x=2*r.source.x+cam.x,y=2*r.source.y+cam.y;
+        if (abs(x-160)<176 && abs(y-120)<136) {
+            halo(x,y,16,0x28dfff);
+            for (int j=-2;j<=2;j++) {
+                int h=4+wave(j+t/5,4);
+                box(x+3*j-1,y-h,3,h,0x1870bf);
+                box(x+3*j-1,y-h,2,h-1,MINT);
+                dot(x+3*j,y-h,0xffffff);
+            }
+        }
+        x=2*r.drain.x+cam.x; y=2*r.drain.y+cam.y;
+        if (abs(x-160)>186 || abs(y-120)>146) continue;
+        disk(x,y,18,0x162664);
+        disk(x,y,15,0x020315);
+        if (!draining(g,i,px(g),py(g))) continue;
+        static const int circle[]={16,15,11,6,0,-6,-11,-15,-16,-15,-11,-6,0,6,11,15};
+        for (int k=0;k<3;k++) for (int j=5;j<22;j++) {
+            int a=(t/3+5*k-j/2)&15;
+            disk(x+circle[a]*j/16,y+circle[(a+4)&15]*j/16,j<14 ? 1 : 2,
+                 j<11 ? 0x4535a3 : j<19 ? 0x418ee9 : MINT);
+        }
+    }
+}
+
 static void currents(const Game *g,Point cam) {
     for (int i=0;i<SPRINGS;i++) {
         const Spring *s=&g->springs[i];
@@ -670,6 +743,10 @@ static void chart(const Game *g) {
                      m==OIL ? 0xff89c5 : m==GAS ? 0xd4ff79 :
                      m==ORE ? 0xffed57 : m==SAND ? 0xb7a692 : m==AIR ? 0x54758b : 0x101327);
     }
+    for (int i=0;i<g->flowCount;i++) {
+        Flow f=g->flows[i];
+        for (int j=0;j<f.dy;j+=STEP) dot(7+f.x/STEP,7+(f.y+j)/STEP,0x36bdf5);
+    }
     int x=7+home.x/STEP,y=7+home.y/STEP;
     box(x-2,y-1,5,4,MINT);
     int u=7+px(g)/STEP,v=7+py(g)/STEP;
@@ -745,6 +822,7 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         int a=((i-160)*(i-160)+(j-120)*(j-120))/110;
         dot(i,j,mix(screen[j][i],0x04061b,(a>219 ? 219 : a)*darkness/256));
     }
+    torrents(g,cam);
     currents(g,cam);
     floats(g,cam);
     for (int i=0;i<MOTES;i++) {

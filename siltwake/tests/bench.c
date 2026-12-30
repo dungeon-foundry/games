@@ -27,7 +27,7 @@ static int count(int material) {
 }
 
 static int balance(void) {
-    return count(WATER)+count(ICE)+(int)game.minedIce-(int)game.released
+    return count(WATER)+count(ICE)+(int)game.minedIce-(int)game.released-game.riverDelta
         -count(LAVA)-count(ORE)-count(SAND)-(int)game.minedSand
         +(game.fluid==LAVA ? -game.tank : game.tank);
 }
@@ -39,9 +39,9 @@ int main(int argc,char **argv) {
     double used=0;
     assert(argc==2);
     int scenario=atoi(argv[1]);
-    assert(scenario>=0 && scenario<=7);
-    const char *label[]={"route","flood","turbulence","quiet","breach","thaw","chain","gas stress"};
-    const int ticks[]={400,400,8,400,N,40,120,40};
+    assert(scenario>=0 && scenario<=8);
+    const char *label[]={"route","flood","turbulence","quiet","breach","thaw","chain","gas stress","river"};
+    const int ticks[]={400,400,8,400,N,40,120,40,N};
     int active=0;
     dive(&game,42);
     draw(&game,pixels,"BAYX");
@@ -57,7 +57,11 @@ int main(int argc,char **argv) {
         }
         // Measure the live encounters separately from generation and the first scan.
         if (scenario>=3) step(&game,0,0);
-        if (scenario==6) {
+        if (scenario==8) {
+            for (int i=0;i<3500;i++) step(&game,0,0);
+            Point p=game.rivers[1].drain;
+            assert(relocate(&game,(Point){p.x+25,p.y-4}));
+        } else if (scenario==6) {
             for (int i=0;i<50;i++) step(&game,RIGHT,0);
         } else if (scenario==7) {
             // Dense simultaneous contacts, one grid of pockets per viewport.
@@ -79,6 +83,7 @@ int main(int argc,char **argv) {
             for (int i=0;i<22;i++) step(&game,BRACE|DOWN|INTAKE,0);
         }
         int initial=balance(),gas=scenario==7 ? count(GAS) : 0;
+        unsigned drained=game.rivers[1].drained;
         double startCPU=cpu();
         for (int i=0;i<ticks[scenario];i++,k++) {
             int t=k%400;
@@ -102,6 +107,7 @@ int main(int argc,char **argv) {
         }
         used+=cpu()-startCPU;
         assert(balance()==initial);
+        if (scenario==8) assert(game.rivers[1].drained-drained==N);
         if (scenario==6) assert(count(RUBBLE)==30);
         if (scenario==7) assert(gas-count(GAS)==80*80);
     }

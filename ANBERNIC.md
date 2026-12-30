@@ -182,7 +182,7 @@ Quit first. Copy each complete game folder from the share to a separate Mac back
 
 | Game | Save location |
 |---|---|
-| [Siltwake](siltwake/) | Keep both `conf/siltwake-v9-0.sav` and `conf/siltwake-v9-1.sav`, plus any older backups. After backup, remove only `Siltwake.sh` and `siltwake/`. |
+| [Siltwake](siltwake/) | Keep both `conf/siltwake-v10-0.sav` and `conf/siltwake-v10-1.sav`, plus any older backups. After backup, remove only `Siltwake.sh` and `siltwake/`. |
 | [Cairn Key](cairn-key/) | No new saves. Preserve older `quest0.sav` and `quest1.sav` under `cairnkey/conf/godot/app_userdata/Cairn Key/`. Keep the old digging files `cairn-1.sav` and `cairn-2.sav` there too. After backup, removal needs only `Cairn Key.sh` and `cairnkey/`. Keep the shared helper and FRT. |
 | [Quiver Deep](quiver-deep/) | Keep `quiver-1.sav` and `quiver-2.sav` together under `conf/godot/app_userdata/Quiver Deep/`. The launcher sets `XDG_DATA_HOME` to `quiverdeep/conf/`. See [recovery](quiver-deep/#saves-and-recovery). |
 | [Tiny Dungeon](tiny-dungeon/game/save.lua) | `conf/love/tiny-dungeon/trails/` holds `trail0.dat` and `trail1.dat`. The launcher sets `XDG_DATA_HOME` to `tinydungeon/conf/`. |

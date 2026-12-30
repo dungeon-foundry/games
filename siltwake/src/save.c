@@ -33,9 +33,9 @@ static int flushDirectory(void) {
 }
 #endif
 
-// Little-endian SWC9. Keep the two slots independent, including their
+// Little-endian SWCA. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
-enum { LAVA_FLAG=256, MAGIC=0x39435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS+4*LAKES };
+enum { LAVA_FLAG=256, MAGIC=0x41435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS+4*LAKES+5*RIVERS };
 _Static_assert(RUBBLE<16,"cell materials must fit the save nibble");
 static uint8_t bytes[W*H+4*(FIELDS+1)];
 static uint32_t sequence;
@@ -48,7 +48,7 @@ static int path(char *out,int index) {
     const char *dir=getenv("XDG_DATA_HOME");
     if (!dir || !*dir) return 0;
 #endif
-    return snprintf(out,1024,"%s/siltwake-v9-%s",dir,
+    return snprintf(out,1024,"%s/siltwake-v10-%s",dir,
                     index==0 ? "0.sav" : index==1 ? "1.sav" : "write.tmp")<1024;
 }
 
@@ -90,6 +90,11 @@ int saveGame(const Game *g) {
     for (int i=0;i<LAKES;i++) {
         Lake l=g->lakes[i];
         fields[k++]=l.a; fields[k++]=l.b; fields[k++]=l.y; fields[k++]=l.left;
+    }
+    for (int i=0;i<RIVERS;i++) {
+        River r=g->rivers[i];
+        fields[k++]=r.source.x; fields[k++]=r.source.y; fields[k++]=r.source.left;
+        fields[k++]=r.drain.x; fields[k++]=r.drain.y;
     }
     for (int i=0;i<FIELDS;i++) put(4*i,fields[i]);
     int n=FIELDS*4;
@@ -150,6 +155,13 @@ static int decode(Game *g,int n) {
     for (int i=0;i<LAKES;i++,k+=4) {
         if (v[k]>v[k+1] || v[k+1]>=W || v[k+2]>=H || v[k+3]>9*DX*DY) return 0;
         g->lakes[i]=(Lake){v[k],v[k+1],v[k+2],v[k+3]};
+    }
+    for (int i=0;i<RIVERS;i++,k+=5) {
+        if (!v[k]) continue;
+        if (v[k]<3 || v[k]>=W-3 || v[k+1]<2 || v[k+1]>=H-2 || v[k+2]>STOCK) return 0;
+        if (i ? v[k+3]!=2 || v[k+4]<10 || v[k+4]>=H-10 :
+                v[k+4]!=H-3 || v[k+3]<10 || v[k+3]>=W-10) return 0;
+        g->rivers[i]=(River){{v[k],v[k+1],v[k+2]},{v[k+3],v[k+4]},0};
     }
     int pos=4*FIELDS;
     for (int y=0;y<H;y++) for (int x=0;x<W;) {

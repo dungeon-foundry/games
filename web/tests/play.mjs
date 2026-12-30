@@ -401,10 +401,10 @@ async function play(page, game) {
     await page.locator('#face [data-pad="1"]').click()
     await paused(page, false)
     // Dripping changes water and spring stock even with no input. Compare
-    // positions and lengths of one material at a time in the SWC9 grid.
+    // positions and lengths of one material at a time in the SWCA grid.
     const runsOf = ({ buffer }, material) => {
       const runs = []
-      const header = 4 * (12 + 2 * 27 + 3 * 16 + 3 * 36 + 4 * 144) // fields, logs, vents, springs, lakes
+      const header = 4 * (12 + 2 * 27 + 3 * 16 + 3 * 36 + 4 * 144 + 5 * 2) // fields, logs, vents, springs, lakes, rivers
       let pos = 0
       for (let i = header; i < buffer.length - 4;) {
         const run = buffer[i++]
@@ -419,6 +419,11 @@ async function play(page, game) {
     const rocks = slot => runsOf(slot, 3)
     const checkpoint = async () => newestSiltwakeSlot(JSON.parse(await read()))
     const intact = await checkpoint()
+    const stream = runsOf(intact, 1)
+    for (const y of [20, 30, 38]) {
+      const cell = y * 2016 + 73
+      assert.ok(stream.some(([start, n]) => start <= cell && cell < start + n), 'flow above the starter pool')
+    }
     await page.locator('canvas').blur()
     await paused(page, true)
     await page.locator('canvas').focus()
@@ -447,7 +452,7 @@ async function play(page, game) {
     const cut = newestSiltwakeSlot(slots)
     assert.notDeepEqual(rocks(cut), rocks(intact), 'fresh swing must break the shelf')
     assert.deepEqual(Object.keys(slots).sort(), game.slots)
-    assert.ok(Object.values(slots).every(data => Buffer.from(data, 'base64').toString('ascii', 0, 4) === 'SWC9'))
+    assert.ok(Object.values(slots).every(data => Buffer.from(data, 'base64').toString('ascii', 0, 4) === 'SWCA'))
     assert.ok(cut.depth > launchDepth, 'one swing must let the diver fall below the shelf')
     // Pause checkpoints the first cut. Deepen the shaft with
     // no pause and leave before the next periodic save.
@@ -1814,7 +1819,7 @@ async function siltwakePump(page) {
     await frames(page)
   }
   assert.equal(await checkpoint(), 9)
-  assert.equal((await latest()).toString('ascii', 0, 4), 'SWC9')
+  assert.equal((await latest()).toString('ascii', 0, 4), 'SWCA')
   // Both presses and the first release arrive between animation frames.
   for (const [first, second] of [['y', 'x'], ['x', 'y']]) {
     await page.evaluate(([a, b]) => {
@@ -2080,6 +2085,7 @@ for (const name of engines) {
       localStorage.setItem('pixel-arcade/1/siltwake', 'dormant')
       localStorage.setItem('pixel-arcade/2/siltwake', 'dormant')
       localStorage.setItem('pixel-arcade/7/siltwake', 'dormant')
+      localStorage.setItem('pixel-arcade/9/siltwake', 'dormant')
     })
     const checkpoints = new Map()
     for (const game of games) {

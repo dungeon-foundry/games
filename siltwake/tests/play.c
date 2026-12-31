@@ -57,8 +57,8 @@ static void drive(int n,int command) {
 static void pickMaterial(int aim) {
     drive(WHEEL,CYCLE);
     drive(1,CYCLE|aim);
-    drive(1,aim);
-    drive(1,0);
+    drive(1,CYCLE);
+    drive(2,0);
 }
 
 static void captureLayout(const char *name,const char *labels) {
@@ -1201,11 +1201,13 @@ static void finiteLake(void) {
             Blast b=game.blasts[BLASTS-1];
             assert(b.life==BLAST_TICKS && b.x==575 && b.y==349);
         }
+        int flames=count(FLAME);
         for (int i=0;i<2400;i++) step(&game,0,0);
         assert(nearby(WATER,470,370,240,170)>1000);
-        assert(!game.released && count(WATER)==1590);
+        assert(!game.released && count(WATER)-game.sprayDelta==1590);
+        assert(game.sprayDelta<=0 && -game.sprayDelta<=flames);
     }
-    puts("PASS generated lake retains 1590 water cells across blast and pickaxe breaches");
+    puts("PASS all 1590 lake drops accounted for after blast and pickaxe breaches");
 }
 
 // Mirror one narrow outlet. A dry shaft catches the discharge. A wall
@@ -1542,7 +1544,127 @@ static void tapKey(SDL_Scancode code) {
     sendKey(code,0);
 }
 
+static uint32_t comparison[240][320];
+
+static void axes(int x,int y) {
+    assert(!SDL_JoystickSetVirtualAxis(js,0,x));
+    assert(!SDL_JoystickSetVirtualAxis(js,1,y));
+    SDL_JoystickUpdate();
+    tick();
+}
+
+static void sendAxis(int axisId,int value) {
+    SDL_Event e={.type=SDL_EVENT_GAMEPAD_AXIS_MOTION};
+    e.gaxis.which=SDL_GetGamepadID(pad);
+    e.gaxis.axis=axisId;
+    e.gaxis.value=value;
+    assert(SDL_PushEvent(&e));
+}
+
+static void wheelSamples(void) {
+    // Up to Right in a single controller poll. The intermediate pair
+    // of axis values must never become a diagonal selection.
+    for (int order=0;order<2;order++) {
+        dive(&game,42);
+        game.material=FLAME;
+        drive(WHEEL,CYCLE);
+        axes(0,-26000);
+        for (int i=0;i<2;i++) {
+            if (i==order) sendAxis(SDL_GAMEPAD_AXIS_LEFTX,26000);
+            else sendAxis(SDL_GAMEPAD_AXIS_LEFTY,0);
+        }
+        tick();
+        assert(game.direction==RIGHT);
+        sendAxis(SDL_GAMEPAD_AXIS_LEFTX,0);
+        drive(1,CYCLE);
+        drive(1,0);
+        assert(game.material==WATER);
+    }
+    drive(WHEEL,CYCLE);
+    axes(0,-26000);
+    axes(26000,0);
+    drive(1,0);
+    assert(game.material==WATER);
+
+    drive(WHEEL,CYCLE);
+    axes(-22000,-22000);
+    axes(0,0);
+    axes(0,-26000);
+    drive(1,0);
+    assert(game.material==FLAME);
+    drive(WHEEL,CYCLE);
+    tapKey(SDL_SCANCODE_LEFT);
+    drive(1,0);
+    assert(game.material==ICE);
+    drive(WHEEL,CYCLE);
+    drive(0,CYCLE|DOWN);
+    drive(0,CYCLE);
+    drive(1,0);
+    assert(game.material==OIL);
+}
+
+static void wheelRelease(void) {
+    dive(&game,42);
+    drive(WHEEL,CYCLE);
+    axes(23000,-24000);
+    axes(-11000,-21000);
+    assert(game.direction==(UP|RIGHT) && !axis[0]);
+    axes(0,0);
+    drive(1,0);
+    assert(game.material==LAVA);
+
+    drive(WHEEL,CYCLE);
+    axes(23000,-24000);
+    axes(-21000,-22000);
+    axes(0,0);
+    drive(1,0);
+    assert(game.material==GAS);
+
+    drive(WHEEL,CYCLE);
+    axes(14000,-13000);
+    assert(!game.direction);
+    axes(23000,-24000);
+    assert(game.direction==(UP|RIGHT));
+    draw(&game,pixels,"BAYX");
+    axes(9000,-20800);
+    axes(0,-12000);
+    for (int i=0;i<8;i++) axes(11000,-11000);
+    drive(20,CYCLE);
+    draw(&game,comparison,"BAYX");
+    assert(!memcmp(comparison,pixels,sizeof pixels));
+    drive(1,0);
+    assert(game.material==LAVA);
+
+    drive(WHEEL,CYCLE);
+    axes(-22000,21000);
+    for (int i=0;i<5;i++) axes(-28000,0);
+    assert(game.direction==LEFT);
+    axes(0,0);
+    axes(0,-26000);
+    drive(2,CYCLE|SHOOT);
+    drive(2,SHOOT);
+    assert(game.material==FLAME && !game.shooting && !game.shotCount);
+    drive(1,0);
+    drive(1,SHOOT);
+    assert(game.shooting==FLAME);
+    drive(1,0);
+
+    dive(&game,42);
+    drive(WHEEL,CYCLE);
+    drive(1,CYCLE|UP|LEFT);
+    drive(1,CYCLE|UP);
+    drive(5,CYCLE);
+    drive(1,0);
+    assert(game.material==GAS);
+    drive(WHEEL,CYCLE);
+    axes(-14000,12000);
+    drive(1,0);
+    assert(game.material==GAS);
+}
+
 static void materials(void) {
+    wheelSamples();
+    wheelRelease();
     const int aim[]={UP,UP|RIGHT,RIGHT,DOWN|RIGHT,DOWN,DOWN|LEFT,LEFT,UP|LEFT};
     const int tool[]={FLAME,LAVA,WATER,ROCK,OIL,SAND,ICE,GAS};
     dive(&game,42);
@@ -1628,7 +1750,7 @@ static void materials(void) {
         sendKey(SDL_SCANCODE_X,0);
         if (!centered) sendKey(SDL_SCANCODE_DOWN,0);
         tick();
-        assert(game.material==(centered ? WATER : OIL) && !held());
+        assert(game.material==OIL && !held());
     }
     // v11 stored the selected tool separately from deposited gold.
     game.cell[50][102]=ORE;
@@ -1638,8 +1760,6 @@ static void materials(void) {
     assert(game.cell[50][102]==ORE && count(ORE)==gold);
     puts("PASS eight tools, D-pad and stick wheel, pause, blur, tap order, Y/V spray and reload");
 }
-
-static uint32_t comparison[240][320];
 
 static void checkFPS(Uint64 now,unsigned expected) {
     draw(&game,pixels,"BAYX");
@@ -1760,6 +1880,20 @@ static void burnOil(int ticks) {
 }
 
 static void sprayFire(void) {
+    // This drop used to expire on 1050, before the next spread on 1052.
+    isolatedTank();
+    box(270,180,60,64,ROCK);
+    box(300,210,20,1,OIL);
+    box(300,211,20,1,WATER);
+    game.cell[210][300]=HOT_OIL;
+    game.tick=1049;
+    burnOil(3);
+    assert(game.cell[210][301]==HOT_OIL);
+    burnOil(90);
+    assert(nearby(HOT_OIL,300,210,20,1)>=18);
+    burnOil(27*60);
+    assert(nearby(AIR,300,210,20,1)==20 && nearby(WATER,300,211,20,1)==20);
+
     // Build the slick with the pad and ignite it with a single tap.
     isolatedTank();
     box(245,150,110,110,ROCK);
@@ -2328,23 +2462,21 @@ static void crowdedGrowth(void) {
         drive(100,0);
         assert(plants(315,202,1,0));
         if (scene==ALL) assert(plants(305,203,21,0));
-        game.cell[202][315]=FLAME;
+        for (int i=0;i<VINES;i++)
+            if (game.vines[i].x==315 && game.vines[i].y==202) game.vines[i].age=EMBER;
         drive(1,0);
         assert(plants(315,202,1,1));
         drive(BURNED-EMBER,0);
         assert(!plants(315,202,1,0));
         if (scene==RELOAD) assert(saveGame(&game) && loadGame(&game));
-        // Neither the recovering bank nor another wet root can take a
-        // visible leaf, even when walking changes the column scan order.
+        game.cell[203][315]=WATER;
+        // The released slot can grow a different root without evicting leaves.
         for (int t=0;t<240;t++) {
             drive(1,scene==WALK && t<40 ? LEFT : 0);
             if (scene!=ALL) assert(!memcmp(walls,game.vines,sizeof walls));
-            if (neighbor) {
-                assert(!plants(319,202,1,0));
-                assert(plants(315,202,1,0)==(game.tick>=122));
-            }
+            assert(!plants(315,202,1,0));
         }
-        assert(plants(315,202,1,0));
+        if (neighbor) assert(plants(319,202,1,0));
     }
 }
 
@@ -2392,17 +2524,20 @@ static void crowdedBanks(void) {
             assert(plants(x-48,y+2,97,0)==VINES-FUSE_LEAVES);
         }
         stableVines();
-        // After reload the spray is old. Other pools must not claim
-        // the entire patch while its wet roots burn and cool.
+        // The crowded pools can reuse the slots, never the burned sites.
         if (scene==POOLS) {
+            int roots[VINES],n=0;
             for (int i=0;i<VINES;i++) {
                 Site *v=&game.vines[i];
-                if (v->y==y+2 && v->x>=x-42 && v->x<x-19) v->age=EMBER;
+                if (v->y!=y+2 || v->x<x-42 || v->x>=x-19) continue;
+                roots[n++]=v->x;
+                v->age=EMBER;
             }
             drive(BURNED-EMBER,0);
             assert(!plants(x-42,y+2,23,0));
             drive(240,0);
-            assert(plants(x-42,y+2,23,0)>=8);
+            for (int i=0;i<n;i++) assert(!plants(roots[i],y+2,1,0));
+            assert(plants(x+20,y+2,23,0)>=8);
         }
     }
 
@@ -2485,9 +2620,91 @@ static void bankFire(void) {
         for (int t=1;t<=30;t++) {
             drive(1,0);
             assert(plants(311+up,203-up,1,1)==(!barrier && t>=delay && t<2*delay));
-            assert(game.cell[203][312]==WATER);
+            if (t==30) assert(game.cell[203][312]==AIR);
         }
     }
+}
+
+static void floodedBank(void) {
+    // A vine can climb sideways over a burned bank before it floods.
+    sprayChamber();
+    box(290,204,40,1,ROCK);
+    game.cell[202][313]=game.cell[202][310]=ROCK;
+    game.vines[0]=(Site){312,203,EMBER};
+    drive(40,0);
+    game.cell[203][311]=WATER;
+    drive(120,0);
+    assert(plants(312,202,1,0) && !flowerHeight(&game,312,202));
+    game.cell[203][312]=WATER;
+    drive(120,0);
+    assert(plants(312,202,1,0) && !flowerHeight(&game,312,202));
+    assert(saveGame(&game) && loadGame(&game));
+    assert(plants(312,202,1,0) && !flowerHeight(&game,312,202));
+    assert(flowerHeight(&game,311,202)>0);
+
+    for (int dry=0;dry<=1;dry++) {
+        sprayChamber();
+        box(290,204,40,1,ROCK);
+        game.cell[202][313]=ROCK;
+        game.cell[203][311]=WATER;
+        drive(100,0);
+        assert(plants(312,203,1,0));
+        game.cell[203][312]=WATER;
+        drive(80,0);
+        assert(plants(312,203,1,0) && plants(312,202,1,0));
+        game.cell[201][312]=FLAME;
+        drive(1,0);
+        assert(plants(312,202,1,1));
+        if (dry) game.cell[203][312]=AIR;
+        drive(2,0);
+        assert(saveGame(&game) && loadGame(&game));
+        drive(100,0);
+        assert(game.cell[203][312]==AIR && !plants(312,203,1,0));
+        assert(saveGame(&game) && loadGame(&game));
+        game.cell[203][311]=WATER;
+        drive(120,0);
+        assert(!plants(312,203,1,0));
+        game.cell[203][312]=WATER;
+        drive(120,0);
+        assert(!plants(312,202,1,0));
+    }
+    // A wall leaf at the same height over a dry bank never owned it.
+    sprayChamber();
+    box(290,204,40,1,ROCK);
+    game.cell[202][313]=ROCK;
+    game.vines[0]=(Site){312,202,EMBER};
+    drive(40,0);
+    game.cell[203][311]=WATER;
+    drive(120,0);
+    assert(plants(312,203,1,0));
+}
+
+static void burnedClimb(void) {
+    openBank();
+    memset(game.vines,0,sizeof game.vines);
+    box(321,180,1,24,ROCK);
+    game.cell[203][320]=WATER;
+    drive(150,0);
+    assert(plants(320,196,1,0));
+    pickMaterial(UP);
+    drive(1,BRACE|RIGHT|SHOOT);
+    drive(140,0);
+    assert(!plants(320,196,1,0));
+    // Walk beyond the growth window, exhaust every slot, save both
+    // generations, then return to the watered wall.
+    box(151,203,60,1,WATER);
+    drive(228,LEFT);
+    drive(100,0);
+    for (int i=0;i<VINES;i++) assert(game.vines[i].x && game.vines[i].x<=220);
+    assert(saveGame(&game) && saveGame(&game) && loadGame(&game));
+    drive(228,RIGHT);
+    game.cell[203][320]=WATER;
+    game.cell[203][280]=WATER;
+    drive(180,0);
+    assert(plants(280,202,1,0));
+    for (int y=192;y<=202;y++) assert(!plants(320,y,1,0));
+    newWorld(&game);
+    assert(!game.burned[196][320/8]);
 }
 
 static void banks(void) {
@@ -2496,6 +2713,8 @@ static void banks(void) {
     crowdedBanks();
     interruptedClimb();
     bankFire();
+    floodedBank();
+    burnedClimb();
     // One drop on a bare floor. The strip stops at a metal pad and a wall.
     sprayChamber();
     box(260,204,80,1,ROCK);
@@ -2514,8 +2733,7 @@ static void banks(void) {
     assert(!plants(290,203,15,0) && !plants(316,203,14,0));
     assert(game.cell[203][309]==WATER && count(ROCK)==rock && materialBalance()==balance);
 
-    // Move the drop away and burn the strip. Only watering it again
-    // should restore it. Burning oil beside the first root blocks it.
+    // A burned strip stays bare when rewatered, even after the oil clears.
     game.cell[203][309]=AIR;
     game.cell[219][275]=WATER;
     game.cell[203][310]=FLAME;
@@ -2528,7 +2746,7 @@ static void banks(void) {
     assert(!plants(310,203,1,0) && !plants(310,203,1,1) && game.cell[203][310]==AIR);
     game.cell[203][311]=AIR;
     drive(160,0);
-    assert(plants(310,203,6,0)==6 && materialBalance()==balance);
+    assert(!plants(310,203,6,0) && materialBalance()==balance);
 
     // Cut the support with the pick. The same water greens the lower shelf.
     assert(relocate(&game,(Point){309,200}));
@@ -2578,9 +2796,13 @@ static void banks(void) {
             drive(1,0);
             assert(!plants(x,y,8,1) && !nearby(FLAME,x,y,8,1));
         }
-        assert(plants(x,y,8,0)>=7 && materialBalance()==balance);
+        assert(!plants(x,y,8,0) && materialBalance()==balance);
+        pickMaterial(RIGHT);
+        drive(6,BRACE|RIGHT|SHOOT);
+        drive(120,0);
+        assert(nearby(WATER,x,y+1,8,1) && !plants(x,y,8,0));
     }
-    puts("PASS full wall and pool saves, retry, wet steps, barriers, digging, diversion, paused embers and regrowth");
+    puts("PASS full wall and pool saves, retry, wet steps, barriers, digging, diversion, paused embers and permanent burns");
 }
 
 static void caveLife(void) {
@@ -2767,6 +2989,53 @@ static void caveLife(void) {
     puts("PASS wet vines, corner ignition, wheel power, Frost breakup, drifting rider and reload");
 }
 
+static void evaporation(void) {
+    // On its last tick the flame sees the shared drop before the free one.
+    isolatedTank();
+    box(290,190,20,20,ROCK);
+    game.cell[200][300]=FLAME;
+    game.cell[200][301]=game.cell[201][300]=WATER;
+    game.cell[200][302]=LAVA;
+    game.tick=19;
+    drive(1,0);
+    assert(game.cell[200][302]==OBSIDIAN && game.sprayDelta==-1);
+    assert(!nearby(WATER,290,190,20,20) && !nearby(FLAME,290,190,20,20));
+
+    // One flame surrounded by water must spend exactly one drop.
+    isolatedTank();
+    box(280,180,41,41,ROCK);
+    box(290,190,21,21,WATER);
+    game.cell[200][300]=FLAME;
+    int balance=materialBalance();
+    drive(120,0);
+    assert(nearby(WATER,290,190,21,21)==439 && game.sprayDelta==-1);
+    assert(materialBalance()==balance && !game.vents[0].life);
+
+    sprayChamber();
+    box(280,204,41,12,ROCK);
+    box(281,204,39,11,WATER);
+    box(298,204,2,1,METAL);
+    box(325,204,10,12,ROCK);
+    box(326,204,8,11,WATER);
+    balance=materialBalance();
+    pickMaterial(UP);
+    assert(game.material==FLAME);
+    drive(2,BRACE|DOWN|SHOOT);
+    assert(!game.obstructed && game.sprayDelta==-1);
+    int visible=0;
+    for (int i=0;i<MOTES;i++) visible+=game.motes[i].life && game.motes[i].kind==PUFF;
+    assert(visible && !game.vents[0].life);
+    drive(88,BRACE|DOWN|SHOOT);
+    drive(30,0);
+    int left=nearby(WATER,281,204,39,11);
+    assert(left>=427-3*90 && left<350 && left==427+game.sprayDelta);
+    assert(materialBalance()==balance && nearby(WATER,326,204,8,11)==88);
+    assert(saveGame(&game) && loadGame(&game));
+    drive(120,0);
+    assert(nearby(WATER,281,204,39,11)==left);
+    printf("PASS Fire spray 427 to %d drops, separate pool intact, stable after reload\n",left);
+}
+
 static void fireThaw(void) {
     // At suit clearance the three lanes still coincide. Hit the ice before
     // there's room to deposit a flame, then let the drops run down the face.
@@ -2799,9 +3068,9 @@ static void fireThaw(void) {
     assert(nearby(ICE,280,211,41,27)==left);
     drive(60,BRACE|DOWN|SHOOT); drive(20,0);
     ice=nearby(ICE,280,211,41,27);
-    assert(ice<left && ice+nearby(WATER,280,211,41,27)==41*8 && !game.sprayDelta);
+    assert(ice<left && game.sprayDelta<0 && ice+nearby(WATER,280,211,41,27)-game.sprayDelta==41*8);
 
-    // A drop in the narrow opening stops the center lane. Rock stops the rest.
+    // Clearing the drop exposes ice to later volleys through the opening.
     sprayChamber();
     box(310,150,1,54,ROCK);
     game.cell[201][309]=ROCK;
@@ -2809,7 +3078,7 @@ static void fireThaw(void) {
     box(311,150,1,54,ICE);
     pickMaterial(UP);
     drive(30,BRACE|RIGHT|SHOOT); drive(20,0);
-    assert(game.cell[200][310]==WATER && nearby(ICE,311,150,1,54)==54);
+    assert(game.sprayDelta<0 && nearby(ICE,311,150,1,54)<54);
 
     // At a concave corner the two faces are exposed. A wet or solid
     // corner must shield the tip even though water is passable to the suit.
@@ -2825,22 +3094,23 @@ static void fireThaw(void) {
         game.cell[y][x]=ICE;
         pickMaterial(UP);
         drive(2,BRACE|aim|SHOOT);
-        assert(game.obstructed==blocked && game.cell[y][x]==(blocked ? ICE : WATER));
+        assert(game.obstructed==(face==METAL) && game.cell[y][x]==(blocked ? ICE : WATER));
+        if (face==WATER) assert(game.cell[y-dy][x]==AIR);
         if (face==ICE) assert(game.cell[y][x-dx]==WATER && game.cell[y-dy][x]==WATER);
         drive(1,0);
     }
 
-    // A shot into the floor succeeds once. Subsequent close hits meet water.
+    // One close volley thaws the floor. The next boils just one drop.
     sprayChamber();
     box(280,204,40,8,ICE);
     pickMaterial(UP);
     drive(2,BRACE|DOWN|SHOOT);
     assert(!game.obstructed && game.cell[204][300]==WATER);
     drive(1,BRACE|DOWN|SHOOT);
-    assert(game.obstructed && nearby(WATER,280,204,40,8)==4);
+    assert(!game.obstructed && nearby(WATER,280,204,40,8)==3);
     drive(1,0);
 
-    // At five steps the flame lands in front of water and lights trapped Gas.
+    // A spent shot leaves no flame to ignite neighboring gas.
     sprayChamber();
     box(303,198,3,1,ROCK);
     box(304,201,3,1,ROCK);
@@ -2848,9 +3118,9 @@ static void fireThaw(void) {
     game.cell[199][304]=GAS;
     pickMaterial(UP);
     drive(3,BRACE|RIGHT|SHOOT);
-    assert(game.cell[200][304]==FLAME && game.cell[200][305]==WATER);
+    assert(game.cell[200][304]==AIR && game.cell[200][305]==AIR);
     drive(1,0);
-    assert(game.cell[199][304]==FLAME);
+    assert(game.cell[199][304]==GAS);
 
     cornerIgnition(303,GAS);
     cornerIgnition(305,GAS);
@@ -3776,6 +4046,7 @@ int main(void) {
     ignition();
     gasBlasts();
     sprayFire();
+    evaporation();
     fireThaw();
     centerStart();
     caveLife();

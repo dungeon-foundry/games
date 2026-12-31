@@ -623,6 +623,13 @@ static void thaw(Game *g,int x,int y) {
     wake(g,x-1,x+1,y-1,y+1);
 }
 
+static void evaporate(Game *g,int x,int y) {
+    g->cell[y][x]=AIR;
+    g->sprayDelta--;
+    wake(g,x,x,y,y);
+    for (int i=0;i<3;i++) spray(g,x,y,PUFF);
+}
+
 static void cool(Game *g,int x,int y) {
     int m=g->cell[y][x];
     for (int k=0;k<4;k++) {
@@ -631,11 +638,19 @@ static void cool(Game *g,int x,int y) {
         thaw(g,a,b);
         if (m==FLAME) g->cell[y][x]=AIR;
     }
-    // Only lava consumes a drop. Leave both liquids intact inside the suit.
-    if (m!=LAVA || suit(g,x,y)) return;
+    if (m==HOT_OIL || g->cell[y][x]==AIR || (m==LAVA && suit(g,x,y))) return;
     for (int k=0;k<4;k++) {
         int a=x+sides[k].x,b=y+sides[k].y;
         if (g->cell[b][a]!=WATER) continue;
+        if (m==FLAME) {
+            // Reserve shared drops for lava and try the next side.
+            if (g->cell[b-1][a]==LAVA || g->cell[b+1][a]==LAVA ||
+                g->cell[b][a-1]==LAVA || g->cell[b][a+1]==LAVA) continue;
+            g->cell[y][x]=AIR;
+            evaporate(g,a,b);
+            wake(g,x,x,y,y);
+            return;
+        }
         g->cell[b][a]=AIR;
         g->cell[y][x]=OBSIDIAN;
         steam(g,x,y);
@@ -719,10 +734,19 @@ static int heat(const Game *g,int x,int y) {
 
 static int soil(int m) { return m==ROCK || m==FRAGILE; }
 
+static int burned(const Game *g,int x,int y) {
+    return g->burned[y][x/8] & (1u<<(x%8));
+}
+
+static int shallowBank(const Game *g,int x,int y) {
+    return g->cell[y+1][x]==WATER && soil(g->cell[y+2][x]);
+}
+
 // A flower shares a leaf's saved site and ember, with its stem in the
 // air above a bank or a single shallow drop. Never reach through a lid.
 static int bank(const Game *g,int x,int y) {
-    return soil(g->cell[y+1][x]) || (g->cell[y+1][x]==WATER && soil(g->cell[y+2][x]));
+    // Flooding can raise the water under an existing wall leaf.
+    return soil(g->cell[y+1][x]) || (shallowBank(g,x,y) && !burned(g,x,y+1));
 }
 
 int flowerHeight(const Game *g,int x,int y) {
@@ -746,12 +770,18 @@ static Site *vineAt(Game *g,int x,int y) {
     return NULL;
 }
 
+static void lightPlant(Game *g,Site *v) {
+    if (v->age>=EMBER) return;
+    v->age=EMBER;
+    g->shallow[v-g->vines]=shallowBank(g,v->x,v->y);
+}
+
 static int igniteVine(Game *g,int x,int y) {
     Site *v=vineAt(g,x,y);
     for (int d=1;!v && d<4 && g->cell[y+d][x]==AIR;d++)
         if (flowerHeight(g,x,y+d)>d) v=vineAt(g,x,y+d);
     if (!v || (v->y!=y && v->age>=EMBER)) return 0;
-    if (v->age<EMBER) v->age=EMBER;
+    lightPlant(g,v);
     return 1;
 }
 
@@ -776,6 +806,31 @@ static int canClimb(const Game *g,int x,int y) {
     return g->cell[y-1][x]!=WATER && abs(x-px(g))<=48 && abs(y-py(g))<=48;
 }
 
+// A flooded bank can have a submerged stem under its raised flower.
+// Burn both positions of that flower, never the next leaf of a dry vine.
+static void finishBurn(Game *g,int i) {
+    int x=g->vines[i].x,y=g->vines[i].y;
+    g->burned[y][x/8]|=1u<<(x%8);
+    if (g->shallow[i] && soil(g->cell[y+2][x])) {
+        g->burned[y+1][x/8]|=1u<<(x%8);
+        Site *lower=vineAt(g,x,y+1);
+        if (lower) *lower=(Site){0};
+    }
+    g->vines[i]=(Site){0};
+}
+
+// Legacy dormant roots need the decoded floor before we can match
+// their dry position. Also discard submerged stems from older slots.
+void restorePlants(Game *g) {
+    for (int i=0;i<VINES;i++) {
+        Site *v=&g->vines[i];
+        if (!v->x) continue;
+        if (v->age==BURNED) finishBurn(g,i);
+        else if (burned(g,v->x,v->y)) *v=(Site){0};
+        else if (v->age>=EMBER && shallowBank(g,v->x,v->y)) g->shallow[i]=1;
+    }
+}
+
 // A crowded patch can lose an extension while its wet root survives.
 // Follow the old climb to the first gap, keeping its original length limit.
 static void resumeClimb(Game *g,Site *v) {
@@ -786,7 +841,7 @@ static void resumeClimb(Game *g,Site *v) {
         Site *next=NULL;
         for (int k=0;k<3;k++) {
             int a=x+sides[k].x,b=y+sides[k].y;
-            if (g->cell[b][a]!=AIR || !wall(g,a,b)) continue;
+            if (g->cell[b][a]!=AIR || burned(g,a,b) || !wall(g,a,b)) continue;
             next=vineAt(g,a,b);
             if (!next) { v->age=left; return; }
             if (next!=previous) break;
@@ -799,7 +854,9 @@ static void resumeClimb(Game *g,Site *v) {
 
 enum { BLOCKED, OCCUPIED, PLANTED, RETRY };
 static int sprout(Game *g,int x,int y,int length,int root) {
-    if (g->cell[y][x]!=AIR) return BLOCKED;
+    if (g->cell[y][x]!=AIR || burned(g,x,y)) return BLOCKED;
+    // A shallow puddle raises the same flower one cell above its bank.
+    if (shallowBank(g,x,y) && burned(g,x,y+1)) return BLOCKED;
     // Do not feed a fire front, even between burning oil's reaction ticks.
     for (int k=0;k<4;k++) {
         int m=g->cell[y+sides[k].y][x+sides[k].x];
@@ -815,13 +872,8 @@ static int sprout(Game *g,int x,int y,int length,int root) {
             return OCCUPIED;
         }
         if (v->age>=EMBER && abs(v->x-x)+abs(v->y-y)<=GROWTH) return RETRY;
-        if (!v->x) {
-            Site r=g->regrow[i];
-            if (r.age && root && r.x==x && r.y==y) leaf=v;
-            else if ((!r.age || fresh) && (!leaf || leaf->x)) leaf=v;
-            continue;
-        }
         if (leaf && !leaf->x) continue;
+        if (!v->x) { leaf=v; continue; }
         if (v->age>=EMBER) continue;
         if (i<FUSE_LEAVES) {
             Site fuse=fuseLeaf(g->home,i);
@@ -862,11 +914,11 @@ static void burnAcrossBank(Game *g,int x,int y) {
     int row=y+shallow;
     for (int d=-1;d<=1;d+=2) {
         int a=x+d,wet=shallow ? x : a,dry=shallow ? a : x;
-        if (g->cell[row][wet]!=WATER || !soil(g->cell[row+1][wet]) ||
+        if (g->cell[row][wet]!=WATER || !bank(g,wet,row-1) ||
             !soil(g->cell[row+1][dry]) || g->cell[row-1][dry]!=AIR) continue;
         int b=shallow ? row : row-1;
         Site *v=vineAt(g,a,b);
-        if (v && v->age<EMBER && g->cell[b][a]==AIR) v->age=EMBER;
+        if (v && g->cell[b][a]==AIR) lightPlant(g,v);
     }
 }
 
@@ -890,13 +942,15 @@ static void vines(Game *g) {
     for (int i=0;i<VINES;i++) {
         Site *v=&g->vines[i];
         int x=v->x,y=v->y;
-        if (g->regrow[i].age) {
-            if (x) g->regrow[i].age=0;
-            else if ((g->tick+i)%6==0) g->regrow[i].age--;
-        }
         if (!x) continue;
         int m=g->cell[y][x];
-        if ((!wall(g,x,y) && !bank(g,x,y)) || (m!=AIR && m!=WATER && m!=FLAME)) { *v=(Site){0}; continue; }
+        // A lit flower can lose its shallow drop to a neighboring flame.
+        if (v->age>=EMBER && shallowBank(g,x,y)) g->shallow[i]=1;
+        int drying=v->age>=EMBER && g->shallow[i] && g->cell[y+1][x]==AIR && soil(g->cell[y+2][x]);
+        if ((!drying && !wall(g,x,y) && !bank(g,x,y)) || (m!=AIR && m!=WATER && m!=FLAME)) {
+            *v=(Site){0};
+            continue;
+        }
         if (m==WATER) {
             if (v->age>=EMBER) v->age=0;
             continue;
@@ -909,19 +963,16 @@ static void vines(Game *g) {
         if (v->age!=BURNED) continue;
         int x=v->x,y=v->y;
         burnAcrossBank(g,x,y);
-        // A wet root can reclaim its own slot after cooling. Fire must
-        // never give the whole bank permission to replace healthy plants.
-        if (g->cell[y+1][x]==WATER) g->regrow[i]=(Site){x,y,GROWTH};
+        finishBurn(g,i);
         g->cell[y][x]=FLAME;
         wake(g,x,x,y,y);
-        *v=(Site){0};
     }
     // Let every dry leaf see this tick's flames before any can expire.
     for (int i=0;i<VINES;i++) {
         Site *v=&g->vines[i];
         int x=v->x,y=v->y;
         if (!x || v->age>=EMBER || g->cell[y][x]==WATER) continue;
-        if (g->cell[y][x]==FLAME || heat(g,x,y)) v->age=EMBER;
+        if (g->cell[y][x]==FLAME || heat(g,x,y)) lightPlant(g,v);
         else if (v->age && (g->tick+i)%6==0) {
             if (!canClimb(g,x,y)) continue;
             int result=BLOCKED;
@@ -1217,7 +1268,7 @@ void settle(Game *g) {
         Site *v=&g->vines[i];
         if (!v->x || v->age>=EMBER || g->cell[v->y][v->x]!=AIR) continue;
         for (int k=0;k<4;k++)
-            if (g->cell[v->y+sides[k].y][v->x+sides[k].x]==FLAME) v->age=EMBER;
+            if (g->cell[v->y+sides[k].y][v->x+sides[k].x]==FLAME) lightPlant(g,v);
     }
     for (int y=H-3;y>=2;y--) {
         int dir=randomBits(g)&1 ? 1 : -1;
@@ -1243,7 +1294,12 @@ void settle(Game *g) {
             // Stagger consumption over 26 seconds. With the traveling fire
             // front, a broad floating slick burns for about half a minute.
             if (m==LIGHTING_OIL || m==HOT_OIL) {
-                m=m==HOT_OIL && !((g->tick+37*x+61*y)%(26*60)) ? IGNITING : HOT_OIL;
+                // Retire only after a spread pass, so a newly lit drop
+                // always gets to ignite its neighbors before going out.
+                int phase=(37*x+61*y)&~3;
+                if (m==HOT_OIL && !((g->tick+phase)%(26*60)))
+                    m=g->cell[y+1][x]==WATER ? AIR : IGNITING;
+                else m=HOT_OIL;
                 g->cell[y][x]=m;
                 wake(g,x,x,y,y);
             }
@@ -1961,9 +2017,15 @@ static int spread(int age,int lane) {
     return age>=7 && abs(lane)>=3 && !offset ? 1 : offset;
 }
 
-static int fly(Game *g,Shot *p,int *thawed) {
+typedef struct { int x,y,material; } Contact;
+
+static int fly(Game *g,Shot *p,Contact *hit) {
     int x=p->x,y=p->y,m=p->material,here=g->cell[y][x];
     if (!openCell(here)) return 0;
+    if (m==FLAME && here==WATER) {
+        *hit=(Contact){x,y,WATER};
+        return 0;
+    }
     int u=p->dx,v=p->dy;
     p->age++;
     if (p->age>4 && spread(p->age,p->lane)!=spread(p->age-1,p->lane)) {
@@ -1978,7 +2040,8 @@ static int fly(Game *g,Shot *p,int *thawed) {
         // A diagonal needs one dry opening. Otherwise hit the near face.
         int a=g->cell[y][x+u],b=g->cell[y+v][x];
         if (a!=AIR && a!=FLAME && b!=AIR && b!=FLAME) {
-            if (a==ICE) v=0;
+            // Split simultaneous hits between two exposed ice faces.
+            if (a==ICE && (b!=ICE || p->lane<=0)) v=0;
             else if (b==ICE) u=0;
             else if (a==WATER) v=0;
             else if (b==WATER) u=0;
@@ -2005,18 +2068,8 @@ static int fly(Game *g,Shot *p,int *thawed) {
         if (!clearPath) return 0;
         if (freeze(g,to.x,to.y)) return 0;
         if (next!=AIR && next!=WATER) return 0;
-    } else if (m==FLAME && next==ICE && exposed) {
-        // Even inside the barrel clearance, the ice itself takes the hit.
-        if (here==WATER) return 0;
-        thaw(g,to.x,to.y);
-        // Fan the splash past the boots, even when firing straight down.
-        for (int i=-3;i<=3;i++) {
-            Mote *drop=spray(g,to.x,to.y,WATER);
-            drop->vx=i*100;
-            drop->vy=-280+abs(i)*24;
-            drop->life=28;
-        }
-        if (p->age<=4) *thawed=1;
+    } else if (m==FLAME && exposed && (next==ICE || (next==WATER && clearPath))) {
+        *hit=(Contact){to.x,to.y,next};
         return 0;
     } else if (m==FLAME && clearPath && (next==OIL || next==GAS)) {
         // A diagonal hit must light the fuel itself. The previous cell
@@ -2066,14 +2119,33 @@ static void shoot(Game *g,int button) {
     g->obstructed=0;
     if (button) for (int lane=-1;lane<=1 && g->shotCount<SHOTS;lane++)
         g->shots[g->shotCount++]=(Shot){px(g),py(g),g->dx,g->dy,5*lane+offsets[g->fan],0,g->shooting};
-    int n=0,thawed=0;
+    // Resolve wet hits together. Overlapping lanes must stop at the same
+    // surface without punching through a drop or boiling fresh meltwater.
+    Contact hits[SHOTS];
+    int n=0,count=0;
     for (int i=0;i<g->shotCount;i++) {
         Shot p=g->shots[i];
-        if (fly(g,&p,&thawed) && fly(g,&p,&thawed)) g->shots[n++]=p;
+        Contact hit={0};
+        if (fly(g,&p,&hit) && fly(g,&p,&hit)) g->shots[n++]=p;
+        else if (hit.material) hits[count++]=hit;
         else if (p.age<=4) g->obstructed=1;
     }
-    // The following lanes hit the water made by the first one.
-    if (thawed) g->obstructed=0;
+    for (int i=0;i<count;i++) {
+        int x=hits[i].x,y=hits[i].y;
+        if (g->cell[y][x]!=hits[i].material) continue;
+        if (hits[i].material==WATER) {
+            evaporate(g,x,y);
+            continue;
+        }
+        thaw(g,x,y);
+        // Fan the splash past the boots, even when firing straight down.
+        for (int j=-3;j<=3;j++) {
+            Mote *drop=spray(g,x,y,WATER);
+            drop->vx=j*100;
+            drop->vy=-280+abs(j)*24;
+            drop->life=28;
+        }
+    }
     g->shotCount=n;
 }
 
@@ -2136,7 +2208,6 @@ void step(Game *g,int held,int pressed) {
     keys&=~g->blocked;
     if (g->wheel && g->wheel<WHEEL) g->wheel++;
     if (g->wheel==WHEEL) {
-        g->direction=held&15;
         g->shooting=0;
         return;
     }

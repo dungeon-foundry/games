@@ -45,6 +45,9 @@ int main(void) {
     const char *root=getenv("XDG_DATA_HOME");
     if (!root || !strstr(root,"/build/siltwake/saves.")) return 1;
     assert(!loadGame(&game));
+    game.cell[204][310]=ROCK;
+    game.cell[203][310]=AIR;
+    game.cell[202][310]=AIR;
     assert(save(1) && save(2));
     for (stop=BEFORE_FILE;stop<=AFTER_DIR;stop++) {
         unsigned previous=game.tick;
@@ -83,4 +86,32 @@ int main(void) {
     assert(old.home.x==85 && old.home.y==60 && px(&old)==px(&game) && py(&old)==py(&game));
     assert(!old.vines[0].x && !old.frost[0].x && !old.nextFrost);
     puts("PASS earlier v11 terrain and empty site records");
+
+    // A former dormant root is a known burn even in a pre-map slot.
+    int sites=4*(FIELDS-5*RIVERS-4*LEGACY_LAKES);
+    put(sites+8,H-1); put(sites+12,1);
+    assert(get(0)==SWCB);
+    put(sites+16,1); put(sites+20,310); put(sites+24,202); put(sites+28,GROWTH);
+    put(sites+36,310); put(sites+40,203);
+    // An empty slot has no coordinates to look up, even with stale age.
+    put(sites+56,H-1); put(sites+60,EMBER);
+    put(n-4,checksum(n-4));
+    assert(decode(&old,n) && !old.vines[0].x && old.burned[202][310/8]==(1u<<(310%8)));
+    assert(!old.vines[1].x && old.burned[203][310/8]==(1u<<(310%8)));
+
+    // Every row can carry burns without consuming a live site. A bad
+    // row index must fail even when the enclosing checksum is valid.
+    memset(game.burned,0x55,sizeof game.burned);
+    assert(save(14) && get(0)==SWCC);
+    n+=H*BURN_ROW;
+    assert(decode(&old,n) && !memcmp(old.burned,game.burned,sizeof game.burned));
+    put(n-4-BURN_ROW,H);
+    put(n-4,checksum(n-4));
+    assert(!decode(&old,n));
+    assert(loadGame(&game) && game.tick==14 && !game.saveError);
+    assert(path(latest,slot^1));
+    f=fopen(latest,"r+b");
+    assert(f && fwrite("SWCD",1,4,f)==4 && !fclose(f));
+    assert(loadGame(&game) && game.tick==4 && game.saveError && !save(15));
+    puts("PASS dormant v11 root, full burn map, malformed row and newer slot lock");
 }

@@ -33,14 +33,21 @@ static int flushDirectory(void) {
 }
 #endif
 
-// Little-endian SWCB. Keep the two slots independent, including their
+// Little-endian SWCB or SWCC. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
 enum { LEGACY_LAKES=ROWS*COLS };
-enum { MAGIC=0x42435753, BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS+4*LEGACY_LAKES+5*RIVERS };
+enum { SWCB=0x42435753, SWCC=0x43435753 };
+enum { BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS+4*LEGACY_LAKES+5*RIVERS };
 _Static_assert(RUBBLE<16,"cell materials must fit the save nibble");
-static uint8_t bytes[W*H+4*(FIELDS+1)];
+enum { BURN_ROW=4+W/8 };
+_Static_assert(W%8==0,"whole bytes per burn row");
+static uint8_t bytes[W*H+4*(FIELDS+1)+H*BURN_ROW];
 static uint32_t sequence;
 static int slot, locked, damaged;
+
+static int knownFormat(uint32_t magic) {
+    return magic==SWCB || magic==SWCC;
+}
 
 static int path(char *out,int index) {
 #ifdef __EMSCRIPTEN__
@@ -76,7 +83,7 @@ int saveGame(const Game *g) {
     // override an I/O failure or an unfamiliar version, even on reset.
     if (g->saveNow==NEW_GAME) damaged=0;
     if (damaged) return 0;
-    uint32_t fields[FIELDS]={MAGIC,sequence+1,g->tick,g->seed,px(g),py(g),g->world,
+    uint32_t fields[FIELDS]={SWCB,sequence+1,g->tick,g->seed,px(g),py(g),g->world,
         g->material,g->trip.x,g->trip.y,g->dx+1,g->dy+1};
     // Older v11 readers only accept the original three selectors. For
     // extra tools keep Water as their fallback and split the uniform
@@ -104,11 +111,9 @@ int saveGame(const Game *g) {
     int pos=k+4;
     for (int i=0;i<VINES+FROST;i++,pos+=4) {
         Site s=i<VINES ? g->vines[i] : g->frost[i-VINES];
-        // Count recovery in vine steps so older v11 readers see a normal
-        // growing root. The unused lake start marks it as dormant for us.
-        if (i<VINES && !s.x && g->regrow[i].age) {
-            fields[pos]=1;
-            s=g->regrow[i];
+        if (i<VINES && s.age>=EMBER && g->shallow[i]) {
+            fields[pos]=2;
+            fields[0]=SWCC;
         }
         fields[pos+1]=s.x; fields[pos+2]=s.y; fields[pos+3]=s.age;
     }
@@ -142,6 +147,17 @@ int saveGame(const Game *g) {
         bytes[n++]=m*16+(len<16 ? len-1 : 15);
         if (len>=16) bytes[n++]=len-16;
     }
+    // Optional rows after the grid, covered by the same slot checksum.
+    static const uint8_t empty[W/8];
+    int gridEnd=n;
+    for (int y=0;y<H;y++) if (memcmp(g->burned[y],empty,sizeof empty)) {
+        put(n,y);
+        memcpy(bytes+n+4,g->burned[y],sizeof empty);
+        n+=BURN_ROW;
+    }
+    // Older readers lock writes on an unknown SWC header, even when
+    // they can still load the other slot.
+    if (n>gridEnd) put(0,SWCC);
     put(n,checksum(n));
     n+=4;
     if (remove(tmp) && errno!=ENOENT) return 0;
@@ -163,7 +179,7 @@ int saveGame(const Game *g) {
 
 // Decode into a scratch game so a damaged newer slot can't spoil its backup.
 static int decode(Game *g,int n) {
-    if (n<FIELDS*4+4 || get(0)!=MAGIC || checksum(n-4)!=get(n-4)) return 0;
+    if (n<FIELDS*4+4 || !knownFormat(get(0)) || checksum(n-4)!=get(n-4)) return 0;
     uint32_t v[FIELDS];
     for (int i=0;i<FIELDS;i++) v[i]=get(i*4);
     if (!v[1] || v[4]>=W || v[5]>=H || v[8]>=W || v[9]>=H ||
@@ -197,8 +213,13 @@ static int decode(Game *g,int n) {
             if (age>(i<VINES ? BURNED-1 : CRACK_TICKS)) return 0;
             Site *s=i<VINES ? &g->vines[i] : &g->frost[i-VINES];
             if (i<VINES && v[pos]==1) {
-                if (!age || age>GROWTH) return 0;
-                s=&g->regrow[i];
+                // Earlier v11 saves recorded recently burned wet roots.
+                if (!x || !age || age>GROWTH) return 0;
+                g->shallow[i]=1;
+                age=BURNED;
+            } else if (i<VINES && v[pos]==2) {
+                if (!x || age<EMBER) return 0;
+                g->shallow[i]=1;
             }
             *s=(Site){x,y,age};
         }
@@ -240,7 +261,16 @@ static int decode(Game *g,int n) {
             g->cell[y][x]=!border && m==RIM ? PRIMED : m;
         }
     }
-    if (pos!=n-4) return 0;
+    int last=-1;
+    while (pos<n-4) {
+        if (n-4-pos<BURN_ROW || get(pos)>=H) return 0;
+        int y=get(pos);
+        if (y<=last) return 0;
+        memcpy(g->burned[y],bytes+pos+4,sizeof g->burned[y]);
+        last=y;
+        pos+=BURN_ROW;
+    }
+    restorePlants(g);
     for (int i=0;i<SPRINGS;i++) {
         Spring s=g->springs[i];
         if (s.left>FALL && g->cell[s.y][s.x]==HOT_OIL) g->cell[s.y][s.x]=CRACK;
@@ -272,7 +302,7 @@ int loadGame(Game *g) {
         int n=fread(bytes,1,sizeof bytes,f);
         int extra=fgetc(f),error=ferror(f);
         if (fclose(f) || error) { locked=1; continue; }
-        if (n>=4 && !memcmp(bytes,"SWC",3) && get(0)!=MAGIC) locked=1;
+        if (n>=4 && !memcmp(bytes,"SWC",3) && !knownFormat(get(0))) locked=1;
         if (extra!=EOF || !decode(&candidate,n)) { bad=1; continue; }
         if (get(4)>sequence) {
             sequence=get(4);

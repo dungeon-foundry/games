@@ -380,11 +380,12 @@ const newestSiltwakeSlot = slots => Object.entries(slots).map(([name, data]) => 
 }).sort((a, b) => b.seq - a.seq)[0]
 
 // Dripping changes water and spring stock even with no input. Compare
-// positions and lengths of one material at a time in the SWCB grid.
+// positions and lengths of one material at a time in the SWCB or SWCC grid.
 const runsOf = ({ buffer }, material) => {
   const runs = []
   let pos = 0
-  for (let i = siltwakeHeader; i < buffer.length - 4;) {
+  // Optional burned-site rows follow the last grid cell.
+  for (let i = siltwakeHeader; i < buffer.length - 4 && pos < 2016 * 1440;) {
     const run = buffer[i++]
     let n = 1 + (run & 15)
     if (n === 16) n += buffer[i++]
@@ -1864,8 +1865,9 @@ async function siltwakeMaterials(page) {
     const keys = [dx && (dx < 0 ? 'ArrowLeft' : 'ArrowRight'), dy && (dy < 0 ? 'ArrowUp' : 'ArrowDown')].filter(Boolean)
     for (const key of keys) await page.keyboard.down(key)
     await frames(page)
-    await page.keyboard.up('x')
     for (const key of keys) await page.keyboard.up(key)
+    await frames(page)
+    await page.keyboard.up('x')
     await frames(page)
     assert.equal(await checkpoint(), tool, 'keyboard wheel')
   }
@@ -1880,10 +1882,40 @@ async function siltwakeMaterials(page) {
     await page.waitForTimeout(420)
     await pad(page, 16, dx)
     await pad(page, 17, dy)
-    await pad(page, 3, 0)
+    await pad(page, 17, dy * .36)
     await pad(page, 16, 0)
     await pad(page, 17, 0)
+    await pad(page, 3, 0)
     assert.equal(await checkpoint(), tool, 'controller wheel')
+  }
+  // Hold the simulation clock still while the arcade polls the real input
+  // path. Both the turn and the return to neutral must precede one tick.
+  for (const [x, y, nextX, nextY, polls, tool] of [
+    [.70, -.73, -.34, -.64, 4, lava], // Extra polls must not age a partial release.
+    [0, -1, 1, 0, 1, water], // Up to Right without a sampled diagonal.
+  ]) {
+    await pad(page, 3, 1)
+    await page.waitForTimeout(420)
+    await pad(page, 16, x)
+    await pad(page, 17, y)
+    await page.evaluate(async ([dx, dy, count]) => {
+      const now = performance.now()
+      performance.now = () => now
+      try {
+        await new Promise(requestAnimationFrame)
+        window.controller(16, dx)
+        window.controller(17, dy)
+        for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame)
+        window.controller(16, 0)
+        window.controller(17, 0)
+        await new Promise(requestAnimationFrame)
+      } finally {
+        delete performance.now
+      }
+    }, [nextX, nextY, polls])
+    await frames(page)
+    await pad(page, 3, 0)
+    assert.equal(await checkpoint(), tool, 'last deliberate stick direction')
   }
   await tap(page, 3)
   assert.equal(await checkpoint(), earth)
@@ -1914,7 +1946,7 @@ async function siltwakeMaterials(page) {
       await finger('touchEnd')
       assert.equal(await checkpoint(), tool)
     }
-    // Select Gas, then cancel a switch to Water.
+    // Select Gas, then choose Water and center before lifting.
     await finger('touchStart', point)
     await page.waitForTimeout(420)
     await finger('touchMove', { x: point.x - 22, y: point.y - 22 })
@@ -1926,19 +1958,19 @@ async function siltwakeMaterials(page) {
     await frames(page)
     await finger('touchMove', point)
     await finger('touchEnd')
-    assert.equal(await checkpoint(), gas, 'centering before release keeps Gas')
+    assert.equal(await checkpoint(), water, 'centering before release keeps the highlighted tool')
     const spray = await page.locator('#face [data-pad="2"]').boundingBox()
     await finger('touchStart', point)
     await page.waitForTimeout(420)
     await finger('touchStart', point, { x: spray.x + spray.width / 2, y: spray.y + spray.height / 2 })
     await frames(page)
     await finger('touchEnd')
-    assert.equal(await checkpoint(), gas, 'Y on the open wheel must not change materials')
+    assert.equal(await checkpoint(), water, 'Y on the open wheel must not change materials')
     await session.detach()
     await touch(3)
     await page.reload()
     await ready(page)
-    assert.equal(await checkpoint(), fire)
+    assert.equal(await checkpoint(), earth)
   }
   page.once('dialog', dialog => dialog.accept())
   await Promise.all([page.waitForEvent('load'), page.locator('#reset').tap()])

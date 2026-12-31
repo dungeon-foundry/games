@@ -10,6 +10,8 @@ static SDL_Renderer *renderer;
 static SDL_Texture *texture;
 static uint32_t pixels[240][320];
 static int keyboard, closing, keys, alias, buttons, axis[2], pressed;
+enum { ENGAGE=15000, RELEASE=10000 };
+static int strong[2], singleTicks;
 
 static int face(int id) {
     switch (id) {
@@ -51,8 +53,22 @@ static int key(int code) {
 
 static int held(void) { return keys|alias|buttons|axis[0]|axis[1]; }
 
+static void aimWheel(int previous) {
+    int d=held()&15;
+    // On the way to center one axis often releases a few samples first.
+    // A new press wins immediately. A remaining axis must stay engaged.
+    if (!(d&(keys|buttons|strong[0]|strong[1]))) {
+        singleTicks=0;
+        return;
+    }
+    if (!(d&~previous) && d!=game.direction && (d&game.direction)==d && ++singleTicks<3) return;
+    singleTicks=0;
+    for (int i=0;i<MATERIALS;i++) if (compass[i]==d) game.direction=d;
+}
+
 static void input(void) {
     SDL_Event e;
+    int initial=held()&15;
     game.tapMaterial=0;
     while (SDL_PollEvent(&e)) {
         int before=held();
@@ -69,7 +85,7 @@ static void input(void) {
             pad=NULL;
             // fall through
         case SDL_EVENT_WINDOW_FOCUS_LOST:
-            keys=alias=buttons=axis[0]=axis[1]=pressed=game.wheel=0;
+            keys=alias=buttons=axis[0]=axis[1]=strong[0]=strong[1]=pressed=game.wheel=0;
             if (game.mode==PLAY) pressed=START;
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP:
@@ -77,13 +93,23 @@ static void input(void) {
             if (e.gbutton.down) { keyboard=0; buttons|=face(e.gbutton.button); }
             else buttons&=~face(e.gbutton.button);
             break;
+#ifdef __EMSCRIPTEN__
+        case SDL_EVENT_GAMEPAD_UPDATE_COMPLETE:
+            // A new direction counts between ticks. Only a simulation
+            // tick advances the grace period for a releasing diagonal.
+            if (game.wheel==WHEEL && (before&15&~initial)) aimWheel(initial);
+            initial=before&15;
+            break;
+#endif
         case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
             if (pad && e.gaxis.which!=SDL_GetGamepadID(pad)) break;
             if (e.gaxis.axis!=SDL_GAMEPAD_AXIS_LEFTX && e.gaxis.axis!=SDL_GAMEPAD_AXIS_LEFTY) break;
             int y=e.gaxis.axis==SDL_GAMEPAD_AXIS_LEFTY, v=e.gaxis.value;
-            int dead=axis[y] ? 10000 : 15000;
-            if (abs(v)>dead) keyboard=0;
-            axis[y]=v>dead ? (y ? DOWN : RIGHT) : v < -dead ? (y ? UP : LEFT) : 0;
+            int direction=v>0 ? (y ? DOWN : RIGHT) : (y ? UP : LEFT);
+            int dead=axis[y]==direction ? RELEASE : ENGAGE;
+            axis[y]=abs(v)>dead ? direction : 0;
+            if (axis[y]) keyboard=0;
+            strong[y]=abs(v)>ENGAGE ? axis[y] : 0;
             break;
         }
 #ifndef __EMSCRIPTEN__
@@ -100,11 +126,17 @@ static void input(void) {
         // A later selection in this batch must not recolor a completed tap.
         if (down&SHOOT) game.tapMaterial=game.material;
         if (down&START) game.wheel=0;
-        if ((down&CYCLE) && game.mode==PLAY && !((pressed|down)&START)) game.wheel=1;
+        if ((down&CYCLE) && game.mode==PLAY && !((pressed|down)&START)) {
+            game.wheel=1;
+            game.direction=singleTicks=0;
+        }
+        // Sample stick axes together. Keep digital taps even within a tick.
+        if (game.wheel==WHEEL && (down&15) && e.type!=SDL_EVENT_GAMEPAD_AXIS_MOTION) aimWheel(0);
         if (game.wheel && !(held()&CYCLE)) {
             if (game.wheel<WHEEL) cycleMaterial(&game);
             else {
-                selectMaterial(&game,before&15);
+                if (held()&15&~initial) aimWheel(initial);
+                selectMaterial(&game,game.direction);
                 game.blocked|=held();
                 pressed&=START;
             }
@@ -112,6 +144,7 @@ static void input(void) {
         }
         pressed|=down&~CYCLE;
     }
+    if (game.wheel>=WHEEL-1) aimWheel(initial);
 }
 
 static void webTick(void) {
@@ -162,7 +195,15 @@ static void frame(void) {
     double now=emscripten_get_now();
     debt+=previous ? (now-previous)*0.06 : 1;
     previous=now;
-    if (debt<1) return;
+    if (debt<1) {
+        // The arcade polls both axes every animation frame. Keep the
+        // sample boundary even when the next tick will drain two polls.
+        if (game.wheel==WHEEL) {
+            SDL_Event sample={.type=SDL_EVENT_GAMEPAD_UPDATE_COMPLETE};
+            SDL_PushEvent(&sample);
+        }
+        return;
+    }
     if (debt>6.5) debt=6.5; // At most six ticks, then one presentation.
     while (debt>=1) {
         debt-=1;

@@ -61,11 +61,13 @@ typedef struct {
     Shot shots[SHOTS];
     int shotCount, sprayDelta, fan;
     Point home,trip,watered;
-    Site regrow[VINES];
+    uint8_t burned[H][W/8], shallow[VINES];
     int growthTicks;
     int exitFrom, exitChoice, saveNow, saveError;
     Blast blasts[BLASTS];
 } Game;
+
+void restorePlants(Game *g);
 
 static inline int px(const Game *g) { return g->x / SCALE; }
 static inline int py(const Game *g) { return g->y / SCALE; }

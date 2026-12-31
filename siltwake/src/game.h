@@ -21,13 +21,16 @@ typedef struct { int x, y, left; } Spring; // SEALED + drips, or remaining water
 typedef struct { Spring source; Point drain; unsigned drained; } River;
 enum { MAX_HEAD=24, WHEEL=16, MATERIALS=8 };
 typedef struct { int x, y, dx; uint8_t drop[2*MAX_HEAD+1]; } Jet;
-typedef struct { int x, y, dx, dy; } Flow;
+typedef struct { int16_t x, y, dx, dy; } Flow;
 enum { VINES=40, FROST=96, MILLS=5, CRACK_TICKS=36, GLOW=60 };
-enum { MILL_STEP=12, HOME_MILL=4, HOME_SPRING=(HOME_MILL-RIVERS)*MILL_STEP };
+enum { MILL_RADIUS=12, MILL_STEP=12, HOME_MILL=4, HOME_SPRING=(HOME_MILL-RIVERS)*MILL_STEP };
 // A vine counts down its remaining growth, then up while burning.
 enum { GROWTH=10, EMBER=GROWTH+1, BURNED=EMBER+6 };
 typedef struct { int x, y, age; } Site;
 typedef struct { int turn, light; } Mill;
+// A Frost cell samples four rows. A hull can meet four spills per row
+// and three falls per column, including one step of lateral motion.
+enum { MOTION_FLOWS=FLOWS+4*FROST+(LOGS+1)*(7*4+(2*HALF_LOG+3)*3) };
 typedef struct {
     uint8_t cell[H][W];
     uint64_t active[H]; // awake 32-cell blocks between the two bounds
@@ -47,8 +50,8 @@ typedef struct {
     int riverDelta;
     Jet jets[JETS];
     int jetCount;
-    Flow flows[FLOWS];
-    int flowCount;
+    Flow flows[MOTION_FLOWS]; // Visible spans first, then local overflow.
+    int flowCount, motionCount;
     Site vines[VINES], frost[FROST];
     Mill mills[MILLS];
     int nextFrost;

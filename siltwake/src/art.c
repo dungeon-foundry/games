@@ -379,46 +379,50 @@ static void currents(const Game *g,Point cam) {
     }
 }
 
-static void waterwheel(Point p,Mill m,Point cam) {
+static void wheelLight(Point p,Mill m,Point cam) {
     int x=2*p.x+cam.x+1,y=2*p.y+cam.y+1;
-    if (!p.x || x<-80 || x>400 || y<-80 || y>320) return;
-    if (m.light) {
-        // Light the rock and the negative space behind the spray.
-        for (int j=-76;j<76;j+=2) for (int i=-76;i<76;i+=2) {
-            int fade=76*76-i*i-j*j;
-            if (fade<=0 || (unsigned)(x+i)>=319 || (unsigned)(y+j)>=239) continue;
-            int light=fade*m.light/(GLOW*64);
-            for (int b=y+j;b<y+j+2;b++) for (int a=x+i;a<x+i+2;a++)
-                dot(a,b,mix(screen[b][a],0xffb94a,light));
-        }
+    if (!p.x || !m.light || x<-80 || x>400 || y<-80 || y>320) return;
+    // Light the rock and the negative space behind the spray.
+    for (int j=-76;j<76;j+=2) for (int i=-76;i<76;i+=2) {
+        int fade=76*76-i*i-j*j;
+        if (fade<=0 || (unsigned)(x+i)>=319 || (unsigned)(y+j)>=239) continue;
+        int light=fade*m.light/(GLOW*64);
+        for (int b=y+j;b<y+j+2;b++) for (int a=x+i;a<x+i+2;a++)
+            dot(a,b,mix(screen[b][a],0xffb94a,light));
     }
+    halo(x,y,10,GOLD);
+    for (int i=-1;i<=1;i++) star(x+31*i,y-32+abs(i)*9,2,CREAM);
+}
+
+static void waterwheel(Point p,Mill m,Point cam) {
+    enum { R=2*MILL_RADIUS };
+    int x=2*p.x+cam.x+1,y=2*p.y+cam.y+1;
+    if (!p.x || x<-R-3 || x>320+R+3 || y<-R-3 || y>240+R+3) return;
     static const int arc[]={0,6,12,18,24,30,36,41,45,49,53,56,59,61,63,64,
                             64,64,63,61,59,56,53,49,45,41,36,30,24,18,12,6};
-    for (int j=-11;j<=11;j++) for (int i=-11;i<=11;i++) {
+    for (int j=2-R;j<=R-2;j++) for (int i=2-R;i<=R-2;i++) {
         int r=i*i+j*j;
-        if (r>=64 && r<120) dot(x+i,y+j,r<75 || r>=100 ? INK : j<0 ? 0xf6a449 : 0x9d5037);
+        if (r>=256 && r<484)
+            dot(x+i,y+j,r<324 || r>=400 ? INK : j<0 ? 0xf6a449 : 0x9d5037);
     }
     for (int layer=0;layer<=1;layer++) for (int k=0;k<8;k++) {
         int a=(m.turn+8*k)&63,b=(a+16)&63;
         int u=arc[a&31]*(a<32 ? 1 : -1),v=arc[b&31]*(b<32 ? 1 : -1);
-        for (int r=3;r<=11;r++) {
+        for (int r=7;r<R;r++) {
             int i=x+u*r/64,j=y+v*r/64;
-            if (!layer) box(i-1,j-1,3,3,INK);
-            else dot(i,j,0xec9741);
+            if (!layer) box(i-1,j-1,4,4,INK);
+            else { box(i,j,2,2,0xa45638); dot(i,j,0xf6a449); }
         }
-        int i=x+u*12/64,j=y+v*12/64;
-        for (int d=-2;d<=2;d++) {
-            int h=i+d*v/64,l=j-d*u/64;
-            if (!layer) box(h-1,l-1,3,4,INK);
-            else { box(h,l,1,2,0xa45638); dot(h,l,m.light ? CREAM : GOLD); }
+        // Broad blades across the ends of the spokes.
+        for (int d=-4;d<=4;d++) for (int r=R-2;r<=R;r++) {
+            int i=x+(u*r+d*v)/64,j=y+(v*r-d*u)/64;
+            if (!layer) box(i-2,j-2,6,6,INK);
+            else box(i,j,2,2,r==R ? (m.light ? CREAM : GOLD) : 0xa45638);
         }
     }
-    disk(x,y,5,INK); disk(x,y,4,0xc86a32); disk(x,y,3,0x552444);
-    disk(x,y,2,m.light ? CREAM : 0x978396);
-    if (m.light) {
-        halo(x,y,8,GOLD);
-        for (int i=-1;i<=1;i++) star(x+19*i,y-20+abs(i)*6,2,CREAM);
-    }
+    disk(x,y,10,INK); disk(x,y,8,0xc86a32); disk(x,y,6,0x552444);
+    disk(x,y,4,m.light ? CREAM : 0x978396);
+    dot(x-1,y-1,CREAM);
 }
 
 static void growth(const Game *g,Point cam) {
@@ -626,19 +630,18 @@ static void diver(const Game *g,Point cam) {
         ".#yyg#cwttt#y#.",
         ".#byg#ctttt#y#.",
         "..#gb#ttttb#g#.",
-        ".##ggb#####gb#.",
-        "#g##bggggggb#..",
-        "#y##rrrrrrrr#..",
-        "#b#btggggtb#...",
-        "#g#ytbbggby#...",
-        ".##gbtyygyb#...",
+        "..#ggb#####gb#.",
+        "...#bggggggb#..",
+        "...#rrrrrrrr#..",
+        "..#btggggtb#...",
+        "..#ytbbggby#...",
+        "..#gbtyygyb#...",
         "..##bggggb##...",
         "....######....."};
     static const char map[]="#gywbctr";
     static const Color colors[]={INK,0xdf8736,0xffce56,CREAM,0x884331,0x60ece8,0x113154,0xf84651};
     int x=g->x/128+1+cam.x,y=g->y/128+1+cam.y,d=g->facing;
     halo(x,y-4,23,0xffaa37);
-    box(x-d*8-2,y-2,5,9,MINT);
     for (int i=-1;i<=1;i+=2) {
         int lift=g->grounded && g->vx && ((g->tick/5)&1)==(i>0);
         box(x+i*3-2,y+4-lift,5,4,INK); box(x+i*3-1,y+5-lift,3,2,0xb76136);
@@ -923,13 +926,14 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
     else for (int j=0;j<240;j++) for (int i=0;i<320;i++)
         dot(i,j,mix(cave[zone][j][i],cave[zone+1][j][i],weight));
     Point cam=camera(g);
+    for (int i=0;i<MILLS;i++) waterwheel(millCenter(g,i),g->mills[i],cam);
     terrain(g,cam);
     int darkness=zone==4 ? 256 : zone==3 ? weight : 0;
     if (darkness) for (int j=0;j<240;j++) for (int i=0;i<320;i++) {
         int a=((i-160)*(i-160)+(j-120)*(j-120))/110;
         dot(i,j,mix(screen[j][i],0x04061b,(a>219 ? 219 : a)*darkness/256));
     }
-    for (int i=0;i<MILLS;i++) waterwheel(millCenter(g,i),g->mills[i],cam);
+    for (int i=0;i<MILLS;i++) wheelLight(millCenter(g,i),g->mills[i],cam);
     torrents(g,cam);
     growth(g,cam);
     currents(g,cam);

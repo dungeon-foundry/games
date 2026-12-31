@@ -1879,6 +1879,38 @@ static void logSpill(int x) {
 }
 
 static void deckEdges(void) {
+    // A log already above the feet cannot lift the same rider a second time.
+    sprayChamber();
+    assert(relocate(&game,(Point){298,196}));
+    box(279,198,38,5,ROCK);
+    box(280,198,36,4,WATER);
+    game.logs[0]=(Point){290,199};
+    cracked(300,200,5,1);
+    game.tick=2;
+    drive(1,0);
+    assert(game.logs[0].y==198 && game.cell[199][300]==ICE);
+    assert(py(&game)==195 && game.grounded);
+
+    // Step off rising ice onto a rising, level or descending log.
+    for (int dy=-1;dy<=1;dy++) for (int down=0;down<=1;down++) {
+        sprayChamber();
+        assert(relocate(&game,(Point){298,196}));
+        box(279,199,38,4,ROCK);
+        box(280,199,36,3,WATER);
+        if (dy>0) box(280,199,18,1,AIR);
+        game.logs[0]=(Point){288,dy<0 ? 200 : 199};
+        cracked(300,200,5,1);
+        game.tick=2;
+        game.y+=SCALE/2;
+        game.vy=180;
+        drive(1,LEFT|(down ? DOWN : 0));
+        int deck=199+(dy>0);
+        assert(game.logs[0].y==deck && game.cell[199][300]==ICE);
+        assert(px(&game)==297 && game.grounded==!down);
+        if (down) assert(py(&game)==196 && game.vy>0);
+        else assert(game.y==(deck-4)*SCALE && !game.vy);
+    }
+
     // Both decks move, but the suit gets only one ride.
     for (int x=298;x<=299;x++) for (int solo=0;solo<=1;solo++) {
         logSpill(x);
@@ -2024,6 +2056,39 @@ static void caveEdges(void) {
     puts("PASS trapped Gas, adjacent slabs, sand wake, exposed fractures and Frost wrap across reload");
 }
 
+static void blastIce(void) {
+    sprayChamber();
+    box(299,191,3,2,METAL);
+    game.cell[192][300]=GAS;
+    box(284,192,7,1,ICE);
+    // Freeze five drops through the floor slot.
+    box(299,204,3,1,AIR);
+    box(297,205,7,2,METAL);
+    box(298,205,5,1,WATER);
+    pickMaterial(LEFT);
+    drive(1,BRACE|DOWN|SHOOT); drive(10,0);
+    assert(nearby(ICE,298,205,5,1)==5);
+
+    // The natural shelf and a cracked raft straddle opposite crater edges.
+    box(310,193,8,2,METAL);
+    box(311,193,6,1,WATER);
+    cracked(311,192,6,1);
+    pickMaterial(UP);
+    drive(1,BRACE|UP|SHOOT); drive(5,0);
+    Blast b=game.blasts[BLASTS-1];
+    assert(b.x==300 && b.y==192 && b.radius==14 && b.life);
+    assert(game.cell[191][300]==METAL);
+    assert(nearby(ICE,284,192,2,1)==2 && nearby(ICE,315,192,2,1)==2);
+    assert(nearby(ICE,260,150,80,60)==4 && nearby(WATER,260,150,80,60)==20);
+    capture("blast-ice");
+    reloadFrost();
+    for (int i=0;i<FROST;i++) {
+        Site s=game.frost[i];
+        assert(!s.x || game.cell[s.y][s.x]==ICE);
+    }
+    assert(nearby(WATER,260,150,80,60)==20);
+}
+
 static void centerStart(void) {
     for (unsigned i=0;i<16;i++) {
         unsigned seed=i*2654435761u;
@@ -2052,19 +2117,124 @@ static void centerStart(void) {
     puts("PASS 16 dry central starts, walk to ice, reload, boost, recall and dig through the shelf");
 }
 
+static void runoff(int width) {
+    box(250,250,120,80,AIR);
+    box(275,275,50,1,GAS);
+    game.cell[276][300]=FLAME;
+    box(276,280,48,4,ICE);
+    box(276,286,width,4,ICE);
+}
+
+static void wheelEdges(void) {
+    // Short falls and spills reach all four quadrants without crossing
+    // either axis. Move each by one row to miss the sweep.
+    for (int d=-1;d<=1;d+=2) for (int v=-1;v<=1;v+=2)
+    for (int fall=0;fall<=1;fall++) for (int mode=0;mode<5;mode++) {
+        isolatedTank();
+        box(250,160,100,80,AIR);
+        assert(relocate(&game,(Point){258,196}));
+        game.springs[0]=(Spring){298,180,0};
+        int x=303+d*8,y=196+v*(8+(mode==1));
+        if (fall) box(x,y-(v<0 ? 8 : 1),1,8,WATER);
+        else {
+            box(d<0 ? x-12 : x,y,13,1,WATER);
+            box(d<0 ? x-12 : x,y+1,13,1,ROCK);
+            // Water under the feed leaves the upper spoke unobstructed.
+            box(d<0 ? x : x-11,y+1,12,11,ROCK);
+            box(d<0 ? x+1 : x-10,y+1,10,10,WATER);
+            game.cell[y+1][x]=WATER;
+            game.cell[y][x-d]=ROCK;
+            game.cell[y-1][x]=WATER;
+            box(x+d*13,y,1,10,WATER);
+        }
+        if (mode==2) game.cell[196+6*v][303+6*d]=ROCK;
+        // The diagonal spoke crosses between these two cells.
+        if (mode>=3) game.cell[196+5*v][303+6*d]=ROCK;
+        if (mode==3) game.cell[196+6*v][303+5*d]=ROCK;
+        drive(1,0);
+        int turn=mode && mode!=4 ? 0 : fall ? -d : d*v;
+        Mill m=game.mills[RIVERS];
+        assert(game.flowCount && m.turn==(64+turn)%64 && !!m.light==!!turn);
+    }
+
+    // Remote blast runoff fills the visible list before the local spill.
+    for (int full=0;full<=1;full++) for (int log=0;log<=1;log++) {
+        if (log) logSpill(299);
+        else {
+            spill(303,201);
+            cracked(300,200,5,1);
+            cracked(306,200,5,1);
+            game.cell[200][288]=HOT_OIL;
+            game.cell[200][290]=GAS;
+            box(289,199,3,1,ROCK);
+        }
+        game.springs[0]=(Spring){298,180,0};
+        if (full) runoff(48);
+        drive(1,0);
+        assert((game.flowCount==FLOWS)==full && game.mills[RIVERS].turn==1);
+        assert(px(&game)==(log ? 300 : 304));
+        if (log) assert(game.logs[0].x==292);
+        else {
+            assert(game.cell[200][305]==ICE && game.cell[200][311]==ICE);
+            assert(game.cell[200][289]==HOT_OIL && game.cell[200][290]==GAS);
+            drive(1,0);
+            assert(game.cell[200][290]!=GAS);
+        }
+    }
+}
+
+// These currents are away from the diver, logs and ice. They must still
+// move loose material once, in the same post-settle order as visible water.
+static void spillCarry(void) {
+    for (int full=0;full<=1;full++) {
+        spill(258,201);
+        if (full) runoff(48);
+        game.cell[200][287]=OIL;
+        box(290,203,12,1,ROCK);
+        game.cell[202][293]=SAND;
+        game.cell[202][298]=RUBBLE;
+        game.cell[202][294]=game.cell[202][299]=WATER;
+        int n=nearby(WATER,250,160,100,80);
+        drive(1,0);
+        assert(game.cell[200][288]==OIL);
+        assert(game.cell[202][294]==SAND && game.cell[202][299]==RUBBLE);
+        assert(nearby(WATER,250,160,100,80)==n);
+
+        // A long fall lifts a grain out of a shallow bed every twelfth tick.
+        isolatedTank();
+        box(250,160,100,80,AIR);
+        assert(relocate(&game,(Point){258,196}));
+        if (full) runoff(48);
+        box(300,186,1,14,WATER);
+        box(296,202,9,2,ROCK);
+        game.cell[202][300]=SAND;
+        game.cell[201][300]=WATER;
+        game.cell[201][299]=game.cell[201][301]=ROCK;
+        game.tick=11;
+        drive(1,0);
+        assert(game.cell[202][300]==WATER && game.cell[200][303]==SAND);
+        assert(nearby(WATER,250,160,100,80)==15);
+    }
+}
+
 static void caveLife(void) {
+    blastIce();
+    wheelEdges();
+    spillCarry();
     // The upper lane lands beside the corner on tick 22. Its flame
     // burns out on tick 23, before the next vine pass.
-    for (int tick=19;tick<=20;tick++) {
+    for (int tick=19;tick<=20;tick++) for (int adjacent=0;adjacent<=1;adjacent++) {
         sprayChamber();
         box(290,202,40,1,ROCK);
         box(313,192,1,6,ROCK);
         assert(relocate(&game,(Point){306,198}));
         pickMaterial(UP);
         for (int i=0;i<3;i++) game.vines[i]=(Site){312,197-i,0};
+        if (adjacent) game.vines[0]=(Site){0};
         game.tick=tick-1;
         drive(1,BRACE|RIGHT|SHOOT); drive(3,0);
-        assert(game.cell[197][312]==FLAME && game.vines[0].age==EMBER);
+        assert(game.cell[197][312]==FLAME);
+        if (!adjacent) assert(game.vines[0].age==EMBER);
         drive(18,0);
         assert(!game.vines[2].x);
     }
@@ -2118,6 +2288,52 @@ static void caveLife(void) {
         leaves+=game.vines[i].x==311 && game.vines[i].y<200;
     assert(leaves>=3);
 
+    // A second fall can oppose the first. Swap the tops to reverse scan order.
+    const struct { int x,width,other,turn; } falls[]={
+        {297,1,0,1}, {309,1,0,-1}, {291,1,0,1}, {315,1,0,-1},
+        {290,1,0,0}, {316,1,0,0}, {300,1,0,0}, {306,1,0,0},
+        {297,3,309,1}, {307,3,297,-1}, {297,1,309,0}
+    };
+    for (unsigned i=0;i<sizeof falls/sizeof *falls;i++) {
+        int other=falls[i].other,turn=falls[i].turn;
+        for (int order=0;order<=!!other;order++) {
+            sprayChamber();
+            game.springs[0]=(Spring){298,180,0};
+            box(falls[i].x,191+order,falls[i].width,8,WATER);
+            if (other) box(other,192-order,1,8,WATER);
+            drive(1,0);
+            Mill m=game.mills[RIVERS];
+            assert((m.light>0)==(turn!=0) && m.turn==(64+turn)%64);
+        }
+    }
+
+    // At the bottom the twelfth row touches the rim, the thirteenth misses.
+    for (int y=208;y<=209;y++) {
+        spill(282,y);
+        game.springs[0]=(Spring){298,180,0};
+        drive(1,0);
+        assert(game.mills[RIVERS].turn==(y==208));
+    }
+
+    // Blast runoff leaves room for either one opposing fall or none.
+    for (int width=47;width<=48;width++) {
+        isolatedTank();
+        box(2,2,W-4,H-4,ROCK);
+        box(250,90,120,240,AIR);
+        box(270,200,23,1,ROCK);
+        assert(relocate(&game,(Point){282,196}));
+        game.springs[0]=(Spring){298,180,0};
+        box(297,100,3,100,WATER);
+        box(309,101,1,99,WATER);
+        runoff(width);
+        for (int t=1;t<=40;t++) {
+            drive(1,0);
+            assert(game.flowCount==FLOWS);
+            assert(game.mills[RIVERS].turn==t);
+        }
+        assert(game.mills[RIVERS].light==GLOW);
+    }
+
     // From spawn, pick open the spring, then freeze it above the paddles.
     dive(&game,42);
     int x0=px(&game),y0=py(&game);
@@ -2130,9 +2346,9 @@ static void caveLife(void) {
     assert(wheel->light==lit.light && wheel->turn==lit.turn);
     drive(1,0);
     assert(wheel->turn!=lit.turn);
-    drive(18,JET);
+    drive(22,JET);
     pickMaterial(LEFT);
-    drive(40,BRACE|UP|SHOOT); drive(90,0);
+    drive(40,BRACE|UP|SHOOT); drive(150,0);
     assert(!wheel->light && nearby(ICE,x0+8,y0-28,12,16));
     capture("mill-stopped");
 

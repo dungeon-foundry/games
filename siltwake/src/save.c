@@ -104,6 +104,12 @@ int saveGame(const Game *g) {
     int pos=k+4;
     for (int i=0;i<VINES+FROST;i++,pos+=4) {
         Site s=i<VINES ? g->vines[i] : g->frost[i-VINES];
+        // Count recovery in vine steps so older v11 readers see a normal
+        // growing root. The unused lake start marks it as dormant for us.
+        if (i<VINES && !s.x && g->regrow[i].age) {
+            fields[pos]=1;
+            s=g->regrow[i];
+        }
         fields[pos+1]=s.x; fields[pos+2]=s.y; fields[pos+3]=s.age;
     }
     for (int i=0;i<MILLS;i++,pos+=4) {
@@ -190,6 +196,10 @@ static int decode(Game *g,int n) {
             if (x && (x<2 || x>=W-2 || y<2 || y>=H-2)) return 0;
             if (age>(i<VINES ? BURNED-1 : CRACK_TICKS)) return 0;
             Site *s=i<VINES ? &g->vines[i] : &g->frost[i-VINES];
+            if (i<VINES && v[pos]==1) {
+                if (!age || age>GROWTH) return 0;
+                s=&g->regrow[i];
+            }
             *s=(Site){x,y,age};
         }
         for (int i=0;i<MILLS;i++,pos+=4) {

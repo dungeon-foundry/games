@@ -2245,6 +2245,109 @@ static void stableVines(void) {
     }
 }
 
+static void openBank(void) {
+    isolatedTank();
+    box(150,90,301,120,ROCK);
+    box(151,91,299,113,AIR);
+    assert(relocate(&game,(Point){300,200}));
+}
+
+static void bankTrip(void) {
+    // A full bank and two wall leaves. More shallows enter the scan
+    // horizontally and above, while the original plants are still visible.
+    openBank();
+    box(151,203,299,1,WATER);
+    box(310,120,42,2,ROCK);
+    box(311,120,40,1,WATER);
+    game.cell[183][280]=game.cell[141][320]=ROCK;
+    game.vines[0]=(Site){281,183,0};
+    game.vines[1]=(Site){319,141,0};
+    game.vines[2]=(Site){340,202,0}; // Briefly 100 cells away on the left trip.
+    for (int i=3;i<VINES;i++) game.vines[i]=(Site){280+i,202,0};
+    // An old spray enters the scan on the rightward leg.
+    game.watered=(Point){360,203};
+    assert(saveGame(&game) && loadGame(&game) && game.watered.x==360);
+    Site saved[VINES];
+    memcpy(saved,game.vines,sizeof saved);
+    for (int d=-1;d<=1;d+=2) {
+        drive(98,d<0 ? LEFT : RIGHT);
+        drive(40,0);
+        assert(!memcmp(saved,game.vines,sizeof saved));
+        Point cam=camera(&game);
+        Site leaf=saved[d<0];
+        int x=2*leaf.x+cam.x,y=2*leaf.y+cam.y;
+        assert(d<0 ? x>=315 && x<320 : x>=0 && x<5);
+        draw(&game,pixels,"BAYX");
+        assert((pixels[y][x]&0xffffff)==0x81d747);
+        drive(98,d<0 ? RIGHT : LEFT);
+        drive(40,0);
+    }
+    drive(58,JET);
+    drive(5,0);
+    Point cam=camera(&game);
+    int top=2*199+cam.y; // Flower at x=312 extends past the bottom edge.
+    assert(top>=234 && top<240);
+    draw(&game,pixels,"BAYX");
+    assert((pixels[top][2*312+cam.x]&0xffffff)==0xffff8c);
+    assert(!memcmp(saved,game.vines,sizeof saved));
+    drive(100,0);
+    assert(py(&game)==200 && !memcmp(saved,game.vines,sizeof saved));
+    stableVines();
+    drive(228,RIGHT);
+    drive(40,0);
+    assert(!plants(282,202,38,0) && plants(400,202,48,0));
+    drive(228,LEFT);
+    drive(40,0);
+    assert(plants(252,202,97,0)); // The bank can repopulate on return.
+}
+
+static void crowdedGrowth(void) {
+    // A dry extension used to evict the leaf as the diver walked left.
+    openBank();
+    box(289,203,32,1,WATER);
+    for (int i=0;i<VINES-1;i++) game.vines[i]=(Site){289+i,202+(i>=32),0};
+    game.cell[192][299]=ROCK;
+    game.vines[VINES-1]=(Site){300,192,0};
+    game.watered=(Point){320,203};
+    stableVines();
+    drive(65,LEFT);
+    assert(plants(300,192,1,0) && plants(321,203,7,0)==7);
+
+    // One or all dry sites just beyond the right edge can support a new
+    // unsprayed root. Even the last slot must go to the root before spread.
+    enum { STILL, WALK, NEIGHBOR, RELOAD, ALL };
+    for (int scene=STILL;scene<=ALL;scene++) {
+        int neighbor=scene==NEIGHBOR || scene==RELOAD;
+        openBank();
+        if (scene!=ALL) fillWalls(0,290,179);
+        fillWalls(scene==ALL ? 0 : VINES-1,395,179);
+        Site walls[VINES-1];
+        memcpy(walls,game.vines,sizeof walls);
+        game.cell[203][315]=WATER;
+        if (neighbor) game.cell[203][319]=WATER;
+        drive(100,0);
+        assert(plants(315,202,1,0));
+        if (scene==ALL) assert(plants(305,203,21,0));
+        game.cell[202][315]=FLAME;
+        drive(1,0);
+        assert(plants(315,202,1,1));
+        drive(BURNED-EMBER,0);
+        assert(!plants(315,202,1,0));
+        if (scene==RELOAD) assert(saveGame(&game) && loadGame(&game));
+        // Neither the recovering bank nor another wet root can take a
+        // visible leaf, even when walking changes the column scan order.
+        for (int t=0;t<240;t++) {
+            drive(1,scene==WALK && t<40 ? LEFT : 0);
+            if (scene!=ALL) assert(!memcmp(walls,game.vines,sizeof walls));
+            if (neighbor) {
+                assert(!plants(319,202,1,0));
+                assert(plants(315,202,1,0)==(game.tick>=122));
+            }
+        }
+        assert(plants(315,202,1,0));
+    }
+}
+
 static void crowdedBanks(void) {
     // Two level sprays 64 cells apart compete with mature leaves,
     // 726 shallow pools, or tips just outside the active climb range.
@@ -2289,6 +2392,18 @@ static void crowdedBanks(void) {
             assert(plants(x-48,y+2,97,0)==VINES-FUSE_LEAVES);
         }
         stableVines();
+        // After reload the spray is old. Other pools must not claim
+        // the entire patch while its wet roots burn and cool.
+        if (scene==POOLS) {
+            for (int i=0;i<VINES;i++) {
+                Site *v=&game.vines[i];
+                if (v->y==y+2 && v->x>=x-42 && v->x<x-19) v->age=EMBER;
+            }
+            drive(BURNED-EMBER,0);
+            assert(!plants(x-42,y+2,23,0));
+            drive(240,0);
+            assert(plants(x-42,y+2,23,0)>=8);
+        }
     }
 
     // Heat behind the wall or unavailable slots block the first attempt.
@@ -2330,9 +2445,15 @@ static void interruptedClimb(void) {
             game.vines[n+j]=(Site){320,202-j,j==depth ? GROWTH-j : 0};
         game.cell[204][272]=ROCK;
         game.cell[203][272]=WATER;
+        box(220,150,40,54,AIR);
+        box(220,204,40,1,METAL);
         drive(100,0);
+        assert(plants(320,202-depth,1,0)); // Still visible.
+        drive(108,LEFT);
+        drive(40,0);
         assert(plants(272,202,1,0) && plants(320,202,1,0) && !plants(320,202-depth,1,0));
         stableVines();
+        drive(108,RIGHT);
         box(276,185,n,2,AIR);
         drive(150,0);
         for (int j=0;j<=GROWTH;j++) assert(plants(320,202-j,1,0));
@@ -2370,6 +2491,8 @@ static void bankFire(void) {
 }
 
 static void banks(void) {
+    bankTrip();
+    crowdedGrowth();
     crowdedBanks();
     interruptedClimb();
     bankFire();

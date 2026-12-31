@@ -755,14 +755,18 @@ static int igniteVine(Game *g,int x,int y) {
     return 1;
 }
 
-// Keep wet roots ahead of dry extensions. Favor the last spray, then
-// continuous puddles over isolated drops. Equal scores keep their sites.
+// Allow settling and two 25-tick scans on crowded banks.
+enum { GROWTH_TICKS=GROWTH+50 };
+
+static int focusDistance(const Game *g,int x,int y) {
+    return abs(x-g->watered.x)+abs(y-g->watered.y);
+}
+
+// Rank competing plants from the patch, independent of the diver.
 static int plantDistance(const Game *g,int x,int y) {
-    int d=abs(x-px(g))+abs(y-py(g));
-    int wet=abs(x-g->watered.x)+abs(y-g->watered.y);
-    int recent=g->watered.x && wet<=GROWTH;
-    if (g->cell[y+1][x]!=WATER) return 2*RANGE+(recent ? wet : d);
-    if (recent) return wet-2*RANGE;
+    int d=focusDistance(g,x,y);
+    if (g->cell[y+1][x]!=WATER) return 2*RANGE+d;
+    if (d<=GROWTH) return d-2*RANGE;
     if (g->cell[y+1][x-1]==WATER || g->cell[y+1][x+1]==WATER) d-=RANGE+GROWTH;
     return d;
 }
@@ -802,7 +806,8 @@ static int sprout(Game *g,int x,int y,int length,int root) {
         if (m==FLAME || m==LAVA || m==HOT_OIL) return RETRY;
     }
     Site *leaf=NULL;
-    int farthest=plantDistance(g,x,y);
+    int fresh=g->growthTicks && focusDistance(g,x,y)<=GROWTH;
+    int farthest=fresh ? plantDistance(g,x,y) : INT_MAX;
     for (int i=0;i<VINES;i++) {
         Site *v=&g->vines[i];
         if (v->x==x && v->y==y) {
@@ -810,17 +815,26 @@ static int sprout(Game *g,int x,int y,int length,int root) {
             return OCCUPIED;
         }
         if (v->age>=EMBER && abs(v->x-x)+abs(v->y-y)<=GROWTH) return RETRY;
+        if (!v->x) {
+            Site r=g->regrow[i];
+            if (r.age && root && r.x==x && r.y==y) leaf=v;
+            else if ((!r.age || fresh) && (!leaf || leaf->x)) leaf=v;
+            continue;
+        }
         if (leaf && !leaf->x) continue;
-        if (!v->x) { leaf=v; continue; }
         if (v->age>=EMBER) continue;
         if (i<FUSE_LEAVES) {
             Site fuse=fuseLeaf(g->home,i);
             if (v->x==fuse.x && v->y==fuse.y) continue;
         }
-        if (abs(v->x-px(g))>96 || abs(v->y-py(g))>72) {
+        // Keep the outer leaves and flower tips in view. Give wet roots
+        // another climb's length beyond the old reuse margin for return trips.
+        int dx=abs(v->x-px(g)),dy=abs(v->y-py(g));
+        if (dx>96+GROWTH || dy>72+GROWTH ||
+            ((dx>82 || dy>64) && g->cell[v->y+1][v->x]!=WATER)) {
             leaf=v;
             farthest=INT_MAX;
-        } else if (!v->age || root) {
+        } else if (farthest!=INT_MAX && (!v->age || root)) {
             int distance=plantDistance(g,v->x,v->y);
             if (distance>farthest) { leaf=v; farthest=distance; }
         }
@@ -865,15 +879,21 @@ static void vines(Game *g) {
         for (int y=clamp(py(g)-48,3,H-3);y<=py(g)+48 && y<H-2;y++) {
             if (g->cell[y][x]!=WATER || g->cell[y-1][x]!=AIR) continue;
             if (!wall(g,x,y)) continue;
+            int climb=wall(g,x,y-1);
+            // Give the root first use of the last available site.
+            int planted=(climb || soil(g->cell[y+1][x])) && sprout(g,x,y-1,climb ? GROWTH : 0,1)==PLANTED;
             shore(g,x,y,-1);
             shore(g,x,y,1);
-            int climb=wall(g,x,y-1);
-            if ((climb || soil(g->cell[y+1][x])) && sprout(g,x,y-1,climb ? GROWTH : 0,1)==PLANTED) break;
+            if (planted) break;
         }
     }
     for (int i=0;i<VINES;i++) {
         Site *v=&g->vines[i];
         int x=v->x,y=v->y;
+        if (g->regrow[i].age) {
+            if (x) g->regrow[i].age=0;
+            else if ((g->tick+i)%6==0) g->regrow[i].age--;
+        }
         if (!x) continue;
         int m=g->cell[y][x];
         if ((!wall(g,x,y) && !bank(g,x,y)) || (m!=AIR && m!=WATER && m!=FLAME)) { *v=(Site){0}; continue; }
@@ -889,6 +909,9 @@ static void vines(Game *g) {
         if (v->age!=BURNED) continue;
         int x=v->x,y=v->y;
         burnAcrossBank(g,x,y);
+        // A wet root can reclaim its own slot after cooling. Fire must
+        // never give the whole bank permission to replace healthy plants.
+        if (g->cell[y+1][x]==WATER) g->regrow[i]=(Site){x,y,GROWTH};
         g->cell[y][x]=FLAME;
         wake(g,x,x,y,y);
         *v=(Site){0};
@@ -2022,6 +2045,7 @@ static int fly(Game *g,Shot *p,int *thawed) {
                 int b=y;
                 while (b<y+GROWTH && g->cell[b+1][x]==AIR) b++;
                 g->watered=(Point){x,b};
+                g->growthTicks=GROWTH_TICKS;
             }
             if (m==LAVA || m==SAND) g->sprayDelta--;
             wake(g,x,x,y,y);
@@ -2139,6 +2163,7 @@ void step(Game *g,int held,int pressed) {
     leak(g);
     settle(g);
     vines(g);
+    if (g->growthTicks) g->growthTicks--;
     move(g,keys&BRACE ? 0 : dx,keys&BRACE ? 0 : dy,keys&JET,keys&FIRE);
     // Launch from the presented position. Gravity acts on deposits next tick.
     shoot(g,keys&SHOOT);

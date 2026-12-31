@@ -61,6 +61,8 @@ typedef struct {
     Shot shots[SHOTS];
     int shotCount, sprayDelta, fan;
     Point home,trip,watered;
+    Site regrow[VINES];
+    int growthTicks;
     int exitFrom, exitChoice, saveNow, saveError;
     Blast blasts[BLASTS];
 } Game;

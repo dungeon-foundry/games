@@ -293,6 +293,12 @@ static void frostCell(Game *g,int x,int y) {
     g->nextFrost=(g->nextFrost+1)%FROST;
 }
 
+// The starting fuse occupies the first twelve saved sites in this order.
+static Site fuseLeaf(Point home,int i) {
+    int x=home.x+17,y=home.y;
+    return i<8 ? (Site){x,y-27-i,0} : (Site){x-1-(i-8),y-34,0};
+}
+
 // Use the inner bank of a middle gallery. The two falls entering this
 // row are on the east side of their rooms, beyond local column 100.
 static void landing(Game *g,Point room) {
@@ -329,8 +335,7 @@ static void landing(Game *g,Point room) {
     fill(g,x-8,y-34,10,10,AIR);
     fill(g,x-5,y-34,1,1,ROCK);
     fill(g,x+1,y-34,1,8,ROCK);
-    for (int i=0;i<8;i++) g->vines[i]=(Site){x,y-27-i,0};
-    for (int i=0;i<4;i++) g->vines[8+i]=(Site){x-1-i,y-34,0};
+    for (int i=0;i<FUSE_LEAVES;i++) g->vines[i]=fuseLeaf(g->home,i);
 }
 
 void dive(Game *g,unsigned seed) {
@@ -712,11 +717,25 @@ static int heat(const Game *g,int x,int y) {
     return 0;
 }
 
-// Roots cling to the face of a wet wall. Check one nearby column per tick.
+static int soil(int m) { return m==ROCK || m==FRAGILE; }
+
+// A flower shares a leaf's saved site and ember, with its stem in the
+// air above a bank or a single shallow drop. Never reach through a lid.
+static int bank(const Game *g,int x,int y) {
+    return soil(g->cell[y+1][x]) || (g->cell[y+1][x]==WATER && soil(g->cell[y+2][x]));
+}
+
+int flowerHeight(const Game *g,int x,int y) {
+    if (!bank(g,x,y) || g->cell[y][x]==WATER) return 0;
+    int h=1;
+    while (h<4-x%3 && g->cell[y-h][x]==AIR) h++;
+    return h;
+}
+
 static int wall(const Game *g,int x,int y) {
     for (int k=0;k<4;k++) {
         int m=g->cell[y+sides[k].y][x+sides[k].x];
-        if (m==ROCK || m==FRAGILE) return 1;
+        if (soil(m)) return 1;
     }
     return 0;
 }
@@ -729,41 +748,150 @@ static Site *vineAt(Game *g,int x,int y) {
 
 static int igniteVine(Game *g,int x,int y) {
     Site *v=vineAt(g,x,y);
-    if (!v) return 0;
+    for (int d=1;!v && d<4 && g->cell[y+d][x]==AIR;d++)
+        if (flowerHeight(g,x,y+d)>d) v=vineAt(g,x,y+d);
+    if (!v || (v->y!=y && v->age>=EMBER)) return 0;
     if (v->age<EMBER) v->age=EMBER;
     return 1;
 }
 
-static int sprout(Game *g,int x,int y,int length) {
-    if (g->cell[y][x]!=AIR || !wall(g,x,y) || vineAt(g,x,y)) return 0;
+// Keep wet roots ahead of dry extensions. Favor the last spray, then
+// continuous puddles over isolated drops. Equal scores keep their sites.
+static int plantDistance(const Game *g,int x,int y) {
+    int d=abs(x-px(g))+abs(y-py(g));
+    int wet=abs(x-g->watered.x)+abs(y-g->watered.y);
+    int recent=g->watered.x && wet<=GROWTH;
+    if (g->cell[y+1][x]!=WATER) return 2*RANGE+(recent ? wet : d);
+    if (recent) return wet-2*RANGE;
+    if (g->cell[y+1][x-1]==WATER || g->cell[y+1][x+1]==WATER) d-=RANGE+GROWTH;
+    return d;
+}
+
+// A passing drop or leaving the local scan pauses a climb.
+static int canClimb(const Game *g,int x,int y) {
+    return g->cell[y-1][x]!=WATER && abs(x-px(g))<=48 && abs(y-py(g))<=48;
+}
+
+// A crowded patch can lose an extension while its wet root survives.
+// Follow the old climb to the first gap, keeping its original length limit.
+static void resumeClimb(Game *g,Site *v) {
+    Site *previous=NULL;
+    for (int left=GROWTH;left && !v->age;left--) {
+        int x=v->x,y=v->y;
+        if (!canClimb(g,x,y)) return;
+        Site *next=NULL;
+        for (int k=0;k<3;k++) {
+            int a=x+sides[k].x,b=y+sides[k].y;
+            if (g->cell[b][a]!=AIR || !wall(g,a,b)) continue;
+            next=vineAt(g,a,b);
+            if (!next) { v->age=left; return; }
+            if (next!=previous) break;
+        }
+        if (!next || next==previous) return;
+        previous=v;
+        v=next;
+    }
+}
+
+enum { BLOCKED, OCCUPIED, PLANTED, RETRY };
+static int sprout(Game *g,int x,int y,int length,int root) {
+    if (g->cell[y][x]!=AIR) return BLOCKED;
+    // Do not feed a fire front, even between burning oil's reaction ticks.
+    for (int k=0;k<4;k++) {
+        int m=g->cell[y+sides[k].y][x+sides[k].x];
+        if (m==FLAME || m==LAVA || m==HOT_OIL) return RETRY;
+    }
     Site *leaf=NULL;
+    int farthest=plantDistance(g,x,y);
     for (int i=0;i<VINES;i++) {
         Site *v=&g->vines[i];
-        if (!v->x) { leaf=v; break; }
-        if (!v->age && (abs(v->x-px(g))>96 || abs(v->y-py(g))>72)) leaf=v;
+        if (v->x==x && v->y==y) {
+            if (root && length) resumeClimb(g,v);
+            return OCCUPIED;
+        }
+        if (v->age>=EMBER && abs(v->x-x)+abs(v->y-y)<=GROWTH) return RETRY;
+        if (leaf && !leaf->x) continue;
+        if (!v->x) { leaf=v; continue; }
+        if (v->age>=EMBER) continue;
+        if (i<FUSE_LEAVES) {
+            Site fuse=fuseLeaf(g->home,i);
+            if (v->x==fuse.x && v->y==fuse.y) continue;
+        }
+        if (abs(v->x-px(g))>96 || abs(v->y-py(g))>72) {
+            leaf=v;
+            farthest=INT_MAX;
+        } else if (!v->age || root) {
+            int distance=plantDistance(g,v->x,v->y);
+            if (distance>farthest) { leaf=v; farthest=distance; }
+        }
     }
-    if (!leaf) return 0;
+    if (!leaf) return RETRY;
     *leaf=(Site){x,y,length};
-    return 1;
+    return PLANTED;
+}
+
+// Follow a continuous strip from the water to its first bare spot.
+// Rechecking the short path stops spread as soon as the water moves.
+static void shore(Game *g,int x,int y,int d) {
+    if (soil(g->cell[y][x+d])) y--;
+    for (int n=0;n<GROWTH;n++) {
+        x+=d;
+        if (!soil(g->cell[y+1][x]) || sprout(g,x,y,0,0)!=OCCUPIED) return;
+    }
+}
+
+// Adjacent stems overlap above a shallow drop. The dry stem must
+// have open air at that height, and both must share the same floor.
+static void burnAcrossBank(Game *g,int x,int y) {
+    if (!bank(g,x,y)) return;
+    int shallow=g->cell[y+1][x]==WATER;
+    int row=y+shallow;
+    for (int d=-1;d<=1;d+=2) {
+        int a=x+d,wet=shallow ? x : a,dry=shallow ? a : x;
+        if (g->cell[row][wet]!=WATER || !soil(g->cell[row+1][wet]) ||
+            !soil(g->cell[row+1][dry]) || g->cell[row-1][dry]!=AIR) continue;
+        int b=shallow ? row : row-1;
+        Site *v=vineAt(g,a,b);
+        if (v && v->age<EMBER && g->cell[b][a]==AIR) v->age=EMBER;
+    }
 }
 
 static void vines(Game *g) {
-    int col=px(g)+(int)(g->tick%97)-48;
-    if (col>=2 && col<W-2) for (int y=clamp(py(g)-48,3,H-3);y<=py(g)+48 && y<H-2;y++) {
-        if (g->cell[y][col]==WATER && wall(g,col,y) && sprout(g,col,y-1,GROWTH)) break;
+    // Stride 40 visits all 97 columns in 25 ticks, with neighboring
+    // shallows greening about four ticks apart (17*40 = 1 mod 97).
+    for (int i=0;i<4;i++) {
+        int x=px(g)+(int)((g->tick*4+i)*40%97)-48;
+        if (x<2 || x>=W-2) continue;
+        for (int y=clamp(py(g)-48,3,H-3);y<=py(g)+48 && y<H-2;y++) {
+            if (g->cell[y][x]!=WATER || g->cell[y-1][x]!=AIR) continue;
+            if (!wall(g,x,y)) continue;
+            shore(g,x,y,-1);
+            shore(g,x,y,1);
+            int climb=wall(g,x,y-1);
+            if ((climb || soil(g->cell[y+1][x])) && sprout(g,x,y-1,climb ? GROWTH : 0,1)==PLANTED) break;
+        }
     }
     for (int i=0;i<VINES;i++) {
         Site *v=&g->vines[i];
         int x=v->x,y=v->y;
         if (!x) continue;
         int m=g->cell[y][x];
-        if (!wall(g,x,y) || (m!=AIR && m!=WATER && m!=FLAME)) { *v=(Site){0}; continue; }
-        if (m==WATER) { v->age=0; continue; }
-        if (v->age>=EMBER && ++v->age>=BURNED) {
-            g->cell[y][x]=FLAME;
-            wake(g,x,x,y,y);
-            *v=(Site){0};
+        if ((!wall(g,x,y) && !bank(g,x,y)) || (m!=AIR && m!=WATER && m!=FLAME)) { *v=(Site){0}; continue; }
+        if (m==WATER) {
+            if (v->age>=EMBER) v->age=0;
+            continue;
         }
+        if (v->age>=EMBER) v->age++;
+    }
+    // Finish aging every ember before lighting neighbors in any slot.
+    for (int i=0;i<VINES;i++) {
+        Site *v=&g->vines[i];
+        if (v->age!=BURNED) continue;
+        int x=v->x,y=v->y;
+        burnAcrossBank(g,x,y);
+        g->cell[y][x]=FLAME;
+        wake(g,x,x,y,y);
+        *v=(Site){0};
     }
     // Let every dry leaf see this tick's flames before any can expire.
     for (int i=0;i<VINES;i++) {
@@ -771,10 +899,16 @@ static void vines(Game *g) {
         int x=v->x,y=v->y;
         if (!x || v->age>=EMBER || g->cell[y][x]==WATER) continue;
         if (g->cell[y][x]==FLAME || heat(g,x,y)) v->age=EMBER;
-        else if (v->age && (g->tick+i)%15==0) {
-            for (int k=0;k<3;k++)
-                if (sprout(g,x+sides[k].x,y+sides[k].y,v->age-1)) break;
-            v->age=0;
+        else if (v->age && (g->tick+i)%6==0) {
+            if (!canClimb(g,x,y)) continue;
+            int result=BLOCKED;
+            for (int k=0;k<3;k++) {
+                int a=x+sides[k].x,b=y+sides[k].y;
+                if (!wall(g,a,b)) continue;
+                result=sprout(g,a,b,v->age-1,0);
+                if (result==PLANTED || result==RETRY) break;
+            }
+            if (result!=RETRY) v->age=0;
         }
     }
 }
@@ -1883,7 +2017,12 @@ static int fly(Game *g,Shot *p,int *thawed) {
             // A corner can land off the shot's path. Light that leaf before burnout.
             if (m==FLAME) igniteVine(g,x,y);
             g->cell[y][x]=m;
-            if (m==WATER) g->sprayDelta++;
+            if (m==WATER) {
+                g->sprayDelta++;
+                int b=y;
+                while (b<y+GROWTH && g->cell[b+1][x]==AIR) b++;
+                g->watered=(Point){x,b};
+            }
             if (m==LAVA || m==SAND) g->sprayDelta--;
             wake(g,x,x,y,y);
         }

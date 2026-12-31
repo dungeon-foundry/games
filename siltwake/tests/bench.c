@@ -38,9 +38,9 @@ int main(int argc,char **argv) {
     double used=0;
     assert(argc==2);
     int scenario=atoi(argv[1]);
-    assert(scenario>=0 && scenario<=8);
-    const char *label[]={"route","flood","turbulence","quiet","breach","thaw","chain","gas stress","river"};
-    const int ticks[]={400,400,8,400,N,40,120,40,N};
+    assert(scenario>=0 && scenario<=9);
+    const char *label[]={"route","flood","turbulence","quiet","breach","thaw","chain","gas stress","river","wet shelves"};
+    const int ticks[]={400,400,8,400,N,40,120,40,N,N};
     int active=0;
     dive(&game,42);
     draw(&game,pixels,"BAYX");
@@ -59,7 +59,14 @@ int main(int argc,char **argv) {
         if (scenario==4 || scenario==6) assert(relocate(&game,(Point){102,60}));
         // Measure the live encounters separately from generation and the first scan.
         if (scenario>=3) step(&game,0,0);
-        if (scenario==8) {
+        if (scenario==9) {
+            // Stacked shallow pools compete for every site in the scan window.
+            for (int dy=-48;dy<=48;dy++) for (int dx=-50;dx<=50;dx++) {
+                if (abs(dy)<5) continue;
+                int row=(dy+48)%4;
+                game.cell[py(&game)+dy][px(&game)+dx]=row==3 ? ROCK : row==2 && !(dx%5) ? WATER : AIR;
+            }
+        } else if (scenario==8) {
             for (int i=0;i<3500;i++) step(&game,0,0);
             Point p=game.rivers[1].drain;
             assert(relocate(&game,(Point){p.x+25,p.y-4}));
@@ -109,6 +116,7 @@ int main(int argc,char **argv) {
         }
         used+=cpu()-startCPU;
         assert(balance()==initial);
+        if (scenario==9) for (int j=0;j<VINES;j++) assert(game.vines[j].x);
         if (scenario==8) assert(game.rivers[1].drained-drained==N);
         if (scenario==6) assert(count(RUBBLE)==30);
         if (scenario==7) assert(gas-count(GAS)==80*80);

@@ -2217,7 +2217,251 @@ static void spillCarry(void) {
     }
 }
 
+static int plants(int x,int y,int width,int burning) {
+    int n=0;
+    for (int i=0;i<VINES;i++) {
+        Site v=game.vines[i];
+        n+=v.x>=x && v.x<x+width && v.y==y && (v.age>=EMBER)==burning;
+    }
+    return n;
+}
+
+static void fillWalls(int first,int x,int y) {
+    for (int i=first;i<VINES;i++) {
+        int a=x-2*((i-first)/7),b=y+(i-first)%7;
+        game.cell[b][a-1]=ROCK;
+        game.cell[b][a]=AIR;
+        game.vines[i]=(Site){a,b,0};
+    }
+}
+
+static void stableVines(void) {
+    Site saved[VINES];
+    memcpy(saved,game.vines,sizeof saved);
+    assert(saveGame(&game) && loadGame(&game));
+    for (int t=0;t<120;t++) {
+        drive(1,0);
+        assert(!memcmp(saved,game.vines,sizeof saved));
+    }
+}
+
+static void crowdedBanks(void) {
+    // Two level sprays 64 cells apart compete with mature leaves,
+    // 726 shallow pools, or tips just outside the active climb range.
+    enum { WALLS, POOLS, CEILING, FUSE };
+    for (int scene=WALLS;scene<=FUSE;scene++) {
+        dive(&game,42);
+        int x=px(&game),y=py(&game);
+        Site fuse[FUSE_LEAVES];
+        memcpy(fuse,game.vines,sizeof fuse);
+        if (scene==FUSE) {
+            box(x-49,y-20,99,26,ROCK);
+            box(x-48,y-19,97,23,AIR);
+        } else {
+            memset(game.vines,0,sizeof game.vines);
+            box(x-50,y-50,101,101,ROCK);
+            box(x-48,y-48,97,52,AIR);
+        }
+        if (scene==POOLS) {
+            for (int j=-48;j<=48;j++) if (abs(j)>4) {
+                box(x-48,y+j,97,1,(j+48)%4<2 ? AIR : ROCK);
+                if ((j+48)%4==2) for (int i=-48;i<=48;i+=3) game.cell[y+j][x+i]=WATER;
+            }
+        } else if (scene==CEILING) {
+            box(x-21,y-48,42,2,ROCK);
+            box(x-20,y-49,40,1,AIR);
+            box(x-20,y-48,40,1,WATER);
+        } else if (scene==WALLS) fillWalls(0,x-8,y-14);
+        drive(200,0);
+        if (scene!=FUSE) for (int i=0;i<VINES;i++) {
+            assert(game.vines[i].x);
+            if (scene==CEILING) assert(game.vines[i].age==GROWTH);
+        }
+        assert(saveGame(&game) && loadGame(&game));
+        drive(6,BRACE|RIGHT|SHOOT);
+        drive(150,0);
+        assert(plants(x+24,y+2,13,0)>=8);
+        drive(6,BRACE|LEFT|SHOOT);
+        drive(150,0);
+        assert(plants(x-42,y+2,23,0)>=8 && plants(x+20,y+2,23,0)>=8);
+        if (scene==FUSE) {
+            assert(!memcmp(fuse,game.vines,sizeof fuse));
+            assert(plants(x-48,y+2,97,0)==VINES-FUSE_LEAVES);
+        }
+        stableVines();
+    }
+
+    // Heat behind the wall or unavailable slots block the first attempt.
+    // The same tip must resume after the fire dies or space opens.
+    for (int full=0;full<=1;full++) {
+        sprayChamber();
+        box(321,188,1,16,ROCK);
+        game.cell[203][320]=WATER;
+        memset(game.vines,0,sizeof game.vines);
+        game.vines[0]=(Site){320,202,GROWTH};
+        if (full) {
+            fillWalls(1,297,195);
+        } else {
+            game.cell[201][323]=FLAME;
+            game.vines[1]=(Site){322,201,0};
+        }
+        game.tick=3;
+        drive(6,0);
+        assert(game.vines[0].age==GROWTH);
+        if (full) memset(game.vines+1,0,(VINES-1)*sizeof(Site));
+        drive(100,0);
+        assert(plants(320,196,1,0));
+    }
+}
+
+// A fresh wet root takes the last extension. After reload, clearing
+// the upper pool should let the surviving root finish its original climb.
+static void interruptedClimb(void) {
+    for (int depth=1;depth<=GROWTH;depth+=3) {
+        sprayChamber();
+        int n=VINES-depth-1;
+        box(321,188,1,16,ROCK);
+        game.cell[203][320]=WATER;
+        box(276,186,n,1,ROCK);
+        box(276,185,n,1,WATER);
+        game.cell[185][275]=game.cell[185][276+n]=METAL;
+        for (int i=0;i<n;i++) game.vines[i]=(Site){276+i,184,0};
+        for (int j=0;j<=depth;j++)
+            game.vines[n+j]=(Site){320,202-j,j==depth ? GROWTH-j : 0};
+        game.cell[204][272]=ROCK;
+        game.cell[203][272]=WATER;
+        drive(100,0);
+        assert(plants(272,202,1,0) && plants(320,202,1,0) && !plants(320,202-depth,1,0));
+        stableVines();
+        box(276,185,n,2,AIR);
+        drive(150,0);
+        for (int j=0;j<=GROWTH;j++) assert(plants(320,202-j,1,0));
+        assert(!plants(320,201-GROWTH,1,0));
+    }
+}
+
+static void bankFire(void) {
+    // Open stems pass fire in either direction at the same tick, even
+    // when the receiving flower precedes the source in the save.
+    for (int barrier=0;barrier<=1;barrier++) for (int up=0;up<=1;up++)
+    for (int order=0;order<2;order++) {
+        sprayChamber();
+        box(290,204,40,1,ROCK);
+        game.cell[203][312]=WATER;
+        if (barrier) game.cell[202][311]=ROCK;
+        drive(120,0);
+        assert(plants(311,203,1,0) && plants(312,202,1,0));
+        if (order) for (int i=0;i<VINES/2;i++) {
+            Site tmp=game.vines[i];
+            game.vines[i]=game.vines[VINES-1-i];
+            game.vines[VINES-1-i]=tmp;
+        }
+        for (int i=0;i<VINES;i++) {
+            Site *v=&game.vines[i];
+            if (v->x==312-up && v->y==202+up) v->age=EMBER;
+        }
+        int delay=BURNED-EMBER;
+        for (int t=1;t<=30;t++) {
+            drive(1,0);
+            assert(plants(311+up,203-up,1,1)==(!barrier && t>=delay && t<2*delay));
+            assert(game.cell[203][312]==WATER);
+        }
+    }
+}
+
+static void banks(void) {
+    crowdedBanks();
+    interruptedClimb();
+    bankFire();
+    // One drop on a bare floor. The strip stops at a metal pad and a wall.
+    sprayChamber();
+    box(260,204,80,1,ROCK);
+    box(260,205,80,15,AIR);
+    box(260,220,80,1,ROCK);
+    game.cell[204][304]=METAL;
+    box(316,201,1,3,ROCK);
+    drive(120,0);
+    assert(!plants(280,203,50,0));
+    game.cell[203][309]=WATER;
+    int balance=materialBalance(),rock=count(ROCK);
+    drive(26,0);
+    assert(plants(310,203,1,0) && !plants(315,203,1,0));
+    drive(130,0);
+    assert(plants(305,203,4,0)==4 && plants(310,203,6,0)==6);
+    assert(!plants(290,203,15,0) && !plants(316,203,14,0));
+    assert(game.cell[203][309]==WATER && count(ROCK)==rock && materialBalance()==balance);
+
+    // Move the drop away and burn the strip. Only watering it again
+    // should restore it. Burning oil beside the first root blocks it.
+    game.cell[203][309]=AIR;
+    game.cell[219][275]=WATER;
+    game.cell[203][310]=FLAME;
+    drive(150,0);
+    assert(!plants(310,203,6,0) && !plants(310,203,6,1));
+    game.cell[219][275]=AIR;
+    game.cell[203][309]=WATER;
+    game.cell[203][311]=HOT_OIL;
+    drive(100,0);
+    assert(!plants(310,203,1,0) && !plants(310,203,1,1) && game.cell[203][310]==AIR);
+    game.cell[203][311]=AIR;
+    drive(160,0);
+    assert(plants(310,203,6,0)==6 && materialBalance()==balance);
+
+    // Cut the support with the pick. The same water greens the lower shelf.
+    assert(relocate(&game,(Point){309,200}));
+    drive(1,BRACE|DOWN|FIRE);
+    drive(150,0);
+    assert(!plants(309,202,1,0) && !plants(309,203,1,0));
+    assert(nearby(WATER,260,203,80,17)==1 && plants(300,219,20,0)>=4);
+    assert(materialBalance()==balance);
+
+    // Play the starting shelf using only the pad. Both new and resumed
+    // terrain must take a short level spray without needing a seed plant.
+    for (int resume=0;resume<=1;resume++) {
+        dive(&game,42);
+        int x=px(&game)+16,y=py(&game)+2;
+        if (resume) {
+            memset(game.vines,0,sizeof game.vines);
+            assert(saveGame(&game) && loadGame(&game));
+        }
+        balance=materialBalance();
+        drive(120,0);
+        assert(!plants(x,y,8,0));
+        drive(6,BRACE|RIGHT|SHOOT);
+        drive(70,0);
+        assert(plants(x,y,8,0)>=7);
+        assert(materialBalance()==balance);
+        if (!resume) capture("flowers");
+        pickMaterial(UP);
+        drive(1,BRACE|RIGHT|SHOOT);
+        drive(14,0);
+        assert(plants(x,y,8,1) && plants(x+4,y,4,0));
+        drive(1,START);
+        Site saved[VINES];
+        memcpy(saved,game.vines,sizeof saved);
+        unsigned tick=game.tick;
+        drive(40,0);
+        assert(game.mode==PAUSED && game.tick==tick && !memcmp(saved,game.vines,sizeof saved));
+        assert(loadGame(&game) && !memcmp(saved,game.vines,sizeof saved));
+        balance=materialBalance();
+        int crossed=0,bare=0;
+        for (int t=0;t<100;t++) {
+            drive(1,0);
+            crossed|=plants(x+6,y,2,1)>0;
+            bare|=!plants(x,y,8,0);
+        }
+        assert(crossed && bare);
+        for (int t=0;t<240;t++) {
+            drive(1,0);
+            assert(!plants(x,y,8,1) && !nearby(FLAME,x,y,8,1));
+        }
+        assert(plants(x,y,8,0)>=7 && materialBalance()==balance);
+    }
+    puts("PASS full wall and pool saves, retry, wet steps, barriers, digging, diversion, paused embers and regrowth");
+}
+
 static void caveLife(void) {
+    banks();
     blastIce();
     wheelEdges();
     spillCarry();
@@ -2267,6 +2511,11 @@ static void caveLife(void) {
         dive(&game,38);
         drive(240,0);
         int x=px(&game),y=py(&game);
+        // Fill every spare slot with nearby mature leaves before watering.
+        fillWalls(FUSE_LEAVES,x-5,y-5);
+        drive(6,BRACE|RIGHT|SHOOT);
+        drive(100,0);
+        assert(plants(x+16,y+2,8,0)>=6);
         if (gap) game.vines[6]=(Site){0};
         pickMaterial(UP);
         drive(1,BRACE|UP|SHOOT);
@@ -2282,11 +2531,11 @@ static void caveLife(void) {
     box(312,175,2,29,ROCK);
     box(290,199,2,5,ROCK);
     drive(35,BRACE|RIGHT|SHOOT);
-    drive(260,0);
+    drive(65,0);
     int leaves=0;
     for (int i=0;i<VINES;i++)
         leaves+=game.vines[i].x==311 && game.vines[i].y<200;
-    assert(leaves>=3);
+    assert(leaves>=6);
 
     // A second fall can oppose the first. Swap the tops to reverse scan order.
     const struct { int x,width,other,turn; } falls[]={
@@ -3164,6 +3413,7 @@ static void saves(void) {
     FILE *f=fopen(latest,"wb");
     assert(f && fputs("broken",f)>=0 && !fclose(f));
     assert(loadGame(&game) && game.material==ROCK && !memcmp(game.cell,saved.cell,sizeof game.cell));
+    assert(!memcmp(game.vines,saved.vines,sizeof game.vines));
     // An unreadable sibling must block writes even with one good slot.
     assert(!remove(latest) && !mkdir(latest,0700));
     assert(loadGame(&game) && game.saveError && !saveGame(&game));

@@ -98,7 +98,7 @@ int saveGame(const Game *g) {
     }
     // Retired lake records are ignored by existing v11 readers. A marker
     // on the bottom rim distinguishes these sites from real legacy lakes.
-    _Static_assert(2+VINES+FROST+MILLS<=LEGACY_LAKES,"site records must fit");
+    _Static_assert(3+VINES+FROST+MILLS<=LEGACY_LAKES,"site records must fit");
     fields[k+2]=H-1;
     fields[k+3]=g->nextFrost+1;
     int pos=k+4;
@@ -110,6 +110,8 @@ int saveGame(const Game *g) {
         fields[pos+1]=g->mills[i].turn; fields[pos+2]=g->mills[i].light;
     }
     fields[pos+1]=g->home.x; fields[pos+2]=g->home.y;
+    // Last spray focus occupies the final unused v11 lake record.
+    fields[pos+5]=g->watered.x; fields[pos+6]=g->watered.y;
     k+=4*LEGACY_LAKES;
     for (int i=0;i<RIVERS;i++) {
         River r=g->rivers[i];
@@ -198,6 +200,7 @@ static int decode(Game *g,int n) {
             if (v[pos+1]<4 || v[pos+1]>W-5 || v[pos+2]<5 || v[pos+2]>H-6) return 0;
             g->home=(Point){v[pos+1],v[pos+2]};
         }
+        g->watered=(Point){v[pos+5],v[pos+6]};
     }
     // Validate old records without restoring their hidden water.
     for (int i=0;i<LEGACY_LAKES;i++,k+=4) {

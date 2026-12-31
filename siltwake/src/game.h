@@ -22,7 +22,7 @@ typedef struct { Spring source; Point drain; unsigned drained; } River;
 enum { MAX_HEAD=24, WHEEL=16, MATERIALS=8 };
 typedef struct { int x, y, dx; uint8_t drop[2*MAX_HEAD+1]; } Jet;
 typedef struct { int16_t x, y, dx, dy; } Flow;
-enum { VINES=40, FROST=96, MILLS=5, CRACK_TICKS=36, GLOW=60 };
+enum { VINES=40, FUSE_LEAVES=12, FROST=96, MILLS=5, CRACK_TICKS=36, GLOW=60 };
 enum { MILL_RADIUS=12, MILL_STEP=12, HOME_MILL=4, HOME_SPRING=(HOME_MILL-RIVERS)*MILL_STEP };
 // A vine counts down its remaining growth, then up while burning.
 enum { GROWTH=10, EMBER=GROWTH+1, BURNED=EMBER+6 };
@@ -60,7 +60,7 @@ typedef struct {
     int material, flash, tapMaterial, shooting, obstructed, returnBlocked;
     Shot shots[SHOTS];
     int shotCount, sprayDelta, fan;
-    Point home,trip;
+    Point home,trip,watered;
     int exitFrom, exitChoice, saveNow, saveError;
     Blast blasts[BLASTS];
 } Game;
@@ -86,6 +86,7 @@ void dive(Game *g,unsigned seed);
 void newWorld(Game *g);
 void step(Game *g, int held, int pressed);
 void settle(Game *g);
+int flowerHeight(const Game *g,int x,int y);
 Point millCenter(const Game *g,int i);
 int draining(const Game *g,int i,int x,int y);
 int clear(const Game *g, int x, int y);

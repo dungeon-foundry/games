@@ -431,10 +431,24 @@ static void growth(const Game *g,Point cam) {
         if (!v.x) continue;
         int x=v.x*2+cam.x,y=v.y*2+cam.y;
         int d=(v.x+v.y)%2 ? 1 : -1;
+        int h=flowerHeight(g,v.x,v.y);
         if (v.age>=EMBER) {
             halo(x,y,8,0xff6822);
             disk(x,y,2,0xff4521);
             box(x,y-2,2,3,GOLD);
+        } else if (h) {
+            int top=y-2*(h-1);
+            box(x,top,2,y-top+2,0x103e36);
+            box(x,top,1,y-top+1,0x9be745);
+            box(x,y,2,2,0x52be51);
+            if (h>=3 && v.x%3==0) {
+                box(x-1,top,4,2,0xe44285);
+                box(x,top-1,2,3,0xff92bd);
+                box(x,top,2,1,0xffff8c);
+            } else if (h>=2) {
+                box(x,top+1,2,2,0x71d74f);
+                dot(x,top,0xe5ff86);
+            }
         } else {
             box(x-1,y-1,4,4,0x0b4136);
             box(x,y,2,2,0x81d747);

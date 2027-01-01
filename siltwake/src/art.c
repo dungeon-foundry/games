@@ -192,11 +192,10 @@ static void sky(const Game *g,Point cam) {
             box(x-w,foot-h+j,2*w+1,1,0x23667a);
         }
     }
-    // Keep the plume between surges only while the intake can feed the vent.
-    int intake=g->home.x+42,vent=g->home.x+70;
-    if (vent<W && (g->cell[37][vent]==LAVA || g->cell[38][vent]==LAVA ||
-        (g->cell[37][vent]==AIR && g->cell[GROUND+6][intake]==LAVA))) {
-        int x=2*vent+cam.x,v=74+cam.y;
+    // Stay lit between pulses, even with an empty basin.
+    Piece vent=swingPiece(g,g->count+VOLCANO);
+    if (vent.x && !vent.state && (g->cell[vent.y][vent.x]==AIR || g->cell[vent.y][vent.x]==LAVA)) {
+        int x=2*vent.x+cam.x,v=2*vent.y+cam.y;
         for (int k=0;k<8;k++) {
             int age=(g->tick/3+7*k)%56;
             int u=x-age/4+wave(age,8)-4,r=4+age/6;
@@ -391,6 +390,13 @@ static void puff(const Game *g,Point cam,int x,int y,int r,Color c) {
             dot(x+i,y+j,c);
 }
 
+static Color materialColor(int m) {
+    static const Color colors[]={
+        [WATER]=0x24dfff,[LAVA]=0xff6329,[ROCK]=0x9384b5,[OIL]=0xee79c0,
+        [SAND]=0xe3d8bf,[ICE]=0xa7cdff,[GAS]=0xb8ed70,[FLAME]=0xff8e26,[HOT_OIL]=0xffdb43};
+    return colors[m];
+}
+
 // Follow the solver's actual transfers, including new cuts and dry lips.
 static void torrents(const Game *g,Point cam) {
     int t=g->tick&65535;
@@ -441,7 +447,7 @@ static void torrents(const Game *g,Point cam) {
         River r=g->rivers[i];
         if (!r.source.x) continue;
         int x=2*r.source.x+cam.x,y=2*r.source.y+cam.y;
-        if (abs(x-160)<176 && abs(y-120)<136) {
+        if (!g->off[RIVER_HEAD+i] && abs(x-160)<176 && abs(y-120)<136) {
             halo(x,y,16,0x28dfff);
             for (int j=-2;j<=2;j++) {
                 int h=4+wave(j+t/5,4);
@@ -450,16 +456,18 @@ static void torrents(const Game *g,Point cam) {
                 dot(x+3*j,y-h,0xffffff);
             }
         }
+        if (!r.drain.x) continue;
         x=2*r.drain.x+cam.x; y=2*r.drain.y+cam.y;
         if (abs(x-160)>186 || abs(y-120)>146) continue;
         disk(x,y,18,0x162664);
         disk(x,y,15,0x020315);
-        if (!draining(g,i,px(g),py(g))) continue;
+        int m=draining(g,i,px(g),py(g));
+        if (!m) continue;
         static const int circle[]={16,15,11,6,0,-6,-11,-15,-16,-15,-11,-6,0,6,11,15};
         for (int k=0;k<3;k++) for (int j=5;j<22;j++) {
             int a=(t/3+5*k-j/2)&15;
             disk(x+circle[a]*j/16,y+circle[(a+4)&15]*j/16,j<14 ? 1 : 2,
-                 j<11 ? 0x4535a3 : j<19 ? 0x418ee9 : MINT);
+                 j<11 ? 0x4535a3 : m!=WATER ? materialColor(m) : j<19 ? 0x418ee9 : MINT);
         }
     }
 }
@@ -647,13 +655,6 @@ static void floats(const Game *g,Point cam) {
     }
 }
 
-static Color materialColor(int m) {
-    static const Color colors[]={
-        [WATER]=0x24dfff,[LAVA]=0xff6329,[ROCK]=0x9384b5,[OIL]=0xee79c0,
-        [SAND]=0xe3d8bf,[ICE]=0xa7cdff,[GAS]=0xb8ed70,[FLAME]=0xff8e26};
-    return colors[m];
-}
-
 static void stopped(int x,int y) {
     disk(x,y,8,INK); disk(x,y,6,PINK); disk(x,y,4,INK);
     for (int i=-4;i<=4;i++) box(x+i-1,y+i-1,3,3,CREAM);
@@ -800,7 +801,7 @@ static int aiming(const Game *g) {
     if (g->mode!=PLAY || g->wheel || g->shooting || g->cooldown) return -1;
     Point hit;
     int i=swingTarget(g,&hit);
-    return i>=0 && interactive(g->pieces[i].kind) ? i : -1;
+    return i>=0 && interactive(swingPiece(g,i).kind) ? i : -1;
 }
 
 static void diver(const Game *g,Point cam,int target) {
@@ -837,7 +838,7 @@ static void diver(const Game *g,Point cam,int target) {
 
     if (g->mode==BUILD) return;
     if (target>=0) {
-        spanner(g,cam,g->pieces[target]);
+        spanner(g,cam,swingPiece(g,target));
         return;
     }
     if (g->shooting && !g->cooldown) {
@@ -1148,7 +1149,7 @@ static void gate(int x,int y,int open,int motion) {
     }
 }
 
-static void bucket(int x,int y,Piece p,Cue cue) {
+static void bucket(int x,int y,Piece p,Cue cue,const uint8_t *drops) {
     // The lip swings around fixed rivets. Keep the free surface flatter
     // than the rim, then rock past level after the last real discharge.
     int tilt=0;
@@ -1158,17 +1159,21 @@ static void bucket(int x,int y,Piece p,Cue cue) {
     else if (cue.motion==POUR_TICKS-1) tilt=-4;
     else if (cue.right && p.state>=GRID) tilt=p.state>=24 ? -4 : p.state>=2*GRID ? 3 : -2;
     else if (cue.motion>=POUR_TICKS-3) tilt=-2;
-    int water=(p.state*11+CAPACITY-1)/CAPACITY;
+    int level=(p.state*11+CAPACITY-1)/CAPACITY;
     for (int i=-7;i<=7;i++) {
         int v=y+i*tilt/8,base=v+6-abs(i)/3;
         box(x+i,v-7,1,base-v+9,INK);
         if (abs(i)<6) {
             box(x+i,v-4,1,base-v+3,0x794044);
-            int top=y+5-water+i*tilt/16;
+            int top=y+5-level+i*tilt/16;
             if (top<v-4) top=v-4;
-            if (water && top<base) {
-                box(x+i,top,1,base-top,0x249eea);
-                dot(x+i,top,MINT);
+            if (level && top<base) {
+                // Sample oldest at the bottom, newest at the lip.
+                for (int j=top;j<base;j++) {
+                    int k=((base-1-j)*11+i+5)*p.state/((base-top)*11);
+                    Color c=materialColor(drops[k]);
+                    dot(x+i,j,j==top ? mix(c,CREAM,88) : c);
+                }
             }
         }
         box(x+i,base,1,1,GOLD);
@@ -1280,6 +1285,7 @@ static void splitter(int x,int y,Piece p,Cue cue) {
     for (int d=-1;d<=1;d+=2) {
         int a=x+d*(wide ? port : port-3);
         int pulse=d<0 ? cue.motion : cue.right;
+        Color c=pulse ? materialColor(d<0 ? cue.leftMaterial : cue.rightMaterial) : MINT;
         if (p.state==(d<0 ? TO_RIGHT : TO_LEFT)) {
             box(a-3,y-3,7,9,INK);
             box(a-2,y-2,5,6,0x916882);
@@ -1288,15 +1294,15 @@ static void splitter(int x,int y,Piece p,Cue cue) {
             continue;
         }
         box(a-3,y+2,7,7,INK);
-        box(a-2,y+2,5,4,0x17a1cf);
-        box(d<0 ? a : x,y,abs(a-x)+1,2,MINT);
+        box(a-2,y+2,5,4,mix(c,INK,96));
+        box(d<0 ? a : x,y,abs(a-x)+1,2,c);
         if (wide) for (int i=0;i<4;i++) box(a-d*(8-i),y-3+i,2,8-2*i,CREAM);
         box(a-1,y-1,3,6,CREAM);
-        for (int i=0;i<4;i++) box(a-3+i,y+4+i,7-2*i,1,pulse ? 0xffffff : MINT);
+        for (int i=0;i<4;i++) box(a-3+i,y+4+i,7-2*i,1,c);
         if (pulse) {
             int u=wide ? x+d*(5+(8-pulse)*12/7) : a;
             box(u-1,y-1,3,3,0xffffff);
-            box(a-1,y+7,3,2,CREAM);
+            box(a-1,y+7,3,2,c);
         }
     }
     disk(x,y-2,wide ? 5 : 3,INK); disk(x,y-2,wide ? 3 : 2,0x45ddff);
@@ -1305,7 +1311,7 @@ static void splitter(int x,int y,Piece p,Cue cue) {
 
 // Keep the outlines, brick seams and highlights when fitting the original
 // 22-pixel icons to 18 pixels. Preview and world use the same samples.
-static void tilePicture(int x,int y,Piece p,int preview,Cue cue) {
+static void tilePicture(int x,int y,Piece p,int preview,Cue cue,const uint8_t *drops) {
     static const int compact[]={0,1,2,3,5,6,7,8,10,11,13,14,15,16,18,19,20,21};
     _Static_assert(sizeof compact/sizeof compact[0]==2*GRID,"icon samples must match the Build grid");
     enum { ICON=22 };
@@ -1317,7 +1323,7 @@ static void tilePicture(int x,int y,Piece p,int preview,Cue cue) {
     for (int j=0;j<ICON;j++) memset(tile[j],0,(wide ? 2*radius : ICON)*sizeof(Color));
     if (p.kind==SPLITTER) splitter(radius,GRID,p,cue);
     else if (p.kind==GATE) gate(radius,GRID,p.state,cue.motion);
-    else if (p.kind==BUCKET) bucket(radius,GRID,p,cue);
+    else if (p.kind==BUCKET) bucket(radius,GRID,p,cue,drops);
     else picture(ICON/2,ICON/2,p);
     screen=frame;
     for (int j=0;j<2*GRID;j++) for (int i=0;i<2*radius;i++) {
@@ -1328,7 +1334,31 @@ static void tilePicture(int x,int y,Piece p,int preview,Cue cue) {
     }
 }
 
+static void pauseBars(int x,int y) {
+    disk(x,y,7,INK);
+    for (int i=-1;i<=1;i+=2) box(x+i*3-1,y-4,3,9,CREAM);
+}
+
 static void structures(const Game *g,Point cam) {
+    // Place natural valves behind built pieces. Keep the colored bezel
+    // visible between pulses and when switched off.
+    for (int i=0;i<VALVES;i++) {
+        Piece p=swingPiece(g,g->count+i);
+        int x=cam.x+2*p.x+1,y=cam.y+2*p.y+1;
+        if (!p.x || x<-10 || x>330 || y<-10 || y>250) continue;
+        if (i>=RIM_DRAIN) {
+            if (p.state) pauseBars(x,y);
+            else for (int j=-1;j<=1;j++) box(x+4*j-1,y-5,2,11,0x69c7e4);
+            continue;
+        }
+        Color c=i==VOLCANO ? 0xff6329 : 0x24dfff;
+        disk(x,y,10,INK); disk(x,y,9,c); disk(x,y,7,INK);
+        if (p.state) pauseBars(x,y);
+        else {
+            for (int j=0;j<5;j++) box(x-j,y-5+j,1+2*j,2,c);
+            disk(x,y+2,4,c); disk(x-1,y+1,1,CREAM);
+        }
+    }
     for (int i=0;i<g->count;i++) {
         Piece p=g->pieces[i];
         int x=cam.x+2*p.x+1,y=cam.y+2*p.y+1;
@@ -1349,18 +1379,20 @@ static void structures(const Game *g,Point cam) {
         int margin=wideTray(p) ? 3*GRID : 12;
         if (x< -margin || x>=320+margin || y<-12 || y>251) continue;
         Cue cue=g->fx.cue[i];
-        tilePicture(x,y,p,0,cue);
+        tilePicture(x,y,p,0,cue,g->contents[i].cell);
         if (p.kind==BUCKET && cue.motion) {
             int t=POUR_TICKS-cue.motion;
-            for (int d=-1;d<=1;d+=2) {
+            for (int d=-1;d<=1;d++) {
+                int m=d<0 ? cue.leftMaterial : d>0 ? cue.rightMaterial : cue.centerMaterial;
+                if (!m) continue;
                 int a=x+d*(3+t/2),b=y+9+(t-4)*(t-4)/8;
-                if (t<9) box(a-d,b+2,2,3,0x33b8ff);
-                disk(a,b,t<10 ? 1 : 0,MINT); dot(a,b,CREAM);
+                Color c=materialColor(m);
+                if (t<9) box(a-d,b+2,2,3,c);
+                disk(a,b,t<10 ? 1 : 0,c); dot(a,b,CREAM);
             }
         }
         if (p.state && interactive(p.kind) && p.kind!=GATE && p.kind!=SPLITTER) {
-            disk(x,y,7,INK);
-            for (int i=-1;i<=1;i+=2) box(x+i*3-1,y-4,3,9,CREAM);
+            pauseBars(x,y);
         }
         if (p.state && (p.kind==BOMB || p.kind==WOOD)) {
             for (int j=-1;j<=1;j++) {
@@ -1394,7 +1426,7 @@ static void building(const Game *g,Point cam,const char *buttons) {
         int a=(i-gx+2*W)%(2*GRID),b=(j-gy+2*H)%(2*GRID);
         if (a<2 || b<2) dot(i,j,mix(screen[j][i],a==0 || b==0 ? CREAM : INK,100));
     }
-    Piece preview=k>=0 ? g->pieces[k] : buildPiece(g);
+    Piece preview=k>=0 ? swingPiece(g,k) : buildPiece(g);
     if (k<0) {
         // Minus clears only the central square of a multi-square preview.
         for (int j=-HALF;j<=HALF;j++) for (int i=-HALF;i<=HALF;i++) {
@@ -1409,8 +1441,9 @@ static void building(const Game *g,Point cam,const char *buttons) {
         x=cam.x+2*preview.x+1;
         y=cam.y+2*preview.y+1;
     } else if (preview.kind==ROTOR) waterwheel(g->cursor,(Mill){snap,0},(Point){cam.x,cam.y-lift});
-    else if (!stamp) tilePicture(x,y-lift,preview,1,(Cue){0});
+    else if (!stamp) tilePicture(x,y-lift,preview,1,(Cue){0},NULL);
     int w=2*halfWidth(preview)+1,h=2*extent(preview.kind)+1;
+    if (k>=g->count) w=h=17; // Rim pit spans the full opening.
     for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2) {
         int gap=(SNAP_TICKS-stamp)/2;
         int a=x+(w+lift)*i,b=y+(h+lift)*j;
@@ -1433,7 +1466,7 @@ static void building(const Game *g,Point cam,const char *buttons) {
         int a=39+i*22,chosen=i==g->tool;
         box(a-11,3,21,30,chosen ? CREAM : 0x415879);
         box(a-10,5,19,26,chosen ? 0x825134 : 0x17203d);
-        tilePicture(a,18,(Piece){.kind=i},0,(Cue){0});
+        tilePicture(a,18,(Piece){.kind=i},0,(Cue){0},NULL);
         if (chosen) for (int j=0;j<6;j++) box(a-j,39-j,2*j+1,1,GOLD);
     }
 #ifdef __EMSCRIPTEN__
@@ -1534,14 +1567,17 @@ static void cooling(const Game *g,Point cam) {
 
 static void leadingEdge(const Game *g,Point cam) {
     const Glint *a=&g->fx.glint;
-    if (!a->life || g->cell[a->tip.y][a->tip.x]!=WATER) return;
+    if (!a->life) return;
+    int m=g->cell[a->tip.y][a->tip.x];
+    if (!liquid(m)) return;
+    Color c=m==WATER ? 0x116bb3 : materialColor(m);
     int x=2*a->tip.x+cam.x+1,y=2*a->tip.y+cam.y+1;
     int r=a->still ? 3-a->still : a->life<6 ? 1+a->life/2 : 3+wave(a->life/2,4)/2;
-    halo(x,y,r+3,0x55ffff);
+    halo(x,y,r+3,m==WATER ? 0x55ffff : c);
     for (int i=-r;i<=r;i++) {
         int w=abs(i)<2 ? 1 : 0;
-        box(x+i,y-w,1,1+2*w,0x116bb3);
-        box(x-w,y+i,1+2*w,1,0x116bb3);
+        box(x+i,y-w,1,1+2*w,c);
+        box(x-w,y+i,1+2*w,1,c);
     }
     star(x,y,r-1,0xffffff);
     if (r>2) box(x-1,y-1,3,3,CREAM);

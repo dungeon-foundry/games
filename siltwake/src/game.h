@@ -7,7 +7,7 @@ enum { WEST=5*DX, EAST=8*DX, GROUND=76 };
 enum { SCALE = 256, REACH = 11, SWING = 9, MOTES = 144, RANGE=32, SHOTS=48, LOGS=27, HALF_LOG=8, VENTS=16, STEAM=150 };
 enum { AIR, WATER, SAND, ROCK, METAL, LAVA, RIM, ORE, OBSIDIAN, ICE, CRACK, OIL, GAS, FLAME, FRAGILE, RUBBLE, PRIMED, HOT_OIL, EARTH, PUFF };
 enum { SPRINGS=ROWS*3, FALL=7200, HEAD=4, SEALED=FALL+1, DRIPS=12, JETS=32 };
-enum { RIVERS=2, STOCK=9600, FLOWS=96 };
+enum { RIVERS=2, FLOWS=96 };
 enum { LEFT=1, RIGHT=2, UP=4, DOWN=8, FIRE=16, JET=32, START=64, BRACE=128, CYCLE=256, SHOOT=512, BUILD_KEY=1024, PREV=2048 };
 enum { PLAY, PAUSED, NEW_WORLD, FAILED, DISCARD, EXIT, BUILD };
 enum { CHECKPOINT=1, NEW_GAME };
@@ -19,7 +19,7 @@ typedef struct { int x, y, radius, life; } Blast;
 typedef struct { int x, y, dx, dy, lane, age, material; } Shot;
 typedef struct { int x, y, life; } Vent;
 typedef struct { int x, y, left; } Spring; // SEALED + drips, or remaining waterfall cells
-typedef struct { Spring source; Point drain; unsigned drained; } River;
+typedef struct { Point source,drain; unsigned drained; } River;
 enum { MAX_HEAD=24, WHEEL=16, MATERIALS=8 };
 typedef struct { int x, y, dx, volume; uint8_t drop[2*MAX_HEAD+1]; } Jet;
 typedef struct { int16_t x, y, dx, dy; } Flow;
@@ -46,10 +46,15 @@ typedef struct {
     // turn is wheel angle, next splitter side, or bucket tipping flag
 } Piece;
 
+static inline int oil(int m) { return m==OIL || m==HOT_OIL; }
+static inline int liquid(int m) { return m==WATER || m==LAVA || oil(m); }
+enum { WATER_HEAD, VOLCANO, RIVER_HEAD, RIM_DRAIN=RIVER_HEAD+RIVERS, VALVES=RIM_DRAIN+RIVERS };
+typedef struct { uint8_t cell[GRID*GRID]; } Contents; // gate footprint or oldest bucket drops first
+
 // Render-only history. Pieces and the v13 codec never carry animation ages.
 enum { CRUSTS=48, COOL_TICKS=48, GATE_TICKS=9, POUR_TICKS=14, SNAP_TICKS=8 };
 // Gate motion, left/right flow or bucket discharge/intake.
-typedef struct { uint8_t motion, right; } Cue;
+typedef struct { uint8_t motion, right, leftMaterial, rightMaterial, centerMaterial; } Cue;
 typedef struct {
     Point origin;
     uint32_t cut[ROTOR_SIZE];
@@ -110,6 +115,8 @@ typedef struct {
     int growthTicks;
     int exitFrom, exitChoice, saveNow, saveError;
     Piece pieces[PIECES];
+    Contents contents[PIECES];
+    uint8_t off[VALVES];
     int count, tool, repeat, travelTicks;
     Point cursor;
 #ifdef __EMSCRIPTEN__
@@ -129,6 +136,7 @@ enum { CLIMB=4096 };
 int pointBuild(Game *g,int x,int y,int click);
 #endif
 int restorePiece(Game *g,Piece p);
+Piece swingPiece(const Game *g,int i);
 int swingTarget(const Game *g,Point *hit);
 int canBuild(const Game *g,int *target);
 void restorePlants(Game *g);

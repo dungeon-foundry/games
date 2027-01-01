@@ -33,20 +33,20 @@ static int flushDirectory(void) {
 }
 #endif
 
-// Little-endian SWCB, SWCC, SWCD, SWCF or SWCG. Keep the two slots independent, including their
+// Little-endian SWCB, SWCC, SWCD, SWCF, SWCG or SWCH. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
-enum { LEGACY_LAKES=ROWS*COLS };
-enum { SWCB=0x42435753, SWCC=0x43435753, SWCD=0x44435753, SWCF=0x46435753, SWCG=0x47435753 };
+enum { LEGACY_LAKES=ROWS*COLS, LEGACY_STOCK=9600 };
+enum { SWCB=0x42435753, SWCC=0x43435753, SWCD=0x44435753, SWCF=0x46435753, SWCG=0x47435753, SWCH=0x48435753 };
 enum { BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS+4*LEGACY_LAKES+5*RIVERS };
 _Static_assert(RUBBLE<16,"cell materials must fit the save nibble");
 enum { BURN_ROW=4+W/8 };
 _Static_assert(W%8==0,"whole bytes per burn row");
-static uint8_t bytes[W*H+4*(FIELDS+1)+2*H*BURN_ROW+8*PIECES+4];
+static uint8_t bytes[W*H+4*(FIELDS+1)+2*H*BURN_ROW+(8+4+GRID*GRID)*PIECES+8];
 static uint32_t sequence;
 static int slot, locked, damaged;
 
 static int knownFormat(uint32_t magic) {
-    return magic==SWCB || magic==SWCC || magic==SWCD || magic==SWCF || magic==SWCG;
+    return magic==SWCB || magic==SWCC || magic==SWCD || magic==SWCF || magic==SWCG || magic==SWCH;
 }
 
 static int path(char *out,int index) {
@@ -76,6 +76,10 @@ static uint32_t get(int offset) {
     return v;
 }
 
+static int storedSize(Piece p) {
+    return p.kind==BUCKET ? p.state : p.kind==GATE && !p.state ? GRID*GRID : 0;
+}
+
 int saveGame(const Game *g) {
     char dest[1024],tmp[1024];
     if (locked || sequence==UINT32_MAX || !path(dest,slot) || !path(tmp,2)) return 0;
@@ -83,7 +87,7 @@ int saveGame(const Game *g) {
     // override an I/O failure or an unfamiliar version, even on reset.
     if (g->saveNow==NEW_GAME) damaged=0;
     if (damaged) return 0;
-    uint32_t fields[FIELDS]={SWCB,sequence+1,g->tick,g->seed,px(g),py(g),g->world,
+    uint32_t fields[FIELDS]={SWCH,sequence+1,g->tick,g->seed,px(g),py(g),g->world,
         g->material,g->trip.x,g->trip.y,g->dx+1,g->dy+1};
     // Older v11 readers only accept the original three selectors. For
     // extra tools keep Water as their fallback and split the uniform
@@ -113,7 +117,6 @@ int saveGame(const Game *g) {
         Site s=i<VINES ? g->vines[i] : g->frost[i-VINES];
         if (i<VINES && s.age>=EMBER && g->shallow[i]) {
             fields[pos]=2;
-            fields[0]=SWCC;
         }
         fields[pos+1]=s.x; fields[pos+2]=s.y; fields[pos+3]=s.age;
     }
@@ -129,7 +132,7 @@ int saveGame(const Game *g) {
     k+=4*LEGACY_LAKES;
     for (int i=0;i<RIVERS;i++) {
         River r=g->rivers[i];
-        fields[k++]=r.source.x; fields[k++]=r.source.y; fields[k++]=r.source.left;
+        fields[k++]=r.source.x; fields[k++]=r.source.y; fields[k++]=0; // retired reserve
         fields[k++]=r.drain.x; fields[k++]=r.drain.y;
     }
     for (int i=0;i<FIELDS;i++) put(4*i,fields[i]);
@@ -154,40 +157,46 @@ int saveGame(const Game *g) {
     }
     // Optional rows after the grid, covered by the same slot checksum.
     static const uint8_t empty[W/8];
-    int gridEnd=n;
     for (int y=0;y<H;y++) if (memcmp(g->burned[y],empty,sizeof empty)) {
         put(n,y);
         memcpy(bytes+n+4,g->burned[y],sizeof empty);
         n+=BURN_ROW;
     }
-    // Older readers lock writes on an unknown SWC header, even when
-    // they can still load the other slot.
-    if (n>gridEnd) put(0,SWCC);
     // Earth shares the rock nibble. A second range of optional row
     // numbers marks only sprayed cells. Never infer them in old worlds.
     for (int y=2;y<H-2;y++) if (memchr(g->cell[y],EARTH,W)) {
-        put(0,SWCD);
         put(n,H+y);
         memset(bytes+n+4,0,W/8);
         for (int x=2;x<W-2;x++) if (g->cell[y][x]==EARTH)
             bytes[n+4+x/8]|=1u<<(x%8);
         n+=BURN_ROW;
     }
-    if (g->count) {
-        put(0,SWCF);
-        for (int i=0;i<g->count;i++) {
-            Piece p=g->pieces[i];
-            // A wide tray would fail the old SWCF light-byte check. An
-            // unknown header also locks writes if the sibling still loads.
-            if (wideTray(p)) put(0,SWCG);
-            put(n,p.x | ((uint32_t)p.y<<16));
-            bytes[n+4]=p.kind; bytes[n+5]=p.state;
-            bytes[n+6]=p.turn; bytes[n+7]=p.light;
-            n+=8;
-        }
-        put(n,g->count);
-        n+=4;
+    // SWCH always records the valves, even after the last device is
+    // removed. Older readers lock writes on the unfamiliar header.
+    for (int i=0;i<g->count;i++) {
+        Piece p=g->pieces[i];
+        int size=storedSize(p);
+        const uint8_t *drops=g->contents[i].cell;
+        int j=0;
+        while (j<size && drops[j]==(p.kind==BUCKET ? WATER : AIR)) j++;
+        if (j==size) continue;
+        put(n,2*H+i);
+        memcpy(bytes+n+4,drops,size);
+        n+=4+size;
     }
+    unsigned switches=0;
+    for (int i=0;i<VALVES;i++) switches|=g->off[i]<<i;
+    put(n,switches);
+    n+=4;
+    for (int i=0;i<g->count;i++) {
+        Piece p=g->pieces[i];
+        put(n,p.x | ((uint32_t)p.y<<16));
+        bytes[n+4]=p.kind; bytes[n+5]=p.state;
+        bytes[n+6]=p.turn; bytes[n+7]=p.light;
+        n+=8;
+    }
+    put(n,g->count);
+    n+=4;
     put(n,checksum(n));
     n+=4;
     if (remove(tmp) && errno!=ENOENT) return 0;
@@ -273,10 +282,11 @@ static int decode(Game *g,int n) {
     }
     for (int i=0;i<RIVERS;i++,k+=5) {
         if (!v[k]) continue;
-        if (v[k]<3 || v[k]>=W-3 || v[k+1]<2 || v[k+1]>=H-2 || v[k+2]>STOCK) return 0;
-        if (i ? v[k+3]!=2 || v[k+4]<10 || v[k+4]>=H-10 :
-                v[k+4]!=H-3 || v[k+3]<10 || v[k+3]>=W-10) return 0;
-        g->rivers[i]=(River){{v[k],v[k+1],v[k+2]},{v[k+3],v[k+4]},0};
+        if (v[k]<3 || v[k]>=W-3 || v[k+1]<2 || v[k+1]>=H-2 || v[k+2]>LEGACY_STOCK) return 0;
+        int removed=v[0]==SWCH && !v[k+3] && !v[k+4];
+        if (!removed && (i ? v[k+3]!=2 || v[k+4]<10 || v[k+4]>=H-10 :
+                v[k+4]!=H-3 || v[k+3]<10 || v[k+3]>=W-10)) return 0;
+        g->rivers[i]=(River){{v[k],v[k+1]},{v[k+3],v[k+4]},0};
     }
     int pos=4*FIELDS,queued=0;
     for (int y=0;y<H;y++) for (int x=0;x<W;) {
@@ -296,30 +306,52 @@ static int decode(Game *g,int n) {
         }
     }
     int end=n-4,count=0;
-    if (v[0]==SWCF || v[0]==SWCG) {
-        if (end-pos<4 || !get(end-4) || get(end-4)>PIECES) return 0;
+    if (v[0]>=SWCF) {
+        if (end-pos<4 || get(end-4)>PIECES) return 0;
         count=get(end-4);
         end-=4+8*count;
-        if (end<pos) return 0;
+        if (end<pos || (!count && v[0]!=SWCH)) return 0;
+    }
+    int pieces=end;
+    if (v[0]==SWCH) {
+        if (end-pos<4 || get(end-4)>=(1u<<VALVES)) return 0;
+        end-=4;
+        for (int i=0;i<VALVES;i++) g->off[i]=(get(end)>>i)&1;
+    } else {
+        // Old maps have no surface drains. Never flood a player's build
+        // or place new devices on top of it during migration.
+        g->off[WATER_HEAD]=g->off[VOLCANO]=1;
     }
     int last=-1;
     while (pos<end) {
+        if (end-pos<4) return 0;
+        if (v[0]==SWCH && get(pos)>=2*H) break;
         if (end-pos<BURN_ROW || get(pos)>=(v[0]>=SWCD ? 2*H : H)) return 0;
         int y=get(pos);
         if (y<=last) return 0;
+        last=y;
         if (y<H) memcpy(g->burned[y],bytes+pos+4,sizeof g->burned[y]);
         else for (int x=0;x<W;x++) if (bytes[pos+4+x/8]&(1u<<(x%8))) {
             if (g->cell[y-H][x]!=ROCK) return 0;
             g->cell[y-H][x]=EARTH;
         }
-        last=y;
         pos+=BURN_ROW;
     }
-    for (int i=0;i<count;i++,pos+=8) {
-        uint32_t xy=get(pos);
-        Piece p={xy&65535,xy>>16,bytes[pos+4],bytes[pos+5],bytes[pos+6],bytes[pos+7]};
+    for (int i=0;i<count;i++,pieces+=8) {
+        uint32_t xy=get(pieces);
+        Piece p={xy&65535,xy>>16,bytes[pieces+4],bytes[pieces+5],bytes[pieces+6],bytes[pieces+7]};
         if (!restorePiece(g,p)) return 0;
+        if (end-pos<4 || get(pos)!=(unsigned)(2*H+i)) continue;
+        int size=storedSize(p);
+        if (!size || end-pos<4+size) return 0;
+        for (int j=0;j<size;j++) {
+            int m=bytes[pos+4+j];
+            if (!liquid(m) && !(p.kind==GATE && m==AIR)) return 0;
+            g->contents[i].cell[j]=m;
+        }
+        pos+=4+size;
     }
+    if (pos!=end) return 0;
     restorePlants(g);
     for (int i=0;i<SPRINGS;i++) {
         Spring s=g->springs[i];

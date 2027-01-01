@@ -28,7 +28,14 @@ static int count(int material) {
 
 static int balance(void) {
     int held=0;
-    for (int i=0;i<game.count;i++) if (game.pieces[i].kind==BUCKET) held+=game.pieces[i].state;
+    for (int i=0;i<game.count;i++) {
+        Piece p=game.pieces[i];
+        int n=p.kind==BUCKET ? p.state : p.kind==GATE && !p.state ? GRID*GRID : 0;
+        for (int j=0;j<n;j++) {
+            int m=game.contents[i].cell[j];
+            held+=(m==WATER)-(m==LAVA);
+        }
+    }
     return held+count(WATER)+count(ICE)-(int)game.released-game.riverDelta
         -count(LAVA)-count(ORE)-count(SAND)-(int)game.minedSand-game.sprayDelta;
 }
@@ -49,6 +56,7 @@ int main(int argc,char **argv) {
     draw(&game,pixels,"BAYX");
     for (int k=0;k<N;) {
         dive(&game,42);
+        if (scenario==11 || scenario==12) game.count=0; // Use every slot in the stress layout.
         // Keep synthetic full-grid turbulence separate from playable routes.
         if (scenario==2) {
             for (int y=2;y<H-2;y++) for (int x=2;x<W-2;x++) {

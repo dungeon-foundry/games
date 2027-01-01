@@ -381,11 +381,11 @@ const newestSiltwakeSlot = slots => Object.entries(slots).map(([name, data]) => 
 
 // Dripping changes water and spring stock even with no input. Compare
 // positions and lengths of one material at a time in the v11 grid.
-const runsOf = ({ buffer }, material) => {
+const runsOf = ({ buffer }, material, masks = false) => {
   const runs = []
-  let pos = 0
+  let pos = 0, i = siltwakeHeader
   // Optional burned-site and Earth rows follow the last grid cell.
-  for (let i = siltwakeHeader; i < buffer.length - 4 && pos < 2016 * 1440;) {
+  for (; i < buffer.length - 4 && pos < 2016 * 1440;) {
     const run = buffer[i++]
     let n = 1 + (run & 15)
     if (n === 16) n += buffer[i++]
@@ -393,7 +393,24 @@ const runsOf = ({ buffer }, material) => {
     pos += n
   }
   assert.equal(pos, 2016 * 1440)
+  if (masks) {
+    // Burn and Earth masks precede device contents, valves and pieces.
+    const end = buffer.length - 12 - 8 * buffer.readUInt32LE(buffer.length - 8)
+    for (; i < end; i += 256) {
+      const row = buffer.readUInt32LE(i)
+      if (row >= 1440) return row < 2880
+    }
+    return false
+  }
   return runs
+}
+
+function devices(buffer) {
+  assert.equal(buffer.toString('ascii', 0, 4), 'SWCH')
+  const count = buffer.readUInt32LE(buffer.length - 8)
+  const first = buffer.length - 8 - 8 * count
+  assert.deepEqual([buffer[first + 4], buffer[first + 12]], [5, 5], 'two default drains')
+  return count - 2
 }
 
 async function siltwakeDesktop(page) {
@@ -422,7 +439,7 @@ async function siltwakeDesktop(page) {
   await point(178, 118, 'left') // Outer square cannot toggle.
   await key(page, 'g')
   const piece = (await latest()).buffer
-  assert.equal(piece.readUInt32LE(piece.length - 8), 1)
+  assert.equal(devices(piece), 1)
   assert.deepEqual([...piece.subarray(-12, -8)], [9, 0, 0, 1])
   assert.equal(piece.readUInt16LE(piece.length - 16), x + 18)
   await point(221, 120, 'left')
@@ -465,7 +482,7 @@ async function siltwakeDesktop(page) {
   await key(page, 'b')
   const single = await latest()
   assert.equal(single.buffer.at(-12), 8, 'later scroll and palette cannot widen a placement')
-  assert.equal(single.buffer.readUInt32LE(single.buffer.length - 8), 1)
+  assert.equal(devices(single.buffer), 1)
   const center = single.buffer.readUInt16LE(single.buffer.length - 16) +
     2016 * single.buffer.readUInt16LE(single.buffer.length - 14)
   for (const side of [-9, 9]) {
@@ -474,7 +491,7 @@ async function siltwakeDesktop(page) {
   await key(page, 'b')
   await batch('scroll', [52, 172, 2], 'q')
   await key(page, 'b')
-  assert.doesNotMatch((await latest()).buffer.toString('ascii', 0, 4), /^SWC[FG]/)
+  assert.equal(devices((await latest()).buffer), 0)
   await key(page, 'b')
   await batch(splitter, 'q', [52, 172], 'e')
   await key(page, 'b')
@@ -484,8 +501,7 @@ async function siltwakeDesktop(page) {
   await batch(lavaSource, 'scroll', [160, 100])
   await key(page, 'b')
   const overhead = (await latest()).buffer
-  assert.equal(overhead.toString('ascii', 0, 4), 'SWCG')
-  assert.equal(overhead.readUInt32LE(overhead.length - 8), 1)
+  assert.equal(devices(overhead), 1)
   assert.equal(overhead.at(-12), 9, 'same-tick scroll then placement')
   await page.keyboard.down('f')
   await frames(page, 14)
@@ -512,7 +528,7 @@ async function siltwakeDesktop(page) {
   await page.mouse.up()
   await key(page, 'b')
   const gate = (await latest()).buffer
-  assert.equal(gate.readUInt32LE(gate.length - 8), 1)
+  assert.equal(devices(gate), 1)
   assert.equal(gate.at(-12), 2)
   assert.equal(gate.readUInt16LE(gate.length - 16), x - 54)
   await key(page, 'b')
@@ -522,7 +538,7 @@ async function siltwakeDesktop(page) {
   await point(65, 118, 'left')
   await point(66, 118, 'right')
   await key(page, 'g')
-  assert.doesNotMatch((await latest()).buffer.toString('ascii', 0, 4), /^SWC[FG]/, 'stable camera after travel')
+  assert.equal(devices((await latest()).buffer), 0, 'stable camera after travel')
   const beforeSpray = await latest()
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.keyboard.down('x')
@@ -653,7 +669,7 @@ async function play(page, game) {
     const cut = newestSiltwakeSlot(slots)
     assert.notDeepEqual(rocks(cut), rocks(intact), 'fresh swing must break the shelf')
     assert.deepEqual(Object.keys(slots).sort(), game.slots)
-    assert.ok(Object.values(slots).every(data => Buffer.from(data, 'base64').toString('ascii', 0, 4) === 'SWCD'))
+    assert.ok(Object.values(slots).every(data => runsOf({ buffer: Buffer.from(data, 'base64') }, earth, true)))
     assert.ok(cut.depth > launchDepth, 'one swing must let the diver fall below the shelf')
     // Pause checkpoints the first cut. Deepen the shaft with
     // no pause and leave before the next periodic save.
@@ -2167,8 +2183,7 @@ async function siltwakeMaterials(page) {
     await key(page, 'Space')
     await touch(8)
     const b = await latest()
-    assert.equal(b.toString('ascii', 0, 4), kind === 9 ? 'SWCG' : 'SWCF')
-    assert.equal(b.readUInt32LE(b.length - 8), 1)
+    assert.equal(devices(b), 1)
     assert.equal(b.at(-12), kind)
     assert.equal(b.at(-11), 0)
     await page.reload()
@@ -2185,7 +2200,7 @@ async function siltwakeMaterials(page) {
       await tap(page, 1)
       await tap(page, 8)
       assert.equal((await latest()).at(-11), 1)
-    } else assert.doesNotMatch((await latest()).toString('ascii', 0, 4), /^SWC[FG]/)
+    } else assert.equal(devices((await latest())), 0)
     await touch(8)
     if (kind === 3 || kind === 9) await touch(15)
     for (let i = 0; i < kind; i++) await touch(5)
@@ -2194,7 +2209,7 @@ async function siltwakeMaterials(page) {
     if (kind === 2) await tap(page, 0)
     else await touch(0)
     await touch(8)
-    assert.doesNotMatch((await latest()).toString('ascii', 0, 4), /^SWC[FG]/)
+    assert.equal(devices((await latest())), 0)
     await page.reload()
     await ready(page)
   }
@@ -2222,7 +2237,7 @@ async function siltwakeMaterials(page) {
     await frames(page, 30)
     await checkpoint()
     const b = await latest()
-    assert.equal(b.readUInt32LE(b.length - 8), 4)
+    assert.equal(devices(b), 4)
     assert.deepEqual([-36, -28, -20, -12].map(i => b.at(i)), [9, 4, 10, 10])
     assert.equal(b.at(-35), direction)
     levels.add(b.at(-19) + 32 * b.at(-11))
@@ -2233,7 +2248,7 @@ async function siltwakeMaterials(page) {
   await key(page, 'g')
   for (const code of ['z', 'ArrowUp', 'ArrowRight', 'z', 'ArrowLeft', 'ArrowDown', 'ArrowDown', 'z', 'ArrowDown', 'z']) await key(page, code)
   await key(page, 'g')
-  assert.doesNotMatch((await latest()).toString('ascii', 0, 4), /^SWC[FG]/)
+  assert.equal(devices((await latest())), 0)
   await page.reload()
   await ready(page)
   // The down-left square overlaps the end of the brass pad.
@@ -2245,14 +2260,14 @@ async function siltwakeMaterials(page) {
   await touch(1)
   await touch(8)
   const bank = await latest()
-  assert.equal(bank.toString('ascii', 0, 4), 'SWCD')
+  assert.ok(runsOf({ buffer: bank }, earth, true))
   await touch(8)
   await touch(14)
   await touch(14)
   await touch(13)
   await key(page, 'z')
   await touch(8)
-  assert.notEqual((await latest()).toString('ascii', 0, 4), 'SWCD')
+  assert.ok(!runsOf({ buffer: await latest() }, earth, true))
   await page.reload()
   await ready(page)
   // The starting rock shelf begins directly below the diver's feet.
@@ -2263,7 +2278,7 @@ async function siltwakeMaterials(page) {
   await touch(1)
   await touch(8)
   const dirt = await latest()
-  assert.equal(dirt.toString('ascii', 0, 4), 'SWCD')
+  assert.ok(runsOf({ buffer: dirt }, earth, true))
   await page.reload()
   await ready(page)
   await key(page, 'ArrowDown')

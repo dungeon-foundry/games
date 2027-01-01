@@ -91,9 +91,17 @@ static int firstGoldX(void) {
     return x;
 }
 
+// Synthetic Build layouts start with all device slots free and no
+// background surface emissions affecting their material accounting.
+static void workshop(unsigned seed) {
+    dive(&game,seed);
+    game.count=0;
+    game.off[WATER_HEAD]=game.off[VOLCANO]=1;
+}
+
 // Position the diver at the upper spillway for its original routes.
 static void upperGallery(unsigned seed) {
-    dive(&game,seed);
+    workshop(seed);
     assert(relocate(&game,(Point){102,60}));
 }
 
@@ -514,8 +522,8 @@ static void joined(int layout) {
     box(75,25,100,50,AIR);
     memset(game.logs,0,sizeof game.logs);
     box(2,H-42,24,40,AIR);
-    game.rivers[0]=(River){{18,H-40,STOCK},{18,H-3},0};
-    game.rivers[1]=(River){{12,H-40,STOCK},{2,H-22},0};
+    game.rivers[0]=(River){{18,H-40},{18,H-3},0};
+    game.rivers[1]=(River){{12,H-40},{2,H-22},0};
     if (layout==SIDE) {
         box(2,H-21,24,1,ROCK);
         box(2,H-29,24,1,ROCK);
@@ -526,102 +534,26 @@ static void joined(int layout) {
     }
 }
 
-static int reserve(void) {
-    return game.rivers[0].source.left+game.rivers[1].source.left;
-}
-
-// Spend a burst over the following trickle, including across a reload.
-static void trickle(int n,int x,Game *resumed) {
-    joined(BOTTOM);
-    game.rivers[0].source.left=game.rivers[1].source.left=0;
-    box(10,H-3,n+1,1,WATER);
-    box(x,H-2-n,1,n-1,WATER);
-    step(&game,0,0);
-    assert(saveGame(&game) && loadGame(resumed));
-    for (int t=1;t<n;t++) {
-        step(&game,0,0);
-        step(resumed,0,0);
-    }
-    assert(game.rivers[BOTTOM].drained==2u*n && !reserve());
-    assert(!memcmp(game.cell,resumed->cell,sizeof game.cell));
-    for (int i=0;i<RIVERS;i++) {
-        Spring s=game.rivers[i].source;
-        assert(nearby(WATER,s.x,s.y,1,n+1)==n && !resumed->rivers[i].source.left);
-    }
-}
-
 static void diversion(void) {
     static Game resumed;
-    trickle(15,20,&resumed);
-    trickle(8,18,&resumed);
-    // Whichever spring feeds the bottom drain must keep running.
-    // The other exit is open, but its stream would pool on a shelf.
-    for (int swap=0;swap<=1;swap++) for (int d=-1;d<=1;d++) for (int x=17;x<=18;x++) {
+    // Both open heads emit independently even with no return. A disabled
+    // head stays silent while the other river drains through either exit.
+    for (int outlet=BOTTOM;outlet<=SIDE;outlet++) {
         joined(BOTTOM);
-        game.rivers[0].source.left=game.rivers[1].source.left=0;
-        game.rivers[BOTTOM].source.y=H-5;
-        game.rivers[BOTTOM].source.x=x;
-        box(x+d,H-4,1,2,WATER);
-        if (d) box(x-(d>0),H-4,2,1,ROCK);
-        box(10,H-37,5,1,ROCK);
-        if (swap) {
-            Spring s=game.rivers[BOTTOM].source;
-            game.rivers[BOTTOM].source=game.rivers[SIDE].source;
-            game.rivers[SIDE].source=s;
-        }
-        for (int t=0;t<120;t++) step(&game,0,0);
-        assert(game.rivers[BOTTOM].drained==120 && !nearby(WATER,10,H-40,5,3));
-        assert(!reserve() && !game.riverDelta);
-    }
-    // A closed corner or an open cell directly below the other
-    // spring cannot be the diagonal path supplying this drop.
-    for (int d=-1;d<=1;d+=2) for (int wall=0;wall<=1;wall++) {
-        joined(BOTTOM);
-        game.rivers[BOTTOM].source.left=0;
-        game.rivers[SIDE].source=(Spring){18-d,H-5,0};
-        box(18,H-4,1,2,WATER);
-        if (wall) {
-            game.cell[H-4][18-d]=ROCK;
-            game.cell[H-5][18]=ROCK;
-        }
-        step(&game,0,0);
-        assert(game.cell[H-39][18]==WATER && !reserve());
-    }
-    for (int interval=1;interval<=4;interval*=2) {
-        joined(BOTTOM);
-        game.rivers[0].source.left=game.rivers[1].source.left=0;
-        for (int t=0;t<16;t++) {
-            if (!(t%interval)) {
-                if (t/interval%2) game.cell[H-22][2]=WATER;
-                else game.cell[H-3][10]=WATER;
-            }
+        for (int t=0;t<16;t++) step(&game,0,0);
+        assert(game.riverDelta==32 && !game.rivers[outlet].drained);
+        game.off[RIVER_HEAD+outlet]=1;
+        for (int t=0;t<8;t++) {
+            Point p=game.rivers[outlet].drain;
+            game.cell[p.y][p.x]=WATER;
             step(&game,0,0);
         }
+        assert(game.riverDelta==32 && game.rivers[outlet].drained==8);
         for (int i=0;i<RIVERS;i++) {
-            Spring s=game.rivers[i].source;
-            assert(nearby(WATER,s.x,s.y,1,17)==8/interval);
+            Point s=game.rivers[i].source;
+            assert(nearby(WATER,s.x,s.y,1,25)==(i==outlet ? 16 : 24));
         }
     }
-    puts("PASS straight and mirrored diagonal recharge, both spring orders, 120 continuous returns each");
-    puts("PASS shared burst and trickle, 15+15 and 8+8 emissions, reload and scarce flow");
-    // Four drops every other tick must sustain both springs even from empty.
-    for (int outlet=BOTTOM;outlet<=SIDE;outlet++) for (int ahead=-1;ahead<=1;ahead++) {
-        joined(BOTTOM);
-        for (int i=0;i<RIVERS;i++) game.rivers[i].source.left=i==ahead ? 4 : 0;
-        if (outlet==BOTTOM) for (int k=0;k<8;k++) for (int x=10;x<=22;x+=4)
-            game.cell[H-3-2*k][x]=WATER;
-        for (int t=0;t<16;t++) {
-            if (outlet==SIDE && !(t%2)) for (int y=H-30;y<=H-18;y+=4)
-                game.cell[y][2]=WATER;
-            step(&game,0,0);
-        }
-        assert(game.rivers[outlet].drained==32 && !game.riverDelta);
-        for (int i=0;i<RIVERS;i++) {
-            Spring s=game.rivers[i].source;
-            assert(nearby(WATER,s.x,s.y,1,17)==16 && s.left==(ahead<0 ? 0 : 2));
-        }
-    }
-    puts("PASS intermittent bottom and side drainage, 32 removals, 16 emissions per spring");
     for (int layout=BOTTOM;layout<=SPLIT;layout++) {
         joined(layout);
         for (int t=0;t<12000;t++) step(&game,0,0);
@@ -636,10 +568,6 @@ static void diversion(void) {
             step(&resumed,0,0);
         }
         assert(!memcmp(game.cell,resumed.cell,sizeof game.cell) && game.seed==resumed.seed);
-        for (int i=0;i<RIVERS;i++) {
-            assert(game.rivers[i].source.left>STOCK-100);
-            assert(game.rivers[i].source.left==resumed.rivers[i].source.left);
-        }
         printf("PASS 12000 ticks, bottom %u, side %u, continued after reload\n",a,b);
     }
 }
@@ -671,14 +599,14 @@ static void crossing(void) {
     assert(relocate(&game,(Point){292,310}));
     drive(48,RIGHT|FIRE);
     drive(18000,0);
-    assert(!reserve() && nearby(WATER,193,360,1,100)==100);
+    assert(nearby(WATER,193,360,1,100)==100);
     unsigned bottom=game.rivers[BOTTOM].drained,side=game.rivers[SIDE].drained;
     int delta=game.riverDelta;
     drive(3000,0);
-    assert(!reserve() && game.riverDelta==delta);
+    assert(game.riverDelta==delta+3000);
     assert(game.rivers[BOTTOM].drained==bottom+3000 && game.rivers[SIDE].drained==side);
     assert(nearby(WATER,73,14,1,25)==25 && nearby(WATER,193,360,1,100)==100);
-    puts("PASS generated crossing, 3000 bottom returns from the side spring with empty reserve");
+    puts("PASS generated crossing, 3000 bottom removals from the side spring, second source still flowing");
 }
 
 static void mouths(void) {
@@ -749,14 +677,16 @@ static void sandDam(void) {
 }
 
 // Count real removals, not the initial column painted into each shaft.
-// After startup, more than the entire upstream stock must pass each mouth.
+// Exclude the surface channel settling into its separate visible drain.
 static void rivers(void) {
     for (unsigned seed=0;seed<12;seed++) {
         dive(&game,seed*2654435761u);
-        int water=count(WATER);
+        int x=game.home.x+17;
+        int water=count(WATER)-nearby(WATER,x-80,2,80,116);
         for (int t=0;t<3500;t++) step(&game,0,0);
         int level=count(WATER);
-        assert(abs(level-water)<300);
+        assert(level-nearby(WATER,x-80,2,80,116)==water+game.riverDelta+(int)game.released);
+        int lava=nearby(LAVA,x,2,94,92);
         unsigned start[RIVERS];
         for (int i=0;i<RIVERS;i++) start[i]=game.rivers[i].drained;
         int n=seed ? 3000 : 120000;
@@ -764,7 +694,9 @@ static void rivers(void) {
             step(&game,0,0);
             if (!(t%1000)) assert(abs(game.riverDelta)<300);
         }
-        assert(count(WATER)==level);
+        assert(count(WATER)==level && abs(nearby(LAVA,x,2,94,92)-lava)<=1);
+        assert(nearby(WATER,x-70,GROUND,45,6)==270);
+        assert(nearby(WATER,x-35,110,31,6)==186 && nearby(LAVA,x+17,77,18,6)==108);
         assert(game.rivers[0].drain.y==H-3 && game.rivers[1].drain.x==2);
         for (int i=0;i<RIVERS;i++) assert(game.rivers[i].drained-start[i]==(unsigned)n);
         int tall=0;
@@ -835,10 +767,9 @@ static void rivers(void) {
     box(36,y-65,5,71,ROCK);
     for (int j=y-65;j<y+6;j++) { game.left[j]=2; game.right[j]=100; }
     drive(4900,0);
-    assert(reserve()<2*STOCK-4800 && game.cell[y-20][43]==WATER);
+    assert(game.riverDelta>4800 && game.cell[y-20][43]==WATER);
     assert(game.rivers[0].drained>2100);
-    int left=reserve();
-    assert(saveGame(&game) && loadGame(&game) && reserve()==left);
+    assert(saveGame(&game) && loadGame(&game));
     assert(relocate(&game,(Point){29,y-16}));
     drive(1,BRACE|RIGHT|FIRE);
     int reach=0;
@@ -850,7 +781,7 @@ static void rivers(void) {
     assert(relocate(&game,(Point){33,y+1}));
     drive(1,BRACE|RIGHT|FIRE); // Widen the cut to release the backed-up volume.
     drive(4500,0);
-    assert(side->drained>5400 && reserve()>left+900);
+    assert(side->drained>5400 && game.riverDelta< -900);
     assert(relocate(&game,(Point){14,y-2}));
     drive(30,0);
     assert(px(&game)<=10);
@@ -860,23 +791,23 @@ static void rivers(void) {
 
     // Seal the entire mouth, not just one ledge that can overflow.
     box(2,y-8,1,17,ROCK);
-    int limit=game.riverDelta+reserve();
-    drive(2*STOCK+2000,0);
-    assert(!reserve() && game.riverDelta==limit);
+    int limit=game.riverDelta;
+    drive(21200,0);
+    assert(game.riverDelta==limit+21200);
     int full=count(WATER);
     unsigned drained=game.rivers[0].drained;
     drive(3000,0);
-    assert(count(WATER)==full && game.rivers[0].drained==drained+3000);
+    assert(count(WATER)==full+3000 && game.rivers[0].drained==drained+3000);
     pit=game.rivers[0].drain;
     box(pit.x-8,pit.y,17,1,ROCK);
     drive(1000,0);
-    assert(!reserve() && game.riverDelta==limit);
+    assert(game.riverDelta==limit+26200);
     box(pit.x-8,pit.y,17,1,AIR);
     box(2,y-8,1,17,AIR);
     assert(saveGame(&game) && loadGame(&game));
     drive(3500,0);
-    for (int i=0;i<RIVERS;i++) assert(game.rivers[i].drained>3500 && game.rivers[i].source.left);
-    puts("PASS 12 river pairs, carry, escape, dam, breach, diversion, reload and blocked supply limit");
+    for (int i=0;i<RIVERS;i++) assert(game.rivers[i].drained>3500);
+    puts("PASS 12 river pairs, carry, escape, dam, breach, diversion, reload and blocked outlets without recycling");
 }
 
 // Only virtual pad input from the upper gallery. Stop at the plug, release
@@ -1204,7 +1135,7 @@ static void openingRoute(void) {
 
 static void finiteLake(void) {
     // Cooling a lake surface spends one real drop.
-    dive(&game,27);
+    workshop(27);
     int water=count(WATER);
     game.cell[58][200]=LAVA;
     step(&game,0,0);
@@ -1517,7 +1448,7 @@ static void saturatedLift(void) {
 }
 
 static void invincible(void) {
-    dive(&game,42);
+    workshop(42);
     box(258,30,85,96,ROCK);
     box(259,31,83,94,LAVA);
     assert(relocate(&game,(Point){300,80}));
@@ -3745,14 +3676,14 @@ static void rafting(void) {
 }
 
 static void foundry(void) {
-    dive(&game,42);
+    workshop(42);
     int a=firstGoldX();
     relocate(&game,(Point){a-28,48});
     drive(19,DOWN|RIGHT|BRACE|SHOOT);
     assert(game.material==WATER && game.vents[0].life);
     capture("pour");
     drive(1,0);
-    dive(&game,42);
+    workshop(42);
     assert(game.cell[73][a]==LAVA);
     int lava=count(LAVA),gold=count(ORE);
     relocate(&game,(Point){a-12,65});
@@ -3767,14 +3698,14 @@ static void foundry(void) {
     assert(count(LAVA)+count(ORE)==lava+gold && game.mode==PLAY);
 
     // A straight cut from atop the gold can also reach the support.
-    dive(&game,42);
+    workshop(42);
     relocate(&game,(Point){a+2,55});
     drive(1,DOWN|FIRE); drive(20,JET);
     assert(count(ORE)<gold && count(LAVA)+count(ORE)==lava+gold);
     drive(1,0);
 
     // A single grain lands, melts, then flows out through an open side.
-    dive(&game,42);
+    workshop(42);
     box(160,28,60,72,ROCK);
     box(161,29,58,70,AIR);
     game.cell[60][179]=ORE;
@@ -3787,7 +3718,7 @@ static void foundry(void) {
     for (int i=161;i<219;i++) spilled+=game.cell[98][i]==LAVA;
     assert(spilled==1);
     // A sealed vertical seam melts all the way up without needing an outlet.
-    dive(&game,42);
+    workshop(42);
     box(150,39,3,23,ROCK);
     box(151,40,1,20,ORE);
     game.cell[60][151]=LAVA;
@@ -3796,14 +3727,14 @@ static void foundry(void) {
     assert(game.cell[40][151]==LAVA && count(LAVA)==lava+20);
 
     // Flow cannot outrun a side contact, even with open space underneath.
-    dive(&game,42);
+    workshop(42);
     box(145,42,10,10,AIR);
     game.cell[44][150]=LAVA; game.cell[44][151]=WATER;
     drive(1,0);
     assert(game.cell[45][150]==OBSIDIAN && game.cell[44][151]==AIR);
 
     // The vent lasts even after reloading mid-plume.
-    dive(&game,42);
+    workshop(42);
     memset(game.logs,0,sizeof game.logs);
     box(155,20,90,75,AIR);
     box(194,76,3,1,ROCK);
@@ -4117,7 +4048,7 @@ static void surfaceCard(void) {
 }
 
 static void buildAtHome(int kind) {
-    dive(&game,42);
+    workshop(42);
     tapBuild(BUILD_KEY);
     assert(game.mode==BUILD && !game.tick && canBuild(&game,NULL));
     if (kind==ROTOR || kind==SPLITTER) tapBuild(RIGHT);
@@ -4178,7 +4109,7 @@ static void uplandRoutes(void) {
 static void coveredHome(void) {
     for (int test=0;test<2;test++) {
         int kind=test ? DIRT : STONE;
-        dive(&game,42);
+        workshop(42);
         Point home=game.home;
         int x=home.x-1,y=home.y-1;
         box(x-6,44,13,1,ROCK);
@@ -4217,7 +4148,7 @@ static void coveredHome(void) {
 
 static void shaftRecall(void) {
     for (int width=1;width<=7;width++) {
-        dive(&game,42);
+        workshop(42);
         Point h=game.home,sky={h.x+17,40};
         assert(relocate(&game,sky));
         tapBuild(BUILD_KEY);
@@ -4250,7 +4181,7 @@ static void gateOverlap(void) {
         int dx=axis ? d : 0,dy=axis ? 0 : d;
         int edge=axis ? 2 : 3;
         for (int distance=5;distance<=edge+HALF+1;distance++) {
-            dive(&game,42);
+            workshop(42);
             int x=px(&game),y=py(&game);
             box(x-14,y-14,29,29,AIR);
             assert(restorePiece(&game,(Piece){x+dx*distance,y+dy*distance,GATE,1,0,0}));
@@ -4268,7 +4199,7 @@ static void gateOverlap(void) {
 
 static void switchMining(void) {
     for (int k=0;k<2;k++) {
-        dive(&game,42);
+        workshop(42);
         int x=px(&game),y=py(&game);
         box(x-16,y-10,33,16,AIR);
         box(x-16,y+6,33,6,ROCK);
@@ -4282,7 +4213,7 @@ static void switchMining(void) {
         drive(1,0);
     }
     for (int k=0;k<3;k++) {
-        dive(&game,42);
+        workshop(42);
         int x=px(&game),y=py(&game);
         box(x-8,y-10,25,14,AIR);
         box(x-8,y+4,25,6,ROCK);
@@ -4311,7 +4242,7 @@ static void switchMining(void) {
 }
 
 static void editing(void) {
-    dive(&game,42);
+    workshop(42);
     int sx=px(&game),sy=py(&game);
     tapBuild(BUILD_KEY); tapBuild(PREV);
     tapBuild(LEFT); tapBuild(LEFT|DOWN);
@@ -4424,7 +4355,7 @@ static void waterWorks(void) {
 
 static void matchedEarth(void) {
     for (int k=0;k<6;k++) {
-        dive(&game,42);
+        workshop(42);
         int x=px(&game),y=(int[]){60,210,460,735,960,1310}[k];
         box(x-32,y-24,64,50,ROCK);
         box(x-31,y-23,60,27,AIR);
@@ -4475,7 +4406,7 @@ static void mineBuilt(int reload) {
 }
 
 static void machinery(void) {
-    dive(&game,42);
+    workshop(42);
     int x=px(&game)+GRID,y=py(&game)-1;
     memset(game.springs,0,sizeof game.springs);
     memset(game.vines,0,sizeof game.vines);
@@ -4543,7 +4474,7 @@ static void buildLimits(void) {
     assert(game.pieces[0].state && clear(&game,pos.x,pos.y));
     drive(1,0);
 
-    dive(&game,42);
+    workshop(42);
     tapBuild(BUILD_KEY);
     int x=game.cursor.x,y=game.cursor.y;
     game.cell[y][x]=AIR;
@@ -4579,7 +4510,7 @@ static void buildLimits(void) {
     assert(game.count==PIECES-1 && canBuild(&game,NULL));
     tapBuild(FIRE);
     assert(game.count==PIECES);
-    dive(&game,42);
+    workshop(42);
     y=H-62;
     x=(game.cell[y][DX]==FRAGILE ? DX : (COLS-3)*DX)+61+2*107;
     assert(relocate(&game,(Point){x,y-4}));
@@ -4602,7 +4533,7 @@ static void rimWood(void) {
         int dir=(int[]){LEFT,RIGHT,UP,DOWN}[d];
         int x=dx<0 ? 6 : dx>0 ? W-7 : 1000;
         int y=dy<0 ? 6 : dy>0 ? H-7 : 762;
-        dive(&game,42);
+        workshop(42);
         game.home=(Point){dx<0 ? 978 : dx>0 ? 985 : 983,dy<0 ? 762 : dy>0 ? 769 : 763};
         for (int j=y-30;j<=y+30;j++) for (int i=x-30;i<=x+30;i++)
             if (i>=2 && i<W-2 && j>=2 && j<H-2) game.cell[j][i]=AIR;
@@ -4651,7 +4582,7 @@ static void replaceBank(void) {
     const int mix[]={WATER,ROCK,ICE,EARTH,SAND,LAVA,ORE,OBSIDIAN,RUBBLE,
                      OIL,HOT_OIL,GAS,PRIMED,FLAME,AIR};
     for (int kind=0;kind<BUILD_TOOLS;kind++) for (int trial=0;trial<4;trial++) {
-        dive(&game,42);
+        workshop(42);
         tapBuild(BUILD_KEY);
         tapBuild(LEFT|DOWN);
         if (kind==ROTOR) tapBuild(DOWN);
@@ -4712,7 +4643,7 @@ static void replaceBank(void) {
         }
     }
 
-    dive(&game,42);
+    workshop(42);
     tapBuild(BUILD_KEY);
     drive(1,LEFT|DOWN|FIRE);
     drive(2,FIRE);
@@ -4845,7 +4776,7 @@ static void construction(void) {
 // Start with a generated cave and the real diver. A short shelf isolates
 // the moving front from unrelated rivers without disabling the solver.
 static void cueShelf(int depth) {
-    dive(&game,42);
+    workshop(42);
     int x=px(&game);
     box(x-42,depth-28,86,66,ROCK);
     box(x-41,depth-27,84,64,AIR);
@@ -4930,7 +4861,145 @@ static void crossingJet(void) {
     }
 }
 
+static void rimControls(void) {
+    for (int i=0;i<RIVERS;i++) {
+        dive(&game,42);
+        Point p=game.rivers[i].drain;
+        game.off[RIM_DRAIN+i]=i;
+        tapBuild(BUILD_KEY);
+        int target;
+        // A wheel or long tray can clip the pit without owning minus.
+        game.tool=i ? SPLITTER : ROTOR;
+        game.cursor=(Point){p.x+(i ? 21 : 0),p.y-(i ? 0 : 21)};
+        assert(!canBuild(&game,&target) && target==-1);
+        tapBuild(FIRE);
+        assert(game.count==2);
+        game.tool=STONE;
+        assert(canBuild(&game,NULL));
+        for (int j=0;j<3;j++) tapBuild(i ? LEFT : DOWN);
+        assert(!canBuild(&game,&target) && target==game.count+RIM_DRAIN+i);
+        capture(i ? "side-minus" : "bottom-minus");
+        Point cam=camera(&game);
+        assert((pixels[cam.y+2*p.y-9][cam.x+2*p.x+11]&0xffffff)==0xff5390);
+        tapBuild(FIRE);
+        assert(game.count==2 && game.rivers[i].drain.x);
+        // An older slot can already have a piece over the pit.
+        assert(restorePiece(&game,(Piece){.x=game.cursor.x,.y=game.cursor.y,.kind=LAMP}));
+        Point cursor=game.cursor;
+        assert(saveGame(&game) && loadGame(&game));
+        tapBuild(BUILD_KEY);
+        game.cursor=cursor;
+        assert(!canBuild(&game,&target) && target==2);
+        tapBuild(JET);
+        assert(game.count==2 && game.rivers[i].drain.x && !canBuild(&game,NULL));
+        tapBuild(JET);
+        assert(!game.rivers[i].drain.x && canBuild(&game,NULL));
+        tapBuild(FIRE);
+        assert(game.count==3 && game.pieces[2].kind==STONE);
+    }
+    puts("PASS rim drain preview, clipped footprints, legacy overlap, removal order and replacement");
+}
+
+static void liquidCues(void) {
+    rimControls();
+    // The vent is directly ahead. The bucket only grazes the swing.
+    dive(&game,42);
+    Piece vent=swingPiece(&game,game.count+VOLCANO);
+    assert(relocate(&game,(Point){vent.x-9,vent.y}));
+    box(vent.x-3,vent.y+6,GRID,3,AIR);
+    assert(restorePiece(&game,(Piece){.x=vent.x+1,.y=vent.y+7,.kind=BUCKET}));
+    drive(1,BRACE|RIGHT|FIRE);
+    assert(game.off[VOLCANO] && game.count==3);
+    drive(1,0);
+    // At the same center, prefer the built lamp.
+    dive(&game,42);
+    assert(restorePiece(&game,(Piece){.x=vent.x,.y=vent.y,.kind=LAMP}));
+    assert(relocate(&game,(Point){vent.x-9,vent.y}));
+    drive(1,BRACE|RIGHT|FIRE);
+    assert(!game.off[VOLCANO] && game.pieces[2].state);
+    drive(1,0);
+
+    // The snapped gate sits one cell east of the vent. Its open frame
+    // still owns the cursor and the second press from the same ledge.
+    dive(&game,42);
+    box(vent.x-12,vent.y+4,7,1,ROCK);
+    assert(relocate(&game,(Point){vent.x-9,vent.y}));
+    tapBuild(BUILD_KEY);
+    tapBuild(BRACE); tapBuild(BRACE);
+    assert(game.tool==GATE && game.cursor.x==vent.x+1 && abs(game.cursor.y-vent.y)<=HALF);
+    tapBuild(FIRE);
+    tapBuild(BUILD_KEY);
+    assert(game.count==3 && game.pieces[2].kind==GATE);
+    for (int open=0;open<=1;open++) {
+        drive(1,BRACE|RIGHT);
+        Point hit;
+        assert(!game.cooldown && swingTarget(&game,&hit)==2);
+        capture(open ? "vent-gate-open" : "vent-gate-closed");
+        drive(1,BRACE|RIGHT|FIRE);
+        assert(game.pieces[2].state==!open && !game.off[VOLCANO]);
+        drive(SWING,0);
+    }
+
+    for (int k=WATER_HEAD;k<=VOLCANO;k++) {
+        dive(&game,42);
+        Piece p=swingPiece(&game,game.count+k);
+        int d=k==VOLCANO ? -1 : 1,aim=d<0 ? RIGHT : LEFT;
+        assert(relocate(&game,(Point){p.x+10*d,p.y}));
+        drive(1,BRACE|aim);
+        Point hit;
+        assert(swingTarget(&game,&hit)==game.count+k);
+        capture(k ? "vent-on" : "head-on");
+        drive(14,BRACE|aim|FIRE);
+        assert(game.off[k] && game.hit.x==p.x);
+        drive(1,0);
+        capture(k ? "vent-off" : "head-off");
+        assert(saveGame(&game) && loadGame(&game) && game.off[k]);
+        assert(relocate(&game,(Point){p.x+10*d,p.y}));
+        drive(1,BRACE|aim|FIRE);
+        assert(!game.off[k]);
+        drive(1,0);
+    }
+    cueShelf(920);
+    int x=px(&game)+22,y=py(&game);
+    assert(restorePiece(&game,(Piece){x,y-12,SPLITTER,BOTH,0,WIDE_TRAY}));
+    assert(restorePiece(&game,(Piece){x-GRID,y,BUCKET,0,0,0}));
+    assert(restorePiece(&game,(Piece){x+GRID,y,BUCKET,0,0,0}));
+    for (int t=0;t<27;t++) {
+        game.cell[y-14][x-1]=LAVA;
+        game.cell[y-14][x+1]=OIL;
+        drive(1,0);
+    }
+    assert(game.fx.cue[0].leftMaterial==LAVA && game.fx.cue[0].rightMaterial==OIL);
+    assert(game.pieces[1].state==19 && game.pieces[2].state==19);
+    capture("liquid-fill");
+    drive(10,0);
+    assert(game.fx.cue[1].leftMaterial==LAVA && game.fx.cue[2].rightMaterial==OIL);
+    capture("liquid-pour");
+
+    // Alternate sides of one tipped bucket, then leave just the center.
+    cueShelf(920);
+    x=px(&game)+22; y=py(&game);
+    assert(restorePiece(&game,(Piece){x,y,BUCKET,3,1,0}));
+    memcpy(game.contents[0].cell,(uint8_t[]){LAVA,OIL,WATER},3);
+    for (int i=0;i<3;i++) {
+        int side=(int[]){-1,1,0}[i];
+        box(x-HALF,y+2,GRID,1,ROCK);
+        game.cell[y+2][x+side*HALF]=AIR;
+        drive(1,0);
+        Cue c=game.fx.cue[0];
+        assert(c.leftMaterial==(i==0 ? LAVA : AIR) && c.rightMaterial==(i==1 ? OIL : AIR));
+        assert(c.centerMaterial==(i==2 ? WATER : AIR));
+        draw(&game,pixels,"BAYX");
+        Point cam=camera(&game);
+        for (int d=-1;d<=1;d++) {
+            unsigned color=pixels[cam.y+2*y+12][cam.x+2*x+1+3*d]&0xffffff;
+            assert((color==0xfff7ce)==(d==side));
+        }
+    }
+}
+
 static void visualCues(void) {
+    liquidCues();
     crossingJet();
     stackedBuckets();
     puts("PASS intermediate pressure crossing, sparse near miss and stacked nine-drop rim and rebound");
@@ -4958,7 +5027,7 @@ static void visualCues(void) {
     assert(!game.fx.cue[0].motion);
     capture("gate-shut");
 
-    dive(&game,42);
+    workshop(42);
     tapBuild(BUILD_KEY);
     tapBuild(RIGHT);
     for (int i=0;i<SPLITTER;i++) tapBuild(BRACE);

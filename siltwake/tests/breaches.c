@@ -20,6 +20,7 @@ static int amount(int x,int y,int w,int h,int m) {
 
 static void rockWorld(void) {
     dive(&g,42);
+    g.count=0;
     memset(g.springs,0,sizeof g.springs);
     memset(g.rivers,0,sizeof g.rivers);
     memset(g.logs,0,sizeof g.logs);
@@ -234,7 +235,9 @@ static void longChain(void) {
     assert(relocate(&g,away));
     for (int i=0;i<420;i++) step(&g,0,0);
     assert(!g.pieces[2].light && !amount(295,128,11,330,WATER));
-    assert(amount(284,95,22,363,WATER)==347+g.sprayDelta);
+    int held=0;
+    for (int j=0;j<GRID*GRID;j++) held+=g.contents[1].cell[j]==WATER;
+    assert(held==GRID && amount(284,95,22,363,WATER)+held==347+g.sprayDelta);
     assert(relocate(&g,top));
     step(&g,RIGHT|FIRE,RIGHT|FIRE);
     assert(g.count==4 && g.pieces[0].state);
@@ -282,7 +285,58 @@ static void seams(void) {
     printf("PASS %d-cell dam seam, reload, both inclusive edges\n",GRID);
 }
 
-static void remoteWheels(void) {
+static void wheelBalance(void) {
+    // Displaced oil stays above the moving water in a sealed chamber.
+    // Two separate runs on the right must also beat one on the left.
+    for (int split=0;split<=1;split++) {
+        tank(6,4,ROCK,0);
+        rect(720,140,60,70,OIL);
+        rect(754,166,1,8,WATER);
+        if (split) {
+            rect(754,166,1,4,OIL);
+            rect(754,161,1,4,WATER);
+            rect(746,166,1,8,WATER);
+        }
+        g.springs[0]=(Spring){745,154,0};
+        assert(restorePiece(&g,(Piece){750,170,ROTOR,0,0,0}));
+        step(&g,0,0);
+        assert(g.cell[166][754]==OIL && g.cell[174][754]==WATER);
+        assert(g.motionCount==(split ? 3 : 1));
+        assert(g.pieces[0].turn==63 && g.pieces[0].light==4);
+        assert(g.mills[RIVERS].turn==63 && g.mills[RIVERS].light==4);
+    }
+
+    tank(6,4,ROCK,0);
+    rect(720,140,60,70,AIR);
+    rect(746,155,1,30,WATER);
+    rect(754,155,1,30,LAVA);
+    g.cell[154][754]=OIL;
+    g.springs[0]=(Spring){745,154,0};
+    assert(restorePiece(&g,(Piece){750,170,ROTOR,0,0,0}));
+    step(&g,0,0);
+    assert(g.cell[155][754]==HOT_OIL && g.cell[185][754]==LAVA);
+    assert(!g.pieces[0].turn && !g.pieces[0].light);
+    assert(!g.mills[RIVERS].turn && !g.mills[RIVERS].light);
+    assert(g.motionCount==1 && g.flows[0].x==746 && g.flows[0].dy==30);
+
+    // A supported row can still spread into the last empty cell with
+    // the pit paused. Only a working exit drives current and torque.
+    for (int off=0;off<=1;off++) {
+        tank(6,4,ROCK,0);
+        rect(2,175,25,27,AIR);
+        rect(3,201,24,1,WATER);
+        g.cell[200][25]=WATER;
+        g.rivers[1].drain=(Point){2,201};
+        g.off[RIM_DRAIN+1]=off;
+        assert(restorePiece(&g,(Piece){16,197,ROTOR,0,0,0}));
+        step(&g,0,0);
+        assert(g.cell[201][2]==WATER && !g.jetCount);
+        assert(g.motionCount==!off && !!g.pieces[0].turn==!off);
+    }
+    puts("PASS submerged and split falls, opposed ignition, separate water flow and switched side current");
+}
+
+static void remoteWheels(int m) {
     tank(6,4,ROCK,0);
     // Fill both flow lists before this offscreen fall and horizontal spill.
     g.tick=11;
@@ -291,12 +345,14 @@ static void remoteWheels(void) {
         rect(600,610+20*j,1000,1,AIR);
     }
     rect(700,150,100,100,AIR);
-    rect(754,155,1,30,WATER);
-    rect(720,201,34,1,WATER);
+    rect(754,155,1,30,m);
+    rect(720,201,34,1,m);
     rect(720,202,34,1,ROCK);
     g.cell[201][719]=ROCK;
-    g.cell[200][720]=WATER;
-    rect(754,201,1,10,WATER);
+    g.cell[200][720]=m;
+    rect(754,201,1,10,m);
+    // A natural wheel on the same fall must see the same uncapped torque.
+    g.springs[0]=(Spring){745,154,0};
     assert(restorePiece(&g,(Piece){750,170,ROTOR,0,0,0}));
     assert(restorePiece(&g,(Piece){739,201-HALF,ROTOR,0,0,0}));
     assert(restorePiece(&g,(Piece){780,160,SOURCE,0,0,0}));
@@ -304,6 +360,7 @@ static void remoteWheels(void) {
     step(&g,0,0);
     assert(g.motionCount==MOTION_FLOWS && g.flowCount==FLOWS);
     assert(g.pieces[0].turn==63 && g.pieces[1].turn==1);
+    assert(g.mills[RIVERS].turn==63 && g.mills[RIVERS].light==4);
     assert(!g.sprayDelta && g.cell[160][784]==ROCK);
     g.cell[160][784]=AIR;
     step(&g,0,0);
@@ -493,11 +550,14 @@ static void volcano(void) {
     for (int seed=0;seed<4;seed++) {
         dive(&g,seed);
         int x=g.home.x+17;
+        g.off[WATER_HEAD]=1;
+        g.pieces[0].state=1;
         int volume=amount(x,2,94,92,LAVA);
         for (int near=0;near<2;near++) {
             if (near) {
                 assert(relocate(&g,(Point){x+12,72}));
                 assert(saveGame(&g) && loadGame(&g));
+                volume=amount(x,2,94,92,LAVA);
             }
             for (int t=0;t<120;t++) step(&g,0,0);
             Point falls[]={{53,38},{47,44},{41,54},{34,65}};
@@ -513,7 +573,7 @@ static void volcano(void) {
                     assert(g.cell[falls[k].y+1][x+falls[k].x]==LAVA);
                     fronts[k]++;
                 }
-                assert(amount(x,2,94,92,LAVA)==volume);
+                assert(amount(x,2,94,92,LAVA)==volume-g.sprayDelta);
             }
             printf("volcano seed %d %s, 480 ticks, %d cells, fronts %d/%d/%d/%d\n",
                    seed,near ? "near reload" : "far",volume,fronts[0],fronts[1],fronts[2],fronts[3]);
@@ -532,18 +592,18 @@ static void volcano(void) {
         }
         printf("pickaxe cut, new/old occupancy %d/%d\n",diverted,old);
         assert(diverted && !old);
-        assert(amount(x,2,94,92,LAVA)==volume);
+        assert(amount(x,2,94,92,LAVA)==volume-g.sprayDelta);
         assert(g.cell[37][x+53]==AIR);
         g.cell[37][x+53]=ROCK;
         for (int t=0;t<120;t++) step(&g,0,0);
-        assert(!amount(x+46,44,2,4,LAVA) && amount(x,2,94,92,LAVA)==volume);
+        assert(!amount(x+46,44,2,4,LAVA) && amount(x,2,94,92,LAVA)==volume-g.sprayDelta);
     }
     puts("PASS volcano surges, reload, diversion, plugged vent and exact volume");
 }
 
 static void surfaceRiver(void) {
     // Mine beside the head, then drive a new chute through the bed. The
-    // old return pool drains completely in this world.
+    // lower pool now keeps its water independently of the head.
     dive(&g,0);
     int x=g.home.x+17;
     for (int i=0;i<120;i++) step(&g,0,0);
@@ -556,7 +616,7 @@ static void surfaceRiver(void) {
     for (int i=0;i<37;i++) step(&g,DOWN|FIRE,i ? 0 : FIRE);
     assert(relocate(&g,(Point){x,g.home.y}));
     for (int i=0;i<900;i++) step(&g,0,0);
-    assert(g.cell[115][x-20]!=WATER);
+    assert(g.cell[115][x-20]==WATER);
     assert(saveGame(&g) && loadGame(&g));
     int wet=0;
     for (int t=0;t<1200;t++) {
@@ -571,7 +631,7 @@ static void surfaceRiver(void) {
     assert(relocate(&g,(Point){x-62,54}));
     step(&g,LEFT|BRACE|FIRE,FIRE);
     assert(g.hit.x && g.cell[55][x-67]==WATER);
-    puts("PASS surface river, adjacent swing, dry return, offscreen diversion, reload, plug and pickaxe restart");
+    puts("PASS surface river, adjacent swing, independent pool, offscreen diversion, reload, plug and pickaxe restart");
 }
 
 static void wideSplitters(void) {
@@ -702,6 +762,153 @@ static void sustainedSource(void) {
     puts("PASS continuous offscreen supply, wide splitter and bucket pair, reload, restart, off and removal");
 }
 
+static void removeDevice(int x,int y) {
+    step(&g,BUILD_KEY,BUILD_KEY);
+    g.cursor=(Point){x,y};
+    step(&g,JET,JET);
+    step(&g,BUILD_KEY,BUILD_KEY);
+}
+
+static void liquidDevices(void) {
+    const int liquids[]={WATER,LAVA,OIL,HOT_OIL};
+    for (int wide=0;wide<=1;wide++) for (int mode=BOTH;mode<=TO_RIGHT;mode++)
+        for (int k=0;k<4;k++) {
+            tank(6,4,ROCK,0);
+            int m=liquids[k],port=wide ? GRID : HALF;
+            rect(781,100,39,60,AIR);
+            assert(restorePiece(&g,(Piece){800,120,SPLITTER,mode,0,wide}));
+            int side=mode==TO_RIGHT ? port : -port;
+            g.cell[118][800]=m;
+            g.cell[122][800+side]=ROCK;
+            step(&g,0,0);
+            if (mode==BOTH) assert(g.cell[123][800-side]==m);
+            else {
+                assert(g.cell[118][800]==m);
+                g.cell[122][800+side]=AIR;
+                step(&g,0,0);
+                assert(g.cell[123][800+side]==m);
+            }
+            assert(amount(781,100,39,60,m)==1 && !g.sprayDelta);
+        }
+
+    tank(6,4,ROCK,0);
+    rect(780,100,40,60,AIR);
+    assert(restorePiece(&g,(Piece){785,120,LAMP,0,0,0}));
+    assert(restorePiece(&g,(Piece){800,120,BUCKET,0,0,0}));
+    uint8_t input[CAPACITY];
+    for (int j=0;j<CAPACITY;j++) input[j]=liquids[j%4];
+    for (int j=0;j<CAPACITY;j+=GRID) {
+        memcpy(g.cell[118]+796,input+j,GRID);
+        step(&g,0,0);
+        assert(g.pieces[1].state==j+GRID && !memcmp(g.contents[1].cell,input,j+GRID));
+        assert(saveGame(&g) && loadGame(&g));
+    }
+    removeDevice(785,120); // Swap a full bucket into the vacated slot.
+    rect(796,122,GRID,1,ROCK);
+    g.cell[118][800]=OIL;
+    step(&g,0,0);
+    assert(g.pieces[0].turn && g.pieces[0].state==CAPACITY && g.cell[118][800]==OIL);
+    g.cell[122][796]=g.cell[122][804]=AIR;
+    step(&g,0,0);
+    assert(g.cell[123][796]==WATER && g.cell[123][804]==LAVA);
+    assert(saveGame(&g) && loadGame(&g));
+    assert(g.pieces[0].turn && g.pieces[0].state==25 && !memcmp(g.contents[0].cell,input+2,25));
+    removeDevice(800,120);
+    for (int j=0;j<25;j++) assert(g.cell[121-j/GRID][796+j%GRID]==input[j+2]);
+    assert(!g.count && !g.sprayDelta);
+
+    // One press shuts a flooded channel, even with no displacement space.
+    // Removal restores the exact footprint. Opening resumes normal cooling.
+    tank(6,4,ROCK,0);
+    rect(796,116,GRID,GRID,AIR);
+    rect(797,109,7,7,AIR);
+    assert(restorePiece(&g,(Piece){800,120,GATE,1,0,0}));
+    assert(relocate(&g,(Point){800,112}));
+    uint8_t full[GRID*GRID];
+    for (int j=0;j<GRID*GRID;j++) g.cell[116+j/GRID][796+j%GRID]=full[j]=liquids[j%4];
+    step(&g,DOWN|FIRE,FIRE);
+    assert(!g.pieces[0].state && !g.sprayDelta && !memcmp(g.contents[0].cell,full,sizeof full));
+    assert(amount(796,116,GRID,GRID,BUILT)==GRID*GRID);
+    assert(saveGame(&g) && loadGame(&g) && !memcmp(g.contents[0].cell,full,sizeof full));
+    removeDevice(800,120);
+    for (int j=0;j<GRID*GRID;j++) assert(g.cell[116+j/GRID][796+j%GRID]==full[j]);
+    assert(loadGame(&g));
+    step(&g,DOWN|FIRE,FIRE);
+    int cooled=amount(796,116,GRID,GRID,OBSIDIAN);
+    assert(g.pieces[0].state && cooled>0);
+    assert(amount(796,116,GRID,GRID,WATER)+cooled==21 && amount(796,116,GRID,GRID,LAVA)+cooled==20);
+    assert(amount(796,116,GRID,GRID,OIL)+amount(796,116,GRID,GRID,HOT_OIL)==40);
+    puts("PASS four liquids, compact and wide routing, full and partial mixed bucket, flooded gate, cooling and reload");
+}
+
+static void sinks(void) {
+    tank(6,4,ROCK,0);
+    g.rivers[0]=(River){{310,180},{500,H-3},0};
+    g.off[RIVER_HEAD]=1;
+    assert(restorePiece(&g,(Piece){800,120,DRAIN,0,0,0}));
+    for (int k=0;k<4;k++) {
+        int m=(int[]){WATER,LAVA,OIL,HOT_OIL}[k];
+        g.cell[120][800]=g.cell[H-3][500]=m;
+        g.cell[120][801]=g.cell[H-3][501]=RUBBLE;
+        assert(draining(&g,0,500,H-3)==m);
+        step(&g,0,0);
+        assert(g.cell[120][800]==AIR && g.cell[H-3][500]==AIR);
+        assert(g.cell[120][801]==RUBBLE && g.cell[H-3][501]==RUBBLE);
+        assert(g.rivers[0].drained==(unsigned)k+1 && g.sprayDelta==g.riverDelta);
+    }
+    assert(!g.sprayDelta && !g.riverDelta);
+    puts("PASS both drain types consume all four liquids without replacing solids or returning drops");
+}
+
+static void valves(void) {
+    for (int k=0;k<VALVES;k++) {
+        dive(&g,42);
+        Piece p=swingPiece(&g,g.count+k);
+        int vertical=k==RIM_DRAIN,dir=vertical ? DOWN : k==VOLCANO ? RIGHT : LEFT;
+        Point stand={p.x+(vertical ? 0 : dir==LEFT ? 9 : -9),p.y-(vertical ? 9 : 0)};
+        assert(relocate(&g,stand));
+        step(&g,BRACE|dir|FIRE,FIRE);
+        assert(g.off[k] && g.hit.x==p.x && g.hit.y==p.y);
+        for (int t=0;t<25;t++) step(&g,BRACE|dir|FIRE,0);
+        assert(g.off[k] && saveGame(&g) && loadGame(&g) && g.off[k]);
+        if (k<RIM_DRAIN) {
+            assert(!liquid(g.cell[p.y][p.x]));
+            assert(relocate(&g,stand));
+            step(&g,BRACE|dir|FIRE,FIRE);
+            assert(!g.off[k]);
+            for (int t=0;t<10;t++) step(&g,0,0);
+            assert(liquid(g.cell[p.y+1][p.x]));
+        } else {
+            int i=k-RIM_DRAIN;
+            assert(!g.rivers[i].drained && !draining(&g,i,p.x,p.y));
+            removeDevice(p.x+(i ? HALF : 0),p.y-(i ? 0 : HALF));
+            assert(!g.rivers[i].drain.x && saveGame(&g) && loadGame(&g) && !g.rivers[i].drain.x);
+            for (int t=0;t<120;t++) step(&g,0,0);
+            assert(!g.rivers[i].drained && g.cell[p.y][p.x]==WATER);
+        }
+    }
+    for (int k=0;k<2;k++) {
+        dive(&g,42);
+        int x=g.home.x+17;
+        assert(g.count==2 && g.pieces[k].kind==DRAIN);
+        for (int t=0;t<1200;t++) step(&g,0,0);
+        assert(amount(x-35,110,31,6,WATER)==186 && amount(x+17,77,18,6,LAVA)==108);
+        Piece p=g.pieces[k];
+        int m=k ? LAVA : WATER;
+        int n=amount(x-80,2,170,116,m);
+        assert(relocate(&g,(Point){p.x-9,p.y}));
+        step(&g,BRACE|RIGHT|FIRE,FIRE);
+        assert(g.pieces[k].state && saveGame(&g) && loadGame(&g) && g.pieces[k].state);
+        for (int t=0;t<60;t++) step(&g,0,0);
+        assert(amount(x-80,2,170,116,m)>n+35);
+        removeDevice(p.x,p.y);
+        assert(saveGame(&g) && loadGame(&g) && g.count==1);
+        for (int t=0;t<60;t++) step(&g,0,0);
+        assert(amount(x-80,2,170,116,m)>n+80);
+    }
+    puts("PASS four independent heads, held swing, switched and removed rim and surface drains, sustained overflow");
+}
+
 int main(void) {
 #ifdef __EMSCRIPTEN__
     assert(!mkdir("/save",0700));
@@ -709,6 +916,10 @@ int main(void) {
     const char *root=getenv("XDG_DATA_HOME");
     if (!root || !strstr(root,"/build/siltwake/saves.")) return 1;
 #endif
+    wheelBalance();
+    sinks();
+    liquidDevices();
+    valves();
     surfaceRiver();
     wideSplitters();
     sustainedSource();
@@ -723,7 +934,7 @@ int main(void) {
     remoteFalls();
     longChain();
     seams();
-    remoteWheels();
+    for (int i=0;i<4;i++) remoteWheels((int[]){WATER,LAVA,OIL,HOT_OIL}[i]);
     seal();
     puts("PASS discharge, taper, closed and pilot dams, safety and exact mass");
     return 0;

@@ -1,12 +1,14 @@
 # Siltwake
 
-Explore an underground world with a pickaxe, a jet and an unlimited eight-material sprayer. Follow a twisting shaft, dig your own shortcut or cut a lake loose and ride the waterfall.
+Explore the surface and caves with a pickaxe, a jet and an unlimited eight-material sprayer. Follow a twisting shaft, dig your own shortcut or cut a lake loose and ride the waterfall.
 
-![The diver sprays Earth into a stream beside a waterfall.](screenshots/gameplay.png)
+![The diver flies between a working waterwheel and a volcano as a river falls into the caves.](screenshots/gameplay.png)
 
 ## Finding your way
 
-New worlds start on a dry shelf near the middle of the map in the Buried Ruins. The diver stays in the center of the screen. Swim through water or lava for as long as you like. The diver is invincible. Use the house in Pause to go home. Look for blue pools, frosty white ice, muted tan sand, pink oil, green gas, red lava and near-black Obsidian.
+New worlds start on a dry shelf near the middle of the map in the Buried Ruins. The camera follows the diver during play. Swim through water or lava for as long as you like. The diver is invincible. Use the house in Pause to go home. Look for blue pools, frosty white ice, muted tan sand, pink oil, green gas, red lava and near-black Obsidian.
+
+**Reach daylight.** From the starting spot, hold **↑ + A + B** (keyboard **↑ + Space + Z**) to dig and boost straight up. Release when you see sky. The river drops underground on the left. Climb the stepped lava ledges to the right and fly over the cone to reach open building land. Both streams recirculate real drops from below. Blocking an outlet or drying its intake stops the flow. Descend your shaft with **↓ + A** or choose **Go Home** in Pause.
 
 Walk left across the brass home pad to the ice. Boost over the wall on the right, or dig through it. To explore below, mine straight down from the starting spot. Boost back up or use Pause → Go Home. The brass pad and the outer rim resist the pickaxe.
 
@@ -19,7 +21,7 @@ Walk left across the brass home pad to the ice. Boost over the wall on the right
 - **Oil, gas and rubble** — Oil floats on water. Spray it down onto a pool, then tap Fire at the slick. Fire or lava lights the oil. A broad slick can burn for about half a minute without breaking rock. Gas rises and spreads under ledges. Cut the ceiling to release it. For a big blast, stand under a low rock ceiling. Select Gas, hold **R1 + ↑ + Y** for three seconds, then release. Tap **X** once for Fire and spray straight up again. Fire, burning oil or lava ignites Gas. A larger connected pocket breaks more rock. Ice inside the blast shatters into flowing water, including frozen bridges. Rubble sinks, piles up and can be mined again. Fire and blasts leave the diver unharmed.
 - **Make a dam** — Find the upper stream with a log below the hanging sand. Drop into the stream and boost up to the right end of the cracked shelf under the tan sand. Aim left with R1 and tap A, then back away to the right. Watch the left waterfall stop and the pool rise. Swim down on the right, then hold A and dig left through the pile. Angle down-left briefly as you float up, then continue left to reopen the fall.
 - **Springs** — Look just above and to the right of the starting shelf. Boost up to the glowing blue crack and swing upward. The trickle becomes a wide waterfall that runs for 40 seconds with a clear outlet. Look for more dripping cracks on cave ceilings.
-- **Pressure** — In the upper-left gallery, cross the lake east of the oil pool and drop down to the dry log. Stand against the wall on its left and swing left. The water pushes the log toward the drop. A deep cut sends more water farther through the same gap. The jet thins and shortens as the level falls. Watch a small hole widen in a brown Earth wall. A fast jet can also strip sand or wear through Earth where it lands.
+- **Pressure** — In the upper-left gallery, cross the lake east of the oil pool and drop down to the dry log. Stand against the wall on its left and swing left. The water pushes the log toward the drop. A deep cut sends more water farther through the same gap. The jet thins and shortens as the level falls. Watch a small hole widen in an Earth wall. A fast jet can also strip sand or wear through Earth where it lands.
 - **Ice** — Spray Frost at water to freeze it. To thaw natural or frozen ice, hold **X**, aim up and release **X** to select Fire. Aim at the ice and hold **Y**. A splash marks the hit. Keep spraying to boil off meltwater, or sweep across the exposed edge to widen the opening. You can also cut ice with the pickaxe or melt it with lava. At the lava pool east of that upper lake, swim under the pocket of blue water between the icicles. Select Lava with **X**, aim up and hold **Y**. Watch the meltwater break through and turn the pool into steam and sinking Obsidian.
 - **Sand and water** — Cut a notch near a sandy lake bed. Flow can carry grains out through the gap, widening the channel. Sand sinks through water and piles up downstream as the current fades. Still pools leave their banks alone.
 - **Logs** — Land on a log from above. It carries you downstream and rises and falls with the water. Walk off, boost away or hold ↓ to slip through.
@@ -28,35 +30,38 @@ Walk left across the brass home pad to the ice. Boost over the wall on the right
 
 Beyond the opening, each world has its own paths and deposits. Look for high chimneys in the Crystal Caverns, stepped tunnels in the Sunken Mines, round chambers in the Buried Ruins, hot fissures in the Magma Depths and deep pools in the dark Abyss. In new worlds, search the lowest rooms on the side opposite the bottom drain. Dig down through the long cracked orange floor to find a frozen pool, a gold shelf and a lava chamber. Gas blasts leave the shell intact.
 
-## Build a water toy
+## Build anywhere
 
-Tap **Select** (**G** on the keyboard) to freeze the cave. Move the white corners with the D-pad. Use **L1 / R1** (**L / R**) to choose a picture. The plus shows where **A** can place it. A barred circle means the space is blocked. **B** takes a piece away. Tap **Select** to save and watch. In play, point at any built piece and swing the regular **A** pickaxe to remove it safely. One swing takes one piece, even if the gate is open, the wheel is spinning or the fuse is lit.
+Tap **Select** (**G**) to freeze play. Move with the D-pad or stick. Hold a direction to travel faster. The camera follows the cursor right to the rim, even through solid ground. Tap Select again to save, return to the diver and start the flow.
 
-Put the **spout** above the **waterwheel** and the **drain** below it. Fit a **gate** in between. In Build, press **A** on the gate to raise it or lower it again. Keep the diver and debris clear when closing it. The wheel turns and lights up in a current. The drain takes water from its square. Try a **lamp** for steady light.
+Choose a picture with **L1 / R1** (**L / R**). From left to right the palette shows **Stone, Wood, Floodgate, Waterwheel, Water Source, Drain, Lamp, Explosive, Lava Source, Water Splitter, Tipping Bucket, Dirt**. Go left once from Stone for Dirt.
 
-Stack **stone** to hold water back. Drop **wood** onto a pool to see it float. Spray Fire onto wood to burn it away, or onto the **explosive** to start a short fuse. The blast uses the same rock and ice rules as Gas. The buried gallery still needs a pickaxe.
+- **A** places at the plus. A barred circle marks a blocked placement. A second press leaves any existing device and its settings alone.
+- **B** removes the device under the cursor in any state. Otherwise it clears ordinary ground and Earth in the central square, marked with pink dots. Release before pressing again. The cut stays when you take a piece away.
+- Placement replaces the contents of a 9×9 square. The full waterwheel takes three squares across and three down. Target any of its nine squares to remove it. Pieces must fit inside the rim, clear other devices and leave the diver free. Build can cut through the pad, a spring seal or the buried gallery. In normal play the gallery still requires digging.
+- **Dirt** lays the same Earth you can spray. Both blend into the surrounding rock and take no device slots. The pickaxe cuts all three. Strong currents can wear away placed Earth. Natural rock holds firm.
 
-Build straight into a bank or a pool. Placing any picture replaces the rock, soil, grains and liquids inside its 9×9 square. Removing the piece leaves the cut behind. Keep clear of the diver, home pad, living plants, logs, springs, river openings, cracked shelves and other pieces.
+**In play**, aim and tap the pickaxe to open or close a gate, switch a source, drain or lamp, or turn the splitter from Both to Left to Right and back to Both. Release before the next change. Raised bars mark an open gate. Keep the diver, logs and debris clear when closing it. Two pause bars mark a switched-off device. A normal swing takes down stone, wood, wheels, buckets and explosives safely, including a lit fuse.
 
-Choose **Dirt** (the sprout on brown soil, one step left from Stone) to fill the square with ordinary Earth. Dig it with the pickaxe just like the ground under your feet. Dirt takes no piece slot. **B** removes devices only.
+Put a Water Source above a splitter. Arrows mark the active outlets. Both alternates drops between open sides. Stack buckets just below. Each catches 27 drops, tips and pours up to nine per tick, then resets. A blocked bucket retains the remaining water and incoming water can spill over. Removing the bucket returns its contents to the grid. A drain removes water from its square. To power a wheel, place its center two squares below a Water Source so the paddles fit.
 
-Spouts, wheels and drains keep working wherever you explore. A spout adds one drop each tick while its outlet is empty. Follow the stream down several screens to see what it powers. Block the outlet or remove the spout to stop it. Burning and fuses also continue in the distance. Wood floats within 168 cells horizontally and 120 vertically of the diver.
+Water and Lava Sources emit one drop per tick while switched on and clear. Block the nozzle, switch it off or remove it to stop the flow. Water cools lava into Obsidian and steam. Spouts, splitters, buckets, wheels, drains, burns and fuses keep working offscreen. Wood floats within 168 cells horizontally and 120 vertically of the diver. Spray Fire onto wood to burn it away, or onto an explosive to start its fuse.
 
-A world holds 2,304 pieces shared across all rooms. A filled grid and a barred circle show when the world is full. Remove one to make space. There are no costs or supplies to collect.
+A world holds 2,304 devices. A filled grid and a barred circle show when the world is full. Remove one to make space. There are no costs or supplies to collect.
 
 ## Controls
 
 | RG40XX H | Keyboard | Touch | Action |
 |---|---|---|---|
 | D-pad or left stick | Arrows or WASD | D-pad | Walk, swim, aim in eight directions and choose. The pickaxe remembers your aim. |
-| A (east) | Space or C | A | Hold to swing the pickaxe. Tap to confirm. |
+| A (east) | Space or C | A | Hold to mine. Tap to operate a device or confirm. |
 | B (south) | Z | B | Boost upward. Go back in menus. |
 | Y (west) | Y or V | Y | Hold to spray the selected material continuously. |
 | X (north) | X | X | Tap to cycle clockwise. Hold X to open the wheel. Release X to pick the last highlighted material. Hold without aiming to cancel. |
 | R1 | R | R1 | Hold to aim without walking. Gravity and buoyancy still apply. |
 | Select | G | Select | Enter Build or return to play. |
 | L1 / R1 in Build | L / R | L1 / R1 | Choose the previous or next picture. |
-| A / B in Build | Space or C / Z | A / B | Place or toggle a gate / remove a piece. |
+| A / B in Build | Space or C / Z | A / B | Place / remove device or ground. |
 | Start | Esc or Enter | Pause | Pause or resume. |
 | Hold M and tap Start | Esc → ↑ → Space | Pause → ↑ → A | Save and exit from play. |
 
@@ -68,7 +73,7 @@ The icon and name at the top right flash when you switch. Hold **Y** to spray ah
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Fire | Lava | Water | Earth | Oil | Sand | Frost | Gas |
 
-Water and Lava fall and flow on landing. Earth grains pass through water and stick to solid surfaces. Aim down into a hole to pack the floor with mineable brown Earth. Aim across a gap at the opposite bank to build a bridge. Stray grains fade in open air. All eight sprays are unlimited. Sand and gold from the cave pile up and melt into more lava. Frost needs water. Gas drifts upward.
+Water and Lava fall and flow on landing. Earth grains pass through water and stick to solid surfaces. Aim down into a hole to pack the floor with mineable Earth. Aim across a gap at the opposite bank to build a bridge. Stray grains fade in open air. All eight sprays are unlimited. Sand and gold from the cave pile up and melt into more lava. Frost needs water. Gas drifts upward.
 
 **Try an Earth dam.** Select Earth with one tap of **X** from Water. Find the upper pool with the log and hanging sand. Just to the right of the sand shelf, boost briefly above the water. Hold **R1 + ↓ + Y** for about a second. The wall grows from the riverbed, the left fall dries up and the pool on the right rises. Mine down through the wall with **A** to restart the fall. Stop before cutting the riverbed. In deep water, reinforce a thin dam with more Earth. A dry-backed wall up to three cells thick can give way after three seconds under at least 19 cells of water.
 
@@ -89,14 +94,14 @@ In the browser, use the on-screen pad with touch or a mouse. On the game screen 
 
 ## Saves and removal
 
-The 9×9 grid is automatic. This version starts a fresh cave in separate **v12** slots on first launch. It leaves v11 and earlier saves untouched. Use the previous build to continue an 11×11 cave. Keep both of its slots together and leave their names unchanged.
+The surface expansion uses separate **v13** slots. It starts a fresh world and leaves v12 and earlier slots untouched. Use the matching older build to continue a previous world and keep its two slots together. Avoid renaming or copying an old slot over a new one.
 
-Dirt saves as ordinary Earth. Reloading clears partial wear and preserves any holes already opened. Burned sites stay bare. Built pieces keep their positions, gate state, wheel motion and light, burns and fuses.
+Reloading preserves placed Earth, holes, burns, gates, switches, wheel motion and light, fuses, splitter direction and next outlet, bucket fill and tipping. Partial erosion wear resets.
 
 The game saves when leaving Build, when creating a world, on pause, on voluntary travel, every 15 seconds of play and on normal exit. The browser also tries to save when leaving the page. Wait for Ports or the gallery after **Save and Exit**. Use one tab or copy at a time.
 
-- **Handheld** — Back up both `siltwake/conf/siltwake-v12-0.sav` and `siltwake/conf/siltwake-v12-1.sav` together with the game closed.
-- **Browser** — The arcade stores both slots under `pixel-arcade/12/siltwake` in local storage for this origin. Confirming **Reset save** clears only the current version’s slots. There is no cloud sync.
+- **Handheld** — Back up both `siltwake/conf/siltwake-v13-0.sav` and `siltwake/conf/siltwake-v13-1.sav` together with the game closed.
+- **Browser** — The arcade stores both slots under `pixel-arcade/13/siltwake` in local storage for this origin. Confirming **Reset save** clears only the current version’s slots. There is no cloud sync.
 - **Recovery** — Each slot contains a sequence number, checksum, world seed, simulation state, compressed material grid, log positions, river mouths and reserves, remaining spring supplies, active steam vents, vine and flower growth, embers, burned sites, the last watered spot, wheel motion and light, recent Frost and cracks, home pad, diver position, aim, selected material and return point. The newest valid slot wins. Reload resets momentum and airborne particles. A blocked landing moves you nearby or home. If both slots are damaged, restore a backup or confirm **New World**.
 - **Save failed** — Check free space and retry. Unreadable or newer saves can prevent writes. Back up the entire folder before repairs. A second M + Start retries. To leave without saving, move right to **Leave Unsaved** and confirm. Choose **Exit Anyway** and confirm again to discard unsaved changes. Back or Start cancels.
 
@@ -116,4 +121,4 @@ Fire spray, flames and burning oil melt a small patch of ice on contact. Each th
 
 To bound handheld drawing and save costs, the game tracks up to 16 steam vents. Water still hardens lava outside the suit even when the plume limit is reached. When the slots fill, plumes that reach the diver take priority, followed by nearby open shafts. Distant or blocked plumes can disappear early or never appear.
 
-On Mac with SDL2, Clang and pkg-config, run `bash siltwake/tests/run.sh`. The silent, headless suite uses disposable saves and virtual controls. It compares shallow and deep discharge through the same hole, checks mass every tick, tests wall failures and verifies access before and after digging in 128 worlds. It measures both outlets in twelve worlds, including 120,000 steady ticks in one, checks shared and split outlets over 12,000 ticks each, and tests blocked drains, recovery, erosion, drift and escape. In twelve fresh worlds it uses only the pad to drop a sand dam, stop the first fall, flood the pool and dig through to restart the fall. It triggers the chain with a single controller tap across 32 generated worlds, reloads during ignition, checks central starts, four-way exploration and recall, verifies generated layouts with the five-by-seven-cell suit, compares active spans with full scans, checks generated springs, glacial lakes, thawing ice with Fire and lava, bank spread, permanent burns after travel, slot reuse and reload, vine ignition, bounded evaporation, wheel diversion, riding a broken Frost bridge, jets in both directions, erosion, riding, gold, sinking Obsidian and steam, soaks multiple worlds with spraying and mining, exercises recovery and save failures, checks all nine Build choices on mixed ground, adjacent dam seams, distant spouts and wheels, all eight sprays and the wheel, diagonal releases and stick drift, eight directions, blocked shots, building and reopening Earth dams, compares scenery in both directions across all four depth boundaries and captures gameplay and menus under `build/siltwake/`. Separate 1,200-tick benchmarks report simulation and drawing time and peak resident memory for quiet play, breaches, thawing, mining, flooding, the upper spillway chain, a flowing river, 80 gas pockets, stacked wet shelves and synthetic full-grid turbulence. They exclude SDL presentation. Device performance, controls, suspend and return to Ports remain untested.
+On Mac with SDL2, Clang and pkg-config, run `bash siltwake/tests/run.sh`. The silent, headless suite uses disposable saves and virtual controls. It compares shallow and deep discharge through the same hole, checks mass every tick, tests wall failures and verifies access before and after digging in 128 worlds. It measures both outlets in twelve worlds, including 120,000 steady ticks in one, checks shared and split outlets over 12,000 ticks each, and tests blocked drains, recovery, erosion, drift and escape. In twelve fresh worlds it uses only the pad to drop a sand dam, stop the first fall, flood the pool and dig through to restart the fall. It triggers the chain with a single controller tap across 32 generated worlds, reloads during ignition, checks central starts, four-way exploration and recall, verifies generated layouts with the five-by-seven-cell suit, compares active spans with full scans, checks generated springs, glacial lakes, thawing ice with Fire and lava, bank spread, permanent burns after travel, slot reuse and reload, vine ignition, bounded evaporation, wheel diversion, riding a broken Frost bridge, jets in both directions, erosion, riding, gold, sinking Obsidian and steam, soaks multiple worlds with spraying and mining, exercises recovery and save failures, checks all twelve Build choices on mixed ground, adjacent dam seams, distant spouts and wheels, all eight sprays and the wheel, diagonal releases and stick drift, eight directions, blocked shots, building and reopening Earth dams, compares scenery in both directions across all four depth boundaries and captures gameplay and menus under `build/siltwake/`. Separate 1,200-tick benchmarks report simulation and drawing time and peak resident memory for quiet play, breaches, thawing, mining, flooding, the upper spillway chain, a flowing river, 80 gas pockets, stacked wet shelves, the surface, 2,304 wheels, 576 working stacks and synthetic full-grid turbulence. They exclude SDL presentation. The card comes from `surfaceCard()` in the native test. It plays seed 42 from spawn with a virtual pad. Use the unscaled 640×480 frame `build/siltwake/surface-flight.bmp` as a lossless PNG for `screenshots/gameplay.png`. Device performance, physical controls, suspend and return to Ports remain untested.

@@ -30,7 +30,7 @@ and Quiver Deep uses Godot.
 | **[Bellforge](bellforge/)** | **[Quiver Deep](quiver-deep/)** |
 | ![A caped knight swings a golden sword at two green mites in the Moss Foundry.](bellforge/screenshots/gameplay.png)<br>Roll past danger and wake three sleeping bells. | ![A hooded archer dodges across the Thorn Stag’s marked charge in Mosswood.](quiver-deep/screenshots/gameplay.png)<br>Find every crystal and hunt the Ash Dragon across nine stages. |
 | **[Cairn Key](cairn-key/)** | **[Siltwake](siltwake/)** |
-| ![A warrior faces the crowned guardian’s charge in the ruins.](cairn-key/screenshots/gameplay.png)<br>Choose a hero, cross the ruins and claim the Cairn King’s treasure. | ![A diver sprays Earth into a stream beside a waterfall.](siltwake/screenshots/gameplay.png)<br>Ride underground rivers, build dams and cool lava into Obsidian. |
+| ![A warrior faces the crowned guardian’s charge in the ruins.](cairn-key/screenshots/gameplay.png)<br>Choose a hero, cross the ruins and claim the Cairn King’s treasure. | ![A diver flies beside a waterwheel, a waterfall and a smoking volcano.](siltwake/screenshots/gameplay.png)<br>Dig to the sky, build waterwheels and cool volcanic lava into Obsidian. |
 
 <details>
 <summary>Controls, builds and save recovery</summary>
@@ -77,7 +77,7 @@ If a shortcut is missing or outdated, find the highest-version Mac ZIP in the ga
 | [Sunken Summit](sunken-summit/README.md) | Choose with the arrows and Return. Tap Space to hop or hold it for a high jump. | Esc → ↑ → Return to save and quit |
 | [Crate Quay](crate-quay/) | Arrows or WASD move. Z undoes, R restarts and Enter picks. | Esc → ↑ → Enter to save and exit |
 | [Bellforge](bellforge/) | Move with arrows or WASD. Hold C to slash. Tap Z to roll through foes. M toggles sound. | Esc → ↑ → Enter to save and exit |
-| [Siltwake](siltwake/) | In the browser, aim with arrows or WASD. Hold Space to swing the pickaxe, tap to confirm. Z boosts and R steadies aim. Tap X to cycle clockwise. Hold X, aim and release X to select. Release without aiming to cancel. Clockwise from the top, the wheel shows Fire, Lava, Water, Earth, Oil, Sand, Frost and Gas. Hold Y or V to spray. Pause for labeled controls. | Esc → ↑ → Space to save and exit |
+| [Siltwake](siltwake/) | In the browser, aim with arrows or WASD. Hold Space to dig, tap to switch a device or confirm. Z boosts and R steadies aim. Hold ↑ + Space + Z to reach the surface. G opens Build, L / R choose, Space places and Z removes. Tap X to cycle clockwise. Hold X, aim and release X to select. Release without aiming to cancel. Clockwise from the top, the wheel shows Fire, Lava, Water, Earth, Oil, Sand, Frost and Gas. Hold Y or V to spray. Pause for labeled controls. | Esc → ↑ → Space to save and exit |
 | [Cairn Key](cairn-key/) | Move with arrows or WASD. Choose with ← →. C or Space confirms. Hold to attack. Z dodges or goes back. Enter pauses. | Enter → ↑ → Space to exit |
 | [Quiver Deep](quiver-deep/) | Move with arrows or WASD. Tap C once per shot. Z dodges or goes back. Choose a bow with ← →, tap C to review and tap C again to confirm. Tap C to retry. | Esc → ↑ → C to quit. Resume at the stage entrance. |
 

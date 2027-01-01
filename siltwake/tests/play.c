@@ -31,7 +31,7 @@ static int materialBalance(void) {
 static void tick(void) {
     webTick();
     Point cam=camera(&game);
-    assert(cam.x+game.x/128+1==160 && cam.y+game.y/128+1==120);
+    assert(game.mode==BUILD || (cam.x+game.x/128+1==160 && cam.y+game.y/128+1==120));
     assert(clear(&game,px(&game),py(&game)));
     swam+=game.wet;
 }
@@ -166,7 +166,7 @@ static void survey(void) {
         settle(&game);
         for (int y=0;y<H;y++) for (int x=0;x<W;x++) {
             int m=game.cell[y][x],old=previous.cell[y][x];
-            if (m!=old) assert((m==WATER && old==AIR) || (old==WATER && m==AIR));
+            if (m!=old) assert((m==WATER && old==AIR) || (old==WATER && m==AIR) || (old==LAVA && m==AIR) || (old==AIR && m==LAVA));
         }
         surveyFrom(home);
         assert(seen[sy][sx]==1 && seen[60][102]==1 && seen[55][game.logs[0].x]==1);
@@ -1131,7 +1131,11 @@ static void discoveries(void) {
             if (i==159) assert(active>=30 && game.logs[1].x>=log.x+8);
             if (!seed && i==28) capture("breach");
         }
-        assert(active>=45 && transferred>=160 && !game.jetCount && !game.released && materialBalance()==balance);
+        // A randomized crack beside the basin can drip while we watch.
+        unsigned drips=0;
+        for (int i=0;i<SPRINGS;i++) if (game.springs[i].left>=SEALED)
+            drips+=SEALED+DRIPS-game.springs[i].left;
+        assert(active>=45 && transferred>=160 && !game.jetCount && game.released==drips && materialBalance()==balance);
 
         upperGallery(seed);
         balance=materialBalance();
@@ -1208,7 +1212,7 @@ static void finiteLake(void) {
 
     for (int mine=0;mine<=1;mine++) {
         // Keep the generated lake and its floor above an empty catch basin.
-        dive(&game,11);
+        dive(&game,2044);
         memset(game.rivers,0,sizeof game.rivers);
         memset(game.springs,0,sizeof game.springs);
         box(2,2,W-4,283,ROCK);
@@ -1216,8 +1220,8 @@ static void finiteLake(void) {
         box(640,285,W-642,85,ROCK);
         box(2,370,W-4,H-372,ROCK);
         box(470,370,240,170,AIR);
-        assert(count(WATER)==1590);
-        assert(relocate(&game,(Point){578,mine ? 352 : 362}));
+        assert(count(WATER)==1806);
+        assert(relocate(&game,(Point){600,mine ? 350 : 360}));
         if (mine) {
             step(&game,UP|FIRE,0);
         } else {
@@ -1226,22 +1230,32 @@ static void finiteLake(void) {
                 step(&game,t<=4 || t==19 ? UP|SHOOT : 0,0);
             }
             Blast b=game.blasts[BLASTS-1];
-            assert(b.life==BLAST_TICKS && b.x==575 && b.y==349);
+            assert(b.life==BLAST_TICKS && b.x==597 && b.y==347);
         }
         int flames=count(FLAME);
         for (int i=0;i<2400;i++) step(&game,0,0);
         assert(nearby(WATER,470,370,240,170)>1000);
-        assert(!game.released && count(WATER)-game.sprayDelta==1590);
+        assert(!game.released && count(WATER)-game.sprayDelta==1806);
         assert(game.sprayDelta<=0 && -game.sprayDelta<=flames);
     }
-    puts("PASS all 1590 lake drops accounted for after blast and pickaxe breaches");
+    puts("PASS all 1806 lake drops accounted for after blast and pickaxe breaches");
 }
 
 // Mirror one narrow outlet. A dry shaft catches the discharge. A wall
 // between the opening and the log must stop both water and impulse.
 static void pressure(void) {
     // The upper lip starts three cells beyond the lower ledge.
-    dive(&game,78);
+    // Recreate the stepped lip of the lake displaced by the upland.
+    isolatedTank();
+    box(2,2,W-4,H-4,ROCK);
+    box(887,30,95,34,AIR);
+    for (int j=0;j<22;j++) box(887+j/4,64+j,95-j/2-j/4,1,j<17 ? WATER : SAND);
+    box(986,30,16,70,AIR);
+    box(983,71,4,28,AIR);
+    box(982,72,4,13,AIR);
+    box(981,74,4,9,AIR);
+    game.cell[78][980]=AIR;
+    box(890,99,150,180,AIR);
     int water=count(WATER);
     assert(relocate(&game,(Point){984,76}));
     step(&game,LEFT|BRACE|FIRE,0);
@@ -2967,9 +2981,9 @@ static void caveLife(void) {
     assert(wheel->light==lit.light && wheel->turn==lit.turn);
     drive(1,0);
     assert(wheel->turn!=lit.turn);
-    drive(22,JET);
+    drive(19,JET);
     pickMaterial(LEFT);
-    drive(40,BRACE|UP|SHOOT); drive(150,0);
+    drive(25,BRACE|UP|SHOOT); drive(22,BRACE|UP|LEFT|SHOOT); drive(160,0);
     assert(!wheel->light && nearby(ICE,x0+8,y0-28,12,16));
     capture("mill-stopped");
 
@@ -3823,7 +3837,7 @@ static void saves(void) {
     char paths[2][1024];
     unsigned seq[2];
     for (int i=0;i<2;i++) {
-        snprintf(paths[i],sizeof paths[i],"%s/siltwake-v12-%d.sav",getenv("XDG_DATA_HOME"),i);
+        snprintf(paths[i],sizeof paths[i],"%s/siltwake-v13-%d.sav",getenv("XDG_DATA_HOME"),i);
         FILE *f=fopen(paths[i],"rb");
         assert(f && !fseek(f,4,SEEK_SET) && fread(&seq[i],4,1,f)==1);
         assert(!fseek(f,0,SEEK_END) && ftell(f)<135000);
@@ -3844,7 +3858,7 @@ static void saves(void) {
     memset(&game.cell[py(&game)][px(&game)-2],SAND,5);
     assert(saveGame(&game) && loadGame(&game) && clear(&game,px(&game),py(&game)));
     char tmp[1024];
-    snprintf(tmp,sizeof tmp,"%s/siltwake-v12-write.tmp",getenv("XDG_DATA_HOME"));
+    snprintf(tmp,sizeof tmp,"%s/siltwake-v13-write.tmp",getenv("XDG_DATA_HOME"));
     assert(!mkdir(tmp,0700));
     char blocker[1100];
     snprintf(blocker,sizeof blocker,"%s/keep",tmp);
@@ -4047,14 +4061,391 @@ static void tapBuild(int key) {
     drive(1,0);
 }
 
+static void cursorTo(int x,int y) {
+    for (int i=0;i<400 && (game.cursor.x!=x || game.cursor.y!=y);i++) {
+        int dx=x-game.cursor.x,dy=y-game.cursor.y;
+        tapBuild((dx<0 ? LEFT : dx>0 ? RIGHT : 0)|(dy<0 ? UP : dy>0 ? DOWN : 0));
+    }
+    assert(game.cursor.x==x && game.cursor.y==y);
+}
+
+static void place(int kind,int dx,int y) {
+    cursorTo(game.home.x+17+dx,y);
+    for (int i=0;i<BUILD_TOOLS && game.tool!=kind;i++) tapBuild(BRACE);
+    assert(game.tool==kind);
+    assert(canBuild(&game,NULL));
+    tapBuild(FIRE);
+}
+
+// Gameplay card, from the starting shelf with only the virtual pad.
+static void surfaceCard(void) {
+    dive(&game,42);
+    int x=px(&game);
+    while (py(&game)>60 && game.tick<1100) drive(1,UP|JET|FIRE);
+    assert(py(&game)<=60);
+    drive(6,0);
+    capture("daylight");
+    tapBuild(BUILD_KEY);
+    place(DIRT,0,77);
+    place(DIRT,0,86);
+    place(DIRT,-9,77);
+    place(DIRT,9,77);
+    place(DIRT,-9,86);
+    place(DIRT,9,86);
+    place(STONE,-18,86);
+    place(STONE,-18,77);
+    for (int i=68;i>=41;i-=9) place(STONE,-18,i);
+    place(LAMP,-18,32);
+    place(STONE,-27,41);
+    place(SOURCE,-36,41);
+    cursorTo(x-36,59);
+    tapBuild(PREV);
+    capture("wheel-preview");
+    place(ROTOR,-36,59);
+    place(STONE,9,68);
+    place(STONE,9,59);
+    place(LAVA_SOURCE,18,59);
+    capture("surface-build");
+    tapBuild(BUILD_KEY);
+    drive(90,0);
+    capture("surface-card");
+    drive(7,JET);
+    capture("surface-flight");
+    drive(15,0);
+    capture("surface-alt");
+    printf("surface card x%d y%d tick%u\n",px(&game)-x,py(&game),game.tick);
+}
+
 static void buildAtHome(int kind) {
     dive(&game,42);
     tapBuild(BUILD_KEY);
     assert(game.mode==BUILD && !game.tick && canBuild(&game,NULL));
+    if (kind==ROTOR) tapBuild(RIGHT);
     for (int i=0;i<kind;i++) tapBuild(BRACE);
     assert(game.tool==kind);
     tapBuild(FIRE);
     assert(game.count==1 && game.pieces[0].kind==kind);
+}
+
+// Capture the same physical ledge after startup and under sustained flow.
+static void levelFall(void) {
+    isolatedTank();
+    box(2,2,W-4,H-4,ROCK);
+    memset(game.springs,0,sizeof game.springs);
+    memset(game.logs,0,sizeof game.logs);
+    box(356,99,149,311,AIR);
+    box(380,160,101,250,ROCK);
+    game.springs[1]=(Spring){430,120,FALL};
+    assert(relocate(&game,(Point){445,110}));
+    for (int i=1;i<=2400;i++) {
+        drive(1,0);
+        if (i==300 || i==1200 || i==2400) {
+            char name[32];
+            snprintf(name,sizeof name,"level-%d",i);
+            // Inspect both lips in the same frame without disturbing the run.
+            static Game view;
+            view=game;
+            assert(relocate(&game,(Point){430,127}));
+            capture(name);
+            game=view;
+            int l=nearby(WATER,356,160,24,250),r=nearby(WATER,481,160,24,250);
+            printf("level at %d ticks, exits %d/%d\n",i,l,r);
+            assert(nearby(WATER,356,99,149,311)==(int)game.released);
+        }
+    }
+}
+
+static void uplandRoutes(void) {
+    for (int seed=0;seed<12;seed++) {
+        stick=seed%2;
+        dive(&game,seed);
+        int x=px(&game),y=py(&game);
+        for (int i=0;i<1150 && py(&game)>60;i++) drive(1,UP|JET|FIRE);
+        assert(py(&game)<=60 && abs(px(&game)-x)<=3);
+        int up=game.tick;
+        drive(1,0);
+        assert(nearby(WATER,x-25,92,14,10) && nearby(LAVA,x+42,42,7,9));
+        for (int i=0;i<900 && py(&game)<y-6;i++) drive(1,DOWN|FIRE);
+        printf("seed %d climb %d descent %d offset %d/%d\n",seed,up,game.tick-up,px(&game)-x,py(&game)-y);
+        assert(abs(py(&game)-y)<=12 && abs(px(&game)-x)<12);
+        drive(1,0);
+    }
+    stick=0;
+}
+
+// The fixed grid origin can be buried from the surface. The return action
+// belongs to the actual landing, including after a checkpoint.
+static void coveredHome(void) {
+    for (int test=0;test<2;test++) {
+        int kind=test ? DIRT : STONE;
+        dive(&game,42);
+        Point home=game.home;
+        int x=home.x-1,y=home.y-1;
+        box(x-6,44,13,1,ROCK);
+        assert(relocate(&game,(Point){x,40}));
+        tapBuild(BUILD_KEY);
+        for (int j=-2;j<=2;j++) for (int i=-2;i<=2;i++)
+            place(kind,i*GRID-18,y+j*GRID);
+        tapBuild(BUILD_KEY);
+        travel();
+        drive(60,0);
+        int a=px(&game),b=py(&game);
+        assert((a-home.x)*(a-home.x)+(b-home.y)*(b-home.y)>18*18);
+        assert(atHome(&game) && clear(&game,a,b) && game.trip.x==x && game.trip.y==40);
+        assert(saveGame(&game) && loadGame(&game) && atHome(&game));
+        assert(game.home.x==home.x && game.home.y==home.y);
+        assert(nearby(kind==STONE ? BUILT : EARTH,x-22,y-22,45,45)==2025);
+        if (kind==STONE) {
+            drive(1,START); drive(1,0); drive(1,DOWN);
+            capture("covered-home");
+            drive(1,JET); drive(1,0);
+        }
+        travel();
+        assert(px(&game)==x && py(&game)==40 && !game.trip.x && !game.returnBlocked);
+        travel();
+        assert(atHome(&game) && game.trip.y==40);
+        box(x-26,14,53,53,EARTH);
+        assert(saveGame(&game) && loadGame(&game) && atHome(&game));
+        travel();
+        assert(atHome(&game) && game.returnBlocked && !game.trip.x);
+        assert(clear(&game,px(&game),py(&game)) && nearby(EARTH,x-26,14,53,53)==53*53);
+        assert(nearby(kind==STONE ? BUILT : EARTH,x-22,y-22,45,45)==2025);
+        assert(loadGame(&game) && atHome(&game) && !game.trip.x);
+    }
+    puts("PASS remote 5x5 Stone and Dirt, 2025 cells intact, supported landing, reload and surface return, blocked dive");
+}
+
+static void shaftRecall(void) {
+    for (int width=1;width<=7;width++) {
+        dive(&game,42);
+        Point h=game.home,sky={h.x+17,40};
+        assert(relocate(&game,sky));
+        tapBuild(BUILD_KEY);
+        for (int j=0;j<3;j++) for (int i=0;i<width;i++) {
+            int column=i%2 ? (i+1)/2 : -i/2;
+            place(DIRT,-18+column*GRID,h.y+8+j*GRID);
+            tapBuild(JET);
+        }
+        tapBuild(BUILD_KEY);
+        travel();
+        int x=px(&game),y=py(&game);
+        assert(game.grounded && atHome(&game) && clear(&game,x,y));
+        drive(240,0);
+        assert(px(&game)==x && py(&game)==y && atHome(&game));
+        assert(saveGame(&game) && loadGame(&game) && atHome(&game));
+        assert(game.trip.x==sky.x && game.trip.y==sky.y);
+        if (width==1) capture("shaft-landing");
+        travel();
+        assert(px(&game)==sky.x && py(&game)==sky.y && !game.trip.x);
+        // A checkpoint directly over the hole must still restore in midair.
+        assert(relocate(&game,h) && !game.grounded);
+        assert(saveGame(&game) && loadGame(&game));
+        assert(px(&game)==h.x && py(&game)==h.y && !game.grounded);
+    }
+    puts("PASS 9 to 63-cell shafts, 240 settled ticks, reload, exact sky return and midair checkpoint");
+}
+
+static void gateOverlap(void) {
+    for (int axis=0;axis<2;axis++) for (int d=-1;d<=1;d+=2) {
+        int dx=axis ? d : 0,dy=axis ? 0 : d;
+        int edge=axis ? 2 : 3;
+        for (int distance=5;distance<=edge+HALF+1;distance++) {
+            dive(&game,42);
+            int x=px(&game),y=py(&game);
+            box(x-14,y-14,29,29,AIR);
+            assert(restorePiece(&game,(Piece){x+dx*distance,y+dy*distance,GATE,1,0,0}));
+            int a=x+dx*(edge+1),b=y+dy*(edge+1);
+            game.cell[b][a]=EARTH;
+            int aim=dx ? (dx<0 ? LEFT : RIGHT) : (dy<0 ? UP : DOWN);
+            drive(1,BRACE|aim|FIRE);
+            assert(game.cell[b][a]==AIR && game.count==1 && game.pieces[0].state);
+            assert(!!(game.blocked&FIRE)==(distance>edge+HALF));
+            drive(1,0);
+        }
+    }
+    puts("PASS open gate at boots, head and sides, normal mining through overlap and scoped clearing outside");
+}
+
+static void switchMining(void) {
+    for (int k=0;k<2;k++) {
+        dive(&game,42);
+        int x=px(&game),y=py(&game);
+        box(x-16,y-10,33,16,AIR);
+        box(x-16,y+6,33,6,ROCK);
+        if (!k) {
+            tapBuild(BUILD_KEY);
+            place(LAMP,0,y-1);
+            tapBuild(BUILD_KEY);
+        } else assert(restorePiece(&game,(Piece){x,y,GATE,1,0,0}));
+        drive(1,BRACE|DOWN|FIRE);
+        assert(game.cell[y+6][x]==AIR && game.count==1 && game.pieces[0].state==k);
+        drive(1,0);
+    }
+    for (int k=0;k<3;k++) {
+        dive(&game,42);
+        int x=px(&game),y=py(&game);
+        box(x-8,y-10,25,14,AIR);
+        box(x-8,y+4,25,6,ROCK);
+        box(x+5,y+4,9,1,AIR);
+        assert(restorePiece(&game,(Piece){x+9,y,GATE,1,0,0}));
+        int m=(int[]){SAND,EARTH,OBSIDIAN}[k];
+        box(x+5,y-4,9,9,m);
+        game.cell[y-5][x+5]=EARTH;
+        drive(25,BRACE|RIGHT|FIRE);
+        assert(game.count==1 && game.pieces[0].state && game.cell[y-5][x+5]==EARTH);
+        assert(game.cell[y][x+5]==AIR && game.cell[y][x+13]==m);
+        drive(1,0);
+        box(x+5,y-4,9,9,AIR);
+        game.logs[0]=(Point){x+9,y};
+        drive(1,BRACE|RIGHT|FIRE);
+        assert(game.pieces[0].state);
+        game.logs[0]=(Point){0};
+        drive(12,BRACE|RIGHT|FIRE);
+        assert(game.pieces[0].state);
+        drive(1,0);
+        drive(1,BRACE|RIGHT|FIRE);
+        assert(!game.pieces[0].state && clear(&game,px(&game),py(&game)));
+        drive(1,0);
+    }
+    puts("PASS downward mining inside lamp and open gate, scoped sand, Earth and obsidian removal, hold, log and fresh close");
+}
+
+static void editing(void) {
+    dive(&game,42);
+    int sx=px(&game),sy=py(&game);
+    tapBuild(BUILD_KEY); tapBuild(PREV);
+    tapBuild(LEFT); tapBuild(LEFT|DOWN);
+    int x=game.cursor.x,y=game.cursor.y;
+    assert(x==sx-9 && y==sy+8 && canBuild(&game,NULL));
+    capture("home-placement");
+    tapBuild(FIRE);
+    assert(nearby(EARTH,x-4,y-4,9,9)==81);
+    // A mapped south tap entirely between two frames.
+    SDL_Event e={.type=SDL_EVENT_GAMEPAD_BUTTON_DOWN};
+    e.gbutton.which=SDL_GetGamepadID(pad);
+    e.gbutton.button=SDL_GAMEPAD_BUTTON_SOUTH;
+    e.gbutton.down=1; assert(SDL_PushEvent(&e));
+    e.type=SDL_EVENT_GAMEPAD_BUTTON_UP;
+    e.gbutton.down=0; assert(SDL_PushEvent(&e));
+    tick();
+    assert(!held() && nearby(AIR,x-4,y-4,9,9)==81);
+    tapBuild(JET);
+    tapBuild(FIRE);
+    game.cell[y][x]=WATER;
+    game.cell[y][x-1]=SAND;
+    game.cell[y][x+1]=ROCK;
+    game.cell[y][x-5]=EARTH;
+    drive(1,JET|LEFT);
+    assert(game.cursor.x==x && nearby(AIR,x-4,y-4,9,9)==79);
+    drive(23,JET|LEFT);
+    assert(game.cursor.x<x && game.cell[y][x-5]==EARTH && game.cell[y][x]==WATER);
+    drive(1,0);
+    drive(350,UP|LEFT);
+    assert(game.cursor.x==6 && game.cursor.y==6);
+    drive(1,0);
+    tapBuild(BRACE); tapBuild(FIRE);
+    assert(game.count==1 && game.cell[2][2]==BUILT);
+    tapBuild(JET);
+    for (int i=0;i<ROTOR;i++) tapBuild(BRACE);
+    assert(!canBuild(&game,NULL));
+    drive(520,RIGHT|DOWN); drive(1,0);
+    assert(game.cursor.x==W-7 && game.cursor.y==H-7 && !canBuild(&game,NULL));
+    assert(!game.tick && px(&game)==sx && py(&game)==sy);
+    tapBuild(BRACE); tapBuild(FIRE);
+    assert(game.count==1 && game.pieces[0].kind==SOURCE);
+    capture("far-rim");
+    tapBuild(BUILD_KEY);
+    assert(saveGame(&game) && loadGame(&game) && game.count==1 && px(&game)==sx);
+    for (int j=-1;j<=1;j++) for (int i=-1;i<=1;i++) {
+        buildAtHome(ROTOR);
+        Point p=game.cursor;
+        cursorTo(p.x+i*GRID,p.y+j*GRID);
+        int target;
+        assert(!canBuild(&game,&target) && target==0);
+        tapBuild(FIRE);
+        assert(game.count==1);
+        tapBuild(JET);
+        assert(!game.count);
+        cursorTo(p.x,p.y);
+        tapBuild(FIRE);
+        tapBuild(BUILD_KEY);
+        assert(relocate(&game,(Point){p.x+i*GRID,p.y+j*GRID}));
+        tapBuild(BRACE|FIRE|(i>0 ? LEFT : RIGHT));
+        assert(!game.count);
+    }
+    puts("PASS home down-left, both B paths, mixed ground, held travel, map corners and nine wheel targets");
+}
+
+static void waterWorks(void) {
+    buildAtHome(SPLITTER);
+    int x=game.cursor.x,y=game.cursor.y;
+    place(SOURCE,GRID,y-GRID);
+    place(BUCKET,GRID,y+GRID);
+    place(BUCKET,GRID,y+2*GRID);
+    place(DRAIN,GRID,y+3*GRID);
+    tapBuild(BUILD_KEY);
+    drive(65,0);
+    capture("buckets");
+    for (int i=1;i<=3;i++) {
+        drive(23,FIRE);
+        drive(1,0);
+        assert(game.pieces[0].state==i%3);
+        capture(i==1 ? "left" : i==2 ? "right" : "both");
+        assert(saveGame(&game) && loadGame(&game));
+        tapBuild(BUILD_KEY);
+        cursorTo(x,y);
+        tapBuild(FIRE);
+        assert(game.pieces[0].state==i%3);
+        tapBuild(BUILD_KEY);
+    }
+    for (int k=0;k<4;k++) {
+        int kind=(int[]){SOURCE,LAVA_SOURCE,DRAIN,LAMP}[k];
+        buildAtHome(kind);
+        tapBuild(BUILD_KEY);
+        drive(22,BRACE|RIGHT|FIRE);
+        drive(1,0);
+        assert(game.count==1 && game.pieces[0].state==1);
+        assert(saveGame(&game) && loadGame(&game));
+        Piece p=game.pieces[0];
+        if (kind==DRAIN) game.cell[p.y][p.x]=WATER;
+        int n=game.sprayDelta;
+        drive(2,0);
+        assert(game.sprayDelta==n);
+        tapBuild(BRACE|RIGHT|FIRE);
+        assert(!game.pieces[0].state);
+        if (kind==SOURCE || kind==LAVA_SOURCE) assert(kind==SOURCE ? game.sprayDelta>n : game.sprayDelta<n);
+        if (kind==DRAIN) assert(game.sprayDelta==n-1);
+        tapBuild(BUILD_KEY);
+        tapBuild(JET);
+        assert(!game.count);
+    }
+    puts("PASS pad-built source, splitter, stacked buckets, drain and three distinct switch states");
+}
+
+static void matchedEarth(void) {
+    for (int k=0;k<6;k++) {
+        dive(&game,42);
+        int x=px(&game),y=(int[]){60,210,460,735,960,1310}[k];
+        box(x-32,y-24,64,50,ROCK);
+        box(x-31,y-23,60,27,AIR);
+        assert(relocate(&game,(Point){x,y}));
+        tapBuild(BUILD_KEY);
+        tapBuild(PREV); tapBuild(FIRE);
+        assert(nearby(EARTH,x+4,y-10,15,20)==81);
+        tapBuild(BUILD_KEY);
+        pickMaterial(RIGHT|DOWN);
+        assert(game.material==ROCK); drive(16,LEFT|BRACE|SHOOT);
+        drive(20,0);
+        assert(nearby(EARTH,x-31,y-23,60,48)>81);
+        char name[32];
+        snprintf(name,sizeof name,"ground-%d",y);
+        capture(name);
+        for (int j=y-23;j<=y+24;j++) for (int i=x-31;i<=x+28;i++)
+            if (game.cell[j][i]==EARTH) game.cell[j][i]=ROCK;
+        draw(&game,comparison,"BAYX");
+        assert(!memcmp(pixels,comparison,sizeof comparison));
+    }
+    puts("PASS six full frames, Build Dirt and spray deposits identical to rock");
 }
 
 static void mineBuilt(int reload) {
@@ -4063,120 +4454,105 @@ static void mineBuilt(int reload) {
         assert(game.count==1);
     }
     assert(game.mode==PLAY);
+    Piece p=game.pieces[0];
     drive(1,FIRE|RIGHT|BRACE);
-    assert(game.cooldown==SWING && game.hit.x && !game.count);
+    assert(game.cooldown==SWING && game.hit.x);
+    if (interactive(p.kind)) {
+        drive(32,FIRE|RIGHT|BRACE);
+        assert(game.count==1 && game.pieces[0].state!=p.state);
+        drive(1,0);
+        assert(saveGame(&game) && loadGame(&game) && game.pieces[0].state!=p.state);
+        tapBuild(BUILD_KEY);
+        tapBuild(FIRE);
+        assert(game.count==1 && game.pieces[0].state!=p.state);
+        tapBuild(JET);
+        tapBuild(BUILD_KEY);
+    }
     drive(1,0);
+    assert(!game.count);
     for (int y=0;y<H;y++) assert(!memchr(game.cell[y],BUILT,W));
     assert(saveGame(&game) && loadGame(&game) && !game.count);
 }
 
 static void machinery(void) {
-    // Open a workspace with a dry ledge, beside an enclosed vertical chute.
     dive(&game,42);
     int x=px(&game)+GRID,y=py(&game)-1;
     memset(game.springs,0,sizeof game.springs);
     memset(game.vines,0,sizeof game.vines);
-    for (int j=-33;j<=18;j++) for (int i=-17;i<=7;i++)
-        game.cell[y+j][x+i]=abs(i)<=HALF ? AIR : (i<-HALF && (j<5 || i>=-6)) ? AIR : ROCK;
+    box(x-HALF-1,y-14,GRID+2,61,ROCK);
+    box(x-HALF,y-14,GRID,61,AIR);
+    box(x-HALF-1,y-HALF,1,GRID,AIR);
     tapKey(SDL_SCANCODE_G); tick();
     tapKey(SDL_SCANCODE_L); tick();
     assert(game.mode==BUILD && game.tool==DIRT);
     tapKey(SDL_SCANCODE_L); tick();
-    assert(game.mode==BUILD && game.tool==BOMB);
-    tapKey(SDL_SCANCODE_R); tick();
-    tapKey(SDL_SCANCODE_R); tick();
-    assert(!game.tool);
-    tapBuild(UP);
-    tapBuild(FIRE); // stone plug
-    tapBuild(UP);
-    for (int i=0;i<SOURCE;i++) tapBuild(BRACE);
-    tapBuild(FIRE);
-    tapBuild(DOWN);
-    tapBuild(DOWN);
-    tapBuild(PREV);
-    tapBuild(FIRE); // wheel
-    tapBuild(DOWN);
-    tapBuild(BRACE); tapBuild(BRACE);
-    tapBuild(FIRE); // drain
+    assert(game.tool==BUCKET);
+    tapBuild(PREV); tapBuild(PREV);
+    assert(game.tool==LAVA_SOURCE);
+    place(STONE,GRID,y);
+    place(SOURCE,GRID,y-GRID);
+    place(ROTOR,GRID,y+3*GRID);
+    place(DRAIN,GRID,y+5*GRID);
     assert(game.count==4 && !game.tick);
     tapBuild(BUILD_KEY);
     drive(35,0);
-    assert(game.cell[y-GRID-HALF-1][x]==WATER && !game.pieces[2].light);
+    assert(game.cell[y-HALF-1][x]==WATER && !game.pieces[2].light);
     tapBuild(BUILD_KEY);
-    tapBuild(UP);
     tapBuild(JET);
-    for (int i=0;i<DRAIN-GATE;i++) tapBuild(PREV);
+    place(GATE,GRID,y);
     tapBuild(FIRE);
-    assert(game.count==4 && game.pieces[3].kind==GATE);
+    tapKey(SDL_SCANCODE_SPACE); tick();
+    assert(!game.pieces[3].state);
+    tapKey(SDL_SCANCODE_G); tick();
+    tapKey(SDL_SCANCODE_SPACE); tick();
+    assert(game.pieces[3].state);
+    drive(80,0);
+    assert(game.pieces[2].light && game.cell[y][x+HALF]==WATER);
+    assert(game.cell[y+5*GRID+HALF][x+HALF]==AIR);
+    capture("powered");
+    assert(saveGame(&game) && loadGame(&game) && game.pieces[2].light);
     tapBuild(BUILD_KEY);
-    drive(24,0);
-    assert(!game.pieces[2].light && game.cell[y][x+3]==AIR);
-    tapBuild(BUILD_KEY);
-    tapBuild(UP);
     tapBuild(FIRE);
     assert(game.pieces[3].state);
     capture("open-gate");
     tapBuild(BUILD_KEY);
-    drive(80,0);
-    assert(game.pieces[2].light && game.cell[y][x+3]==WATER);
-    assert(game.cell[y+GRID+HALF][x+3]==AIR);
-    capture("powered");
-    assert(saveGame(&game) && loadGame(&game) && game.pieces[2].light);
-    drive(1,FIRE);
-    assert(game.count==3 && game.pieces[2].kind==GATE && game.pieces[2].state);
+    drive(40,FIRE);
+    assert(!game.pieces[3].state && game.cell[y+GRID][x+HALF]==AIR);
     drive(1,0);
-    tapBuild(BUILD_KEY);
-    tapBuild(UP);
-    tapBuild(FIRE);
-    assert(!game.pieces[2].state);
-    tapBuild(BUILD_KEY);
-    drive(40,0);
-    assert(game.cell[y][x+3]==AIR);
-
     buildAtHome(LAMP);
     tapBuild(BUILD_KEY);
     draw(&game,pixels,"BAYX");
     capture("lamp");
-    int n=game.count;
-    game.count=0;
+    game.pieces[0].state=1;
     draw(&game,comparison,"BAYX");
     assert(pixels[116][207]!=comparison[116][207]);
-    game.count=n;
+    game.pieces[0].state=0;
     mineBuilt(1);
-    puts("PASS stone seal, floodgate, current, drain, powered wheel mining after reload, lamp light and keyboard");
+    puts("PASS stone seal, play-only gate, current, drain, powered wheel reload, lamp and keyboard");
 }
 
 static void buildLimits(void) {
     buildAtHome(GATE);
     tapBuild(FIRE);
     Point pos=game.cursor;
+    assert(!game.pieces[0].state);
+    tapBuild(BUILD_KEY);
+    drive(1,FIRE); drive(12,0);
     assert(relocate(&game,pos));
-    tapBuild(FIRE);
+    drive(1,FIRE);
     assert(game.pieces[0].state && clear(&game,pos.x,pos.y));
-    tapBuild(JET);
-    assert(!game.count);
+    drive(1,0);
 
     dive(&game,42);
     tapBuild(BUILD_KEY);
-    Point site=game.cursor;
-    int x=site.x,y=site.y;
-    int protected[]={METAL,RIM,CRACK,FRAGILE,BUILT};
-    for (unsigned i=0;i<sizeof protected/sizeof *protected;i++) {
-        game.cell[y+HALF][x+HALF]=protected[i];
-        assert(!canBuild(&game,NULL));
-        tapBuild(FIRE);
-        assert(!game.count && game.cell[y+HALF][x+HALF]==protected[i]);
-    }
-    game.cell[y+HALF][x+HALF]=AIR;
+    int x=game.cursor.x,y=game.cursor.y;
     game.cell[y][x]=AIR;
     game.springs[0]=(Spring){x,y,FALL};
-    assert(!canBuild(&game,NULL));
-    game.springs[0]=(Spring){0};
+    assert(canBuild(&game,NULL));
     game.cell[y][x-4]=FRAGILE;
-    assert(!canBuild(&game,NULL));
-    game.cell[y][x-4]=AIR;
+    assert(canBuild(&game,NULL));
     game.cell[py(&game)][px(&game)+4]=FRAGILE;
-    assert(!canBuild(&game,NULL)); // intact wall between the diver and the cursor
+    assert(canBuild(&game,NULL));
     game.cell[py(&game)][px(&game)+4]=ROCK;
     assert(canBuild(&game,NULL));
     tapBuild(FIRE);
@@ -4208,17 +4584,14 @@ static void buildLimits(void) {
     x=(game.cell[y][DX]==FRAGILE ? DX : (COLS-3)*DX)+61+2*107;
     assert(relocate(&game,(Point){x,y-4}));
     tapBuild(BUILD_KEY);
-    for (int kind=0;kind<BUILD_TOOLS;kind++) {
-        game.cursor=(Point){x,y+HALF};
-        assert(!canBuild(&game,NULL));
-        tapBuild(FIRE);
-        game.cursor=(Point){x,y+35}; // Open chamber behind the roof.
-        assert(game.cell[y+35][x]==AIR && !canBuild(&game,NULL));
-        tapBuild(FIRE);
-        assert(!game.count && game.cell[y+35][x]==AIR && game.cell[y][x]==FRAGILE);
-        tapBuild(BRACE);
-    }
-    puts("PASS occupied gate, rim, pad, spring, shell, full devices, Dirt at capacity, reload and slot reuse");
+    game.cursor=(Point){x,y+35};
+    assert(game.cell[y+35][x]==AIR && canBuild(&game,NULL));
+    tapBuild(FIRE);
+    assert(game.count==1 && game.cell[y+35][x]==BUILT && game.cell[y][x]==FRAGILE);
+    game.cursor=(Point){x,y+HALF};
+    tapBuild(FIRE);
+    assert(game.cell[y][x]==BUILT);
+    puts("PASS occupied gate, fixed mouths, remote gallery edits, full devices, Dirt at capacity and reload");
 }
 
 // The last partial tile owns the outer block, even with another block
@@ -4249,6 +4622,10 @@ static void rimWood(void) {
         tapBuild(BUILD_KEY);
         if (dx) tapBuild(DOWN);
         int target;
+        // A wheel preview overlaps the first block but B owns the second.
+        game.tool=ROTOR;
+        assert(!canBuild(&game,&target) && target==1);
+        game.tool=STONE;
         assert(!canBuild(&game,&target) && target==1);
         tapBuild(dir);
         assert(!canBuild(&game,&target) && target==0);
@@ -4257,7 +4634,7 @@ static void rimWood(void) {
         assert(game.count==2);
         tapBuild(JET);
         assert(game.count==1 && game.pieces[0].x==a && game.pieces[0].y==b);
-        assert(!canBuild(&game,&target) && target==-1);
+        assert(canBuild(&game,&target) && target==-1);
         tapBuild(FIRE); tapBuild(JET);
         assert(game.count==1 && game.cell[y][x]==AIR && game.cell[b][a]==BUILT);
         assert(loadGame(&game) && game.count==2);
@@ -4277,8 +4654,9 @@ static void replaceBank(void) {
         dive(&game,42);
         tapBuild(BUILD_KEY);
         tapBuild(LEFT|DOWN);
+        if (kind==ROTOR) tapBuild(DOWN);
         int x=game.cursor.x,y=game.cursor.y;
-        assert(x==px(&game) && y-HALF==py(&game)+4);
+        assert(x==px(&game) && y-extent(kind)==py(&game)+4);
         for (int i=0;i<kind;i++) tapBuild(BRACE);
         assert(game.tool==kind);
         // Five full mixes plus the first six cells. The partial mix
@@ -4291,6 +4669,10 @@ static void replaceBank(void) {
         }
         // An ordinary slope already begins before the top of the tile.
         if (trial==3) game.cell[y-HALF-1][x+3]=ROCK;
+        if (kind==ROTOR) {
+            for (int j=-13;j<=13;j++) for (int i=-13;i<=13;i++)
+                if (abs(i)>HALF || abs(j)>HALF) game.cell[y+j][x+i]=ROCK;
+        }
         before=game;
         assert(canBuild(&game,NULL));
         tapBuild(FIRE|JET);
@@ -4298,7 +4680,10 @@ static void replaceBank(void) {
         tapBuild(FIRE);
         int material=kind==DIRT ? EARTH :
             kind==STONE || kind==WOOD || kind==GATE || kind==BOMB ? BUILT : AIR;
-        for (int j=-HALF;j<=HALF;j++) memset(before.cell[y+j]+x-HALF,material,GRID);
+        int h=extent(kind);
+        for (int j=-h;j<=h;j++) memset(before.cell[y+j]+x-h,material,2*h+1);
+        if (kind==SPLITTER || kind==BUCKET)
+            for (int j=-1;j<=1;j++) memset(before.cell[y+j]+x-HALF,BUILT,GRID);
         assert(!memcmp(game.cell,before.cell,sizeof game.cell));
         assert(game.sprayDelta==delta[trial] && !game.minedIce && !game.minedSand && !game.tick);
         assert(game.count==(kind!=DIRT));
@@ -4310,7 +4695,7 @@ static void replaceBank(void) {
         drive(1,0);
         if (kind!=DIRT) {
             drive(1,DOWN|FIRE);
-            assert(!game.count && game.hit.x && game.cooldown==SWING);
+            assert(game.count==interactive(kind) && game.hit.x && game.cooldown==SWING);
             drive(1,0);
         } else {
             // Same start, same swing, comparing the entire cut to natural rock.
@@ -4344,6 +4729,7 @@ static void replaceBank(void) {
     tapBuild(RIGHT);
     tapBuild(LEFT|JET);
     assert(game.count==1);
+    tapBuild(LEFT);
     tapBuild(JET);
     tapBuild(PREV);
     assert(canBuild(&game,NULL));
@@ -4367,9 +4753,10 @@ static void replaceBank(void) {
     assert(!game.loadCount && !game.jetCount && !game.motionCount && !game.flowCount);
     assert(!restorePiece(&game,(Piece){.x=x,.y=y,.kind=DIRT}));
     tapBuild(JET);
-    assert(nearby(EARTH,x-HALF,y-HALF,GRID,GRID)==GRID*GRID);
+    assert(!nearby(EARTH,x-HALF,y-HALF,GRID,GRID));
+    tapBuild(FIRE);
     capture("bank-filled");
-    puts("PASS all nine below feet on rock, Earth, water and mixed terrain, exact bounds, balance, effects, reload and mining");
+    puts("PASS all twelve below feet on rock, Earth, water and mixed terrain, exact bounds, balance, effects, reload and mining");
 }
 
 static void construction(void) {
@@ -4384,9 +4771,9 @@ static void construction(void) {
             mineBuilt(reload);
         }
         buildAtHome(GATE);
-        tapBuild(FIRE);
-        assert(game.pieces[0].state);
         tapBuild(BUILD_KEY);
+        drive(1,FIRE); drive(12,0);
+        assert(game.pieces[0].state);
         mineBuilt(reload);
 
         // A falling block meets a pool, then burns in its new position.
@@ -4439,7 +4826,9 @@ static void construction(void) {
     tapBuild(PREV);
     assert(game.tool==DIRT);
     tapBuild(PREV);
-    assert(game.tool==BOMB);
+    assert(game.tool==BUCKET);
+    tapBuild(PREV); tapBuild(PREV);
+    assert(game.tool==LAVA_SOURCE);
     capture("grid");
     int remaining=game.cooldown;
     drive(1,FIRE|BUILD_KEY|JET|SHOOT);
@@ -4450,10 +4839,11 @@ static void construction(void) {
     tapBuild(START);
     assert(game.mode==PAUSED && !game.tick && loadGame(&game) && game.count==1);
     mineBuilt(0);
-    puts("PASS Select, L/R, placement, protection, pause, removal, A on all eight before/after reload, open gate, floating burning wood and lit fuse");
+    puts("PASS Select, L/R, placement, protection, pause, removal, A on all eleven devices before/after reload, open gate, floating burning wood and lit fuse");
 }
 
 int main(void) {
+    setvbuf(stdout,NULL,_IOLBF,0);
     const char *dir=getenv("XDG_DATA_HOME");
     if (!dir || !strstr(dir,"/build/siltwake/saves.") || !getenv("SDL_VIDEODRIVER") ||
         !getenv("SDL_AUDIODRIVER")) return 1;
@@ -4480,6 +4870,16 @@ int main(void) {
     assert(!strcmp(padLabels(SDL_GAMEPAD_TYPE_XBOXONE),"ABXY"));
     SDL_FlushEvents(SDL_FIRSTEVENT,SDL_LASTEVENT);
     assert(!loadGame(&game) && !game.saveError);
+    surfaceCard();
+    coveredHome();
+    shaftRecall();
+    gateOverlap();
+    switchMining();
+    editing();
+    waterWorks();
+    matchedEarth();
+    levelFall();
+    uplandRoutes();
     chain();
     frameRates();
     ignition();

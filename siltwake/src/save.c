@@ -56,7 +56,7 @@ static int path(char *out,int index) {
     const char *dir=getenv("XDG_DATA_HOME");
     if (!dir || !*dir) return 0;
 #endif
-    return snprintf(out,1024,"%s/siltwake-v12-%s",dir,
+    return snprintf(out,1024,"%s/siltwake-v13-%s",dir,
                     index==0 ? "0.sav" : index==1 ? "1.sav" : "write.tmp")<1024;
 }
 
@@ -121,6 +121,9 @@ int saveGame(const Game *g) {
         fields[pos+1]=g->mills[i].turn; fields[pos+2]=g->mills[i].light;
     }
     fields[pos+1]=g->home.x; fields[pos+2]=g->home.y;
+    // Spare words in the final two site records keep the recall point
+    // independent of the original map and grid origin.
+    fields[pos+3]=g->landing.y; fields[pos+7]=g->landing.x;
     // Last spray focus occupies the final unused v11 lake record.
     fields[pos+5]=g->watered.x; fields[pos+6]=g->watered.y;
     k+=4*LEGACY_LAKES;
@@ -255,6 +258,10 @@ static int decode(Game *g,int n) {
             if (v[pos+1]<4 || v[pos+1]>W-5 || v[pos+2]<5 || v[pos+2]>H-6) return 0;
             g->home=(Point){v[pos+1],v[pos+2]};
         }
+        if (v[pos+3] || v[pos+7]) {
+            if (v[pos+7]<4 || v[pos+7]>W-5 || v[pos+3]<5 || v[pos+3]>H-6) return 0;
+            g->landing=(Point){v[pos+7],v[pos+3]};
+        }
         g->watered=(Point){v[pos+5],v[pos+6]};
     }
     // Validate old records without restoring their hidden water.
@@ -324,7 +331,7 @@ static int decode(Game *g,int n) {
     g->dx=(int)v[10]-1; g->dy=(int)v[11]-1;
     g->facing=g->dx ? g->dx : 1;
     relocate(g,(Point){v[4],v[5]});
-    return 1;
+    return clear(g,px(g),py(g));
 }
 
 int loadGame(Game *g) {

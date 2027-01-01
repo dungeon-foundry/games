@@ -27,7 +27,9 @@ static int count(int material) {
 }
 
 static int balance(void) {
-    return count(WATER)+count(ICE)-(int)game.released-game.riverDelta
+    int held=0;
+    for (int i=0;i<game.count;i++) if (game.pieces[i].kind==BUCKET) held+=game.pieces[i].state;
+    return held+count(WATER)+count(ICE)-(int)game.released-game.riverDelta
         -count(LAVA)-count(ORE)-count(SAND)-(int)game.minedSand-game.sprayDelta;
 }
 
@@ -38,9 +40,10 @@ int main(int argc,char **argv) {
     double used=0;
     assert(argc==2);
     int scenario=atoi(argv[1]);
-    assert(scenario>=0 && scenario<=9);
-    const char *label[]={"route","flood","turbulence","quiet","breach","thaw","chain","gas stress","river","wet shelves"};
-    const int ticks[]={400,400,8,400,N,40,120,40,N,N};
+    assert(scenario>=0 && scenario<=12);
+    const char *label[]={"route","flood","turbulence","quiet","breach","thaw","chain","gas stress","river","wet shelves",
+                         "upland","2304 rotors","576 working stacks"};
+    const int ticks[]={400,400,8,400,N,40,120,40,N,N,N,N,N};
     int active=0;
     dive(&game,42);
     draw(&game,pixels,"BAYX");
@@ -59,7 +62,27 @@ int main(int argc,char **argv) {
         if (scenario==4 || scenario==6) assert(relocate(&game,(Point){102,60}));
         // Measure the live encounters separately from generation and the first scan.
         if (scenario>=3) step(&game,0,0);
-        if (scenario==9) {
+        if (scenario==10) {
+            assert(relocate(&game,(Point){game.home.x+17,60}));
+        } else if (scenario==11) {
+            for (int i=0;i<PIECES;i++) {
+                int x=16+i%72*ROTOR_SIZE,y=16+i/72*ROTOR_SIZE;
+                assert(restorePiece(&game,(Piece){x,y,ROTOR,0,0,0}));
+            }
+        } else if (scenario==12) {
+            // Independent 9-cell shafts. Keep the diver and natural sources outside.
+            for (int i=0;i<PIECES/4;i++) {
+                int x=100+i%48*12,y=160+i/48*44;
+                game.mode=BUILD;
+                for (int k=0;k<4;k++) {
+                    game.cursor=(Point){x,y+k*GRID};
+                    game.tool=(int[]){SOURCE,SPLITTER,BUCKET,DRAIN}[k];
+                    step(&game,FIRE,FIRE);
+                }
+            }
+            game.mode=PLAY;
+            assert(game.count==PIECES);
+        } else if (scenario==9) {
             // Stacked shallow pools compete for every site in the scan window.
             for (int dy=-48;dy<=48;dy++) for (int dx=-50;dx<=50;dx++) {
                 if (abs(dy)<5) continue;

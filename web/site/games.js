@@ -100,12 +100,12 @@ export const games = [
   },
   {
     id: 'siltwake', title: 'Siltwake', color: '#61e8ed',
-    goal: 'Swim in lava, dig tunnels and build dams',
+    goal: 'Dig to the sky and build by the volcano',
     move: 'Move / aim', pause: 'Esc / Enter', keys: 'ZCYX',
-    saveVersion: 12, slots: ['siltwake-v12-0.sav', 'siltwake-v12-1.sav'],
+    saveVersion: 13, slots: ['siltwake-v13-0.sav', 'siltwake-v13-1.sav'],
     start: ['Pause', 'Resume', 'Back', 'Back', 'Back', null, 'Pause'],
     aliases: { Space: 1, Enter: 9, Escape: 9, KeyV: 2, KeyL: 4 },
-    build: [['C', 1, 'Place / toggle gate'], ['Z', 0, 'Remove'], ['L', 4, 'Previous piece'], ['R', 5, 'Next piece'], ['G', 8, 'Play']],
-    actions: [['C', 1, 'Mine / confirm'], ['Z', 0, 'Boost / back'], ['Y', 2, 'Spray', 'hold'], ['X', 3, 'Tap to cycle. Hold, aim, release.'], ['R', 5, 'Aim in place'], ['G', 8, 'Build']],
+    build: [['C', 1, 'Place'], ['Z', 0, 'Remove'], ['L', 4, 'Previous piece'], ['R', 5, 'Next piece'], ['G', 8, 'Play']],
+    actions: [['C', 1, 'Mine / switch / confirm'], ['Z', 0, 'Boost / back'], ['Y', 2, 'Spray', 'hold'], ['X', 3, 'Tap to cycle. Hold, aim, release.'], ['R', 5, 'Aim in place'], ['G', 8, 'Build']],
   },
 ]

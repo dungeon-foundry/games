@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 enum { COLS=12, ROWS=12, DX=168, DY=120, W=COLS*DX, H=ROWS*DY };
+enum { WEST=5*DX, EAST=8*DX, GROUND=76 };
 enum { SCALE = 256, REACH = 11, SWING = 9, MOTES = 144, RANGE=32, SHOTS=48, LOGS=27, HALF_LOG=8, VENTS=16, STEAM=150 };
 enum { AIR, WATER, SAND, ROCK, METAL, LAVA, RIM, ORE, OBSIDIAN, ICE, CRACK, OIL, GAS, FLAME, FRAGILE, RUBBLE, PRIMED, HOT_OIL, EARTH, PUFF };
 enum { SPRINGS=ROWS*3, FALL=7200, HEAD=4, SEALED=FALL+1, DRIPS=12, JETS=32 };
@@ -30,12 +31,19 @@ enum { MILL_RADIUS=12, MILL_STEP=12, HOME_MILL=4, HOME_SPRING=(HOME_MILL-RIVERS)
 enum { GROWTH=10, EMBER=GROWTH+1, BURNED=EMBER+6 };
 typedef struct { int x, y, age; } Site;
 typedef struct { int turn, light; } Mill;
-enum { STONE, WOOD, GATE, ROTOR, SOURCE, DRAIN, LAMP, BOMB, KINDS };
+enum { STONE, WOOD, GATE, ROTOR, SOURCE, DRAIN, LAMP, BOMB, LAVA_SOURCE, SPLITTER, BUCKET, KINDS };
 enum { DIRT=KINDS, BUILD_TOOLS }; // Dirt is terrain, never a saved Piece.
 enum { BUILT=PUFF+1, PIECES=COLS*ROWS*16, HALF=4, GRID=2*HALF+1, BURN=120, FUSE=45 };
+enum { ROTOR_SIZE=3*GRID, CAPACITY=3*GRID };
+enum { BOTH, TO_LEFT, TO_RIGHT };
+static inline int interactive(int kind) {
+    return kind==GATE || kind==SOURCE || kind==LAVA_SOURCE || kind==DRAIN || kind==LAMP || kind==SPLITTER;
+}
+static inline int extent(int kind) { return kind==ROTOR ? ROTOR_SIZE/2 : HALF; }
 typedef struct {
     uint16_t x,y;
-    uint8_t kind,state,turn,light; // open gate, or remaining burn/fuse ticks
+    uint8_t kind,state,turn,light; // state also holds splitter direction or stored drops
+    // turn is wheel angle, next splitter side, or bucket tipping flag
 } Piece;
 // A Frost cell samples four rows. A hull can meet four spills per row
 // and three falls per column, including one step of lateral motion.
@@ -71,12 +79,12 @@ typedef struct {
     int material, flash, tapMaterial, shooting, obstructed, returnBlocked;
     Shot shots[SHOTS];
     int shotCount, sprayDelta, fan;
-    Point home,trip,watered;
+    Point home,landing,trip,watered;
     uint8_t burned[H][W/8], shallow[VINES];
     int growthTicks;
     int exitFrom, exitChoice, saveNow, saveError;
     Piece pieces[PIECES];
-    int count, tool, repeat;
+    int count, tool, repeat, travelTicks;
     Point cursor;
     Blast blasts[BLASTS];
 } Game;
@@ -89,7 +97,13 @@ static inline int px(const Game *g) { return g->x / SCALE; }
 static inline int py(const Game *g) { return g->y / SCALE; }
 // World to scene translation in whole 320x240 pixels, including at the rim.
 static inline Point camera(const Game *g) {
-    return (Point){160-g->x/128-1,120-g->y/128-1};
+    Point cam={160-g->x/128-1,120-g->y/128-1};
+    if (g->mode==BUILD) {
+        int x=cam.x+2*g->cursor.x+1,y=cam.y+2*g->cursor.y+1;
+        if (x<88 || x>232) cam.x+=(x<88 ? 88 : 232)-x;
+        if (y<92 || y>156) cam.y+=(y<92 ? 92 : 156)-y;
+    }
+    return cam;
 }
 // Distance to the viewport in scene pixels. Unreachable effects go first.
 static inline int blastDistance(Blast b,Point cam) {

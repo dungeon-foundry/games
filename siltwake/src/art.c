@@ -134,16 +134,97 @@ static Color strata(Color c,int zone) {
     return mix(c,tint[zone],amount[zone]);
 }
 
+// The horizon moves more slowly than the banks. Fade daylight into the
+// actual undercut so a new tunnel still opens against the cave wall.
+static void sky(const Game *g,Point cam) {
+    int a=2*WEST+cam.x,b=2*EAST+cam.x,base=2*GROUND+cam.y;
+    if (b<=0 || a>=320 || base<-36) return;
+    if (a<0) a=0;
+    if (b>320) b=320;
+    int horizon=94+(base-120)/3;
+    int sun=76+(2*(g->home.x+17)+cam.x-160)/8;
+    for (int j=0;j<base+36 && j<240;j++) {
+        int f=j-horizon+100;
+        Color c=mix(0x398bdc,0xa2f4fc,f<0 ? 0 : f>100 ? 250 : f/4*10);
+        box(a,j,b-a,1,c);
+    }
+    int y=horizon-56;
+    disk(sun,y,23,0x93e7f9); disk(sun,y,19,0xffe98d); disk(sun,y,16,0xfffbd1);
+    for (int i=0;i<6;i++) {
+        int x=(i*89+cam.x/7+640)%500-70;
+        int v=horizon-31-(int)(hash(i,8)%51);
+        for (int j=0;j<5;j++) {
+            int r=5+hash(i,j)%8;
+            disk(x+10*j,v-r/2,r,0xfff9db);
+        }
+        box(x-6,v,57,4,0xd4faff);
+        box(x-14,v+4,39,2,0xd4faff);
+    }
+    for (int i=0;i<3;i++) {
+        int x=sun+36+10*i,v=horizon-58+i*4-i*i*3;
+        for (int k=-4;k<=4;k++) dot(x+k,v-abs(k)/2,0x375692);
+    }
+    for (int x=a;x<b;x++) {
+        int u=x-cam.x/5;
+        int peak=horizon-32+wave(u,64)/2+wave(u+5,16)/2+wave(u,4)/2;
+        int hills=horizon+6+wave(x-cam.x/3,32)/2+wave(u,8)/2;
+        int woods=horizon+26+wave(x-cam.x/2,32)/3;
+        int edge=base+12+wave(x-cam.x,16)/3;
+        Color face=wave(u+12,64)>wave(u,64) ? 0x7dbad9 : 0x6199c4;
+        for (int j=peak<0 ? 0 : peak;j<base+36 && j<240;j++) {
+            Color c=j>=woods ? 0x23667a : j>=hills ? 0x4097a4 :
+                j<horizon-18+wave(u,8) ? 0xd9fbff : face;
+            if (j>edge) c=mix(c,cave[0][j][x],(j-edge)*10);
+            dot(x,j,c);
+        }
+    }
+    for (int x=a;x<b;x++) if (!((x-cam.x/2)%9)) {
+        int h=9+hash(x-cam.x/2,4)%19;
+        int foot=horizon+31+wave(x-cam.x/2,32)/3;
+        for (int j=0;j<h;j++) {
+            int w=j/5+j%6/3;
+            if (foot-h+j<base+12) box(x-w,foot-h+j,2*w+1,1,0x23667a);
+        }
+    }
+    // A plume and falling cinders track the live vent.
+    int vent=g->home.x+70;
+    if (g->cell[38][vent]==LAVA || g->cell[37][vent]==LAVA) {
+        int x=2*vent+cam.x,v=74+cam.y;
+        for (int k=0;k<8;k++) {
+            int age=(g->tick/3+7*k)%56;
+            int u=x-age/4+wave(age,8)-4,r=4+age/6;
+            disk(u,v-age,r,age>30 ? 0xb59bb0 : 0x755979);
+            disk(u-2,v-age-2,r-2,age>30 ? 0xdfbcc0 : 0xa57988);
+        }
+        for (int k=0;k<15;k++) {
+            int t=(g->tick+13*k)%38;
+            box(x+(k-7)*t/10,v-t*(38-t)/14,2,3,k%2 ? GOLD : 0xff5023);
+        }
+    }
+    // Clip distant scenery to the opening, including when a bank is mined.
+    for (int j=0;j<240;j++) {
+        if (j>=base+36) memcpy(screen[j],cave[0][j],sizeof *screen);
+        else {
+            if (a) memcpy(screen[j],cave[0][j],a*sizeof(Color));
+            if (b<320) memcpy(screen[j]+b,cave[0][j]+b,(320-b)*sizeof(Color));
+        }
+    }
+}
+
 static void terrain(const Game *g,Point cam) {
     static const Color stone[]={0x201e39,0x2c2646,0x342f50,0x27233f,0x3d3657,0x26243e};
     static const Color dune[]={0x94857a,0xb7a692,0xcabda6,0xb4a38d,0x877970,0xab9a87};
     int t=g->tick/4;
-    int left=px(g)-84,top=py(g)-61;
-    for (int j=top;j<=py(g)+66;j++) {
+    int left=(160-cam.x)/2-84,top=(120-cam.y)/2-61;
+    for (int j=top;j<=top+127;j++) {
         int zone,weight=blend(j*SCALE,&zone);
-        for (int i=left;i<=px(g)+84;i++) {
+        for (int i=left;i<=left+168;i++) {
             int x=2*i+cam.x,y=2*j+cam.y;
             if (i<2 || j<2 || i>=W-2 || j>=H-2) {
+                if (j<2 && i>=WEST && i<EAST) {
+                    if (j==1 && g->mode==BUILD) box(x,y,2,1,CREAM);
+                    continue;
+                }
                 // Continue the strata past the unbreakable rim.
                 int seam=j+80+wave(i+8,32)/3+wave(i,8)/3;
                 Color c=stone[hash((i+96+seam/3)/6,seam/4)%6];
@@ -165,6 +246,10 @@ static void terrain(const Game *g,Point cam) {
                 int hot=wave(i+t+wave(j*3-i+t/2,8),8);
                 int surface=above!=LAVA && above!=OBSIDIAN;
                 box(x,y,2,2,surface ? 0xffc336 : hot<4 ? 0xfe5021 : 0xd42136);
+                if (above==LAVA && below==LAVA && g->cell[j][i-1]==AIR) {
+                    box(x-3,y,4,2,0xff491a);
+                    box(x-1,y,2,2,wave(j-t,8)<3 ? CREAM : 0xffac20);
+                }
                 if (hot<2 || (noise+t)%31==0) box(x,y,2,1,0xff9a26);
                 if (surface) {
                     box(x,y,2,1,CREAM);
@@ -188,10 +273,6 @@ static void terrain(const Game *g,Point cam) {
                 int h=above==AIR ? 2+wave(i*3+t,m==HOT_OIL ? 8 : 4) : 0;
                 box(x,y-h,2,h+2,0xff5523);
                 box(x,y-h/2,1,h/2+2,0xffeb68);
-            } else if (m==EARTH) {
-                box(x,y,2,2,noise%3 ? 0x96543d : 0xb46a44);
-                if (above!=EARTH) box(x,y,2,1,0xf5b66e);
-                if (noise%5==0) dot(x+1,y+1,0x603446);
             } else if (m==FRAGILE || m==RUBBLE) {
                 int crack=(i+j%2)%5==0;
                 box(x,y,2,2,crack ? 0x563339 : noise%2 ? 0xb66049 : 0xd98057);
@@ -205,10 +286,33 @@ static void terrain(const Game *g,Point cam) {
                 box(x,y,2,2,c);
                 if (noise%19==0) dot(x+1,y,0xffffff);
                 if ((noise+t/3)%503==0) star(x,y,3,0xffffff);
-            } else if (m==ROCK || m==CRACK) {
+            } else if (m==ROCK || m==EARTH || m==CRACK) {
                 int seam=j+wave(i+8,32)/3+wave(i,8)/3;
                 int chunk=hash((i+seam/3)/6,seam/4)%6;
                 Color c=stone[chunk];
+                if (j<94 && i>=WEST && i<EAST) {
+                    int d=i-g->home.x-17;
+                    int cone=d>=17 && d<=91;
+                    c=mix(c,cone ? 0x72374d : 0x976358,cone ? 70 : 128);
+                    if (seam%5==1) c=mix(c,0xd69672,44);
+                    if (below==AIR || g->cell[j][i+1]==AIR) c=0x251a35;
+                    if (above==WATER) c=0x317294;
+                    if (above==LAVA) c=0x972d30;
+                    box(x,y,2,2,c);
+                    if (above==AIR && !cone) {
+                        box(x,y,2,2,0x61b640); box(x,y-1,2,1,0xc0f556);
+                        int h=noise%5;
+                        box(x,y-1-h,1,h,0x85e44a);
+                        if (!(noise%9)) {
+                            box(x,y-7,1,6,0x27855a);
+                            disk(x,y-7,2,noise%2 ? 0xff6a86 : 0xffcf48);
+                            dot(x,y-7,CREAM);
+                        }
+                    } else if (above==AIR) box(x,y,2,1,0xae6564);
+                    else if (!cone && g->cell[j-2][i]==AIR) box(x,y,2,2,0x337044);
+                    else if (!(noise%19)) dot(x,y,cone ? 0xbc5b51 : 0xe59a6f);
+                    continue;
+                }
                 // Copper in the high east, blue slate below the broken floor.
                 if (i>480) c=mix(c,0x844347,i<640 ? (i-480)/2 : 80);
                 if (j>330) c=mix(c,0x124966,j<530 ? (j-330)/2 : 100);
@@ -289,7 +393,7 @@ static void torrents(const Game *g,Point cam) {
             int v=y+2*j;
             if (v<0 || v>=240 || g->cell[f.y+j][f.x]!=WATER) continue;
             int phase=(j+f.x-t)&31;
-            int w=f.dy>60 ? 3+wave(phase,8)/5 : 1;
+            int w=f.dy>60 || (f.y<GROUND+10 && f.x>=WEST && f.x<EAST) ? 3+wave(phase,8)/5 : 1;
             box(x-w,v,2*w+2,2,0x178edb);
             box(x-1,v,4,2,phase<9 ? 0xbaffff : 0x4feaff);
             int a=x+wave(phase/3,4)-2;
@@ -344,7 +448,7 @@ static void torrents(const Game *g,Point cam) {
 static void currents(const Game *g,Point cam) {
     for (int i=0;i<SPRINGS;i++) {
         const Spring *s=&g->springs[i];
-        if (!s->left || abs(s->x-px(g))>86 || abs(s->y-py(g))>100) continue;
+        if (!s->left || abs(2*s->x+cam.x-160)>172 || abs(2*s->y+cam.y-120)>200) continue;
         int x=2*s->x+cam.x,y=2*s->y+cam.y;
         if (g->cell[s->y][s->x]==CRACK) {
             halo(x,y,16,0x24dfff);
@@ -526,7 +630,7 @@ static void floats(const Game *g,Point cam) {
 
 static Color materialColor(int m) {
     static const Color colors[]={
-        [WATER]=0x24dfff,[LAVA]=0xff6329,[ROCK]=0xe9a05a,[OIL]=0xee79c0,
+        [WATER]=0x24dfff,[LAVA]=0xff6329,[ROCK]=0x9384b5,[OIL]=0xee79c0,
         [SAND]=0xe3d8bf,[ICE]=0xa7cdff,[GAS]=0xb8ed70,[FLAME]=0xff8e26};
     return colors[m];
 }
@@ -864,7 +968,7 @@ static void panel(const Game *g,const char *labels) {
     box(160,45,1,180,0x4c6084);
     int keyboard=labels[0]=='Z';
     int actions[]={PICK,BOOST,RELEASE,CHANGE,AIM,MOVE};
-    const char *words[]={"MINE","BOOST","SPRAY","TAP NEXT","AIM","MOVE"};
+    const char *words[]={"MINE USE","BOOST","SPRAY","TAP NEXT","AIM","MOVE"};
     for (int i=0;i<6;i++) {
         int y=57+i*31;
         if (i<4) {
@@ -947,12 +1051,12 @@ static void selection(const Game *g) {
 static void picture(int x,int y,Piece p) {
     switch (p.kind) {
     case DIRT:
-        // A sprout and the same sunlit brown soil as the filled square.
+        // A sprout and a cut through the local stone.
         box(x-11,y-3,22,14,INK);
-        box(x-9,y-1,18,10,0x96543d);
-        box(x-9,y-1,18,2,0xf5b66e);
-        box(x-7,y+3,4,3,0x603446); box(x+3,y+2,3,2,0xd5844d);
-        box(x,y+6,3,2,0x603446); box(x-6,y+2,3,1,0xd5844d);
+        box(x-9,y-1,18,10,0x514967);
+        box(x-9,y-1,18,2,0xb6aacd);
+        box(x-7,y+3,4,3,0x302744); box(x+3,y+2,3,2,0x847693);
+        box(x,y+6,3,2,0x302744); box(x-6,y+2,3,1,0x847693);
         box(x-1,y-6,2,6,0x84cd45);
         box(x-7,y-8,5,3,0xb7f347); box(x-5,y-6,4,2,0x84cd45);
         box(x+2,y-10,6,3,0xb7f347); box(x+1,y-8,5,3,0x84cd45);
@@ -1000,6 +1104,54 @@ static void picture(int x,int y,Piece p) {
             }
         }
         disk(x,y,3,INK);disk(x,y,2,p.light ? CREAM : MINT);
+        break;
+    case SPLITTER:
+        box(x-4,y-10,9,10,INK);
+        box(x-2,y-9,5,8,0x45ddff);
+        box(x-10,y-5,21,13,INK);
+        box(x-9,y+6,19,2,0xd3874e);
+        for (int d=-1;d<=1;d+=2) {
+            if (p.state==(d<0 ? TO_RIGHT : TO_LEFT)) {
+                box(x+d*5-1,y-2,3,7,0x987599);
+                continue;
+            }
+            box(d<0 ? x-8 : x,y,9,3,CREAM);
+            for (int i=0;i<5;i++) box(x+d*(9-i),y+1-i,1,1+2*i,CREAM);
+            box(x+d*8-1,y+7,3,3,MINT);
+        }
+        break;
+    case BUCKET: {
+        int water=(p.state*11+CAPACITY-1)/CAPACITY;
+        for (int i=-8;i<=8;i++) {
+            int v=y+(p.turn ? i/2 : 0),base=7-abs(i)/4;
+            box(x+i,v-6,1,base+8,INK);
+            if (abs(i)<7) {
+                box(x+i,v-5,1,base+4,0x784448);
+                if (water) box(x+i,v+base-water-1,1,water,0x40ccfc);
+            }
+            box(x+i,v+base,1,2,GOLD);
+            box(x+i,v-7,1,2,CREAM);
+        }
+        for (int d=-1;d<=1;d+=2) {
+            disk(x+8*d,y,2,INK); disk(x+8*d,y,1,GOLD);
+        }
+        if (p.turn) box(x+5,y+5,3,6,MINT);
+        break;
+    }
+    case LAVA_SOURCE:
+        // Twin furnace horns and a white-hot zigzag instead of a round drop.
+        box(x-10,y-7,19,9,INK);
+        for (int i=-1;i<=1;i+=2) {
+            box(x+i*6-2,y-10,5,7,INK);
+            box(x+i*6-1,y-9,3,5,0xbd6c4a);
+        }
+        box(x-8,y-5,15,4,0xff5421);
+        for (int i=-6;i<=4;i+=5) box(x+i,y-5,2,3,GOLD);
+        for (int i=0;i<10;i++) {
+            int u=x+6-wave(i,4);
+            box(u-3,y+i,7,2,INK); box(u-2,y+i,5,1,0xff5124); box(u,y+i,2,1,CREAM);
+        }
+        star(x-5,y+5,3,GOLD);
         break;
     case SOURCE:
         box(x-10,y-10,17,8,INK); box(x-9,y-9,15,5,0x6da6cc);
@@ -1055,16 +1207,26 @@ static void structures(const Game *g,Point cam) {
     for (int i=0;i<g->count;i++) {
         Piece p=g->pieces[i];
         int x=cam.x+2*p.x+1,y=cam.y+2*p.y+1;
-        if (p.kind==LAMP || (p.kind==ROTOR && p.light)) {
+        if (p.kind==ROTOR) {
+            wheelLight((Point){p.x,p.y},(Mill){p.turn,p.light},cam);
+        } else if (p.kind==LAMP && !p.state) {
             if (x>=-38 && x<358 && y>=-38 && y<278)
-                glow(x,y,p.kind==LAMP ? 38 : 32,p.kind==LAMP ? GLOW : p.light);
+                glow(x,y,38,GLOW);
         }
     }
     for (int i=0;i<g->count;i++) {
         Piece p=g->pieces[i];
         int x=cam.x+2*p.x+1,y=cam.y+2*p.y+1;
+        if (p.kind==ROTOR) {
+            waterwheel((Point){p.x,p.y},(Mill){p.turn,p.light},cam);
+            continue;
+        }
         if (x<-12 || x>331 || y<-12 || y>251) continue;
         tilePicture(x,y,p,0);
+        if (p.state && interactive(p.kind) && p.kind!=GATE && p.kind!=SPLITTER) {
+            disk(x,y,7,INK);
+            for (int i=-1;i<=1;i+=2) box(x+i*3-1,y-4,3,9,CREAM);
+        }
         if (p.state && (p.kind==BOMB || p.kind==WOOD)) {
             for (int j=-1;j<=1;j++) {
                 int h=wave(g->tick/3+j*3,8);
@@ -1091,27 +1253,42 @@ static void building(const Game *g,Point cam,const char *buttons) {
         int a=(i-x+41*GRID)%(2*GRID),b=(j-y+41*GRID)%(2*GRID);
         if (a<2 || b<2) dot(i,j,mix(screen[j][i],a==0 || b==0 ? CREAM : INK,100));
     }
-    if (k<0) tilePicture(x,y,(Piece){.kind=g->tool},1);
+    int radius=GRID;
+    if (k<0) {
+        // Minus clears only terrain in the central square, even with
+        // a three-square wheel on the plus cursor.
+        for (int j=-HALF;j<=HALF;j++) for (int i=-HALF;i<=HALF;i++) {
+            int m=g->cell[g->cursor.y+j][g->cursor.x+i];
+            if (m==ROCK || m==EARTH) dot(x+2*i,y+2*j,PINK);
+        }
+    }
+    if (k>=0 && g->pieces[k].kind==ROTOR) {
+        x=cam.x+2*g->pieces[k].x+1;
+        y=cam.y+2*g->pieces[k].y+1;
+        radius=ROTOR_SIZE;
+    } else if (k<0 && g->tool==ROTOR) {
+        waterwheel(g->cursor,(Mill){0},cam);
+        radius=ROTOR_SIZE;
+    } else if (k<0) tilePicture(x,y,(Piece){.kind=g->tool},1);
     for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2) {
-        int a=x+GRID*i,b=y+GRID*j;
+        int a=x+radius*i,b=y+radius*j;
         box(a-1-(i>0 ? 6 : 0),b-1,9,3,CREAM);
         box(a-1,b-1-(j>0 ? 6 : 0),3,9,CREAM);
     }
-    if (!ok && (k<0 || g->pieces[k].kind==GATE)) stopped(x,y);
-    else if (k>=0 && !ok) {
+    if (!ok && k<0) stopped(x,y);
+    else if (k>=0) {
         disk(x+10,y-10,6,INK); box(x+6,y-11,9,3,PINK);
     } else {
         disk(x+10,y-10,7,INK);
-        if (k>=0) arrow(x+10,y-10,g->pieces[k].state ? -1 : 1,MINT);
-        else { box(x+6,y-11,9,3,MINT); box(x+9,y-14,3,9,MINT); }
+        box(x+6,y-11,9,3,MINT); box(x+9,y-14,3,9,MINT);
     }
     box(0,0,320,40,INK);
     int keyboard=buttons[0]=='Z',xbox=buttons[0]=='A';
     for (int i=0;i<BUILD_TOOLS;i++) {
-        int a=40+i*30,chosen=i==g->tool;
-        box(a-14,3,28,30,chosen ? CREAM : 0x415879);
-        box(a-12,5,24,26,chosen ? 0x825134 : 0x17203d);
-        picture(a,18,(Piece){.kind=i});
+        int a=39+i*22,chosen=i==g->tool;
+        box(a-11,3,21,30,chosen ? CREAM : 0x415879);
+        box(a-10,5,19,26,chosen ? 0x825134 : 0x17203d);
+        tilePicture(a,18,(Piece){.kind=i},0);
         if (chosen) for (int j=0;j<6;j++) box(a-j,39-j,2*j+1,1,GOLD);
     }
     center(12,9,keyboard ? "L" : xbox ? "LB" : "L1",CREAM);
@@ -1133,7 +1310,7 @@ static void building(const Game *g,Point cam,const char *buttons) {
         disk(a,229,8,CREAM);
         text(a-2,226,(char[]){buttons[1-i],0},INK);
         if (i) box(a+14,228,13,3,PINK);
-        else if (k>=0 && g->pieces[k].kind==GATE) picture(a+23,229,(Piece){.kind=GATE,.state=!g->pieces[k].state});
+        else if (!ok) stopped(a+21,229);
         else { box(a+15,228,13,3,MINT); box(a+20,223,3,13,MINT); }
     }
 }
@@ -1145,11 +1322,13 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         ready=1;
     }
     screen=pixels;
-    int zone,weight=blend(g->y,&zone);
+    Point cam=camera(g);
+    int depth=g->mode==BUILD ? (119-cam.y)*128 : g->y;
+    int zone,weight=blend(depth,&zone);
     if (!weight) memcpy(screen,cave[zone],sizeof cave[zone]);
     else for (int j=0;j<240;j++) for (int i=0;i<320;i++)
         dot(i,j,mix(cave[zone][j][i],cave[zone+1][j][i],weight));
-    Point cam=camera(g);
+    sky(g,cam);
     for (int i=0;i<MILLS;i++) waterwheel(millCenter(g,i),g->mills[i],cam);
     terrain(g,cam);
     int darkness=zone==4 ? 256 : zone==3 ? weight : 0;
@@ -1168,7 +1347,7 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         if (!p->life) continue;
         int x=p->x/128+cam.x,y=p->y/128+cam.y;
         static const Color colors[]={CREAM,MINT,0xd8cbb1,0xb08cac,INK,0xff6329,INK,0xffff76,
-            0x555962,0xcfffff,MINT,0xff89c5,0xd4ff79,GOLD,0xffb67d,0xffb67d,0xd4ff79,0xff89c5,0xe9a05a,0xffeee0};
+            0x555962,0xcfffff,MINT,0xff89c5,0xd4ff79,GOLD,0xffb67d,0xffb67d,0xd4ff79,0xff89c5,0x9384b5,0xffeee0};
         _Static_assert(sizeof colors/sizeof *colors==PUFF+1,"missing particle color");
         Color c=colors[p->kind];
         if (p->kind==PUFF) puff(g,cam,x,y,2,c);

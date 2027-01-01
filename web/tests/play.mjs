@@ -1803,7 +1803,7 @@ async function siltwakeMaterials(page) {
   assert.ok(await page.locator('#controls').isVisible())
   assert.deepEqual(await page.locator('#controls .lit').allTextContents(), ['A', 'B', 'Y', 'X'])
   assert.deepEqual(await page.locator('#controls dd').allTextContents(),
-    ['Move / aim', 'Mine / confirm', 'Boost / back', 'Spray', 'Tap to cycle. Hold, aim, release.', 'Aim in place', 'Build'])
+    ['Move / aim', 'Mine / switch / confirm', 'Boost / back', 'Spray', 'Tap to cycle. Hold, aim, release.', 'Aim in place', 'Build'])
   assert.deepEqual(await page.locator('#controls kbd').allTextContents(), ['R1', 'Select'])
   assert.ok(await page.locator('#tip').isHidden())
   let touchGuide
@@ -1978,30 +1978,104 @@ async function siltwakeMaterials(page) {
   assert.equal((await latest()).readUInt32LE(28), water)
 
   startX = (await latest()).readUInt32LE(16) // Reset generates a new landing.
-  // Check the saved records across page reloads. A fresh pickaxe
-  // press must remove the entire piece, including the open gate.
-  for (let kind = 0; kind < 8; kind++) {
+  // Each test starts with Stone after reload. The wheel needs another
+  // square of clearance. Build confirms never operate an existing device.
+  for (let kind = 0; kind < 11; kind++) {
     await touch(8)
     assert.deepEqual(await page.locator('#controls dd').allTextContents(),
-      ['Move cursor', 'Place / toggle gate', 'Remove', 'Previous piece', 'Next piece', 'Play'])
-    await key(page, 'l') // Dirt wraps left from Stone.
+      ['Move cursor', 'Place', 'Remove', 'Previous piece', 'Next piece', 'Play'])
+    if (kind === 3) await touch(15)
+    for (let i = 0; i < kind; i++) await touch(5)
     await touch(1)
-    if (kind === 7) await touch(4)
-    else for (let i = 0; i <= kind; i++) await touch(5)
-    await touch(1)
-    if (kind === 2) await touch(1)
+    await key(page, 'Space')
     await touch(8)
     const b = await latest()
     assert.equal(b.toString('ascii', 0, 4), 'SWCF')
     assert.equal(b.readUInt32LE(b.length - 8), 1)
     assert.equal(b.at(-12), kind)
-    assert.equal(b.at(-11), Number(kind === 2))
+    assert.equal(b.at(-11), 0)
     await page.reload()
     await ready(page)
-    await key(page, 'Space', 0)
+    const interactive = [2, 4, 5, 6, 8, 9].includes(kind)
+    await key(page, 'Space', interactive ? 400 : 0)
     assert.equal(await checkpoint(), water)
+    if (interactive) {
+      assert.equal((await latest()).at(-11), 1)
+      await page.reload()
+      await ready(page)
+      await pad(page, 8, 0)
+      await tap(page, 8)
+      await tap(page, 1)
+      await tap(page, 8)
+      assert.equal((await latest()).at(-11), 1)
+    } else assert.notEqual((await latest()).toString('ascii', 0, 4), 'SWCF')
+    await touch(8)
+    if (kind === 3) await touch(15)
+    for (let i = 0; i < kind; i++) await touch(5)
+    await touch(1)
+    if (kind === 3) await touch(14)
+    if (kind === 2) await tap(page, 0)
+    else await touch(0)
+    await touch(8)
     assert.notEqual((await latest()).toString('ascii', 0, 4), 'SWCF')
+    await page.reload()
+    await ready(page)
   }
+  // Route the actual spout through a splitter into two stacked buckets.
+  // Read their live levels from rotating saves while the diver stays home.
+  await touch(8)
+  for (let i = 0; i < 3; i++) await touch(4)
+  await touch(1) // Both
+  await touch(12)
+  for (let i = 0; i < 5; i++) await touch(4)
+  await touch(1) // Water
+  await touch(13)
+  await touch(13)
+  for (let i = 0; i < 6; i++) await touch(5)
+  await touch(1)
+  await touch(13)
+  await touch(1)
+  await touch(8)
+  const levels = new Set()
+  await pad(page, 1, 0) // The host requires neutral after reconnect.
+  for (const direction of [0, 1, 2, 0]) {
+    if (levels.size) await tap(page, 1)
+    await frames(page, 30)
+    await checkpoint()
+    const b = await latest()
+    assert.equal(b.readUInt32LE(b.length - 8), 4)
+    assert.deepEqual([-36, -28, -20, -12].map(i => b.at(i)), [9, 4, 10, 10])
+    assert.equal(b.at(-35), direction)
+    levels.add(b.at(-19) + 32 * b.at(-11))
+  }
+  assert.ok(levels.size > 1, 'bucket levels must change')
+  await page.reload()
+  await ready(page)
+  await key(page, 'g')
+  for (const code of ['z', 'ArrowUp', 'z', 'ArrowDown', 'ArrowDown', 'z', 'ArrowDown', 'z']) await key(page, code)
+  await key(page, 'g')
+  assert.notEqual((await latest()).toString('ascii', 0, 4), 'SWCF')
+  await page.reload()
+  await ready(page)
+  // The down-left square overlaps the end of the brass pad.
+  await key(page, 'g')
+  await key(page, 'l')
+  await touch(14)
+  await touch(14)
+  await touch(13)
+  await touch(1)
+  await touch(8)
+  const bank = await latest()
+  assert.equal(bank.toString('ascii', 0, 4), 'SWCD')
+  await touch(8)
+  await touch(14)
+  await touch(14)
+  await touch(13)
+  await key(page, 'z')
+  await touch(8)
+  assert.notEqual((await latest()).toString('ascii', 0, 4), 'SWCD')
+  await page.reload()
+  await ready(page)
   // The starting rock shelf begins directly below the diver's feet.
   await touch(8)
   await touch(14)
@@ -2225,6 +2299,7 @@ for (const name of engines) {
       localStorage.setItem('pixel-arcade/9/siltwake', 'dormant')
       localStorage.setItem('pixel-arcade/10/siltwake', 'dormant')
       localStorage.setItem('pixel-arcade/11/siltwake', 'dormant')
+      localStorage.setItem('pixel-arcade/12/siltwake', 'dormant')
     })
     const checkpoints = new Map()
     for (const game of games) {

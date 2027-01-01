@@ -8,7 +8,7 @@ Explore the surface and caves with a pickaxe, a jet and an unlimited eight-mater
 
 New worlds start on a dry shelf near the middle of the map in the Buried Ruins. The camera follows the diver during play. Swim through water or lava for as long as you like. The diver is invincible. Use the house in Pause to go home. Look for blue pools, frosty white ice, muted tan sand, pink oil, green gas, red lava and near-black Obsidian.
 
-**Reach daylight.** From the starting spot, hold **↑ + A + B** (keyboard **↑ + Space + Z**) to dig and boost straight up. Release when you see sky. The river drops underground on the left. Climb the stepped lava ledges to the right and fly over the cone to reach open building land. Both streams recirculate real drops from below. Blocking an outlet or drying its intake stops the flow. Descend your shaft with **↓ + A** or choose **Go Home** in Pause.
+**Reach daylight.** From the starting spot, hold **F** in the browser, **↑ + A + B** on the handheld or **↑ + Space + Z** on the keyboard to dig and boost straight up. Release when you see sky. The river drops underground on the left. Climb the stepped lava ledges to the right and fly over the cone to reach open building land. The surface river keeps flowing even if you dig a new channel and drain its lower pool. Clear a blocked outlet to restart it. Cave springs and lakes still have limited supplies. The volcano sends pulses of lava up from its pool and stops if the intake runs dry. Descend your shaft with **↓ + A** or choose **Go Home** in Pause.
 
 Walk left across the brass home pad to the ice. Boost over the wall on the right, or dig through it. To explore below, mine straight down from the starting spot. Boost back up or use Pause → Go Home. The brass pad and the outer rim resist the pickaxe.
 
@@ -32,20 +32,22 @@ Beyond the opening, each world has its own paths and deposits. Look for high chi
 
 ## Build anywhere
 
-Tap **Select** (**G**) to freeze play. Move with the D-pad or stick. Hold a direction to travel faster. The camera follows the cursor right to the rim, even through solid ground. Tap Select again to save, return to the diver and start the flow.
+In the browser, press **B** or **G** to open Build. Scroll, click a picture or press **Q / E** to choose. Point at a square and left-click to place or right-click to remove. Hold **WASD** or the arrows to travel. Press **B** or **G** again to return to play.
+
+On the handheld, tap **Select** to freeze play. Move with the D-pad or stick. Hold a direction to travel faster. The camera follows the cursor right to the rim, even through solid ground. Tap Select again to save, return to the diver and start the flow.
 
 Choose a picture with **L1 / R1** (**L / R**). From left to right the palette shows **Stone, Wood, Floodgate, Waterwheel, Water Source, Drain, Lamp, Explosive, Lava Source, Water Splitter, Tipping Bucket, Dirt**. Go left once from Stone for Dirt.
 
 - **A** places at the plus. A barred circle marks a blocked placement. A second press leaves any existing device and its settings alone.
 - **B** removes the device under the cursor in any state. Otherwise it clears ordinary ground and Earth in the central square, marked with pink dots. Release before pressing again. The cut stays when you take a piece away.
-- Placement replaces the contents of a 9×9 square. The full waterwheel takes three squares across and three down. Target any of its nine squares to remove it. Pieces must fit inside the rim, clear other devices and leave the diver free. Build can cut through the pad, a spring seal or the buried gallery. In normal play the gallery still requires digging.
+- Placement replaces the contents of a 9×9 square. A new splitter spans three squares centered on the cursor. Target any of the three to remove it. The full waterwheel takes three squares across and three down. Target any of its nine squares to remove it. Pieces must fit inside the rim, clear other devices and leave the diver free. Build can cut through the pad, a spring seal or the buried gallery. In normal play the gallery still requires digging.
 - **Dirt** lays the same Earth you can spray. Both blend into the surrounding rock and take no device slots. The pickaxe cuts all three. Strong currents can wear away placed Earth. Natural rock holds firm.
 
 **In play**, aim and tap the pickaxe to open or close a gate, switch a source, drain or lamp, or turn the splitter from Both to Left to Right and back to Both. Release before the next change. Raised bars mark an open gate. Keep the diver, logs and debris clear when closing it. Two pause bars mark a switched-off device. A normal swing takes down stone, wood, wheels, buckets and explosives safely, including a lit fuse.
 
-Put a Water Source above a splitter. Arrows mark the active outlets. Both alternates drops between open sides. Stack buckets just below. Each catches 27 drops, tips and pours up to nine per tick, then resets. A blocked bucket retains the remaining water and incoming water can spill over. Removing the bucket returns its contents to the grid. A drain removes water from its square. To power a wheel, place its center two squares below a Water Source so the paddles fit.
+Put a Water Source above any part of a splitter. Arrows mark the active outlets. Both alternates drops between open sides. Place a bucket under each outer square. Each catches 27 drops, tips and pours up to nine per tick, then resets. A blocked bucket retains the remaining water and incoming water can spill over. Removing the bucket returns its contents to the grid. A drain removes water from its square. To power a wheel, place its center two squares below a Water Source so the paddles fit.
 
-Water and Lava Sources emit one drop per tick while switched on and clear. Block the nozzle, switch it off or remove it to stop the flow. Water cools lava into Obsidian and steam. Spouts, splitters, buckets, wheels, drains, burns and fuses keep working offscreen. Wood floats within 168 cells horizontally and 120 vertically of the diver. Spray Fire onto wood to burn it away, or onto an explosive to start its fuse.
+A Water Source never runs out. It emits one drop per tick while switched on and clear. A Lava Source also emits one drop per clear tick. Only the volcano pulses. Block the nozzle, switch it off or remove it to stop the flow. Water cools lava into Obsidian and steam. Spouts, splitters, buckets, wheels, drains, burns and fuses keep working offscreen. Wood floats within 168 cells horizontally and 120 vertically of the diver. Spray Fire onto wood to burn it away, or onto an explosive to start its fuse.
 
 A world holds 2,304 devices. A filled grid and a barred circle show when the world is full. Remove one to make space. There are no costs or supplies to collect.
 
@@ -77,9 +79,11 @@ Water and Lava fall and flow on landing. Earth grains pass through water and sti
 
 **Try an Earth dam.** Select Earth with one tap of **X** from Water. Find the upper pool with the log and hanging sand. Just to the right of the sand shelf, boost briefly above the water. Hold **R1 + ↓ + Y** for about a second. The wall grows from the riverbed, the left fall dries up and the pool on the right rises. Mine down through the wall with **A** to restart the fall. Stop before cutting the riverbed. In deep water, reinforce a thin dam with more Earth. A dry-backed wall up to three cells thick can give way after three seconds under at least 19 cells of water.
 
-In the browser, use the on-screen pad with touch or a mouse. On the game screen itself, hold the left mouse button to mine or the right button to boost. On a standard controller use the same positions as the handheld. For example, on an Xbox pad X sprays, Y cycles materials or opens the wheel and RB steadies aim. Pause labels each action beside its button for the active layout. Release held buttons after a menu change.
+**Browser controls.** Move with **WASD** and point to aim in eight directions independently. Left-click to mine or operate a device and right-click to spray. Hold **Shift** to boost or **F** to dig and fly up. Hold **X**, point at a material and release. Use arrows to take over aiming or **R** to aim in place. In menus, left click confirms and right click goes back. The on-screen pad works with touch or a mouse. On a standard controller use the same positions as the handheld. For example, on an Xbox pad X sprays, Y cycles materials or opens the wheel and RB steadies aim. Pause labels each action beside its button for the active layout. Release held buttons after a menu change.
 
 ## Returning and starting fresh
+
+Existing v13 splitters keep their single square and original outlets so nearby pieces and plumbing stay intact. Remove and rebuild one with room on both sides to use the wider design. Back up both slots before switching versions. Older builds cannot load a slot containing a wide splitter. They may open an earlier checkpoint, but saving stays locked to protect both slots.
 
 - **Triangle · Resume** continues your cave. Opening the game again restores the latest save.
 - **House · Go Home** takes you to the starting pad. Near home, choose **Return to Dive** to go back. A shallow trip keeps your deeper return point. If sand buries the spot, you land nearby or stay home.

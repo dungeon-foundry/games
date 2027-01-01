@@ -57,7 +57,31 @@ static int key(int code) {
 
 static int held(void) { return keys|alias|buttons|axis[0]|axis[1]; }
 
+#ifdef __EMSCRIPTEN__
+EMSCRIPTEN_KEEPALIVE void webClimb(int down) {
+    alias=down ? CLIMB : 0;
+    if (down) pressed|=CLIMB;
+}
+
+// Browser coordinates are already scaled to the 320 by 240 scene.
+EMSCRIPTEN_KEEPALIVE int webPoint(int x,int y,int click) {
+    if (x<0) { game.mouseAim=0; return 0; }
+    if (game.mode==BUILD) return pointBuild(&game,x,y,click);
+    if (game.mode!=PLAY) return 1;
+    x-=160; y-=120;
+    int d=0;
+    if (abs(x)*100>abs(y)*41) d|=x<0 ? LEFT : RIGHT;
+    if (abs(y)*100>abs(x)*41) d|=y<0 ? UP : DOWN;
+    game.mouseAim=d;
+    if (game.wheel==WHEEL && d) game.direction=d;
+    return game.wheel!=WHEEL;
+}
+#endif
+
 static void aimWheel(int previous) {
+#ifdef __EMSCRIPTEN__
+    if (game.mouseAim) { game.direction=game.mouseAim; return; }
+#endif
     int d=held()&15;
     // On the way to center one axis often releases a few samples first.
     // A new press wins immediately. A remaining axis must stay engaged.
@@ -156,6 +180,10 @@ static void webTick(void) {
     int before=game.mode;
     input();
     if (game.mode!=EXIT) step(&game,held(),pressed);
+#ifdef __EMSCRIPTEN__
+    game.clicked=0;
+    if (game.mode!=before) game.mouseAim=game.pinned=0;
+#endif
     int discard=before==DISCARD && game.mode==EXIT && (pressed&FIRE) && !closing;
     pressed=closing=0;
     if (!discard && (game.mode==EXIT || game.saveNow ||

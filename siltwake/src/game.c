@@ -940,7 +940,7 @@ static void resumeClimb(Game *g,Site *v) {
 }
 
 static int inside(Piece p,int x,int y) {
-    return abs(x-p.x)<=extent(p.kind) && abs(y-p.y)<=extent(p.kind);
+    return abs(x-p.x)<=halfWidth(p) && abs(y-p.y)<=extent(p.kind);
 }
 
 static int pieceAt(const Game *g,int x,int y) {
@@ -1734,38 +1734,47 @@ static int solid(Piece p) {
 // reserved cell to return to, even inside a completely flooded enclosure.
 static int tray(int kind) { return kind==SPLITTER || kind==BUCKET; }
 
-static int overlapsPiece(const Game *g,int x,int y,int h,int skip,int *target) {
+// Rim squares can overlap the home grid, and floating pieces can move off
+// it. Placement snaps, but the removal outline and action need the same owner.
+static Point buildTarget(const Game *g) {
+#ifdef __EMSCRIPTEN__
+    if (g->pinned) return g->pointed;
+#endif
+    return g->cursor;
+}
+
+static int overlapsPiece(const Game *g,int x,int y,int w,int h,int skip,int *target) {
     int overlap=0;
     if (target) *target=-1;
     for (int i=0;i<g->count;i++) {
         Piece p=g->pieces[i];
-        int reach=h+extent(p.kind);
-        if (i==skip || abs(x-p.x)>reach || abs(y-p.y)>reach) continue;
+        if (i==skip || abs(x-p.x)>w+halfWidth(p) || abs(y-p.y)>h+extent(p.kind)) continue;
         if (!target) return 1;
         // A preview can clip a neighbor before we find the cursor owner.
         overlap=1;
-        if (inside(p,x,y)) { *target=i; break; }
+        Point hit=buildTarget(g);
+        if (inside(p,hit.x,hit.y)) { *target=i; break; }
     }
     return overlap;
 }
 
 // Solid footprints are a cache. Only the piece record is authoritative on disk.
 static void footprint(Game *g,Piece p,int m) {
-    int h=extent(p.kind);
-    fill(g,p.x-h,p.y-h,2*h+1,2*h+1,m);
-    wake(g,p.x-h,p.x+h,p.y-h,p.y+h);
+    int w=halfWidth(p),h=extent(p.kind);
+    fill(g,p.x-w,p.y-h,2*w+1,2*h+1,m);
+    wake(g,p.x-w,p.x+w,p.y-h,p.y+h);
 }
 
 // Replace in place, without invoking mining, thawing or ignition. Keep
 // the same signed material balance as spraying and cooling.
 static void replaceSquare(Game *g,Piece p) {
-    int h=extent(p.kind);
-    for (int y=p.y-h;y<=p.y+h;y++) for (int x=p.x-h;x<=p.x+h;x++) {
+    int w=halfWidth(p),h=extent(p.kind);
+    for (int y=p.y-h;y<=p.y+h;y++) for (int x=p.x-w;x<=p.x+w;x++) {
         int m=g->cell[y][x];
         g->sprayDelta+=(m==LAVA || m==ORE || m==SAND)-(m==WATER || m==ICE);
     }
     footprint(g,p,p.kind==DIRT ? EARTH : solid(p) ? BUILT : AIR);
-    if (tray(p.kind)) fill(g,p.x-HALF,p.y-1,GRID,3,BUILT);
+    if (tray(p.kind)) fill(g,p.x-w,p.y-1,2*w+1,3,BUILT);
 
     // Remove dislodged decorations and decks. Fixed mouths stay in the
     // world and only run through an open outlet. Unseal a replaced crack.
@@ -1775,7 +1784,7 @@ static void replaceSquare(Game *g,Piece p) {
     }
     for (int i=0;i<LOGS;i++) {
         Point q=g->logs[i];
-        if (abs(q.x-p.x)<=h+HALF_LOG && abs(q.y-p.y)<=h) g->logs[i]=(Point){0};
+        if (abs(q.x-p.x)<=w+HALF_LOG && abs(q.y-p.y)<=h) g->logs[i]=(Point){0};
     }
     for (int i=0;i<SPRINGS;i++) {
         Spring *s=&g->springs[i];
@@ -1813,7 +1822,7 @@ static void replaceSquare(Game *g,Piece p) {
     int visible=0;
     for (int i=0;i<g->motionCount;i++) {
         Flow f=g->flows[i];
-        if (overlaps(f,p.x,h) && f.y<=p.y+h && f.y+f.dy>=p.y-h) continue;
+        if (overlaps(f,p.x,w) && f.y<=p.y+h && f.y+f.dy>=p.y-h) continue;
         g->flows[n++]=f;
         visible+=i<g->flowCount;
     }
@@ -1826,7 +1835,7 @@ static void replaceSquare(Game *g,Piece p) {
         int k=0;
         for (;k<=abs(j->dx);k++) {
             int x=j->x+(j->dx>0 ? k : -k);
-            if (abs(x-p.x)<=h && j->y+j->drop[k]>=p.y-h &&
+            if (abs(x-p.x)<=w && j->y+j->drop[k]>=p.y-h &&
                 j->y+j->drop[k>0 ? k-1 : 0]<=p.y+h) break;
         }
         if (k>abs(j->dx)) g->jets[n++]=*j;
@@ -1838,31 +1847,33 @@ static void dismantle(Game *g,int i) {
     Piece p=g->pieces[i];
     if (solid(p)) footprint(g,p,AIR);
     if (tray(p.kind)) {
-        for (int j=0;j<CAPACITY;j++)
-            g->cell[p.y+1-j/GRID][p.x-HALF+j%GRID]=p.kind==BUCKET && j<p.state ? WATER : AIR;
-        wake(g,p.x-HALF,p.x+HALF,p.y-1,p.y+1);
+        int w=halfWidth(p);
+        fill(g,p.x-w,p.y-1,2*w+1,3,AIR);
+        if (p.kind==BUCKET) for (int j=0;j<p.state;j++)
+            g->cell[p.y+1-j/GRID][p.x-HALF+j%GRID]=WATER;
+        wake(g,p.x-w,p.x+w,p.y-1,p.y+1);
     }
     g->pieces[i]=g->pieces[--g->count];
     g->pieces[g->count]=(Piece){0};
 }
 
 int restorePiece(Game *g,Piece p) {
-    int h=extent(p.kind);
+    int w=halfWidth(p),h=extent(p.kind);
     int maxState=p.kind==WOOD ? BURN : p.kind==BOMB ? FUSE :
         p.kind==BUCKET ? CAPACITY : p.kind==SPLITTER ? TO_RIGHT : interactive(p.kind);
     int maxTurn=p.kind==ROTOR ? 63 : tray(p.kind);
-    if (g->count>=PIECES || p.x<h+2 || p.x>=W-h-2 || p.y<h+2 || p.y>=H-h-2 ||
-        p.kind>=KINDS || p.state>maxState || (p.kind!=ROTOR && p.light) ||
+    if (g->count>=PIECES || p.x<w+2 || p.x>=W-w-2 || p.y<h+2 || p.y>=H-h-2 ||
+        p.kind>=KINDS || p.state>maxState || (p.kind!=ROTOR && p.light && !wideTray(p)) ||
         p.turn>maxTurn || (p.kind==BUCKET && ((!p.turn && p.state==CAPACITY) || (p.turn && !p.state))) ||
-        p.light>GLOW || overlapsPiece(g,p.x,p.y,h,-1,NULL)) return 0;
+        p.light>GLOW || overlapsPiece(g,p.x,p.y,w,h,-1,NULL)) return 0;
     if (solid(p)) {
         for (int j=-h;j<=h;j++) for (int i=-h;i<=h;i++)
             if (g->cell[p.y+j][p.x+i]!=AIR) return 0;
         footprint(g,p,BUILT);
     } else if (tray(p.kind)) {
-        for (int j=-1;j<=1;j++) for (int i=-HALF;i<=HALF;i++)
+        for (int j=-1;j<=1;j++) for (int i=-w;i<=w;i++)
             if (g->cell[p.y+j][p.x+i]!=AIR) return 0;
-        fill(g,p.x-HALF,p.y-1,GRID,3,BUILT);
+        fill(g,p.x-w,p.y-1,2*w+1,3,BUILT);
     }
     g->pieces[g->count++]=p;
     return 1;
@@ -1897,11 +1908,11 @@ static int protectedSite(const Game *g,int x,int y) {
 // Return the current target even on a blocked square. Removal can swap
 // the last piece into this slot, so never reuse an index across actions.
 int canBuild(const Game *g,int *target) {
-    int x=g->cursor.x,y=g->cursor.y,h=extent(g->tool);
-    if (overlapsPiece(g,x,y,h,-1,target) || (g->tool!=DIRT && g->count==PIECES)) return 0;
-    if (x<h+2 || y<h+2 || x>=W-h-2 || y>=H-h-2) return 0;
+    int x=g->cursor.x,y=g->cursor.y,w=halfWidth(buildPiece(g)),h=extent(g->tool);
+    if (overlapsPiece(g,x,y,w,h,-1,target) || (g->tool!=DIRT && g->count==PIECES)) return 0;
+    if (x<w+2 || y<h+2 || x>=W-w-2 || y>=H-h-2) return 0;
     int wall=g->tool==DIRT || solid((Piece){.kind=g->tool});
-    for (int j=y-h;j<=y+h;j++) for (int i=x-h;i<=x+h;i++) {
+    for (int j=y-h;j<=y+h;j++) for (int i=x-w;i<=x+w;i++) {
         int m=g->cell[j][i];
         if (m==RIM || m==BUILT) return 0;
         if ((wall || (tray(g->tool) && abs(j-y)<=1)) && suit(g,i,j)) return 0;
@@ -1927,16 +1938,58 @@ static int advance(int pos,int dir,int origin,int size) {
     return next;
 }
 
+#ifdef __EMSCRIPTEN__
+// Use the displayed camera, even after keyboard travel. The cursor normally
+// moves the camera, so freeze that translation until the next directional step.
+static int pointedSquare(int pixel,int origin,int size) {
+    if (pixel<4 || pixel>=2*(size-2)) return -1;
+    int pos=snap(pixel/2,origin,size);
+    if (pixel/2<pos-HALF) return HALF+2;
+    if (pixel/2>pos+HALF) return size-HALF-3;
+    return pos;
+}
+
+int pointBuild(Game *g,int x,int y,int click) {
+    if (g->clicked) return 0; // A later move in this frame cannot redirect a press.
+    if (y<40) {
+        if (click==1 && x>=28 && x<28+22*BUILD_TOOLS && y>=3 && y<33)
+            g->tool=(x-28)/22;
+        return 0;
+    }
+    if (y>=219) return 0;
+    Point cam=camera(g);
+    int i=pointedSquare(x-cam.x,g->home.x+17,W);
+    int j=pointedSquare(y-cam.y,g->home.y-1,H);
+    if (i<0 || j<0) return 0;
+    g->view=cam;
+    g->pointed=(Point){(x-cam.x)/2,(y-cam.y)/2};
+    g->pinned=1;
+    g->cursor=(Point){i,j};
+    g->clicked=click;
+    return 1;
+}
+#endif
+
 static void build(Game *g,int keys,int pressed) {
+    int click=0;
+#ifdef __EMSCRIPTEN__
+    click=g->clicked;
+    if (click) {
+        g->blocked|=keys&15;
+        keys&=~15;
+    }
+#endif
     if (pressed&(PREV|BRACE)) {
         g->tool=(g->tool+BUILD_TOOLS+!!(pressed&BRACE)-!!(pressed&PREV))%BUILD_TOOLS;
-        return;
+        // A wheel event and a grid press can arrive in one SDL batch.
+        if (!click) return;
     }
     // A minus press belongs to the displayed square, even on an auto-repeat
     // tick. Never pass a held face button through to the next target.
     if (pressed&JET) {
         if (keys&FIRE) return;
-        int x=g->cursor.x,y=g->cursor.y,k=pieceAt(g,x,y);
+        Point hit=buildTarget(g);
+        int x=g->cursor.x,y=g->cursor.y,k=pieceAt(g,hit.x,hit.y);
         if (k>=0) dismantle(g,k);
         else {
             for (int j=y-HALF;j<=y+HALF;j++) for (int i=x-HALF;i<=x+HALF;i++) {
@@ -1954,10 +2007,15 @@ static void build(Game *g,int keys,int pressed) {
         g->cursor.x=advance(previous.x,!!(keys&RIGHT)-!!(keys&LEFT),g->home.x+17,W);
         g->cursor.y=advance(previous.y,!!(keys&DOWN)-!!(keys&UP),g->home.y-1,H);
         // A fresh direction or auto-repeat must not edit an unseen square.
-        if (previous.x!=g->cursor.x || previous.y!=g->cursor.y) return;
+        if (previous.x!=g->cursor.x || previous.y!=g->cursor.y) {
+#ifdef __EMSCRIPTEN__
+            g->pinned=0;
+#endif
+            return;
+        }
     }
     if (!(pressed&FIRE) || (keys&JET) || !canBuild(g,NULL)) return;
-    Piece p={.x=g->cursor.x,.y=g->cursor.y,.kind=g->tool};
+    Piece p=buildPiece(g);
     replaceSquare(g,p);
     if (p.kind!=DIRT) g->pieces[g->count++]=p;
 }
@@ -1998,19 +2056,21 @@ static int minePiece(Game *g) {
     int best=-1,score=INT_MAX;
     for (int i=0;i<g->count;i++) {
         Piece p=g->pieces[i];
-        int h=extent(p.kind);
+        int w=halfWidth(p),h=extent(p.kind);
         int dx=p.x-px(g),dy=p.y-py(g);
-        if (abs(dx)>REACH+h || abs(dy)>REACH+h) continue;
+        if (abs(dx)>REACH+w || abs(dy)>REACH+h) continue;
         // A gate touching the suit cannot close. Let the swing reach debris
         // even when aimed toward the part of the gate beyond the boots.
-        if (interactive(p.kind) && overlapsSuit(dx,dy,h)) {
+        if (interactive(p.kind) && abs(dx)<=w+2 && abs(dy)<=h+3) {
             if (p.kind==GATE && p.state) continue;
-            if (!(abs(dx)>h && dx*g->dx>0) && !(abs(dy)>h && dy*g->dy>0)) continue;
+            if (!(abs(dx)>w && dx*g->dx>0) && !(abs(dy)>h && dy*g->dy>0)) continue;
         }
-        int side=dx*g->dy-dy*g->dx;
-        int cost=dx*dx+dy*dy+side*side*3;
+        // Score the nearest square of a long tray, not its distant hub.
+        int aimX=dx-clamp(dx,h-w,w-h);
+        int side=aimX*g->dy-dy*g->dx;
+        int cost=aimX*aimX+dy*dy+side*side*3;
         if (cost>=score) continue;
-        for (int y=dy-h;y<=dy+h && cost<score;y++) for (int x=dx-h;x<=dx+h;x++) {
+        for (int y=dy-h;y<=dy+h && cost<score;y++) for (int x=dx-w;x<=dx+w;x++) {
             if ((!g->dy && y>3) || !inSwing(g,x,y) || shielded(g,px(g)+x,py(g)+y,1)) continue;
             best=i; score=cost;
             g->hit=(Point){px(g)+x,py(g)+y};
@@ -2102,21 +2162,28 @@ static int feeds(const Game *g,Point p,Spring s) {
     return 0;
 }
 
-// Reuse a single real drop from the receiving pool. A dry intake or
-// plugged outlet stops the loop. Digging cannot release an infinite lake.
+// Prefer the real return flow. Mining a channel can dry the intake, but
+// only the volcano depends on it. A blocked head stores no missed drops.
 static void circulate(Game *g,int m,int a,int b,int x,int y) {
-    if (g->cell[b][a]!=m || g->cell[y][x]!=AIR) return;
-    g->cell[b][a]=AIR;
+    if (g->cell[y][x]!=AIR) return;
+    if (g->cell[b][a]==m) {
+        g->cell[b][a]=AIR;
+        wake(g,a,a,b,b);
+    } else if (m==WATER) g->riverDelta++;
+    else return;
     g->cell[y][x]=m;
-    wake(g,a,a,b,b);
     wake(g,x,x,y,y);
 }
+
+// A continuous feed replaces every falling cell in the same bottom-up
+// pass. Leave real gaps in the stream so each surge travels over the lips.
+static int lavaPulse(const Game *g) { return g->tick%16<12; }
 
 static void leak(Game *g) {
     int x=g->home.x+17;
     if (x>WEST && x<EAST) {
         circulate(g,WATER,x-20,115,x-67,54);
-        circulate(g,LAVA,x+25,GROUND+6,x+53,37);
+        if (lavaPulse(g)) circulate(g,LAVA,x+25,GROUND+6,x+53,37);
     }
     // The two spring balances store one shared reserve.
     int reserve=g->rivers[0].source.left+g->rivers[1].source.left;
@@ -2225,7 +2292,7 @@ static void floatWood(Game *g,int k) {
         int a=x+dx*(HALF+1)+i*dy,b=y+dy*(HALF+1)+i*dx;
         if (suit(g,a,b) || g->cell[b][a]>WATER) return;
     }
-    if (protectedSite(g,x+dx,y+dy) || overlapsPiece(g,x+dx,y+dy,HALF,k,NULL)) return;
+    if (protectedSite(g,x+dx,y+dy) || overlapsPiece(g,x+dx,y+dy,HALF,HALF,k,NULL)) return;
     for (int i=-HALF;i<=HALF;i++) {
         int a=x+dx*(HALF+1)+i*dy,b=y+dy*(HALF+1)+i*dx;
         g->cell[b-dy*GRID][a-dx*GRID]=g->cell[b][a];
@@ -2253,7 +2320,7 @@ static int nearby(const Game *g,Piece p) {
 // Transfer only real water. The intake stays open to normal overflow,
 // cooling and back pressure while the outlet is blocked.
 static void routeWater(Game *g,Piece *p) {
-    int x=p->x,y=p->y,changed=0;
+    int x=p->x,y=p->y,w=halfWidth(*p),changed=0;
     uint8_t *in=g->cell[y-2]+x,*out=g->cell[y+2]+x;
     if (p->kind==BUCKET && p->turn) {
         for (int i=-HALF;i<=HALF && p->state;i++) if (out[i]==AIR) {
@@ -2262,13 +2329,14 @@ static void routeWater(Game *g,Piece *p) {
             changed=1;
         }
         if (!p->state) p->turn=0;
-    } else for (int i=-HALF;i<=HALF;i++) {
+    } else for (int i=-w;i<=w;i++) {
         if (in[i]!=WATER) continue;
         if (p->kind==BUCKET) {
             p->state++;
             if (p->state==CAPACITY) p->turn=1;
         } else {
-            int side=p->state==TO_RIGHT || (p->state==BOTH && p->turn) ? HALF : -HALF;
+            int outlet=wideTray(*p) ? GRID : HALF;
+            int side=p->state==TO_RIGHT || (p->state==BOTH && p->turn) ? outlet : -outlet;
             if (out[side]!=AIR && p->state==BOTH) side=-side;
             if (out[side]!=AIR) break;
             out[side]=WATER;
@@ -2278,7 +2346,7 @@ static void routeWater(Game *g,Piece *p) {
         changed=1;
         if (p->turn && p->kind==BUCKET) break;
     }
-    if (changed) wake(g,x-HALF,x+HALF,y-2,y+2);
+    if (changed) wake(g,x-w,x+w,y-2,y+2);
 }
 
 static void devices(Game *g) {
@@ -2952,6 +3020,15 @@ void step(Game *g,int held,int pressed) {
         g->saveNow=CHECKPOINT;
         return;
     }
+#ifdef __EMSCRIPTEN__
+    // Treat F and the pickaxe as one held action until both are released.
+    // Blocking a switch hit must leave F's boost and aim available.
+    if (g->mode==PLAY && (keys&CLIMB) && !(g->blocked&CLIMB)) {
+        keys|=FIRE;
+        if (held&CLIMB) held|=FIRE;
+        pressed&=~FIRE;
+    }
+#endif
     g->blocked&=held&~pressed;
     keys&=~g->blocked;
     if (pressed&BUILD_KEY) {
@@ -2990,6 +3067,20 @@ void step(Game *g,int held,int pressed) {
     if (g->flash) g->flash--;
     int aim=keys&SHOOT ? held&keys : keys;
     int dx=!!(aim&RIGHT)-!!(aim&LEFT),dy=!!(aim&DOWN)-!!(aim&UP);
+#ifdef __EMSCRIPTEN__
+    // Climb uses the usual straight-up dig and boost, including collisions.
+    if (keys&CLIMB) {
+        keys|=JET;
+        dx=0; dy=-1;
+    }
+#endif
+    int horizontal=dx,vertical=dy;
+#ifdef __EMSCRIPTEN__
+    if (g->mouseAim && !(keys&(BRACE|CLIMB))) {
+        dx=!!(g->mouseAim&RIGHT)-!!(g->mouseAim&LEFT);
+        dy=!!(g->mouseAim&DOWN)-!!(g->mouseAim&UP);
+    }
+#endif
     if (dx) g->facing=dx;
     if (dx || dy || (keys&SHOOT)) {
         g->dx=dx || dy ? dx : g->facing;
@@ -3002,7 +3093,7 @@ void step(Game *g,int held,int pressed) {
     settle(g);
     vines(g);
     if (g->growthTicks) g->growthTicks--;
-    move(g,keys&BRACE ? 0 : dx,keys&BRACE ? 0 : dy,keys&JET,keys&FIRE);
+    move(g,keys&BRACE ? 0 : horizontal,keys&BRACE ? 0 : vertical,keys&JET,keys&FIRE);
     // Launch from the presented position. Gravity acts on deposits next tick.
     shoot(g,keys&SHOOT);
 }

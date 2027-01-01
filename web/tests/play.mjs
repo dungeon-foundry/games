@@ -396,6 +396,180 @@ const runsOf = ({ buffer }, material) => {
   return runs
 }
 
+async function siltwakeDesktop(page) {
+  const name = saveKey(games.find(game => game.id === 'siltwake'))
+  const latest = async () => newestSiltwakeSlot(JSON.parse(await page.evaluate(k => localStorage.getItem(k), name)))
+  const canvas = page.locator('canvas')
+  async function point(x, y, button) {
+    const b = await canvas.boundingBox()
+    await page.mouse.move(b.x + x * b.width / 320, b.y + y * b.height / 240)
+    if (button) {
+      await page.mouse.down({ button })
+      await page.mouse.up({ button })
+    }
+    await frames(page)
+  }
+  await page.goto(url + '?play=siltwake')
+  await ready(page)
+  const start = await latest()
+  const x = start.buffer.readUInt32LE(16)
+  await key(page, 'b')
+  await page.getByText('Choose piece', { exact: true }).waitFor()
+  await point(237, 18, 'left') // Splitter
+  await point(160, 120, 'left') // Suit blocks the center.
+  await point(220, 230, 'right') // Footer never edits terrain.
+  await point(196, 118, 'left')
+  await point(178, 118, 'left') // Outer square cannot toggle.
+  await key(page, 'g')
+  const piece = (await latest()).buffer
+  assert.equal(piece.readUInt32LE(piece.length - 8), 1)
+  assert.deepEqual([...piece.subarray(-12, -8)], [9, 0, 0, 1])
+  assert.equal(piece.readUInt16LE(piece.length - 16), x + 18)
+  await point(221, 120, 'left')
+  await key(page, 'Escape')
+  assert.equal((await latest()).buffer.at(-11), 1)
+  await point(200, 150, 'right')
+  await paused(page, false)
+  await page.reload()
+  await ready(page)
+  await page.setViewportSize({ width: 800, height: 600 })
+  await key(page, 'b')
+  await point(214, 118, 'right')
+  // Dispatch each sequence in one task, before the next simulation tick.
+  async function batch(...events) {
+    await canvas.evaluate((c, events) => {
+      const b = c.getBoundingClientRect()
+      for (const event of events) {
+        if (event === 'scroll') {
+          c.dispatchEvent(new WheelEvent('wheel', { deltaY: 96, cancelable: true }))
+        } else if (typeof event === 'string') {
+          for (const type of ['keydown', 'keyup']) c.dispatchEvent(new KeyboardEvent(type, {
+            key: event, code: 'Key' + event.toUpperCase(), bubbles: true, cancelable: true,
+          }))
+        } else {
+          const [x, y, button = 0] = event
+          const pos = { pointerType: 'mouse', button,
+            clientX: b.x + b.width * x / 320, clientY: b.y + b.height * y / 240 }
+          c.dispatchEvent(new PointerEvent('pointerdown', { ...pos, buttons: button ? 2 : 1 }))
+          c.dispatchEvent(new PointerEvent('pointerup', pos))
+        }
+      }
+    }, events)
+    await frames(page)
+  }
+  const lavaSource = [215, 18], splitter = [237, 18]
+  await point(281, 18, 'left') // Dirt on both sides of the intended square.
+  await point(34, 172, 'left')
+  await point(70, 172, 'left')
+  await batch(lavaSource, [52, 172], 'scroll', splitter)
+  await key(page, 'b')
+  const single = await latest()
+  assert.equal(single.buffer.at(-12), 8, 'later scroll and palette cannot widen a placement')
+  assert.equal(single.buffer.readUInt32LE(single.buffer.length - 8), 1)
+  const center = single.buffer.readUInt16LE(single.buffer.length - 16) +
+    2016 * single.buffer.readUInt16LE(single.buffer.length - 14)
+  for (const side of [-9, 9]) {
+    assert.ok(runsOf(single, 3).some(([p, n]) => p <= center + side && center + side < p + n))
+  }
+  await key(page, 'b')
+  await batch('scroll', [52, 172, 2], 'q')
+  await key(page, 'b')
+  assert.doesNotMatch((await latest()).buffer.toString('ascii', 0, 4), /^SWC[FG]/)
+  await key(page, 'b')
+  await batch(splitter, 'q', [52, 172], 'e')
+  await key(page, 'b')
+  assert.equal((await latest()).buffer.at(-12), 8, 'only the key before the click selects')
+  await key(page, 'b')
+  await batch([52, 172, 2], 'scroll')
+  await batch(lavaSource, 'scroll', [160, 100])
+  await key(page, 'b')
+  const overhead = (await latest()).buffer
+  assert.equal(overhead.toString('ascii', 0, 4), 'SWCG')
+  assert.equal(overhead.readUInt32LE(overhead.length - 8), 1)
+  assert.equal(overhead.at(-12), 9, 'same-tick scroll then placement')
+  await page.keyboard.down('f')
+  await frames(page, 14)
+  await key(page, 'Space')
+  await frames(page, 19)
+  await key(page, 'Escape')
+  const held = await latest()
+  assert.equal(held.buffer.at(-11), 1, 'held F with a second mining input switches only once')
+  assert.ok(held.depth < start.depth)
+  await page.keyboard.up('f')
+  await key(page, 'Enter')
+  await frames(page, 30)
+  await key(page, 'b')
+  await point(160, 100, 'right')
+  await point(39, 18, 'left')
+  await page.mouse.wheel(0, 96) // Wood
+  await frames(page)
+  await key(page, 'e')
+  await key(page, 'q')
+  await key(page, 'e') // A fixed gate stays put across Play.
+  await point(52, 82)
+  await page.mouse.down()
+  await point(250, 154)
+  await page.mouse.up()
+  await key(page, 'b')
+  const gate = (await latest()).buffer
+  assert.equal(gate.readUInt32LE(gate.length - 8), 1)
+  assert.equal(gate.at(-12), 2)
+  assert.equal(gate.readUInt16LE(gate.length - 16), x - 54)
+  await key(page, 'b')
+  await point(52, 82, 'right')
+  await key(page, 'd', 1000)
+  await point(39, 18, 'left')
+  await point(65, 118, 'left')
+  await point(66, 118, 'right')
+  await key(page, 'g')
+  assert.doesNotMatch((await latest()).buffer.toString('ascii', 0, 4), /^SWC[FG]/, 'stable camera after travel')
+  const beforeSpray = await latest()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.keyboard.down('x')
+  await page.waitForTimeout(420)
+  await point(222, 169)
+  await page.keyboard.up('x')
+  await frames(page)
+  await point(270, 120, 'right')
+  await frames(page, 25)
+  await key(page, 'Escape')
+  const sprayed = await latest()
+  assert.equal(selection(sprayed.buffer), earth)
+  assert.notDeepEqual(runsOf(sprayed, 3), runsOf(beforeSpray, 3))
+  await point(200, 150, 'right')
+  await point(270, 120)
+  await key(page, 'a', 200)
+  await key(page, 'Escape')
+  const walked = (await latest()).buffer
+  assert.ok(walked.readUInt32LE(16) < x)
+  assert.equal(walked.readUInt32LE(40), 2, 'point right while walking left')
+  await key(page, 'Enter')
+  await page.keyboard.down('Shift')
+  await frames(page, 8)
+  await canvas.blur()
+  await paused(page, true)
+  assert.ok((await latest()).depth < start.depth)
+  await page.keyboard.up('Shift')
+  await canvas.focus()
+  await key(page, 'Enter')
+  await frames(page, 60)
+  await key(page, 'Escape')
+  assert.ok((await latest()).depth >= start.depth, 'blur releases boost')
+  await key(page, 'Enter')
+  await point(90, 120)
+  await page.keyboard.down('f')
+  await frames(page, 36)
+  await key(page, 'Escape')
+  const climbed = await latest()
+  assert.ok(climbed.depth < start.depth - 12)
+  assert.equal(climbed.buffer.readUInt32LE(44), 0, 'F aims up')
+  await page.keyboard.up('f')
+  await point(100, 120, 'right')
+  await key(page, 'ArrowDown')
+  await key(page, 'Escape')
+  assert.equal((await latest()).buffer.readUInt32LE(44), 2, 'keyboard reclaims aim')
+}
+
 async function siltwakeLayout(page) {
   const viewport = page.viewportSize()
   for (const size of [{ width: 320, height: 300 }, { width: 800, height: 600 }, viewport]) {
@@ -418,7 +592,7 @@ async function play(page, game) {
   if (game.id === 'siltwake') {
     assert.ok(await page.locator('#reset').isVisible())
     assert.deepEqual(await page.locator('#controls kbd').allTextContents(),
-      ['←↑↓→', 'WASD', 'C', 'Space', 'Z', 'Y', 'V', 'X', 'R', 'G', 'Esc / Enter'])
+      ['WASD', '←↑↓→', 'Space', 'C', 'V', 'Y', 'Shift', 'Z', 'F', 'X', 'R', 'B', 'G', 'Esc / Enter'])
     await siltwakeLayout(page)
     const checkpoint = async () => newestSiltwakeSlot(JSON.parse(await read()))
     const cycle = page.locator('#face [data-pad="3"]')
@@ -492,7 +666,10 @@ async function play(page, game) {
     assert.ok(reloaded.depth > cut.depth, 'pagehide saved the fall into the new shaft')
     await key(page, 'Escape')
     const active = await checkpoint()
-    assert.ok(active.seq > reloaded.seq && active.depth >= reloaded.depth)
+    // A submerged diver can float up between reload and the first pause.
+    assert.ok(active.seq > reloaded.seq)
+    const elapsed = active.buffer.readUInt32LE(8) - reloaded.buffer.readUInt32LE(8)
+    assert.ok(elapsed >= 0 && Math.abs(active.depth - reloaded.depth) <= elapsed + 1)
     assert.equal(active.world, cut.world)
     assert.notDeepEqual(rocks(active), rocks(intact), 'the tunnel survives a reload')
     await key(page, 'ArrowDown')
@@ -1978,19 +2155,19 @@ async function siltwakeMaterials(page) {
   assert.equal((await latest()).readUInt32LE(28), water)
 
   startX = (await latest()).readUInt32LE(16) // Reset generates a new landing.
-  // Each test starts with Stone after reload. The wheel needs another
+  // Each test starts with Stone after reload. The wheel and splitter need another
   // square of clearance. Build confirms never operate an existing device.
   for (let kind = 0; kind < 11; kind++) {
     await touch(8)
     assert.deepEqual(await page.locator('#controls dd').allTextContents(),
       ['Move cursor', 'Place', 'Remove', 'Previous piece', 'Next piece', 'Play'])
-    if (kind === 3) await touch(15)
+    if (kind === 3 || kind === 9) await touch(15)
     for (let i = 0; i < kind; i++) await touch(5)
     await touch(1)
     await key(page, 'Space')
     await touch(8)
     const b = await latest()
-    assert.equal(b.toString('ascii', 0, 4), 'SWCF')
+    assert.equal(b.toString('ascii', 0, 4), kind === 9 ? 'SWCG' : 'SWCF')
     assert.equal(b.readUInt32LE(b.length - 8), 1)
     assert.equal(b.at(-12), kind)
     assert.equal(b.at(-11), 0)
@@ -2008,16 +2185,16 @@ async function siltwakeMaterials(page) {
       await tap(page, 1)
       await tap(page, 8)
       assert.equal((await latest()).at(-11), 1)
-    } else assert.notEqual((await latest()).toString('ascii', 0, 4), 'SWCF')
+    } else assert.doesNotMatch((await latest()).toString('ascii', 0, 4), /^SWC[FG]/)
     await touch(8)
-    if (kind === 3) await touch(15)
+    if (kind === 3 || kind === 9) await touch(15)
     for (let i = 0; i < kind; i++) await touch(5)
     await touch(1)
-    if (kind === 3) await touch(14)
+    if (kind === 3 || kind === 9) await touch(14)
     if (kind === 2) await tap(page, 0)
     else await touch(0)
     await touch(8)
-    assert.notEqual((await latest()).toString('ascii', 0, 4), 'SWCF')
+    assert.doesNotMatch((await latest()).toString('ascii', 0, 4), /^SWC[FG]/)
     await page.reload()
     await ready(page)
   }
@@ -2025,10 +2202,12 @@ async function siltwakeMaterials(page) {
   // Read their live levels from rotating saves while the diver stays home.
   await touch(8)
   for (let i = 0; i < 3; i++) await touch(4)
+  await touch(15) // Leave room for the left wing.
   await touch(1) // Both
   await touch(12)
   for (let i = 0; i < 5; i++) await touch(4)
   await touch(1) // Water
+  await touch(14) // Put the stack under the left outlet.
   await touch(13)
   await touch(13)
   for (let i = 0; i < 6; i++) await touch(5)
@@ -2052,9 +2231,9 @@ async function siltwakeMaterials(page) {
   await page.reload()
   await ready(page)
   await key(page, 'g')
-  for (const code of ['z', 'ArrowUp', 'z', 'ArrowDown', 'ArrowDown', 'z', 'ArrowDown', 'z']) await key(page, code)
+  for (const code of ['z', 'ArrowUp', 'ArrowRight', 'z', 'ArrowLeft', 'ArrowDown', 'ArrowDown', 'z', 'ArrowDown', 'z']) await key(page, code)
   await key(page, 'g')
-  assert.notEqual((await latest()).toString('ascii', 0, 4), 'SWCF')
+  assert.doesNotMatch((await latest()).toString('ascii', 0, 4), /^SWC[FG]/)
   await page.reload()
   await ready(page)
   // The down-left square overlaps the end of the brass pad.
@@ -2337,6 +2516,10 @@ for (const name of engines) {
     await summitClimbs(browser)
     await summitLockedSave(browser)
     await summitStorage(browser)
+    const desktop = await browser.newPage()
+    await desktop.addInitScript(instruments)
+    await siltwakeDesktop(desktop)
+    await desktop.close()
     await touchChecks(browser)
   } finally {
     await browser.close()

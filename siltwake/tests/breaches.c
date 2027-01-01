@@ -458,6 +458,8 @@ static void plumbing(void) {
     assert(!g.count && amount(x-HALF,y-HALF,GRID,GRID,WATER)==CAPACITY);
     g.tool=SPLITTER;
     int prior=g.sprayDelta;
+    assert(!canBuild(&g,NULL));
+    g.cursor.x-=GRID;
     step(&g,FIRE,FIRE);
     assert(g.count==1 && g.pieces[0].kind==SPLITTER && g.sprayDelta==prior-CAPACITY);
     assert(!amount(x-HALF,y-HALF,GRID,GRID,WATER));
@@ -471,11 +473,233 @@ static void plumbing(void) {
     assert(!g.sprayDelta);
     g.pieces[0].state=0;
     assert(saveGame(&g) && loadGame(&g));
-    for (int i=0;i<300;i++) step(&g,0,0);
+    for (int i=0;i<300;i++) {
+        step(&g,0,0);
+        if (i<160) assert(g.sprayDelta==-i-1);
+    }
     int cooled=amount(796,100,GRID,250,OBSIDIAN);
     assert(cooled && amount(796,100,GRID,250,WATER)+cooled==45);
     assert(cooled+amount(796,100,GRID,250,LAVA)==-g.sprayDelta);
+    int emitted=g.sprayDelta;
+    g.cell[100][804]=ROCK;
+    for (int t=0;t<60;t++) step(&g,0,0);
+    assert(g.sprayDelta==emitted);
     puts("PASS isolated offscreen lava, blocked outlets, bucket recovery, reload and exact mass");
+}
+
+// A solid column can occupy the same pixels forever. Follow the leading
+// edge of each real surge down all three drops, including after reload.
+static void volcano(void) {
+    for (int seed=0;seed<4;seed++) {
+        dive(&g,seed);
+        int x=g.home.x+17;
+        int volume=amount(x,2,94,92,LAVA);
+        for (int near=0;near<2;near++) {
+            if (near) {
+                assert(relocate(&g,(Point){x+12,72}));
+                assert(saveGame(&g) && loadGame(&g));
+            }
+            for (int t=0;t<120;t++) step(&g,0,0);
+            Point falls[]={{53,38},{47,44},{41,54},{34,65}};
+            int fronts[4]={0};
+            for (int t=0;t<480;t++) {
+                int falling[4];
+                for (int k=0;k<4;k++) {
+                    int i=x+falls[k].x,j=falls[k].y;
+                    falling[k]=g.cell[j][i]==LAVA && g.cell[j+1][i]==AIR;
+                }
+                step(&g,0,0);
+                for (int k=0;k<4;k++) if (falling[k]) {
+                    assert(g.cell[falls[k].y+1][x+falls[k].x]==LAVA);
+                    fronts[k]++;
+                }
+                assert(amount(x,2,94,92,LAVA)==volume);
+            }
+            printf("volcano seed %d %s, 480 ticks, %d cells, fronts %d/%d/%d/%d\n",
+                   seed,near ? "near reload" : "far",volume,fronts[0],fronts[1],fronts[2],fronts[3]);
+            for (int k=0;k<4;k++) assert(fronts[k]==30);
+        }
+        // Cut the last step with the real pickaxe. The falling column
+        // now enters the cut instead of running to the old lip.
+        assert(relocate(&g,(Point){x+38,57}));
+        step(&g,DOWN|FIRE,DOWN|FIRE);
+        for (int t=0;t<120;t++) step(&g,0,0);
+        int diverted=0,old=0;
+        for (int t=0;t<120;t++) {
+            step(&g,0,0);
+            diverted+=amount(x+35,64,7,1,LAVA);
+            old+=g.cell[64][x+34]==LAVA;
+        }
+        printf("pickaxe cut, new/old occupancy %d/%d\n",diverted,old);
+        assert(diverted && !old);
+        assert(amount(x,2,94,92,LAVA)==volume);
+        assert(g.cell[37][x+53]==AIR);
+        g.cell[37][x+53]=ROCK;
+        for (int t=0;t<120;t++) step(&g,0,0);
+        assert(!amount(x+46,44,2,4,LAVA) && amount(x,2,94,92,LAVA)==volume);
+    }
+    puts("PASS volcano surges, reload, diversion, plugged vent and exact volume");
+}
+
+static void surfaceRiver(void) {
+    // Mine beside the head, then drive a new chute through the bed. The
+    // old return pool drains completely in this world.
+    dive(&g,0);
+    int x=g.home.x+17;
+    for (int i=0;i<120;i++) step(&g,0,0);
+    assert(relocate(&g,(Point){x-65,54}));
+    step(&g,LEFT|BRACE|FIRE,FIRE);
+    assert(g.hit.x);
+    for (int i=0;i<60;i++) step(&g,0,0);
+    assert(g.cell[60][x-67]==WATER);
+    assert(relocate(&g,(Point){x-52,78}));
+    for (int i=0;i<37;i++) step(&g,DOWN|FIRE,i ? 0 : FIRE);
+    assert(relocate(&g,(Point){x,g.home.y}));
+    for (int i=0;i<900;i++) step(&g,0,0);
+    assert(g.cell[115][x-20]!=WATER);
+    assert(saveGame(&g) && loadGame(&g));
+    int wet=0;
+    for (int t=0;t<1200;t++) {
+        step(&g,0,0);
+        assert(g.cell[60][x-67]==WATER);
+        wet+=amount(x-62,91,23,1,WATER);
+    }
+    assert(wet>=1200);
+    g.cell[54][x-67]=ROCK;
+    for (int t=0;t<90;t++) step(&g,0,0);
+    assert(g.cell[60][x-67]==AIR);
+    assert(relocate(&g,(Point){x-62,54}));
+    step(&g,LEFT|BRACE|FIRE,FIRE);
+    assert(g.hit.x && g.cell[55][x-67]==WATER);
+    puts("PASS surface river, adjacent swing, dry return, offscreen diversion, reload, plug and pickaxe restart");
+}
+
+static void wideSplitters(void) {
+    for (int d=-1;d<=1;d++) {
+        tank(6,4,ROCK,0);
+        rect(760,90,81,240,AIR);
+        g.mode=BUILD;
+        g.tool=SPLITTER;
+        g.cursor=(Point){800,120};
+        step(&g,FIRE,FIRE);
+        assert(g.count==1 && wideTray(g.pieces[0]));
+        assert(amount(787,119,27,3,BUILT)==81);
+        g.cursor.x+=d*GRID;
+        int target=-1;
+        assert(!canBuild(&g,&target) && target==0);
+        step(&g,FIRE,FIRE);
+        assert(!g.pieces[0].state);
+        step(&g,BUILD_KEY,BUILD_KEY);
+        int a=800+d*13;
+        g.cell[118][a]=WATER;
+        step(&g,0,0);
+        assert(g.cell[123][791]==WATER && g.pieces[0].turn);
+        assert(saveGame(&g) && loadGame(&g) && wideTray(g.pieces[0]));
+        g.cell[118][a]=WATER;
+        step(&g,0,0);
+        assert(g.cell[123][809]==WATER && !g.pieces[0].turn);
+        // Both uses the free port. With neither open, retain the input.
+        g.cell[122][791]=ROCK;
+        g.cell[118][a]=WATER;
+        step(&g,0,0);
+        assert(g.cell[123][809]==WATER);
+        g.cell[122][809]=ROCK;
+        g.cell[118][800]=WATER;
+        step(&g,0,0);
+        assert(g.cell[118][800]==WATER && amount(760,90,81,240,WATER)==4);
+        assert(relocate(&g,(Point){800+d*GRID,112}));
+        step(&g,UP|BRACE|FIRE,FIRE);
+        assert(!g.pieces[0].state);
+        for (int t=0;t<12;t++) step(&g,JET,0);
+        assert(relocate(&g,(Point){800+d*GRID,112}));
+        for (int t=0;t<24;t++) step(&g,DOWN|BRACE|FIRE,t ? 0 : FIRE);
+        assert(g.pieces[0].state==TO_LEFT);
+        step(&g,BUILD_KEY,BUILD_KEY);
+        g.cursor=(Point){800+d*GRID,120};
+        step(&g,JET,JET);
+        assert(!g.count && !amount(787,119,27,3,BUILT));
+    }
+    // Send a single drop through two mirrored trays flush with either rim.
+    for (int d=-1;d<=1;d+=2) {
+        tank(6,4,ROCK,0);
+        int x=d<0 ? 2+GRID+HALF : W-3-GRID-HALF;
+        rect(x-13,100,27,120,AIR);
+        g.mode=BUILD;
+        g.tool=SPLITTER;
+        g.cursor=(Point){x+d,120};
+        assert(!canBuild(&g,NULL));
+        g.cursor.x=x;
+        step(&g,FIRE,FIRE);
+        g.cursor.y+=GRID;
+        step(&g,FIRE,FIRE);
+        assert(g.count==2);
+        g.pieces[0].state=d<0 ? TO_LEFT : TO_RIGHT;
+        g.pieces[1].state=d<0 ? TO_RIGHT : TO_LEFT;
+        step(&g,BUILD_KEY,BUILD_KEY);
+        g.cell[118][x-13*d]=WATER;
+        g.cell[122][x+GRID*d]=ROCK;
+        step(&g,0,0);
+        assert(g.cell[118][x-13*d]==WATER);
+        g.cell[122][x+GRID*d]=AIR;
+        for (int t=0;t<20;t++) step(&g,0,0);
+        assert(amount(x-13,100,27,120,WATER)==1 && amount(x-GRID*d,132,1,50,WATER)==1);
+    }
+    // A compact v13 splitter touching a device on each side stays compact.
+    tank(6,4,ROCK,0);
+    rect(787,100,27,160,AIR);
+    assert(restorePiece(&g,(Piece){791,120,STONE,0,0,0}));
+    assert(restorePiece(&g,(Piece){800,120,SPLITTER,TO_RIGHT,0,0}));
+    assert(restorePiece(&g,(Piece){809,120,STONE,0,0,0}));
+    assert(saveGame(&g) && loadGame(&g) && g.count==3 && !wideTray(g.pieces[1]));
+    g.cell[118][800]=WATER;
+    step(&g,0,0);
+    assert(g.cell[123][804]==WATER);
+    g.mode=BUILD;
+    g.cursor=(Point){800,120};
+    step(&g,JET,JET);
+    g.tool=SPLITTER;
+    assert(!canBuild(&g,NULL) && g.count==2);
+    assert(amount(787,116,27,9,BUILT)==2*GRID*GRID);
+    puts("PASS wide intake, both outlets, mirrored rim chains, back pressure, three targets, held pickaxe, tight v13 neighbors");
+}
+
+// Meter the discharge far below the buckets to keep the test channel open.
+static void sustainedSource(void) {
+    tank(6,4,ROCK,0);
+    rect(787,96,27,200,AIR);
+    assert(restorePiece(&g,(Piece){800,100,SOURCE,0,0,0}));
+    assert(restorePiece(&g,(Piece){800,118,SPLITTER,BOTH,0,WIDE_TRAY}));
+    assert(restorePiece(&g,(Piece){791,136,BUCKET,0,0,0}));
+    assert(restorePiece(&g,(Piece){809,136,BUCKET,0,0,0}));
+    int left=0,right=0;
+    for (int t=0;t<24000;t++) {
+        if (t==12000) assert(saveGame(&g) && loadGame(&g));
+        step(&g,0,0);
+        assert(g.sprayDelta==t%12000+1);
+        left+=amount(787,200,13,1,WATER);
+        right+=amount(800,200,14,1,WATER);
+        rect(787,200,27,1,AIR);
+    }
+    int held=amount(787,96,27,104,WATER)+g.pieces[2].state+g.pieces[3].state;
+    printf("24000 source ticks, discharged %d/%d, retained %d\n",left,right,held);
+    assert(left+right+held==24000 && left>11800 && right>11800);
+    g.cell[100][804]=ROCK;
+    for (int t=0;t<90;t++) step(&g,0,0);
+    assert(g.sprayDelta==12000);
+    g.cell[100][804]=AIR;
+    step(&g,0,0);
+    assert(g.sprayDelta==12001);
+    g.pieces[0].state=1;
+    for (int t=0;t<90;t++) step(&g,0,0);
+    assert(g.sprayDelta==12001);
+    g.mode=BUILD;
+    g.cursor=(Point){800,100};
+    step(&g,JET,JET);
+    assert(g.count==3);
+    step(&g,BUILD_KEY,BUILD_KEY);
+    for (int t=0;t<90;t++) step(&g,0,0);
+    assert(g.sprayDelta==12001);
+    puts("PASS continuous offscreen supply, wide splitter and bucket pair, reload, restart, off and removal");
 }
 
 int main(void) {
@@ -485,6 +709,10 @@ int main(void) {
     const char *root=getenv("XDG_DATA_HOME");
     if (!root || !strstr(root,"/build/siltwake/saves.")) return 1;
 #endif
+    surfaceRiver();
+    wideSplitters();
+    sustainedSource();
+    volcano();
     plumbing();
     spillways();
     discharge();

@@ -70,12 +70,12 @@ int main(int argc,char **argv) {
                 assert(restorePiece(&game,(Piece){x,y,ROTOR,0,0,0}));
             }
         } else if (scenario==12) {
-            // Independent 9-cell shafts. Keep the diver and natural sources outside.
+            // Three-square stacks with a bucket under the left port. Keep the diver and natural sources outside.
             for (int i=0;i<PIECES/4;i++) {
-                int x=100+i%48*12,y=160+i/48*44;
+                int x=100+i%48*3*GRID,y=160+i/48*44;
                 game.mode=BUILD;
                 for (int k=0;k<4;k++) {
-                    game.cursor=(Point){x,y+k*GRID};
+                    game.cursor=(Point){k<2 ? x : x-GRID,y+k*GRID};
                     game.tool=(int[]){SOURCE,SPLITTER,BUCKET,DRAIN}[k];
                     step(&game,FIRE,FIRE);
                 }

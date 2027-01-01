@@ -130,7 +130,42 @@ function controls(game, letters, swapped, touch, space, state) {
     kbd.textContent = label
     return kbd
   }
+  function mouseIcon(right) {
+    const icon = document.createElement('span')
+    icon.className = right ? 'mouse right' : 'mouse'
+    icon.role = 'img'
+    icon.title = icon.ariaLabel = right ? 'Right click' : 'Left click'
+    return icon
+  }
   const building = game.id === 'siltwake' && state === 6
+  if (!letters && game.id === 'siltwake') {
+    if (building) {
+      row('Target a square', 'Point')
+      row('Travel', key('WASD'), key('←↑↓→'))
+      row('Choose piece', 'Scroll or click')
+      row('Previous / next', key('Q'), key('E'), 'or L/R')
+      row('Place', mouseIcon(false), key('Space'), key('C'))
+      row('Remove', mouseIcon(true), key('Z'))
+      row('Play', key('B'), key('G'))
+    } else if (state === 0) {
+      row('Move', key('WASD'))
+      row('Aim', 'Point')
+      row('Move / aim', key('←↑↓→'))
+      row('Mine / use', mouseIcon(false), key('Space'), key('C'))
+      row('Spray', mouseIcon(true), key('V'), key('Y'))
+      row('Boost', key('Shift'), key('Z'))
+      row('Dig and fly up', key('F'))
+      row('Tap to cycle. Hold and point, then release.', key('X'))
+      row('Aim in place', key('R'))
+      row('Build', key('B'), key('G'))
+    } else {
+      row('Choose', key('WASD'), key('←↑↓→'))
+      row('Confirm', mouseIcon(false), key('Space'), key('C'))
+      row('Back', mouseIcon(true), key('Z'))
+    }
+    row(byId('pause').textContent, key(game.pause))
+    return
+  }
   const move = building ? 'Move cursor' : game.move
   if (letters) row(move, touch ? 'D-pad' : 'D-pad / left stick')
   else row(move, key('←↑↓→'), key('WASD'))
@@ -145,13 +180,7 @@ function controls(game, letters, swapped, touch, space, state) {
     const buttons = letters ? diagram(face, letters) : [key(label)]
     if (!letters) {
       const mouse = game.actions.slice(0, 2).findIndex(a => a[1] === position)
-      if (mouse >= 0) {
-        const icon = document.createElement('span')
-        icon.className = mouse ? 'mouse right' : 'mouse'
-        icon.role = 'img'
-        icon.title = icon.ariaLabel = mouse ? 'Right click' : 'Left click'
-        buttons.unshift(icon)
-      }
+      if (mouse >= 0) buttons.unshift(mouseIcon(mouse))
       if (space === position && label !== 'Space' && !extra) buttons.push(key('Space'))
       if (game.aliases?.KeyV === position) buttons.push(key('V'))
       if (game.aliases?.ShiftLeft === position) buttons.push(key('Shift'))
@@ -205,6 +234,7 @@ function player(game) {
   }
   if (touch) letters = touchLetters
   function prompts(layout, tapping = false) {
+    if (shoulder && layout && runtime) runtime._webPoint(-1, 0, 0)
     if (letters === layout && tapping === touch) return
     letters = layout
     touch = tapping
@@ -221,7 +251,9 @@ function player(game) {
     cover.hidden = false
     cover.textContent = 'The game couldn’t start. Reload the page to try again.'
   }
+  let editPending = false
   function frame(mode, swap, quit) {
+    editPending = false
     if (stopped) return
     if (quit) {
       // The game can keep reporting quit until the gallery loads.
@@ -254,6 +286,12 @@ function player(game) {
           ? 'Move to choose or release Space for half a second, then press Space. Z picks immediately.'
           : game.tip
       }
+      if (shoulder && state !== undefined) {
+        releaseMouse()
+        button('ShiftLeft', 0, false)
+        button('ShiftRight', 0, false)
+        for (const [source, action] of held) if (action === 18) button(source, action, false)
+      }
       state = mode
       // Only change future presses. A held key releases its original button.
       if (game.menuSpace !== undefined) bindings.Space = state === 0 ? game.aliases.Space : game.menuSpace
@@ -276,6 +314,8 @@ function player(game) {
   const held = new Map()
   function button(source, index, down) {
     if (held.has(source) === !!down) return
+    // Keep later wheel and shoulder presses from changing a captured edit.
+    if (editPending && down && (index === 4 || index === 5)) return
     // A fresh menu move distinguishes a pick from continuing jump taps.
     if (down && gardenQuietSince !== null && ((state === 2 && index >= 14) || (state === 4 && index >= 12))) {
       gardenQuietSince = null
@@ -285,7 +325,10 @@ function player(game) {
       index = held.get(source)
       held.delete(source)
     }
-    if (![...held.values()].includes(index)) runtime._webInput(index, Number(down))
+    if (![...held.values()].includes(index)) {
+      if (shoulder && index === 18) runtime._webClimb(Number(down))
+      else runtime._webInput(index, Number(down))
+    }
     if (down) held.set(source, index)
   }
   const resetPad = watchPad(active, (key, value, layout) => {
@@ -346,6 +389,7 @@ function player(game) {
     bindings[label === 'Space' ? label : 'Key' + label] = position
   }
   addEventListener('keydown', event => {
+    if (shoulder && (event.isComposing || event.target !== canvas || event.target.isContentEditable)) return
     if (event.code === 'Space' && event.target === canvas) event.preventDefault()
     if (event.key === 'Tab' || event.ctrlKey || event.metaKey || event.altKey || !active()) {
       event.stopImmediatePropagation()
@@ -360,11 +404,15 @@ function player(game) {
     prompts(undefined)
     // Follow the printed letter across layouts, but release by physical key.
     const letter = /^[a-z]$/i.test(event.key) ? 'Key' + event.key.toUpperCase() : undefined
-    const position = bindings[letter] ?? game.shortcuts?.[letter] ?? bindings[event.code]
+    const extras = state === 0 ? game.playKeys : state === 6 ? game.buildKeys : undefined
+    const position = bindings[letter] ?? game.shortcuts?.[letter] ?? extras?.[letter] ??
+      bindings[event.code] ?? extras?.[event.code]
     if (position !== undefined) {
       event.preventDefault()
       event.stopImmediatePropagation()
       if (event.code === 'Space' && gardenQuietSince !== null && performance.now() - gardenQuietSince < 500) return
+      if (shoulder && (event.code.startsWith('Arrow') || position === 3 || position === 5 ||
+          (runtime.wheel && position >= 12))) runtime._webPoint(-1, 0, 0)
       button(event.code || event.key, faceButton(position, swapped), true)
     } else if (game.shortcuts?.[event.code] !== undefined) {
       // SDL also binds these physical keys. Only the printed shortcuts should fire.
@@ -384,11 +432,48 @@ function player(game) {
   // Only the first and last mouse button generate pointerdown/up.
   // Chord changes arrive as pointermove with a new buttons mask.
   let mouse
+  function releaseMouse() {
+    mouse = undefined
+    button('mouse0', 0, false)
+    button('mouse1', 0, false)
+  }
+  function point(event, click = 0) {
+    const rect = canvas.getBoundingClientRect()
+    const x = Math.floor((event.clientX - rect.left) * 320 / rect.width)
+    const y = Math.floor((event.clientY - rect.top) * 240 / rect.height)
+    return runtime._webPoint(x, y, click)
+  }
+  if (shoulder) {
+    byId('player').addEventListener('contextmenu', event => {
+      if (event.target.closest('#screen, #touch')) event.preventDefault()
+    })
+    canvas.addEventListener('pointermove', event => {
+      if (!active() || event.pointerType !== 'mouse' || (event.buttons && mouse !== event.pointerId)) return
+      prompts(undefined)
+      point(event)
+    })
+    canvas.addEventListener('pointerleave', event => {
+      if (ready() && event.pointerType === 'mouse') runtime._webPoint(-1, 0, 0)
+    })
+    canvas.addEventListener('wheel', event => {
+      if (state !== 6 || !active() || !event.deltaY || event.ctrlKey || event.metaKey || event.altKey) return
+      event.preventDefault()
+      prompts(undefined)
+      button('scroll', event.deltaY > 0 ? 5 : 4, true)
+      button('scroll', 0, false)
+    }, { passive: false })
+  }
   function mouseButtons(event) {
     if (event.pointerId !== mouse) return
+    if (shoulder && (event.type === 'lostpointercapture' || event.type === 'pointercancel')) {
+      releaseMouse()
+      runtime._webPoint(-1, 0, 0)
+      return
+    }
     const mask = event.type === 'pointercancel' ? 0 : event.buttons
     for (const [i, [, position]] of clicks.entries()) {
-      button('mouse' + i, faceButton(position, swapped), !!(mask & (1 << i)))
+      const action = shoulder && state === 0 && i === 1 ? 2 : position
+      button('mouse' + i, faceButton(action, swapped), !!(mask & (1 << i)))
     }
     if (!mask) mouse = undefined
   }
@@ -400,6 +485,17 @@ function player(game) {
     // Crate Quay uses LÖVE's mouse coordinates to hit-test its result cards.
     if (game.id === 'crate-quay') return
     event.preventDefault()
+    if (shoulder) {
+      if (event.ctrlKey || event.altKey || event.metaKey || !point(event, event.buttons & 3)) return
+      if (state === 6) {
+        // Exactly one edit per press, even if dragged across other squares.
+        const action = event.button === 0 ? 1 : 0
+        editPending = true
+        button('edit', action, true)
+        button('edit', action, false)
+        return
+      }
+    }
     mouse = event.pointerId
     canvas.setPointerCapture(mouse)
     mouseButtons(event)

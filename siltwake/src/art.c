@@ -134,16 +134,24 @@ static Color strata(Color c,int zone) {
     return mix(c,tint[zone],amount[zone]);
 }
 
-// The horizon moves more slowly than the banks. Fade daylight into the
-// actual undercut so a new tunnel still opens against the cave wall.
+// Ease to the cave at both ends of a band. The opening stays anchored
+// to the world while mountains and clouds move with parallax.
+static int daylight(int distance,int width) {
+    if (distance<=0) return 0;
+    if (distance>=width) return 256;
+    int t=distance*256/width;
+    return t*t*(768-2*t)/65536;
+}
+
 static void sky(const Game *g,Point cam) {
     int a=2*WEST+cam.x,b=2*EAST+cam.x,base=2*GROUND+cam.y;
-    if (b<=0 || a>=320 || base<-36) return;
+    int bottom=base+88;
+    if (b<=0 || a>=320 || bottom<=0) return;
     if (a<0) a=0;
     if (b>320) b=320;
     int horizon=94+(base-120)/3;
     int sun=76+(2*(g->home.x+17)+cam.x-160)/8;
-    for (int j=0;j<base+36 && j<240;j++) {
+    for (int j=0;j<bottom && j<240;j++) {
         int f=j-horizon+100;
         Color c=mix(0x398bdc,0xa2f4fc,f<0 ? 0 : f>100 ? 250 : f/4*10);
         box(a,j,b-a,1,c);
@@ -169,12 +177,10 @@ static void sky(const Game *g,Point cam) {
         int peak=horizon-32+wave(u,64)/2+wave(u+5,16)/2+wave(u,4)/2;
         int hills=horizon+6+wave(x-cam.x/3,32)/2+wave(u,8)/2;
         int woods=horizon+26+wave(x-cam.x/2,32)/3;
-        int edge=base+12+wave(x-cam.x,16)/3;
         Color face=wave(u+12,64)>wave(u,64) ? 0x7dbad9 : 0x6199c4;
-        for (int j=peak<0 ? 0 : peak;j<base+36 && j<240;j++) {
+        for (int j=peak<0 ? 0 : peak;j<bottom && j<240;j++) {
             Color c=j>=woods ? 0x23667a : j>=hills ? 0x4097a4 :
                 j<horizon-18+wave(u,8) ? 0xd9fbff : face;
-            if (j>edge) c=mix(c,cave[0][j][x],(j-edge)*10);
             dot(x,j,c);
         }
     }
@@ -183,12 +189,13 @@ static void sky(const Game *g,Point cam) {
         int foot=horizon+31+wave(x-cam.x/2,32)/3;
         for (int j=0;j<h;j++) {
             int w=j/5+j%6/3;
-            if (foot-h+j<base+12) box(x-w,foot-h+j,2*w+1,1,0x23667a);
+            box(x-w,foot-h+j,2*w+1,1,0x23667a);
         }
     }
-    // A plume and falling cinders track the live vent.
-    int vent=g->home.x+70;
-    if (g->cell[38][vent]==LAVA || g->cell[37][vent]==LAVA) {
+    // Keep the plume between surges only while the intake can feed the vent.
+    int intake=g->home.x+42,vent=g->home.x+70;
+    if (vent<W && (g->cell[37][vent]==LAVA || g->cell[38][vent]==LAVA ||
+        (g->cell[37][vent]==AIR && g->cell[GROUND+6][intake]==LAVA))) {
         int x=2*vent+cam.x,v=74+cam.y;
         for (int k=0;k<8;k++) {
             int age=(g->tick/3+7*k)%56;
@@ -201,12 +208,24 @@ static void sky(const Game *g,Point cam) {
             box(x+(k-7)*t/10,v-t*(38-t)/14,2,3,k%2 ? GOLD : 0xff5023);
         }
     }
-    // Clip distant scenery to the opening, including when a bank is mined.
+    // Blend the whole backdrop, including exposed sky below an overhang.
+    // Use the real banks, not the clipped screen edges, for the side fade.
     for (int j=0;j<240;j++) {
-        if (j>=base+36) memcpy(screen[j],cave[0][j],sizeof *screen);
-        else {
-            if (a) memcpy(screen[j],cave[0][j],a*sizeof(Color));
-            if (b<320) memcpy(screen[j]+b,cave[0][j]+b,(320-b)*sizeof(Color));
+        if (j>=bottom) {
+            memcpy(screen[j],cave[0][j],sizeof *screen);
+            continue;
+        }
+        if (a) memcpy(screen[j],cave[0][j],a*sizeof(Color));
+        if (b<320) memcpy(screen[j]+b,cave[0][j]+b,(320-b)*sizeof(Color));
+        int bank=wave(j-cam.y,32)/4;
+        for (int x=a;x<b;x++) {
+            int u=x-cam.x;
+            int side=u-2*WEST;
+            if (2*EAST-1-u<side) side=2*EAST-1-u;
+            int light=daylight(side-bank,48);
+            int depth=bottom-j-wave(u,32)/3;
+            if (depth<96) light=light*daylight(depth,96)/256;
+            if (light<256) dot(x,j,mix(cave[0][j][x],screen[j][x],light));
         }
     }
 }
@@ -967,6 +986,19 @@ static void panel(const Game *g,const char *labels) {
     for (int i=0;i<4;i++) tile(15,62+i*43,choices[i],names[i],i==g->choice);
     box(160,45,1,180,0x4c6084);
     int keyboard=labels[0]=='Z';
+#ifdef __EMSCRIPTEN__
+    if (keyboard) {
+        const char *keys[]={"POINT","WASD","LEFT CLICK","RIGHT CLICK","SHIFT","HOLD F","HOLD X","B"};
+        const char *actions[]={"AIM","MOVE","MINE USE","SPRAY","BOOST","DIG UP","WHEEL","BUILD"};
+        center(235,49,"IN PLAY",MINT);
+        for (int i=0;i<8;i++) {
+            text(168,67+i*20,keys[i],GOLD);
+            text(242,67+i*20,actions[i],CREAM);
+        }
+        if (g->saveError) center(85,217,"SAVE FAILED",PINK);
+        return;
+    }
+#endif
     int actions[]={PICK,BOOST,RELEASE,CHANGE,AIM,MOVE};
     const char *words[]={"MINE USE","BOOST","SPRAY","TAP NEXT","AIM","MOVE"};
     for (int i=0;i<6;i++) {
@@ -1183,6 +1215,29 @@ static void picture(int x,int y,Piece p) {
     }
 }
 
+// A single open trough. Each lit arrow terminates over a real outlet.
+static void splitter(int x,int y,int state) {
+    box(x-27,y-5,54,11,INK);
+    box(x-26,y-4,52,2,GOLD);
+    box(x-25,y-2,50,6,0x40547b);
+    box(x-26,y+4,52,1,0xc96a39);
+    for (int d=-1;d<=1;d+=2) {
+        int a=x+d*2*GRID;
+        int open=state!=(d<0 ? TO_RIGHT : TO_LEFT);
+        box(a-5,y+4,11,5,INK);
+        box(a-3,y+4,7,3,open ? MINT : 0x987599);
+        if (open) {
+            box(d<0 ? a : x,y,2*GRID,2,MINT);
+            for (int i=0;i<5;i++) box(a-d*i,y-i,1,2*i+1,CREAM);
+        } else {
+            box(a-2,y-2,5,6,INK);
+            box(a-1,y-1,3,4,0x987599);
+        }
+    }
+    disk(x,y,5,INK); disk(x,y,3,0x45ddff);
+    box(x-1,y-2,2,2,CREAM);
+}
+
 // Keep the outlines, brick seams and highlights when fitting the original
 // 22-pixel icons to 18 pixels. Preview and world use the same samples.
 static void tilePicture(int x,int y,Piece p,int preview) {
@@ -1192,12 +1247,14 @@ static void tilePicture(int x,int y,Piece p,int preview) {
     static Color tile[ICON][320];
     Color (*frame)[320]=screen;
     screen=tile;
-    for (int j=0;j<ICON;j++) memset(tile[j],0,ICON*sizeof(Color));
-    picture(ICON/2,ICON/2,p);
+    int wide=wideTray(p),radius=wide ? 3*GRID : GRID;
+    for (int j=0;j<ICON;j++) memset(tile[j],0,(wide ? 2*radius : ICON)*sizeof(Color));
+    if (wide) splitter(radius,GRID,p.state);
+    else picture(ICON/2,ICON/2,p);
     screen=frame;
-    for (int j=0;j<2*GRID;j++) for (int i=0;i<2*GRID;i++) {
-        Color c=tile[compact[j]][compact[i]];
-        int a=x-GRID+i,b=y-GRID+j;
+    for (int j=0;j<2*GRID;j++) for (int i=0;i<2*radius;i++) {
+        Color c=wide ? tile[j][i] : tile[compact[j]][compact[i]];
+        int a=x-radius+i,b=y-GRID+j;
         if (c && (unsigned)a<320 && (unsigned)b<240)
             dot(a,b,preview ? mix(frame[b][a],c,165) : c);
     }
@@ -1221,7 +1278,8 @@ static void structures(const Game *g,Point cam) {
             waterwheel((Point){p.x,p.y},(Mill){p.turn,p.light},cam);
             continue;
         }
-        if (x<-12 || x>331 || y<-12 || y>251) continue;
+        int margin=wideTray(p) ? 3*GRID : 12;
+        if (x< -margin || x>=320+margin || y<-12 || y>251) continue;
         tilePicture(x,y,p,0);
         if (p.state && interactive(p.kind) && p.kind!=GATE && p.kind!=SPLITTER) {
             disk(x,y,7,INK);
@@ -1240,7 +1298,11 @@ static void structures(const Game *g,Point cam) {
 
 static void switchHint(int x,int y,int keyboard,int play) {
     box(x,y,48,15,INK); box(x+2,y+2,keyboard ? 14 : 42,11,CREAM);
+#ifdef __EMSCRIPTEN__
+    text(x+4,y+4,keyboard ? "B" : "SELECT",INK);
+#else
     text(x+4,y+4,keyboard ? "G" : "SELECT",INK);
+#endif
     x+=keyboard ? 25 : 55;
     if (play) for (int i=0;i<7;i++) box(x+i,y+1+i,1,13-2*i,MINT);
     else for (int i=0;i<4;i++) box(x+(i%2)*6,y+2+(i/2)*6,5,5,GOLD);
@@ -1249,29 +1311,28 @@ static void switchHint(int x,int y,int keyboard,int play) {
 static void building(const Game *g,Point cam,const char *buttons) {
     int x=cam.x+2*g->cursor.x+1,y=cam.y+2*g->cursor.y+1;
     int k,ok=canBuild(g,&k);
+    // Keep the grid anchored when the cursor visits a partial rim square.
+    int gx=cam.x+2*(g->home.x+17-HALF),gy=cam.y+2*(g->home.y-1-HALF);
     for (int j=40;j<219;j++) for (int i=0;i<320;i++) {
-        int a=(i-x+41*GRID)%(2*GRID),b=(j-y+41*GRID)%(2*GRID);
+        int a=(i-gx+2*W)%(2*GRID),b=(j-gy+2*H)%(2*GRID);
         if (a<2 || b<2) dot(i,j,mix(screen[j][i],a==0 || b==0 ? CREAM : INK,100));
     }
-    int radius=GRID;
+    Piece preview=k>=0 ? g->pieces[k] : buildPiece(g);
     if (k<0) {
-        // Minus clears only terrain in the central square, even with
-        // a three-square wheel on the plus cursor.
+        // Minus clears only the central square of a multi-square preview.
         for (int j=-HALF;j<=HALF;j++) for (int i=-HALF;i<=HALF;i++) {
             int m=g->cell[g->cursor.y+j][g->cursor.x+i];
             if (m==ROCK || m==EARTH) dot(x+2*i,y+2*j,PINK);
         }
     }
-    if (k>=0 && g->pieces[k].kind==ROTOR) {
-        x=cam.x+2*g->pieces[k].x+1;
-        y=cam.y+2*g->pieces[k].y+1;
-        radius=ROTOR_SIZE;
-    } else if (k<0 && g->tool==ROTOR) {
-        waterwheel(g->cursor,(Mill){0},cam);
-        radius=ROTOR_SIZE;
-    } else if (k<0) tilePicture(x,y,(Piece){.kind=g->tool},1);
+    if (k>=0) {
+        x=cam.x+2*preview.x+1;
+        y=cam.y+2*preview.y+1;
+    } else if (preview.kind==ROTOR) waterwheel(g->cursor,(Mill){0},cam);
+    else tilePicture(x,y,preview,1);
+    int w=2*halfWidth(preview)+1,h=2*extent(preview.kind)+1;
     for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2) {
-        int a=x+radius*i,b=y+radius*j;
+        int a=x+w*i,b=y+h*j;
         box(a-1-(i>0 ? 6 : 0),b-1,9,3,CREAM);
         box(a-1,b-1-(j>0 ? 6 : 0),3,9,CREAM);
     }
@@ -1291,6 +1352,21 @@ static void building(const Game *g,Point cam,const char *buttons) {
         tilePicture(a,18,(Piece){.kind=i},0);
         if (chosen) for (int j=0;j<6;j++) box(a-j,39-j,2*j+1,1,GOLD);
     }
+#ifdef __EMSCRIPTEN__
+    if (keyboard) {
+        center(12,9,"Q",CREAM); center(308,9,"E",CREAM);
+        arrow(12,25,-1,GOLD); arrow(308,25,1,GOLD);
+        box(0,219,320,21,INK);
+        switchHint(10,222,1,1);
+        static const char *names[]={"STONE","WOOD","FLOODGATE","WATERWHEEL","WATER SOURCE","DRAIN",
+            "LAMP","EXPLOSIVE","LAVA SOURCE","SPLITTER","TIPPING BUCKET","DIRT"};
+        int full=g->count==PIECES && g->tool!=DIRT;
+        center(98,226,full ? "FULL" : names[g->tool],full ? PINK : GOLD);
+        text(158,226,"LEFT PLACE",MINT);
+        text(235,226,"RIGHT REMOVE",PINK);
+        return;
+    }
+#endif
     center(12,9,keyboard ? "L" : xbox ? "LB" : "L1",CREAM);
     center(308,9,keyboard ? "R" : xbox ? "RB" : "R1",CREAM);
     arrow(12,25,-1,GOLD); arrow(308,25,1,GOLD);
@@ -1372,6 +1448,13 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         building(g,cam,buttons);
         return;
     }
+#ifdef __EMSCRIPTEN__
+    if (g->mode==PLAY && g->mouseAim && !g->wheel) {
+        int r=g->dx && g->dy ? 18 : 25;
+        int x=160+r*g->dx,y=120+r*g->dy;
+        disk(x,y,4,INK); disk(x,y,3,MINT); disk(x,y,1,INK);
+    }
+#endif
     if (g->mode!=PLAY) panel(g,buttons);
     if ((g->mode==PLAY && !g->wheel && g->tick<480) || g->mode==PAUSED)
         switchHint(54,3,buttons[0]=='Z',0);

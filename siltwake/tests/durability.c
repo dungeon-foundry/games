@@ -148,8 +148,16 @@ int main(void) {
     put(n-4,checksum(n-4));
     assert(!decode(&old,n));
     puts("PASS SWCF with Earth and burns, overlapping devices, bad gate state and capacity");
+    game.mode=BUILD;
+    game.cursor=(Point){400,300};
+    game.tool=SPLITTER;
+    step(&game,FIRE,FIRE);
+    assert(save(17) && get(0)==SWCG);
+    assert(loadGame(&game) && game.count==3 && wideTray(game.pieces[2]));
+    puts("PASS wide header with readable SWCF sibling");
+    assert(path(latest,slot^1));
     f=fopen(latest,"r+b");
-    assert(f && fwrite("SWCG",1,4,f)==4 && !fclose(f));
-    assert(loadGame(&game) && game.tick==15 && game.saveError && !save(17));
+    assert(f && fwrite("SWCH",1,4,f)==4 && !fclose(f));
+    assert(loadGame(&game) && game.tick==16 && game.saveError && !save(18));
     puts("PASS dormant v11 root, full burn map, malformed row and newer slot lock");
 }

@@ -33,10 +33,10 @@ static int flushDirectory(void) {
 }
 #endif
 
-// Little-endian SWCB, SWCC, SWCD or SWCF. Keep the two slots independent, including their
+// Little-endian SWCB, SWCC, SWCD, SWCF or SWCG. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
 enum { LEGACY_LAKES=ROWS*COLS };
-enum { SWCB=0x42435753, SWCC=0x43435753, SWCD=0x44435753, SWCF=0x46435753 };
+enum { SWCB=0x42435753, SWCC=0x43435753, SWCD=0x44435753, SWCF=0x46435753, SWCG=0x47435753 };
 enum { BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS+4*LEGACY_LAKES+5*RIVERS };
 _Static_assert(RUBBLE<16,"cell materials must fit the save nibble");
 enum { BURN_ROW=4+W/8 };
@@ -46,7 +46,7 @@ static uint32_t sequence;
 static int slot, locked, damaged;
 
 static int knownFormat(uint32_t magic) {
-    return magic==SWCB || magic==SWCC || magic==SWCD || magic==SWCF;
+    return magic==SWCB || magic==SWCC || magic==SWCD || magic==SWCF || magic==SWCG;
 }
 
 static int path(char *out,int index) {
@@ -177,6 +177,9 @@ int saveGame(const Game *g) {
         put(0,SWCF);
         for (int i=0;i<g->count;i++) {
             Piece p=g->pieces[i];
+            // A wide tray would fail the old SWCF light-byte check. An
+            // unknown header also locks writes if the sibling still loads.
+            if (wideTray(p)) put(0,SWCG);
             put(n,p.x | ((uint32_t)p.y<<16));
             bytes[n+4]=p.kind; bytes[n+5]=p.state;
             bytes[n+6]=p.turn; bytes[n+7]=p.light;
@@ -293,7 +296,7 @@ static int decode(Game *g,int n) {
         }
     }
     int end=n-4,count=0;
-    if (v[0]==SWCF) {
+    if (v[0]==SWCF || v[0]==SWCG) {
         if (end-pos<4 || !get(end-4) || get(end-4)>PIECES) return 0;
         count=get(end-4);
         end-=4+8*count;

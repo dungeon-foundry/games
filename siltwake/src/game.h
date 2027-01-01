@@ -45,6 +45,12 @@ typedef struct {
     uint8_t kind,state,turn,light; // state also holds splitter direction or stored drops
     // turn is wheel angle, next splitter side, or bucket tipping flag
 } Piece;
+
+// The light byte was always zero on v13 splitters. Keep their nine-cell
+// plumbing intact, including neighbors, on every subsequent save.
+enum { WIDE_TRAY=1 };
+static inline int wideTray(Piece p) { return p.kind==SPLITTER && p.light==WIDE_TRAY; }
+static inline int halfWidth(Piece p) { return wideTray(p) ? GRID+HALF : extent(p.kind); }
 // A Frost cell samples four rows. A hull can meet four spills per row
 // and three falls per column, including one step of lateral motion.
 enum { MOTION_FLOWS=FLOWS+4*FROST+(LOGS+1)*(7*4+(2*HALF_LOG+3)*3) };
@@ -86,9 +92,21 @@ typedef struct {
     Piece pieces[PIECES];
     int count, tool, repeat, travelTicks;
     Point cursor;
+#ifdef __EMSCRIPTEN__
+    int mouseAim, pinned, clicked;
+    Point view, pointed;
+#endif
     Blast blasts[BLASTS];
 } Game;
 
+static inline Piece buildPiece(const Game *g) {
+    return (Piece){.x=g->cursor.x,.y=g->cursor.y,.kind=g->tool,.light=g->tool==SPLITTER ? WIDE_TRAY : 0};
+}
+
+#ifdef __EMSCRIPTEN__
+enum { CLIMB=4096 };
+int pointBuild(Game *g,int x,int y,int click);
+#endif
 int restorePiece(Game *g,Piece p);
 int canBuild(const Game *g,int *target);
 void restorePlants(Game *g);
@@ -99,6 +117,9 @@ static inline int py(const Game *g) { return g->y / SCALE; }
 static inline Point camera(const Game *g) {
     Point cam={160-g->x/128-1,120-g->y/128-1};
     if (g->mode==BUILD) {
+#ifdef __EMSCRIPTEN__
+        if (g->pinned) return g->view;
+#endif
         int x=cam.x+2*g->cursor.x+1,y=cam.y+2*g->cursor.y+1;
         if (x<88 || x>232) cam.x+=(x<88 ? 88 : 232)-x;
         if (y<92 || y>156) cam.y+=(y<92 ? 92 : 156)-y;

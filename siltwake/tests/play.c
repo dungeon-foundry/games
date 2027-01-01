@@ -4120,7 +4120,7 @@ static void buildAtHome(int kind) {
     dive(&game,42);
     tapBuild(BUILD_KEY);
     assert(game.mode==BUILD && !game.tick && canBuild(&game,NULL));
-    if (kind==ROTOR) tapBuild(RIGHT);
+    if (kind==ROTOR || kind==SPLITTER) tapBuild(RIGHT);
     for (int i=0;i<kind;i++) tapBuild(BRACE);
     assert(game.tool==kind);
     tapBuild(FIRE);
@@ -4379,7 +4379,7 @@ static void editing(void) {
 static void waterWorks(void) {
     buildAtHome(SPLITTER);
     int x=game.cursor.x,y=game.cursor.y;
-    place(SOURCE,GRID,y-GRID);
+    place(SOURCE,2*GRID,y-GRID);
     place(BUCKET,GRID,y+GRID);
     place(BUCKET,GRID,y+2*GRID);
     place(DRAIN,GRID,y+3*GRID);
@@ -4669,8 +4669,9 @@ static void replaceBank(void) {
         }
         // An ordinary slope already begins before the top of the tile.
         if (trial==3) game.cell[y-HALF-1][x+3]=ROCK;
-        if (kind==ROTOR) {
-            for (int j=-13;j<=13;j++) for (int i=-13;i<=13;i++)
+        int w=halfWidth(buildPiece(&game)),h=extent(kind);
+        if (kind==ROTOR || kind==SPLITTER) {
+            for (int j=-h;j<=h;j++) for (int i=-w;i<=w;i++)
                 if (abs(i)>HALF || abs(j)>HALF) game.cell[y+j][x+i]=ROCK;
         }
         before=game;
@@ -4680,10 +4681,9 @@ static void replaceBank(void) {
         tapBuild(FIRE);
         int material=kind==DIRT ? EARTH :
             kind==STONE || kind==WOOD || kind==GATE || kind==BOMB ? BUILT : AIR;
-        int h=extent(kind);
-        for (int j=-h;j<=h;j++) memset(before.cell[y+j]+x-h,material,2*h+1);
+        for (int j=-h;j<=h;j++) memset(before.cell[y+j]+x-w,material,2*w+1);
         if (kind==SPLITTER || kind==BUCKET)
-            for (int j=-1;j<=1;j++) memset(before.cell[y+j]+x-HALF,BUILT,GRID);
+            for (int j=-1;j<=1;j++) memset(before.cell[y+j]+x-w,BUILT,2*w+1);
         assert(!memcmp(game.cell,before.cell,sizeof game.cell));
         assert(game.sprayDelta==delta[trial] && !game.minedIce && !game.minedSand && !game.tick);
         assert(game.count==(kind!=DIRT));

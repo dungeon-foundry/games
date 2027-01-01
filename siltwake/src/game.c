@@ -582,7 +582,7 @@ static Mote *spray(Game *g,int x,int y,int kind) {
     Mote *p=&g->motes[g->next];
     g->next=(g->next+1)%MOTES;
     *p=(Mote){x*SCALE,y*SCALE,(int)(randomBits(g)%321)-160,
-        -(int)(randomBits(g)%260),12+(int)(randomBits(g)%14),kind};
+        -(int)(randomBits(g)%260),12+(int)(randomBits(g)%14),kind,0};
     return p;
 }
 
@@ -602,8 +602,59 @@ static int mineable(int m) {
     return m==ROCK || m==EARTH || m==SAND || m==OBSIDIAN || m==ICE || m==CRACK || m==FRAGILE || m==RUBBLE;
 }
 
+// Only the first drop through a new cut shines. A 27-cell mask covers
+// even the widest tray and a full swing without marking untouched gaps.
+static void watchCut(Glint *a,int x,int y) {
+    a->origin=(Point){x,y};
+    a->wait=45;
+    memset(a->cut,0,sizeof a->cut);
+}
+
+static void opening(Game *g,int x,int y,int w,int h) {
+    Glint *a=&g->fx.glint;
+    watchCut(a,x-w,y-h);
+    for (int j=0;j<=2*h;j++) a->cut[j]=(1u<<(2*w+1))-1;
+}
+
+static void cutCell(Game *g,int x,int y,int cx,int cy,int *first) {
+    Glint *a=&g->fx.glint;
+    if (*first) {
+        watchCut(a,cx-REACH,cy-REACH);
+        *first=0;
+    }
+    int i=x-a->origin.x,j=y-a->origin.y;
+    if ((unsigned)i<ROTOR_SIZE && (unsigned)j<ROTOR_SIZE) a->cut[j]|=1u<<i;
+}
+
+static uint32_t cutRow(const Glint *a,int y) {
+    unsigned j=y-a->origin.y;
+    return j<ROTOR_SIZE ? a->cut[j] : 0;
+}
+
+static int inCut(const Glint *a,int x,int y) {
+    unsigned i=x-a->origin.x;
+    return i<ROTOR_SIZE && (cutRow(a,y)&(1u<<i));
+}
+
+static void startGlint(Glint *a,int x,int y) {
+    a->wait=0;
+    a->life=60;
+    a->tip=(Point){x,y};
+    a->still=0;
+}
+
+// A fed row advances at its lip, not at the donor.
+// Keep this observer out of the hot per-drop loops on dense maps.
+static __attribute__((noinline)) void follow(Glint *a,int x,int y,int u,int v) {
+    if (a->wait && inCut(a,u,v)) startGlint(a,u,v);
+    else if (a->life && a->tip.x==x && a->tip.y==y) {
+        a->tip=(Point){u,v};
+        a->still=0;
+    }
+}
+
 // Never cut a sealed corner or enter the suit.
-static int grain(Game *g,int x,int y,int d) {
+static inline int grain(Game *g,int x,int y,int d) {
     int m=g->cell[y+1][x+d];
     if (suit(g,x+d,y+1)) return 0;
     if (!openCell(m) || (d && !openCell(g->cell[y][x+d]))) return 0;
@@ -611,6 +662,12 @@ static int grain(Game *g,int x,int y,int d) {
         // Stagger submerged grains. A pause keeps the row active for another turn.
         if (liquid(m) && !(randomBits(g)%3)) return 1;
     } else if (m==LAVA || (d && g->cell[y][x+d]==LAVA)) return 0;
+    if (g->cell[y][x]==OBSIDIAN && g->fx.hot && abs(x-px(g))<160 && abs(y-py(g))<150) {
+        for (int i=0;i<CRUSTS;i++) {
+            Site *s=&g->fx.crust[i];
+            if (s->age && s->x==x && s->y==y) { s->x+=d; s->y++; }
+        }
+    }
     g->cell[y+1][x+d]=g->cell[y][x];
     g->cell[y][x]=m;
     return 1;
@@ -740,6 +797,11 @@ static void cool(Game *g,int x,int y) {
         }
         g->cell[b][a]=AIR;
         g->cell[y][x]=OBSIDIAN;
+        if (abs(x-px(g))<88 && abs(y-py(g))<70) {
+            g->fx.crust[g->fx.nextCrust]=(Site){x,y,COOL_TICKS};
+            g->fx.nextCrust=(g->fx.nextCrust+1)%CRUSTS;
+            g->fx.hot=COOL_TICKS;
+        }
         steam(g,x,y);
         wake(g,x-1,x+1,y-1,y+1);
         return;
@@ -1268,6 +1330,7 @@ static void wear(Game *g) {
         // Open one seam. A continuing jet must wear the next layer afresh.
         for (int j=0;j<w;j++) g->cell[y][x+j*d]=AIR;
         wake(g,x-w+1,x+w-1,y,y);
+        opening(g,x,y,0,0);
         spray(g,x,y,EARTH);
     }
     g->loadCount=kept;
@@ -1279,6 +1342,20 @@ static void jetImpact(Game *g,int x,int y,Point landing) {
     if (g->cell[y][x]==SAND && !(g->tick%12) && g->cell[landing.y][landing.x]==WATER) {
         scour(g,x,y,landing.x,landing.y,0);
         wake(g,x,x,y,y);
+    }
+}
+
+// Each column travels horizontally first, then down. Only the part
+// through the last valid landing carried water across the cut.
+static void jetGlint(Glint *a,const Jet *jet,int n,int d) {
+    if (jet->y>=a->origin.y+ROTOR_SIZE || jet->y+jet->drop[n]<a->origin.y) return;
+    for (int k=1;k<=n;k++) {
+        for (int v=jet->drop[k-1];v<=jet->drop[k];v++) {
+            if (inCut(a,jet->x+k*d,jet->y+v)) {
+                startGlint(a,jet->x+jet->dx,jet->y+jet->drop[n]);
+                return;
+            }
+        }
     }
 }
 
@@ -1351,6 +1428,7 @@ static Point outflow(Game *g,int end,int y,int d,int width,int feed,int *cursor)
                 break;
             }
         }
+        if (g->fx.glint.wait) jetGlint(&g->fx.glint,&jet,n,d);
         if (g->jetCount<JETS) g->jets[g->jetCount++]=jet;
         wake(g,end+jet.dx,end+jet.dx,y+drop,y+drop);
     }
@@ -1479,6 +1557,7 @@ static int freeSide(const Game *g,int x,int y) {
 }
 
 void settle(Game *g) {
+    Glint *glint=&g->fx.glint;
     int turning[MILLS]={0};
     Rotors index,*rotors=NULL;
     for (int i=0;i<g->count;i++) {
@@ -1510,6 +1589,11 @@ void settle(Game *g) {
         int dir=randomBits(g)&1 ? 1 : -1;
         if (g->left[y]>g->right[y]) continue;
         collapse(g,y);
+        // The solver scans bottom-up. A front can only stay on this
+        // row or move to one already visited. Skip unrelated transfers.
+        int tracked=glint->life && glint->tip.y==y;
+        int falling=tracked || (glint->wait && cutRow(glint,y+1));
+        int spilling=tracked || (glint->wait && cutRow(glint,y));
         int left=g->left[y],right=g->right[y];
         uint64_t active=g->active[y],changed=0;
         if (!active || (left==2 && right==W-3)) active=UINT64_MAX;
@@ -1560,6 +1644,7 @@ void settle(Game *g) {
                 g->cell[y][x]=g->cell[y+1][x+d];
                 g->cell[y+1][x+d]=m;
                 if (m==WATER) {
+                    if (falling) follow(glint,x,y,x+d,y+1);
                     if (d && g->cell[y+1][x]==SAND) scour(g,x,y+1,x+d,y+1,d);
                     else if (!((x+y+g->tick)&3)) scour(g,x+dir,y,x+d,y+1,0);
                     if (!d) {
@@ -1627,6 +1712,7 @@ void settle(Game *g) {
                 Point from=feed>=0 ? (Point){feed,y-1} : (Point){end,y};
                 g->cell[from.y][from.x]=AIR;
                 g->cell[target.y][target.x]=m;
+                if (spilling && m==WATER) follow(glint,end,y,target.x,target.y);
                 // Skip the airborne drop even when a full scan reaches its landing.
                 if (target.y==y && target.x>x) x=target.x;
                 if (m==WATER && feed>=0) {
@@ -1845,9 +1931,13 @@ static void replaceSquare(Game *g,Piece p) {
 
 static void dismantle(Game *g,int i) {
     Piece p=g->pieces[i];
-    if (solid(p)) footprint(g,p,AIR);
+    if (solid(p)) {
+        footprint(g,p,AIR);
+        opening(g,p.x,p.y,HALF,HALF);
+    }
     if (tray(p.kind)) {
         int w=halfWidth(p);
+        opening(g,p.x,p.y,w,1);
         fill(g,p.x-w,p.y-1,2*w+1,3,AIR);
         if (p.kind==BUCKET) for (int j=0;j<p.state;j++)
             g->cell[p.y+1-j/GRID][p.x-HALF+j%GRID]=WATER;
@@ -1855,6 +1945,8 @@ static void dismantle(Game *g,int i) {
     }
     g->pieces[i]=g->pieces[--g->count];
     g->pieces[g->count]=(Piece){0};
+    g->fx.cue[i]=g->fx.cue[g->count];
+    g->fx.cue[g->count]=(Cue){0};
 }
 
 int restorePiece(Game *g,Piece p) {
@@ -1988,12 +2080,17 @@ static void build(Game *g,int keys,int pressed) {
     // tick. Never pass a held face button through to the next target.
     if (pressed&JET) {
         if (keys&FIRE) return;
+        g->fx.stamp=0;
         Point hit=buildTarget(g);
         int x=g->cursor.x,y=g->cursor.y,k=pieceAt(g,hit.x,hit.y);
         if (k>=0) dismantle(g,k);
         else {
+            int first=1;
             for (int j=y-HALF;j<=y+HALF;j++) for (int i=x-HALF;i<=x+HALF;i++) {
-                if (g->cell[j][i]==ROCK || g->cell[j][i]==EARTH) g->cell[j][i]=AIR;
+                if (g->cell[j][i]==ROCK || g->cell[j][i]==EARTH) {
+                    cutCell(g,i,j,x,y,&first);
+                    g->cell[j][i]=AIR;
+                }
             }
             wake(g,x-HALF,x+HALF,y-HALF,y+HALF);
         }
@@ -2018,6 +2115,8 @@ static void build(Game *g,int keys,int pressed) {
     Piece p=buildPiece(g);
     replaceSquare(g,p);
     if (p.kind!=DIRT) g->pieces[g->count++]=p;
+    g->fx.stamp=SNAP_TICKS;
+    if (p.kind==SOURCE) opening(g,p.x+HALF,p.y,0,0);
 }
 
 static void dig(Game *g,const Piece *gate);
@@ -2026,11 +2125,17 @@ static void toggle(Game *g,Piece *p) {
     if (p->kind==SPLITTER) {
         p->state=(p->state+1)%3;
         p->turn=0;
+        if (p->state!=TO_LEFT) {
+            int port=wideTray(*p) ? GRID : HALF;
+            opening(g,p->x+(p->state==TO_RIGHT ? port : -port),p->y+2,0,0);
+        }
     } else if (p->kind!=GATE) {
         p->state^=1;
+        if (p->kind==SOURCE && !p->state) opening(g,p->x+HALF,p->y,0,0);
     } else if (!p->state) {
         p->state=1;
         footprint(g,*p,AIR);
+        opening(g,p->x,p->y,HALF,HALF);
     } else {
         if (overlapsSuit(p->x-px(g),p->y-py(g),HALF)) return;
         for (int i=0;i<LOGS;i++) {
@@ -2052,7 +2157,7 @@ static void toggle(Game *g,Piece *p) {
 
 // Use the normal swing cone and reach, including exposed edges of a piece.
 // Prefer the aimed tile and consume only one piece per blow.
-static int minePiece(Game *g) {
+int swingTarget(const Game *g,Point *hit) {
     int best=-1,score=INT_MAX;
     for (int i=0;i<g->count;i++) {
         Piece p=g->pieces[i];
@@ -2073,24 +2178,36 @@ static int minePiece(Game *g) {
         for (int y=dy-h;y<=dy+h && cost<score;y++) for (int x=dx-w;x<=dx+w;x++) {
             if ((!g->dy && y>3) || !inSwing(g,x,y) || shielded(g,px(g)+x,py(g)+y,1)) continue;
             best=i; score=cost;
-            g->hit=(Point){px(g)+x,py(g)+y};
+            *hit=(Point){px(g)+x,py(g)+y};
             break;
         }
     }
+    return best;
+}
+
+static int minePiece(Game *g) {
+    int best=swingTarget(g,&g->hit);
     if (best<0) return 0;
-    if (interactive(g->pieces[best].kind)) {
+    Piece p=g->pieces[best];
+    if (interactive(p.kind)) {
         toggle(g,&g->pieces[best]);
+        if (p.kind==GATE && p.state!=g->pieces[best].state)
+            g->fx.cue[best].motion=GATE_TICKS;
+        if (p.kind==SPLITTER) g->fx.cue[best]=(Cue){0};
         g->hit=(Point){g->pieces[best].x,g->pieces[best].y};
         g->blocked|=FIRE; // Consume the entire swing, including a refused close.
         return 1;
     }
     dismantle(g,best);
-    for (int i=0;i<6;i++) spray(g,g->hit.x,g->hit.y,ROCK);
+    for (int i=0;i<6;i++) {
+        Mote *m=spray(g,g->hit.x,g->hit.y,ROCK);
+        m->chip=p.kind==WOOD ? -m->life : m->life;
+    }
     return 1;
 }
 
 static void dig(Game *g,const Piece *gate) {
-    int a=px(g),b=py(g);
+    int a=px(g),b=py(g),first=1;
     for (int j=-REACH;j<=REACH;j++) for (int i=-REACH;i<=REACH;i++) {
         int x=a+i,y=b+j;
         if (x<2 || y<2 || x>=W-2 || y>=H-2) continue;
@@ -2098,6 +2215,7 @@ static void dig(Game *g,const Piece *gate) {
         if ((!g->dy && j>3) || !inSwing(g,i,j)) continue;
         int m=g->cell[y][x];
         if (!mineable(m) || shielded(g,x,y,0)) continue;
+        cutCell(g,x,y,a,b,&first);
         if (m==SAND) g->minedSand++;
         if (m==ICE) g->minedIce++;
         if (m==CRACK) for (int k=0;k<SPRINGS;k++) {
@@ -2108,7 +2226,8 @@ static void dig(Game *g,const Piece *gate) {
         else g->cell[y][x]=AIR;
         if (!g->hit.x || !(randomBits(g)%8)) {
             g->hit=(Point){x,y};
-            spray(g,x,y,m);
+            Mote *chip=spray(g,x,y,m);
+            chip->chip=chip->life;
         }
     }
     if (g->hit.x) wake(g,a-REACH,a+REACH,b-REACH,b+REACH);
@@ -2229,6 +2348,7 @@ static void leak(Game *g) {
         for (int x=s->x-width;x<=s->x+width && s->left;x++) {
             if (g->cell[y][x]!=AIR) continue;
             g->cell[y][x]=WATER;
+            if (!closed && g->fx.glint.wait) follow(&g->fx.glint,x,y,x,y);
             g->released++;
             s->left--;
             wake(g,x,x,y,y);
@@ -2319,13 +2439,14 @@ static int nearby(const Game *g,Piece p) {
 
 // Transfer only real water. The intake stays open to normal overflow,
 // cooling and back pressure while the outlet is blocked.
-static void routeWater(Game *g,Piece *p) {
+static void routeWater(Game *g,Piece *p,Cue *cue) {
     int x=p->x,y=p->y,w=halfWidth(*p),changed=0;
     uint8_t *in=g->cell[y-2]+x,*out=g->cell[y+2]+x;
     if (p->kind==BUCKET && p->turn) {
         for (int i=-HALF;i<=HALF && p->state;i++) if (out[i]==AIR) {
             out[i]=WATER;
             p->state--;
+            cue->motion=POUR_TICKS;
             changed=1;
         }
         if (!p->state) p->turn=0;
@@ -2333,6 +2454,7 @@ static void routeWater(Game *g,Piece *p) {
         if (in[i]!=WATER) continue;
         if (p->kind==BUCKET) {
             p->state++;
+            cue->right=10;
             if (p->state==CAPACITY) p->turn=1;
         } else {
             int outlet=wideTray(*p) ? GRID : HALF;
@@ -2340,6 +2462,9 @@ static void routeWater(Game *g,Piece *p) {
             if (out[side]!=AIR && p->state==BOTH) side=-side;
             if (out[side]!=AIR) break;
             out[side]=WATER;
+            if (side<0) cue->motion=8;
+            else cue->right=8;
+            follow(&g->fx.glint,x+i,y-2,x+side,y+2);
             if (p->state==BOTH) p->turn=side<0;
         }
         in[i]=AIR;
@@ -2353,8 +2478,11 @@ static void devices(Game *g) {
     for (int i=g->count-1;i>=0;i--) {
         Piece *p=&g->pieces[i];
         int x=p->x,y=p->y;
+        Cue *cue=&g->fx.cue[i];
+        if (cue->motion) cue->motion--;
+        if (cue->right) cue->right--;
         if (tray(p->kind)) {
-            routeWater(g,p);
+            routeWater(g,p,cue);
             continue;
         }
         if (p->state && interactive(p->kind)) continue;
@@ -2364,6 +2492,7 @@ static void devices(Game *g) {
             x+=HALF;
             if (g->cell[y][x]==AIR) {
                 g->cell[y][x]=p->kind==SOURCE ? WATER : LAVA;
+                if (p->kind==SOURCE && g->fx.glint.wait) follow(&g->fx.glint,x,y,x,y);
                 g->sprayDelta+=p->kind==SOURCE ? 1 : -1;
                 wake(g,x,x,y,y);
             }
@@ -3039,14 +3168,26 @@ void step(Game *g,int held,int pressed) {
             g->saveNow=CHECKPOINT;
         } else {
             g->mode=BUILD;
+            g->fx.snap=SNAP_TICKS;
+            g->fx.stamp=0;
             // Anchor the grid to the starting shelf, even after travel.
             g->cursor.x=snap(px(g)+g->facing*GRID,g->home.x+17,W);
             g->cursor.y=snap(py(g),g->home.y-1,H);
+            g->fx.preview=buildPiece(g);
         }
         return;
     }
     if (g->mode==BUILD) {
+        Piece p=g->fx.preview;
+        if (g->fx.stamp) g->fx.stamp--;
+        if (g->fx.snap) g->fx.snap--;
         build(g,keys,pressed);
+        Piece next=buildPiece(g);
+        if (next.x!=p.x || next.y!=p.y || next.kind!=p.kind) {
+            g->fx.preview=next;
+            g->fx.snap=SNAP_TICKS;
+            if (g->fx.stamp!=SNAP_TICKS) g->fx.stamp=0;
+        }
         return;
     }
     if (g->wheel && g->wheel<WHEEL) g->wheel++;
@@ -3055,6 +3196,14 @@ void step(Game *g,int held,int pressed) {
         return;
     }
     g->tick++;
+    Glint *a=&g->fx.glint;
+    if (a->wait) a->wait--;
+    if (a->life) { a->life--; a->still++; }
+    if (g->fx.hot) g->fx.hot--;
+    for (int i=0;i<CRUSTS;i++) {
+        Site *s=&g->fx.crust[i];
+        if (s->age) s->age=g->cell[s->y][s->x]==OBSIDIAN ? s->age-1 : 0;
+    }
     for (int i=0;i<BLASTS;i++) if (g->blasts[i].life) g->blasts[i].life--;
     if (g->returnBlocked) g->returnBlocked--;
     for (int i=0;i<VENTS;i++) if (g->vents[i].life) g->vents[i].life--;
@@ -3096,4 +3245,5 @@ void step(Game *g,int held,int pressed) {
     move(g,keys&BRACE ? 0 : horizontal,keys&BRACE ? 0 : vertical,keys&JET,keys&FIRE);
     // Launch from the presented position. Gravity acts on deposits next tick.
     shoot(g,keys&SHOOT);
+    if (a->life && (a->still>=3 || g->cell[a->tip.y][a->tip.x]!=WATER)) a->life=0;
 }

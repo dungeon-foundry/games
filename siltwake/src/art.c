@@ -770,7 +770,40 @@ static void explosion(const Blast *b,Point cam) {
     }
 }
 
-static void diver(const Game *g,Point cam) {
+// Shorten the pick to a forked spanner and mark the selected square,
+// leaving the device face (and either end of a long tray) visible.
+static void spanner(const Game *g,Point cam,Piece p) {
+    int a=p.x,b=p.y;
+    if (wideTray(p)) {
+        if (px(g)<a-HALF) a-=GRID;
+        else if (px(g)>a+HALF) a+=GRID;
+    }
+    int x=cam.x+2*a+1,y=cam.y+2*b+1;
+    int side=y>126 ? 1 : -1;
+    y+=side*(12+wave(g->tick/6,2));
+    for (int i=0;i<5;i++) box(x-5+i,y+side*(4-i)-1,11-2*i,3,INK);
+    for (int i=0;i<4;i++) box(x-3+i,y+side*(4-i),7-2*i,1,i ? GOLD : CREAM);
+
+    // Keep the jaws above the hand, clear of the nearest gate or port.
+    int d=g->facing;
+    x=160+7*d; y=116;
+    for (int layer=1;layer>=0;layer--) {
+        for (int i=0;i<10;i++) disk(x+d*i/4,y+4-i,1+layer,layer ? INK : GOLD);
+        for (int i=0;i<5;i++) for (int j=-1;j<=1;j+=2) {
+            int w=i<2 ? i+1 : 3;
+            disk(x+d*(2+i/3+w*j),y-5-i+j,1+layer,layer ? INK : i==4 ? CREAM : MINT);
+        }
+    }
+}
+
+static int aiming(const Game *g) {
+    if (g->mode!=PLAY || g->wheel || g->shooting || g->cooldown) return -1;
+    Point hit;
+    int i=swingTarget(g,&hit);
+    return i>=0 && interactive(g->pieces[i].kind) ? i : -1;
+}
+
+static void diver(const Game *g,Point cam,int target) {
     static const char *sprite[]={
         "......###......",
         "....##ggg##.##.",
@@ -803,6 +836,10 @@ static void diver(const Game *g,Point cam) {
     }
 
     if (g->mode==BUILD) return;
+    if (target>=0) {
+        spanner(g,cam,g->pieces[target]);
+        return;
+    }
     if (g->shooting && !g->cooldown) {
         int u=g->dx,v=g->dy;
         if (g->obstructed) stopped(x+u*14,y+v*14);
@@ -1080,6 +1117,68 @@ static void selection(const Game *g) {
 }
 
 // The strip, ghost and world use the same silhouettes at native resolution.
+// Two combs part to reveal the passage. Their alternating teeth meet
+// before the brass center latch drops into place.
+static void gate(int x,int y,int open,int motion) {
+    int t=open ? GATE_TICKS-motion : motion;
+    int lift=(t*7+4)/GATE_TICKS;
+    for (int d=-1;d<=1;d+=2) {
+        box(x+7*d-2,y-9,4,18,INK);
+        box(x+7*d-1,y-8,2,16,0xb46038);
+    }
+    for (int d=-1;d<=1;d+=2) {
+        for (int i=-1;i<=1;i++) {
+            int a=x+4*i-2,b=y+(d<0 ? -7 : lift+(i ? 2 : -2));
+            int h=7-lift+(i ? 2 : -2)*-d;
+            if (h<=0) continue;
+            box(a,b,4,h,INK);
+            box(a+1,b,2,h-1,0x6994ba);
+            box(a+1,b,1,h-1,0xc0f4fc);
+        }
+        int b=y+(d<0 ? -5-lift*3/7 : 4+lift*3/7);
+        box(x-9,b-1,18,3,INK);
+        box(x-8,b,16,1,GOLD);
+        box(x-7,b,2,1,CREAM); box(x+5,b,2,1,CREAM);
+    }
+    if (!lift) {
+        disk(x,y,3,INK); disk(x,y,2,GOLD); dot(x-1,y-1,CREAM);
+    } else if (lift==7) {
+        for (int d=-1;d<=1;d+=2) for (int i=0;i<3;i++)
+            box(x-2+i,y+d*(3+i),5-2*i,1,MINT);
+    }
+}
+
+static void bucket(int x,int y,Piece p,Cue cue) {
+    // The lip swings around fixed rivets. Keep the free surface flatter
+    // than the rim, then rock past level after the last real discharge.
+    int tilt=0;
+    if (p.turn) tilt=6;
+    // A full-width feed leaves just two frames before the next tip.
+    else if (cue.motion==POUR_TICKS) tilt=2;
+    else if (cue.motion==POUR_TICKS-1) tilt=-4;
+    else if (cue.right && p.state>=GRID) tilt=p.state>=24 ? -4 : p.state>=2*GRID ? 3 : -2;
+    else if (cue.motion>=POUR_TICKS-3) tilt=-2;
+    int water=(p.state*11+CAPACITY-1)/CAPACITY;
+    for (int i=-7;i<=7;i++) {
+        int v=y+i*tilt/8,base=v+6-abs(i)/3;
+        box(x+i,v-7,1,base-v+9,INK);
+        if (abs(i)<6) {
+            box(x+i,v-4,1,base-v+3,0x794044);
+            int top=y+5-water+i*tilt/16;
+            if (top<v-4) top=v-4;
+            if (water && top<base) {
+                box(x+i,top,1,base-top,0x249eea);
+                dot(x+i,top,MINT);
+            }
+        }
+        box(x+i,base,1,1,GOLD);
+        box(x+i,v-6,1,2,i<3 ? CREAM : GOLD);
+    }
+    for (int d=-1;d<=1;d+=2) {
+        disk(x+7*d,y,2,INK); disk(x+7*d,y,1,GOLD);
+    }
+}
+
 static void picture(int x,int y,Piece p) {
     switch (p.kind) {
     case DIRT:
@@ -1112,19 +1211,6 @@ static void picture(int x,int y,Piece p) {
             box(x+i-1,y-i-1,4,3,0x71322c); box(x+i,y-i-1,2,2,GOLD);
         }
         break;
-    case GATE:
-        for (int i=-1;i<=1;i+=2) {
-            box(x+i*8-2,y-10,5,21,INK);
-            box(x+i*8-1,y-9,3,19,GOLD);
-        }
-        box(x-10,y-10,21,5,INK); box(x-9,y-9,19,3,CREAM);
-        for (int i=-1;i<=1;i++) {
-            box(x+4*i-2,y-6,4,p.state ? 4 : 16,INK);
-            box(x+4*i-1,y-6,2,p.state ? 3 : 15,0x92d8ee);
-        }
-        box(x-7,y+(p.state ? -5 : 2),15,3,GOLD);
-        if (p.state) arrow(x,y+4,1,MINT);
-        break;
     case ROTOR:
         disk(x,y,9,INK); disk(x,y,8,0xb96532); disk(x,y,6,INK);
         for (int k=0;k<8;k++) {
@@ -1137,39 +1223,6 @@ static void picture(int x,int y,Piece p) {
         }
         disk(x,y,3,INK);disk(x,y,2,p.light ? CREAM : MINT);
         break;
-    case SPLITTER:
-        box(x-4,y-10,9,10,INK);
-        box(x-2,y-9,5,8,0x45ddff);
-        box(x-10,y-5,21,13,INK);
-        box(x-9,y+6,19,2,0xd3874e);
-        for (int d=-1;d<=1;d+=2) {
-            if (p.state==(d<0 ? TO_RIGHT : TO_LEFT)) {
-                box(x+d*5-1,y-2,3,7,0x987599);
-                continue;
-            }
-            box(d<0 ? x-8 : x,y,9,3,CREAM);
-            for (int i=0;i<5;i++) box(x+d*(9-i),y+1-i,1,1+2*i,CREAM);
-            box(x+d*8-1,y+7,3,3,MINT);
-        }
-        break;
-    case BUCKET: {
-        int water=(p.state*11+CAPACITY-1)/CAPACITY;
-        for (int i=-8;i<=8;i++) {
-            int v=y+(p.turn ? i/2 : 0),base=7-abs(i)/4;
-            box(x+i,v-6,1,base+8,INK);
-            if (abs(i)<7) {
-                box(x+i,v-5,1,base+4,0x784448);
-                if (water) box(x+i,v+base-water-1,1,water,0x40ccfc);
-            }
-            box(x+i,v+base,1,2,GOLD);
-            box(x+i,v-7,1,2,CREAM);
-        }
-        for (int d=-1;d<=1;d+=2) {
-            disk(x+8*d,y,2,INK); disk(x+8*d,y,1,GOLD);
-        }
-        if (p.turn) box(x+5,y+5,3,6,MINT);
-        break;
-    }
     case LAVA_SOURCE:
         // Twin furnace horns and a white-hot zigzag instead of a round drop.
         box(x-10,y-7,19,9,INK);
@@ -1215,32 +1268,44 @@ static void picture(int x,int y,Piece p) {
     }
 }
 
-// A single open trough. Each lit arrow terminates over a real outlet.
-static void splitter(int x,int y,int state) {
-    box(x-27,y-5,54,11,INK);
-    box(x-26,y-4,52,2,GOLD);
-    box(x-25,y-2,50,6,0x40547b);
-    box(x-26,y+4,52,1,0xc96a39);
+// The v13 tray has ports at ±4 cells, new ones at ±9. Open mouths
+// point down. A plug spans the closed port even in monochrome.
+static void splitter(int x,int y,Piece p,Cue cue) {
+    int wide=wideTray(p),w=wide ? 3*GRID : GRID;
+    int port=wide ? 2*GRID : 2*HALF;
+    box(x-w,y-5,2*w,11,INK);
+    box(x-w+1,y-4,2*w-2,2,GOLD);
+    box(x-w+1,y-2,2*w-2,6,0x34446b);
+    box(x-w+1,y+4,2*w-2,1,0xc96a39);
     for (int d=-1;d<=1;d+=2) {
-        int a=x+d*2*GRID;
-        int open=state!=(d<0 ? TO_RIGHT : TO_LEFT);
-        box(a-5,y+4,11,5,INK);
-        box(a-3,y+4,7,3,open ? MINT : 0x987599);
-        if (open) {
-            box(d<0 ? a : x,y,2*GRID,2,MINT);
-            for (int i=0;i<5;i++) box(a-d*i,y-i,1,2*i+1,CREAM);
-        } else {
-            box(a-2,y-2,5,6,INK);
-            box(a-1,y-1,3,4,0x987599);
+        int a=x+d*(wide ? port : port-3);
+        int pulse=d<0 ? cue.motion : cue.right;
+        if (p.state==(d<0 ? TO_RIGHT : TO_LEFT)) {
+            box(a-3,y-3,7,9,INK);
+            box(a-2,y-2,5,6,0x916882);
+            box(a-1,y-1,3,1,0xd7b0af);
+            box(a-3,y+4,7,1,GOLD);
+            continue;
+        }
+        box(a-3,y+2,7,7,INK);
+        box(a-2,y+2,5,4,0x17a1cf);
+        box(d<0 ? a : x,y,abs(a-x)+1,2,MINT);
+        if (wide) for (int i=0;i<4;i++) box(a-d*(8-i),y-3+i,2,8-2*i,CREAM);
+        box(a-1,y-1,3,6,CREAM);
+        for (int i=0;i<4;i++) box(a-3+i,y+4+i,7-2*i,1,pulse ? 0xffffff : MINT);
+        if (pulse) {
+            int u=wide ? x+d*(5+(8-pulse)*12/7) : a;
+            box(u-1,y-1,3,3,0xffffff);
+            box(a-1,y+7,3,2,CREAM);
         }
     }
-    disk(x,y,5,INK); disk(x,y,3,0x45ddff);
-    box(x-1,y-2,2,2,CREAM);
+    disk(x,y-2,wide ? 5 : 3,INK); disk(x,y-2,wide ? 3 : 2,0x45ddff);
+    box(x-1,y-3,2,2,CREAM);
 }
 
 // Keep the outlines, brick seams and highlights when fitting the original
 // 22-pixel icons to 18 pixels. Preview and world use the same samples.
-static void tilePicture(int x,int y,Piece p,int preview) {
+static void tilePicture(int x,int y,Piece p,int preview,Cue cue) {
     static const int compact[]={0,1,2,3,5,6,7,8,10,11,13,14,15,16,18,19,20,21};
     _Static_assert(sizeof compact/sizeof compact[0]==2*GRID,"icon samples must match the Build grid");
     enum { ICON=22 };
@@ -1248,12 +1313,15 @@ static void tilePicture(int x,int y,Piece p,int preview) {
     Color (*frame)[320]=screen;
     screen=tile;
     int wide=wideTray(p),radius=wide ? 3*GRID : GRID;
+    int direct=p.kind==SPLITTER || p.kind==GATE || p.kind==BUCKET;
     for (int j=0;j<ICON;j++) memset(tile[j],0,(wide ? 2*radius : ICON)*sizeof(Color));
-    if (wide) splitter(radius,GRID,p.state);
+    if (p.kind==SPLITTER) splitter(radius,GRID,p,cue);
+    else if (p.kind==GATE) gate(radius,GRID,p.state,cue.motion);
+    else if (p.kind==BUCKET) bucket(radius,GRID,p,cue);
     else picture(ICON/2,ICON/2,p);
     screen=frame;
     for (int j=0;j<2*GRID;j++) for (int i=0;i<2*radius;i++) {
-        Color c=wide ? tile[j][i] : tile[compact[j]][compact[i]];
+        Color c=direct ? tile[j][i] : tile[compact[j]][compact[i]];
         int a=x-radius+i,b=y-GRID+j;
         if (c && (unsigned)a<320 && (unsigned)b<240)
             dot(a,b,preview ? mix(frame[b][a],c,165) : c);
@@ -1280,7 +1348,16 @@ static void structures(const Game *g,Point cam) {
         }
         int margin=wideTray(p) ? 3*GRID : 12;
         if (x< -margin || x>=320+margin || y<-12 || y>251) continue;
-        tilePicture(x,y,p,0);
+        Cue cue=g->fx.cue[i];
+        tilePicture(x,y,p,0,cue);
+        if (p.kind==BUCKET && cue.motion) {
+            int t=POUR_TICKS-cue.motion;
+            for (int d=-1;d<=1;d+=2) {
+                int a=x+d*(3+t/2),b=y+9+(t-4)*(t-4)/8;
+                if (t<9) box(a-d,b+2,2,3,0x33b8ff);
+                disk(a,b,t<10 ? 1 : 0,MINT); dot(a,b,CREAM);
+            }
+        }
         if (p.state && interactive(p.kind) && p.kind!=GATE && p.kind!=SPLITTER) {
             disk(x,y,7,INK);
             for (int i=-1;i<=1;i+=2) box(x+i*3-1,y-4,3,9,CREAM);
@@ -1325,16 +1402,23 @@ static void building(const Game *g,Point cam,const char *buttons) {
             if (m==ROCK || m==EARTH) dot(x+2*i,y+2*j,PINK);
         }
     }
+    int stamp=g->fx.stamp;
+    int snap=ok && !stamp ? g->fx.snap : 0;
+    int lift=snap*snap/16;
     if (k>=0) {
         x=cam.x+2*preview.x+1;
         y=cam.y+2*preview.y+1;
-    } else if (preview.kind==ROTOR) waterwheel(g->cursor,(Mill){0},cam);
-    else tilePicture(x,y,preview,1);
+    } else if (preview.kind==ROTOR) waterwheel(g->cursor,(Mill){snap,0},(Point){cam.x,cam.y-lift});
+    else if (!stamp) tilePicture(x,y-lift,preview,1,(Cue){0});
     int w=2*halfWidth(preview)+1,h=2*extent(preview.kind)+1;
     for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2) {
-        int a=x+w*i,b=y+h*j;
-        box(a-1-(i>0 ? 6 : 0),b-1,9,3,CREAM);
-        box(a-1,b-1-(j>0 ? 6 : 0),3,9,CREAM);
+        int gap=(SNAP_TICKS-stamp)/2;
+        int a=x+(w+lift)*i,b=y+(h+lift)*j;
+        if (stamp) star(a+i*(gap+2),b+j*(gap+2),stamp/3,GOLD);
+        int u=a-1-(i>0 ? 6 : 0),v=b-1-(j>0 ? 6 : 0);
+        box(u-1,b-2,11,5,INK); box(a-2,v-1,5,11,INK);
+        box(u,b-1,9,3,stamp ? GOLD : CREAM);
+        box(a-1,v,3,9,stamp ? GOLD : CREAM);
     }
     if (!ok && k<0) stopped(x,y);
     else if (k>=0) {
@@ -1349,7 +1433,7 @@ static void building(const Game *g,Point cam,const char *buttons) {
         int a=39+i*22,chosen=i==g->tool;
         box(a-11,3,21,30,chosen ? CREAM : 0x415879);
         box(a-10,5,19,26,chosen ? 0x825134 : 0x17203d);
-        tilePicture(a,18,(Piece){.kind=i},0);
+        tilePicture(a,18,(Piece){.kind=i},0,(Cue){0});
         if (chosen) for (int j=0;j<6;j++) box(a-j,39-j,2*j+1,1,GOLD);
     }
 #ifdef __EMSCRIPTEN__
@@ -1391,6 +1475,99 @@ static void building(const Game *g,Point cam,const char *buttons) {
     }
 }
 
+// Nearest lava in each wet row, then the strongest row within six cells.
+// Bound the work even for a screen full of separate droplets.
+static void lavaLight(const Game *g,Point cam) {
+    enum { R=6, NX=162, NY=122 };
+    int left=-cam.x/2-1,top=-cam.y/2-1;
+    int first=left-R<2 ? 2 : left-R,last=left+NX+R>W-2 ? W-2 : left+NX+R;
+    uint8_t heat[NY][NX];
+    int lit=0;
+    for (int j=-R;j<NY+R;j++) {
+        int y=top+j;
+        if (y<2 || y>=H-2) continue;
+        const uint8_t *row=g->cell[y];
+        if (!memchr(row+first,LAVA,last-first)) continue;
+        if (!lit) { memset(heat,0,sizeof heat); lit=1; }
+        uint8_t strength[NX]={0};
+        for (int d=-1;d<=1;d+=2) {
+            int r=R;
+            for (int x=d>0 ? first : last-1;x>=first && x<last;x+=d) {
+                if (row[x]==LAVA) r=0;
+                else if (r<R) r++;
+                int i=x-left,f=R*R-r*r;
+                if ((unsigned)i<NX && f>strength[i]) strength[i]=f;
+            }
+        }
+        for (int v=1-R;v<R;v++) {
+            if ((unsigned)(j+v)>=NY) continue;
+            for (int i=0;i<NX;i++) {
+                int f=strength[i]-v*v;
+                if (f>heat[j+v][i]) heat[j+v][i]=f;
+            }
+        }
+    }
+    if (lit) for (int j=0;j<NY;j++) for (int i=0;i<NX;i++) {
+        int h=heat[j][i],a=left+i,b=top+j;
+        if (!h || (unsigned)a>=W || (unsigned)b>=H) continue;
+        int m=g->cell[b][a];
+        if (m!=ROCK && m!=EARTH && m!=FRAGILE && m!=RUBBLE) continue;
+        int light=h*h*(124+wave(g->tick/4+a/3,8)*3)/(R*R*R*R);
+        for (int y=2*b+cam.y;y<2*b+cam.y+2;y++) for (int x=2*a+cam.x;x<2*a+cam.x+2;x++)
+            if ((unsigned)x<320 && (unsigned)y<240) dot(x,y,mix(screen[y][x],0xff6326,light));
+    }
+}
+
+static void cooling(const Game *g,Point cam) {
+    for (int i=0;i<CRUSTS;i++) {
+        Site s=g->fx.crust[i];
+        if (!s.age || g->cell[s.y][s.x]!=OBSIDIAN) continue;
+        int x=2*s.x+cam.x,y=2*s.y+cam.y;
+        Color seam=mix(0xbe3529,GOLD,s.age*s.age/9);
+        for (int k=0;k<2;k++) {
+            int u=x+k,v=y+((s.x+k)&1);
+            if ((unsigned)u<320 && (unsigned)v<240)
+                dot(u,v,mix(screen[v][u],seam,5*s.age));
+        }
+    }
+}
+
+static void leadingEdge(const Game *g,Point cam) {
+    const Glint *a=&g->fx.glint;
+    if (!a->life || g->cell[a->tip.y][a->tip.x]!=WATER) return;
+    int x=2*a->tip.x+cam.x+1,y=2*a->tip.y+cam.y+1;
+    int r=a->still ? 3-a->still : a->life<6 ? 1+a->life/2 : 3+wave(a->life/2,4)/2;
+    halo(x,y,r+3,0x55ffff);
+    for (int i=-r;i<=r;i++) {
+        int w=abs(i)<2 ? 1 : 0;
+        box(x+i,y-w,1,1+2*w,0x116bb3);
+        box(x-w,y+i,1+2*w,1,0x116bb3);
+    }
+    star(x,y,r-1,0xffffff);
+    if (r>2) box(x-1,y-1,3,3,CREAM);
+}
+
+static void fragment(const Mote *p,int x,int y,Color c) {
+    int d=p->vx<0 ? -1 : 1;
+    int age=abs(p->chip)-p->life;
+    if (p->life<5) { dot(x,y,c); return; }
+    if (p->chip<0) {
+        for (int i=-2;i<=2;i++) box(x+i,y+i*d/2,1,2,i<0 ? GOLD : 0xaf5635);
+    } else if (p->kind==SAND || p->kind==EARTH) {
+        box(x,y,2,2,c); dot(x+d*3,y+1,c); dot(x-d,y-2,0xf2ce99);
+    } else if (p->kind==ICE || p->kind==CRACK) {
+        for (int i=-2;i<=2;i++) box(x+i*d,y+i,2,1,i<0 ? 0x62c6ff : CREAM);
+        dot(x+d,y-1,0xffffff);
+    } else {
+        box(x-1,y-1,3,3,INK); box(x-1,y-1,2,2,c);
+        box(x-1,y-1,2,1,p->kind==OBSIDIAN ? 0xd9b7ff : 0xffcdaa);
+        if (age<5) {
+            for (int i=0;i<3;i++) dot(x+d*(i+age+2),y-i-age,GOLD);
+            dot(x+d*(age+4),y-age-2,CREAM);
+        }
+    }
+}
+
 void draw(const Game *g,Color pixels[240][320],const char *buttons) {
     static int ready;
     if (!ready) {
@@ -1412,11 +1589,14 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         int a=((i-160)*(i-160)+(j-120)*(j-120))/110;
         dot(i,j,mix(screen[j][i],0x04061b,(a>219 ? 219 : a)*darkness/256));
     }
+    lavaLight(g,cam);
     for (int i=0;i<MILLS;i++) wheelLight(millCenter(g,i),g->mills[i],cam);
     torrents(g,cam);
     growth(g,cam);
     currents(g,cam);
     floats(g,cam);
+    cooling(g,cam);
+    leadingEdge(g,cam);
     structures(g,cam);
     for (int i=0;i<MOTES;i++) {
         const Mote *p=&g->motes[i];
@@ -1426,7 +1606,8 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
             0x555962,0xcfffff,MINT,0xff89c5,0xd4ff79,GOLD,0xffb67d,0xffb67d,0xd4ff79,0xff89c5,0x9384b5,0xffeee0};
         _Static_assert(sizeof colors/sizeof *colors==PUFF+1,"missing particle color");
         Color c=colors[p->kind];
-        if (p->kind==PUFF) puff(g,cam,x,y,2,c);
+        if (p->chip) fragment(p,x,y,c);
+        else if (p->kind==PUFF) puff(g,cam,x,y,2,c);
         else if (p->kind==FLAME) {
             unsigned h=hash(p->vx,p->vy);
             if (h%3) continue;
@@ -1442,14 +1623,15 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         else dot(x,y,c);
     }
     for (int i=0;i<BLASTS;i++) if (blastDistance(g->blasts[i],cam)!=INT_MAX) explosion(&g->blasts[i],cam);
-    droplets(g,cam); diver(g,cam);
+    int target=aiming(g);
+    droplets(g,cam); diver(g,cam,target);
     if (!buttons) buttons="BAYX";
     if (g->mode==BUILD) {
         building(g,cam,buttons);
         return;
     }
 #ifdef __EMSCRIPTEN__
-    if (g->mode==PLAY && g->mouseAim && !g->wheel) {
+    if (g->mode==PLAY && g->mouseAim && !g->wheel && target<0) {
         int r=g->dx && g->dy ? 18 : 25;
         int x=160+r*g->dx,y=120+r*g->dy;
         disk(x,y,4,INK); disk(x,y,3,MINT); disk(x,y,1,INK);

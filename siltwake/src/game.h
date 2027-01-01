@@ -13,7 +13,7 @@ enum { PLAY, PAUSED, NEW_WORLD, FAILED, DISCARD, EXIT, BUILD };
 enum { CHECKPOINT=1, NEW_GAME };
 
 typedef struct { int x, y; } Point;
-typedef struct { int x, y, vx, vy, life, kind; } Mote;
+typedef struct { int x, y, vx, vy, life, kind, chip; } Mote; // chip holds initial life, negative for wood
 enum { BLASTS=8, BLAST_TICKS=40 };
 typedef struct { int x, y, radius, life; } Blast;
 typedef struct { int x, y, dx, dy, lane, age, material; } Shot;
@@ -45,6 +45,26 @@ typedef struct {
     uint8_t kind,state,turn,light; // state also holds splitter direction or stored drops
     // turn is wheel angle, next splitter side, or bucket tipping flag
 } Piece;
+
+// Render-only history. Pieces and the v13 codec never carry animation ages.
+enum { CRUSTS=48, COOL_TICKS=48, GATE_TICKS=9, POUR_TICKS=14, SNAP_TICKS=8 };
+// Gate motion, left/right flow or bucket discharge/intake.
+typedef struct { uint8_t motion, right; } Cue;
+typedef struct {
+    Point origin;
+    uint32_t cut[ROTOR_SIZE];
+    int wait;
+    Point tip;
+    int life, still;
+} Glint;
+typedef struct {
+    Cue cue[PIECES];
+    Glint glint;
+    Site crust[CRUSTS];
+    int nextCrust, hot;
+    Piece preview;
+    int snap, stamp;
+} Effects;
 
 // The light byte was always zero on v13 splitters. Keep their nine-cell
 // plumbing intact, including neighbors, on every subsequent save.
@@ -97,6 +117,7 @@ typedef struct {
     Point view, pointed;
 #endif
     Blast blasts[BLASTS];
+    Effects fx;
 } Game;
 
 static inline Piece buildPiece(const Game *g) {
@@ -108,6 +129,7 @@ enum { CLIMB=4096 };
 int pointBuild(Game *g,int x,int y,int click);
 #endif
 int restorePiece(Game *g,Piece p);
+int swingTarget(const Game *g,Point *hit);
 int canBuild(const Game *g,int *target);
 void restorePlants(Game *g);
 

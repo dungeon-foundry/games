@@ -4842,6 +4842,306 @@ static void construction(void) {
     puts("PASS Select, L/R, placement, protection, pause, removal, A on all eleven devices before/after reload, open gate, floating burning wood and lit fuse");
 }
 
+// Start with a generated cave and the real diver. A short shelf isolates
+// the moving front from unrelated rivers without disabling the solver.
+static void cueShelf(int depth) {
+    dive(&game,42);
+    int x=px(&game);
+    box(x-42,depth-28,86,66,ROCK);
+    box(x-41,depth-27,84,64,AIR);
+    box(x-40,depth+4,44,4,ROCK);
+    assert(relocate(&game,(Point){x,depth}));
+    drive(1,0);
+}
+
+// Sample the top of the rim four pixels either side of the pivot.
+// A one-pixel step here is visible even at native resolution.
+static void checkRim(int index,int slope) {
+    Point cam=camera(&game);
+    Piece p=game.pieces[index];
+    int x=cam.x+2*p.x+1,y=cam.y+2*p.y+1-6;
+    // A falling droplet can cover a sample. Leave the captures intact.
+    Mote save[MOTES];
+    memcpy(save,game.motes,sizeof save);
+    memset(game.motes,0,sizeof save);
+    draw(&game,pixels,"BAYX");
+    memcpy(game.motes,save,sizeof save);
+    assert((pixels[y-slope][x-4]&0xffffff)==0xfff7ce);
+    assert((pixels[y+slope][x+4]&0xffffff)==0xffc257);
+}
+
+static void stackedBuckets(void) {
+    cueShelf(920);
+    int x=px(&game)+21,y=py(&game);
+    for (int i=0;i<2;i++) assert(restorePiece(&game,(Piece){x,y+i*GRID,BUCKET,0,0,0}));
+    box(x-5,y-26,1,50,ROCK);
+    box(x+5,y-26,1,50,ROCK);
+    box(x-4,y-26,GRID,25,WATER);
+    for (int j=y-27;j<=y+27;j++) { game.left[j]=2; game.right[j]=W-3; }
+    for (int i=0;i<16;i++) {
+        drive(1,0);
+        // Nine drops each tick. The lower bucket starts eight ticks later.
+        for (int k=0;k<2;k++) {
+            int t=i-8*k;
+            if (t<0 || t>=8) continue;
+            static const int fill[]={9,18,27,18,9,0,9,18};
+            static const int slope[]={-1,1,3,3,3,1,-2,1};
+            assert(game.pieces[k].state==fill[t]);
+            assert(game.pieces[k].turn==(t>=2 && t<=4));
+            checkRim(k,slope[t]);
+        }
+        char name[32];
+        snprintf(name,sizeof name,"stack-%02d",i);
+        capture(name);
+    }
+}
+
+static void crossingJet(void) {
+    for (int hit=0;hit<=1;hit++) {
+        cueShelf(920);
+        int x=px(&game),y=py(&game),edge=x-17,row=y-14;
+        box(edge-22,row-18,26,20,ROCK);
+        box(edge-21,row-16,22,17,WATER);
+        box(edge+1,row,3,1,AIR);
+        box(edge+4,row,48,35,AIR);
+        box(x-8,y+4,12,4,ROCK);
+        // Column 25 descends through y-1, y and y+1. Mine both
+        // neighbors in either case, and the intermediate cell only once.
+        game.cell[y-2][x+8]=game.cell[y+2][x+8]=ROCK;
+        if (hit) game.cell[y][x+8]=ROCK;
+        for (int j=row-18;j<=row+20;j++) { game.left[j]=2; game.right[j]=W-3; }
+        if (hit) capture("jet-before");
+        drive(1,BRACE|RIGHT|FIRE);
+        assert(game.jetCount==1);
+        Jet j=game.jets[0];
+        assert(j.x==edge && j.dx==32 && j.y+j.drop[24]==y-1 && j.y+j.drop[25]==y+1);
+        Glint a=game.fx.glint;
+        if (hit) {
+            assert(a.life && !a.wait && a.tip.x==edge+j.dx && a.tip.y==row+j.drop[j.dx]);
+            assert(game.cell[a.tip.y][a.tip.x]==WATER);
+            capture("jet-cross");
+            drive(1,0);
+            assert(game.fx.glint.tip.y==a.tip.y+1);
+            capture("jet-fall");
+        } else {
+            assert(a.wait && !a.life);
+            capture("jet-miss");
+        }
+    }
+}
+
+static void visualCues(void) {
+    crossingJet();
+    stackedBuckets();
+    puts("PASS intermediate pressure crossing, sparse near miss and stacked nine-drop rim and rebound");
+
+    Point hit;
+    buildAtHome(GATE);
+    tapBuild(BUILD_KEY);
+    drive(1,BRACE|LEFT);
+    assert(swingTarget(&game,&hit)<0);
+    capture("pick-away");
+    drive(1,BRACE|RIGHT);
+    assert(swingTarget(&game,&hit)==0);
+    capture("pick-gate");
+    drive(1,BRACE|RIGHT|FIRE);
+    assert(game.pieces[0].state);
+    drive(3,0);
+    capture("gate-lifting");
+    drive(6,0);
+    capture("gate-open");
+    drive(1,BRACE|RIGHT|FIRE);
+    assert(!game.pieces[0].state);
+    drive(4,0);
+    capture("gate-locking");
+    assert(saveGame(&game) && loadGame(&game));
+    assert(!game.fx.cue[0].motion);
+    capture("gate-shut");
+
+    dive(&game,42);
+    tapBuild(BUILD_KEY);
+    tapBuild(RIGHT);
+    for (int i=0;i<SPLITTER;i++) tapBuild(BRACE);
+    capture("snap-arrive");
+    drive(SNAP_TICKS,0);
+    capture("snap-ready");
+    tapBuild(FIRE);
+    assert(game.fx.stamp && !game.tick);
+    capture("snap-place");
+    drive(SNAP_TICKS,0);
+    tapBuild(FIRE);
+    assert(!game.fx.stamp && game.count==1);
+    tapBuild(LEFT);
+    capture("snap-owner");
+    tapBuild(JET);
+    assert(!game.count);
+    tapBuild(FIRE);
+    assert(!game.fx.stamp && !game.count);
+    capture("snap-blocked");
+    tapBuild(BUILD_KEY);
+
+    for (int wide=0;wide<=1;wide++) {
+        cueShelf(1310);
+        int x=px(&game)+9+wide*GRID,y=py(&game);
+        assert(restorePiece(&game,(Piece){x,y,SPLITTER,0,0,wide}));
+        drive(1,BRACE|RIGHT);
+        for (int i=0;i<3;i++) {
+            assert(swingTarget(&game,&hit)==0 && game.pieces[0].state==i);
+            char name[32];
+            snprintf(name,sizeof name,"tray-%d-%d",wide,i);
+            capture(name);
+            drive(1,FIRE);
+            drive(SWING,0);
+        }
+        assert(!game.pieces[0].state);
+    }
+
+    // A solid wall hides a nearby switch. An exposed, noninteractive
+    // tile in front of it takes the blow instead.
+    cueShelf(920);
+    int ax=px(&game),ay=py(&game);
+    assert(restorePiece(&game,(Piece){ax+14,ay+4,LAMP,0,0,0}));
+    box(ax+4,ay-6,1,13,ROCK);
+    drive(1,BRACE|RIGHT);
+    assert(swingTarget(&game,&hit)<0);
+    box(ax+4,ay-6,1,13,AIR);
+    assert(restorePiece(&game,(Piece){ax+8,ay-5,STONE,0,0,0}));
+    assert(swingTarget(&game,&hit)==1);
+    drive(1,FIRE);
+    assert(game.count==1 && !game.pieces[0].state);
+
+    // Mining a plug lets the stream fall, turn around a step and stop.
+    cueShelf(920);
+    int sx=px(&game)+8,sy=py(&game);
+    box(sx-2,sy-13,5,11,ROCK);
+    box(sx,sy-12,1,9,WATER);
+    box(sx-1,sy+8,2,1,ROCK);
+    box(sx-1,sy+7,1,1,ROCK);
+    capture("cut-sealed");
+    drive(1,BRACE|RIGHT|FIRE);
+    for (int i=0;i<24;i++) {
+        Glint a=game.fx.glint;
+        assert(a.life && game.cell[a.tip.y][a.tip.x]==WATER);
+        assert(a.tip.y==sy-3+i);
+        assert(a.tip.x==sx+(i>=11));
+        if (i==6 || i==10 || i==14 || i==23) {
+            char name[32];
+            snprintf(name,sizeof name,"cut-%02d",i);
+            capture(name);
+        }
+        drive(1,0);
+    }
+    drive(48,0);
+    assert(!game.fx.glint.life);
+    capture("cut-still");
+
+    // The first drop released by the switch must take the fallback
+    // outlet, then continue downstream. A steady feed must not rearm it.
+    cueShelf(920);
+    int x=px(&game)+10,y=py(&game);
+    assert(restorePiece(&game,(Piece){x,y,SOURCE,1,0,0}));
+    assert(restorePiece(&game,(Piece){x+4,y+12,SPLITTER,0,0,WIDE_TRAY}));
+    game.cell[y+14][x+4-GRID]=ROCK;
+    drive(1,BRACE|RIGHT|FIRE);
+    for (int i=1;i<=28;i++) {
+        Glint a=game.fx.glint;
+        assert(a.life && a.tip.x==x+4+(i>10 ? GRID : 0));
+        assert(a.tip.y==y+i+(i>10 ? 4 : 0));
+        assert(game.cell[a.tip.y][a.tip.x]==WATER);
+        if (i==3 || i==9 || i==11 || i==16 || i==28) {
+            char name[32];
+            snprintf(name,sizeof name,"front-%02d",i);
+            capture(name);
+        }
+        drive(1,0);
+    }
+    // A second, dry cut can wait while the first front keeps moving.
+    Glint front=game.fx.glint;
+    game.cell[y][px(&game)-8]=ROCK;
+    drive(1,BRACE|LEFT|FIRE);
+    assert(game.fx.glint.wait && game.fx.glint.life==front.life-1);
+    assert(game.fx.glint.tip.x==front.tip.x && game.fx.glint.tip.y==front.tip.y+1);
+    drive(60,0);
+    assert(!game.fx.glint.life && !game.fx.glint.wait);
+    capture("front-done");
+
+    cueShelf(920);
+    x=px(&game)+21; y=py(&game);
+    assert(restorePiece(&game,(Piece){x-4,y-15,SOURCE,0,0,0}));
+    assert(restorePiece(&game,(Piece){x,y,BUCKET,0,0,0}));
+    for (int i=0;i<70 && !game.pieces[1].turn;i++) {
+        drive(1,0);
+        int n=game.pieces[1].state;
+        if (n==9 || n==18 || n==25) checkRim(1,n==9 ? -1 : n==18 ? 1 : -2);
+        if (n==15 || n==21 || n==25 || n==27) {
+            char name[32];
+            snprintf(name,sizeof name,"fill-%02d",n);
+            capture(name);
+        }
+    }
+    assert(game.pieces[1].state==CAPACITY);
+    box(x-HALF,y+2,GRID,1,ROCK);
+    drive(5,0);
+    assert(!game.fx.cue[1].motion && game.pieces[1].state==CAPACITY);
+    capture("pour-blocked");
+    box(x-HALF,y+2,GRID,1,AIR);
+    drive(1,0);
+    assert(game.pieces[1].state==18 && game.fx.cue[1].motion);
+    capture("pour-start");
+    drive(2,0);
+    assert(!game.pieces[1].turn && !game.pieces[1].state);
+    capture("pour-empty");
+    drive(1,0);
+    checkRim(1,-2);
+    capture("pour-rebound");
+    drive(14,0);
+    assert(!game.fx.cue[1].motion && game.pieces[1].state);
+    capture("pour-refill");
+
+    cueShelf(1310);
+    x=px(&game)+25; y=py(&game);
+    box(x-13,y+8,27,6,ROCK);
+    box(x-13,y,3,9,ROCK);
+    box(x+11,y,3,9,ROCK);
+    box(x-10,y+6,21,2,LAVA);
+    box(x-10,y-4,21,1,WATER);
+    // Wake the new contact area before following the cooling grains.
+    for (int j=y-5;j<=y+9;j++) { game.left[j]=2; game.right[j]=W-3; }
+    drive(2,0);
+    capture("lava-lit");
+    drive(9,0);
+    assert(game.fx.hot && game.fx.crust[0].age);
+    capture("lava-crust");
+    drive(20,0);
+    capture("lava-dim");
+    drive(COOL_TICKS,0);
+    assert(!game.fx.hot);
+    for (int i=0;i<CRUSTS;i++) assert(!game.fx.crust[i].age);
+    capture("lava-cold");
+
+    for (int i=0;i<5;i++) {
+        cueShelf(i==0 ? 59 : 920);
+        x=px(&game); y=py(&game);
+        int m=(int[]){ROCK,ICE,SAND,OBSIDIAN,EARTH}[i];
+        box(x+5,y-6,9,10,m);
+        box(x+4,y+4,12,2,ROCK);
+        char name[32];
+        for (int t=0;t<=12;t++) {
+            if (t==0 || t==3 || t==8 || t==12) {
+                snprintf(name,sizeof name,"chip-%d-%02d",i,t);
+                capture(name);
+            }
+            drive(1,t ? 0 : BRACE|RIGHT|FIRE);
+            if (!t) {
+                int chips=0;
+                for (int k=0;k<MOTES;k++) chips+=game.motes[k].chip && game.motes[k].kind==m;
+                assert(chips);
+            }
+        }
+    }
+    puts("PASS contextual pick, gate, snap, both tray widths, actual fallback front, blocked and released bucket, cooling and mining frames");
+}
+
 int main(void) {
     setvbuf(stdout,NULL,_IOLBF,0);
     const char *dir=getenv("XDG_DATA_HOME");
@@ -4963,6 +5263,7 @@ int main(void) {
     puts("PASS active spans match five full-width scans over 400 ticks each");
     for (int i=-1;i<=1;i++) paced(i);
     construction();
+    visualCues();
     SDL_CloseGamepad(pad);
     SDL_JoystickClose(js);
     SDL_DestroyTexture(texture);

@@ -14,6 +14,9 @@ clang -Dst_mtim=st_mtimespec -std=c11 -O2 -Wall -Wextra -Werror -Ihandheld/nativ
     siltwake/src/{game,art,save}.c $(pkg-config --cflags --libs sdl2) -o build/siltwake/test
 for slot in {7,8,9,10}-{0,1}; do echo "legacy $slot" > "$XDG_DATA_HOME/siltwake-v$slot.sav"; done
 build/siltwake/test
+clang -std=c11 -O2 -Wall -Wextra -Werror siltwake/tests/breaches.c siltwake/src/{game,save}.c -o build/siltwake/breaches
+mkdir "$XDG_DATA_HOME/breaches"
+XDG_DATA_HOME="$XDG_DATA_HOME/breaches" build/siltwake/breaches
 for slot in {7,8,9,10}-{0,1}; do echo "legacy $slot" | cmp - "$XDG_DATA_HOME/siltwake-v$slot.sav"; done
 clang -std=c11 -O2 -Wall -Wextra -Werror -Isiltwake/src siltwake/tests/bench.c \
     siltwake/src/{game,art}.c -o build/siltwake/bench

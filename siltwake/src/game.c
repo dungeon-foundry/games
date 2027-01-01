@@ -338,6 +338,37 @@ static void landing(Game *g,Point room) {
     for (int i=0;i<FUSE_LEAVES;i++) g->vines[i]=fuseLeaf(g->home,i);
 }
 
+// Two bottom rooms opposite the drain share a lower gallery. The cracked
+// roof is supported at both ends all the way to the rim. Even the nearest
+// clear suit centers across its 20-cell shell are beyond recall's 22 cells.
+static void gallery(Game *g,int x) {
+    int y=H-62;
+    fill(g,x,y,2*DX,60,FRAGILE);
+    fill(g,x+20,y+20,2*DX-40,40,ROCK);
+    // Keep an open approach across the original rooms, above the roof.
+    fill(g,x,y-14,2*DX,14,AIR);
+    for (int i=x-1;i<=x+2*DX;i++) if (g->cell[y-15][i]==ORE)
+        fill(g,i-1,y-14,3,1,ROCK);
+    for (int i=0;i<3;i++) {
+        int a=x+61+107*i;
+        hollow(g,a,y+40,40,18);
+        if (i==0) {
+            fill(g,a-25,y+46,51,13,ROCK);
+            fill(g,a-21,y+46,43,10,WATER);
+            fill(g,a-21,y+46,13,1,ICE);
+            icicles(g,a-10,y+21,20);
+        } else if (i==1) {
+            fill(g,a-13,y+32,27,6,ROCK);
+            fill(g,a-10,y+31,21,1,ORE);
+        } else {
+            fill(g,a-24,y+44,49,15,ROCK);
+            fill(g,a-20,y+44,41,12,LAVA);
+        }
+    }
+    fill(g,x+88,y+39,55,12,AIR);
+    fill(g,x+194,y+29,55,12,AIR);
+}
+
 void dive(Game *g,unsigned seed) {
     memset(g,0,sizeof *g);
     g->world=g->seed=seed;
@@ -409,6 +440,7 @@ void dive(Game *g,unsigned seed) {
     int eastCloser=middle[east].x-W/2 < W/2-middle[west].x;
     int start=westFall || (eastCloser && !eastFall) ? east : west;
     int vent=seed%COLS;
+    int vault=path[0].col[ROWS-1]<COLS/2 ? COLS-3 : 1;
     for (int j=0;j<ROWS;j++) for (int i=0;i<COLS;i++) {
         if (!j && i<2) continue;
         Point p=rooms[j][i];
@@ -429,7 +461,7 @@ void dive(Game *g,unsigned seed) {
         // Leave the river galleries free of sealed pools and deposits.
         if ((j && channel(&path[0],i,j)) || channel(&path[1],i,j)) continue;
         if (j*DY==boundaries[2] && i==vent) roll=0;
-        int reserved=j==ROWS/2 && i==start;
+        int reserved=(j==ROWS/2 && i==start) || (j==ROWS-1 && i>=vault && i<vault+2);
         if (roll==8 && !reserved) {
             int x=p.x-16,y=j*DY+62,w=12+p.x%9;
             fill(g,x-2,y-2,w+4,33,ROCK);
@@ -479,6 +511,7 @@ void dive(Game *g,unsigned seed) {
         }
     }
     veins(g);
+    gallery(g,vault*DX);
     for (int y=0;y<H;y++) {
         g->left[y]=2;
         g->right[y]=W-3;
@@ -512,7 +545,7 @@ static int liquid(int m) { return m==WATER || m==LAVA || oil(m); }
 static int light(int m) { return m==AIR || m==WATER || m==GAS || m==PRIMED || m==FLAME || oil(m); }
 static int openCell(int m) { return light(m) || m==LAVA; }
 static int mineable(int m) {
-    return m==ROCK || m==SAND || m==OBSIDIAN || m==ICE || m==CRACK || m==FRAGILE || m==RUBBLE;
+    return m==ROCK || m==EARTH || m==SAND || m==OBSIDIAN || m==ICE || m==CRACK || m==FRAGILE || m==RUBBLE;
 }
 
 // Never cut a sealed corner or enter the suit.
@@ -687,7 +720,7 @@ static void burst(Game *g,int x,int y) {
     for (int j=-r;j<=r;j++) for (int i=-r;i<=r;i++) {
         int a=x+i,b=y+j;
         if (i*i+j*j>r*r || a<2 || a>=W-2 || b<2 || b>=H-2) continue;
-        if (g->cell[b][a]==ROCK) g->cell[b][a]=AIR;
+        if (g->cell[b][a]==ROCK || g->cell[b][a]==EARTH) g->cell[b][a]=AIR;
         else if (g->cell[b][a]==ICE) {
             meltCell(g,a,b);
             if (chips++<r) {
@@ -732,7 +765,7 @@ static int heat(const Game *g,int x,int y) {
     return 0;
 }
 
-static int soil(int m) { return m==ROCK || m==FRAGILE; }
+static int soil(int m) { return m==ROCK || m==EARTH || m==FRAGILE; }
 
 static int burned(const Game *g,int x,int y) {
     return g->burned[y][x/8] & (1u<<(x%8));
@@ -1095,7 +1128,7 @@ static void collapse(Game *g,int y) {
         int held=0;
         for (x=start;g->cell[y][x]==FRAGILE;x++) {
             int m=g->cell[y+1][x];
-            held|=m==ROCK || m==FRAGILE || m==METAL || m==RIM;
+            held|=soil(m) || m==METAL || m==RIM;
         }
         if (!held) {
             fill(g,start,y,x-start,1,RUBBLE);
@@ -1119,9 +1152,74 @@ static int bankAbove(const Game *g,int end,int y,int d) {
     return 0;
 }
 
-// Extend a fed row's normal one-drop transfer. Require a sill and roof
+// A closed dam can sleep after a single scan. Track just the foot of
+// each thin face, rechecking head independently of active row bounds.
+// Direction zero is abrasion and needs a fresh impact every tick.
+static void loadSite(Game *g,int x,int y,int d) {
+    for (int i=0;i<g->loadCount;i++) {
+        Load *p=&g->loads[i];
+        if (p->x==x && p->y==y && p->direction==d) { p->hit=1; return; }
+    }
+    if (g->loadCount<LOADS) g->loads[g->loadCount++]=(Load){x,y,d,0,1};
+}
+
+static int thickness(const Game *g,int x,int y,int d) {
+    int w=0;
+    while (w<3 && g->cell[y][x+w*d]==EARTH) w++;
+    return g->cell[y][x+w*d]==AIR ? w : 0;
+}
+
+// Mining or draining can wake just the dry edge. Look back through
+// at most three cells and register the same wet foot from either side.
+static void checkDam(Game *g,int x,int y,int d) {
+    int wet=x;
+    if (g->cell[y][x-d]!=WATER) {
+        if (g->cell[y][x+d]!=AIR) return;
+        for (int i=1;i<3 && g->cell[y][wet-d]==EARTH;i++) wet-=d;
+        if (g->cell[y][wet-d]!=WATER) return;
+    }
+    if (g->cell[y+1][wet]!=EARTH && thickness(g,wet,y,d)) loadSite(g,wet,y,d);
+}
+
+static void wear(Game *g) {
+    int kept=0;
+    for (int i=0;i<g->loadCount;i++) {
+        Load p=g->loads[i];
+        int x=p.x,y=p.y,d=p.direction;
+        if (g->cell[y][x]!=EARTH) continue;
+        int w=1;
+        if (d) {
+            w=thickness(g,x,y,d);
+            if (!w || g->cell[y][x-d]!=WATER || g->cell[y+1][x]==EARTH) continue;
+            int h=0;
+            while (h<19 && g->cell[y-h][x-d]==WATER && g->cell[y-h][x-2*d]==WATER) h++;
+            if (h<19) { p.ticks=0; g->loads[kept++]=p; continue; }
+        } else if (!p.hit) continue;
+        p.hit=0;
+        if (++p.ticks<(d ? 180 : 36)) {
+            g->loads[kept++]=p;
+            continue;
+        }
+        // Open one seam. A continuing jet must wear the next layer afresh.
+        for (int j=0;j<w;j++) g->cell[y][x+j*d]=AIR;
+        wake(g,x-w+1,x+w-1,y,y);
+        spray(g,x,y,EARTH);
+    }
+    g->loadCount=kept;
+}
+
+// Only exchange sand with a drop that actually landed on this arc.
+static void jetImpact(Game *g,int x,int y,Point landing) {
+    if (g->cell[y][x]==EARTH) loadSite(g,x,y,0);
+    if (g->cell[y][x]==SAND && !(g->tick%12) && g->cell[landing.y][landing.x]==WATER) {
+        scour(g,x,y,landing.x,landing.y,0);
+        wake(g,x,x,y,y);
+    }
+}
+
+// Extend a fed row's normal transfer. Require a sill and roof
 // so a waterfall hitting open ground cannot launch a jet.
-static Point outflow(Game *g,int end,int y,int d,int width) {
+static Point outflow(Game *g,int end,int y,int d,int width,int feed,int *cursor) {
     int lip=end+d;
     Point start={lip,y};
     if (width<5 || g->cell[y+1][end]==SAND) return start;
@@ -1136,10 +1234,11 @@ static Point outflow(Game *g,int end,int y,int d,int width) {
     }
     if (best<HEAD || !bankAbove(g,end,y,d)) return start;
     Jet jet={.x=end,.y=y};
+    Point impact={0};
     int n=0,flight=0,drop=0;
     for (int k=1;k<=2*best;k++) {
         int x=end+k*d;
-        if (g->cell[y+drop][x]>=SAND) break;
+        if (g->cell[y+drop][x]>=SAND) { impact=(Point){x,y+drop}; break; }
         // A sill carries the stream level. Beyond it gravity accelerates
         // the jet. Cross previous falling drops but never replace them.
         if (!drop && (!openCell(g->cell[y+1][x]) || !openCell(g->cell[y+2][x]) ||
@@ -1149,11 +1248,44 @@ static Point outflow(Game *g,int end,int y,int d,int width) {
         while (drop<fall && g->cell[y+drop+1][x]<SAND) drop++;
         jet.drop[k]=drop;
         if (g->cell[y+drop][x]==AIR) n=k;
-        if (drop<fall || (drop && g->cell[y+drop+1][x]>=SAND)) break;
+        if (drop<fall || (drop && g->cell[y+drop+1][x]>=SAND)) {
+            impact=(Point){x,y+drop+1};
+            break;
+        }
     }
     drop=jet.drop[n];
     jet.dx=n*d;
     if (n>1) {
+        // The caller moves the leading drop. Draw extra drops from the
+        // same run, leaving the feed and occupied landings untouched.
+        jet.volume=1;
+        Point landing={0};
+        int source=feed-1, left=d>0 ? end-width+1 : end;
+        for (int k=n-2;k>1 && jet.volume<=best/7;k-=2) {
+            int x=end+k*d,b=y+jet.drop[k];
+            if (g->cell[b][x]!=AIR) continue;
+            if (source<left || g->cell[y-1][source]!=WATER) break;
+            g->cell[y-1][source--]=AIR;
+            g->cell[b][x]=WATER;
+            wake(g,x,x,b,b);
+            // A trailing drop can still be level after the tip begins
+            // to fall. Skip it even when the whole row is awake.
+            if (b==y && x>*cursor) *cursor=x;
+            landing=(Point){x,b};
+            jet.volume++;
+        }
+        if (jet.volume>1) {
+            if (impact.x && abs(impact.x-end)<=n+1) jetImpact(g,impact.x,impact.y,landing);
+            // Follow the narrow throat, including a pilot hole through a
+            // thicker wall. Only the first exposed layer takes the impact.
+            for (int j=-1;j<=1;j+=2) for (int k=1;k<n && k<=4 && !jet.drop[k];k++) {
+                int x=end+k*d;
+                int m=g->cell[y+j][x];
+                if (m==AIR || m==WATER) continue;
+                jetImpact(g,x,y+j,landing);
+                break;
+            }
+        }
         if (g->jetCount<JETS) g->jets[g->jetCount++]=jet;
         wake(g,end+jet.dx,end+jet.dx,y+drop,y+drop);
     }
@@ -1245,6 +1377,8 @@ static int movesMatter(const Game *g,Flow f) {
 }
 
 static void recordFlow(Game *g,Flow f,int turning[MILLS]) {
+    // Every impact counts, even when the flow is omitted from the motion list.
+    if (f.dy>=18 && g->cell[f.y+f.dy][f.x]==EARTH) loadSite(g,f.x,f.y+f.dy,0);
     if (g->motionCount<FLOWS || (g->motionCount<MOTION_FLOWS && movesMatter(g,f)))
         g->flows[g->motionCount++]=f;
     for (int i=0;i<MILLS;i++) {
@@ -1290,6 +1424,11 @@ void settle(Game *g) {
             }
             int m=g->cell[y][x];
             if (m==AIR || m==ROCK) continue;
+            if (m==EARTH) {
+                checkDam(g,x,y,-1);
+                checkDam(g,x,y,1);
+                continue;
+            }
             if (m==PRIMED) { wake(g,x,x,y,y); continue; }
             // Stagger consumption over 26 seconds. With the traveling fire
             // front, a broad floating slick burns for about half a minute.
@@ -1363,7 +1502,7 @@ void settle(Game *g) {
                 int d=pass ? -dir : dir;
                 int end=d>0 ? b : a;
                 if (g->cell[y][end+d]!=AIR) continue;
-                Point target=m==WATER && feed>=0 ? outflow(g,end,y,d,b-a+1) : (Point){end+d,y};
+                Point target=m==WATER && feed>=0 ? outflow(g,end,y,d,b-a+1,feed,&x) : (Point){end+d,y};
                 if (feed<0 && g->cell[y+1][end+d]!=AIR) continue;
                 Point from=feed>=0 ? (Point){feed,y-1} : (Point){end,y};
                 g->cell[from.y][from.x]=AIR;
@@ -1423,6 +1562,7 @@ void settle(Game *g) {
             }
         }
     }
+    wear(g);
     for (int i=0;i<MILLS;i++) {
         if (!millCenter(g,i).x) continue;
         Mill *m=&g->mills[i];
@@ -1934,14 +2074,14 @@ static int harden(Game *g,int x,int y,int material) {
     for (int i=0;i<SPRINGS;i++)
         if (x==g->springs[i].x && y==g->springs[i].y) return 0;
     if (m==WATER && material==ROCK) g->sprayDelta--;
-    g->cell[y][x]=material;
+    g->cell[y][x]=material==ROCK ? EARTH : material;
     if (material==ICE) frostCell(g,x,y);
     wake(g,x,x,y,y);
     return 1;
 }
 
 static int anchor(int m) {
-    return m==ROCK || m==METAL || m==ICE || m==FRAGILE || m==CRACK || m==RIM;
+    return soil(m) || m==METAL || m==ICE || m==CRACK || m==RIM;
 }
 
 // A downward grain slides past the lip of a hole. In a bounded
@@ -1982,8 +2122,7 @@ static void impact(Game *g,int x,int y,int down) {
     }
 }
 
-// A pressure streak represents a single transferred drop. Intercept
-// that drop, taking it back from its landing before freezing it.
+// Take the leading drop back from its landing before freezing it.
 static int freeze(Game *g,int x,int y) {
     if (g->cell[y][x]==WATER) {
         if (!harden(g,x,y,ICE)) return 0;

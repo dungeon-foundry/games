@@ -109,9 +109,23 @@ int main(void) {
     put(n-4,checksum(n-4));
     assert(!decode(&old,n));
     assert(loadGame(&game) && game.tick==14 && !game.saveError);
+    // Fill every possible Earth row alongside the full burn map. Even
+    // a correctly checksummed mask must never replace a non-rock cell.
+    for (int y=2;y<H-2;y++) game.cell[y][3]=EARTH;
+    assert(save(15) && get(0)==SWCD);
     assert(path(latest,slot^1));
+    f=fopen(latest,"rb");
+    assert(f);
+    n=fread(bytes,1,sizeof bytes,f);
+    assert(!fclose(f) && decode(&old,n));
+    assert(!memcmp(old.cell,game.cell,sizeof old.cell));
+    assert(!memcmp(old.burned,game.burned,sizeof old.burned));
+    bytes[n-BURN_ROW]|=1; // x=0 belongs to the rim.
+    put(n-4,checksum(n-4));
+    assert(!decode(&old,n));
+    puts("PASS full Earth and burn maps, malformed Earth mask");
     f=fopen(latest,"r+b");
-    assert(f && fwrite("SWCD",1,4,f)==4 && !fclose(f));
-    assert(loadGame(&game) && game.tick==4 && game.saveError && !save(15));
+    assert(f && fwrite("SWCE",1,4,f)==4 && !fclose(f));
+    assert(loadGame(&game) && game.tick==14 && game.saveError && !save(16));
     puts("PASS dormant v11 root, full burn map, malformed row and newer slot lock");
 }

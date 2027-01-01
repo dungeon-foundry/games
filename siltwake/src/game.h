@@ -4,7 +4,7 @@
 
 enum { COLS=12, ROWS=12, DX=168, DY=120, W=COLS*DX, H=ROWS*DY };
 enum { SCALE = 256, REACH = 11, SWING = 9, MOTES = 144, RANGE=32, SHOTS=48, LOGS=27, HALF_LOG=8, VENTS=16, STEAM=150 };
-enum { AIR, WATER, SAND, ROCK, METAL, LAVA, RIM, ORE, OBSIDIAN, ICE, CRACK, OIL, GAS, FLAME, FRAGILE, RUBBLE, PRIMED, HOT_OIL, PUFF };
+enum { AIR, WATER, SAND, ROCK, METAL, LAVA, RIM, ORE, OBSIDIAN, ICE, CRACK, OIL, GAS, FLAME, FRAGILE, RUBBLE, PRIMED, HOT_OIL, EARTH, PUFF };
 enum { SPRINGS=ROWS*3, FALL=7200, HEAD=4, SEALED=FALL+1, DRIPS=12, JETS=32 };
 enum { RIVERS=2, STOCK=9600, FLOWS=96 };
 enum { LEFT=1, RIGHT=2, UP=4, DOWN=8, FIRE=16, JET=32, START=64, BRACE=128, CYCLE=256, SHOOT=512 };
@@ -20,8 +20,10 @@ typedef struct { int x, y, life; } Vent;
 typedef struct { int x, y, left; } Spring; // SEALED + drips, or remaining waterfall cells
 typedef struct { Spring source; Point drain; unsigned drained; } River;
 enum { MAX_HEAD=24, WHEEL=16, MATERIALS=8 };
-typedef struct { int x, y, dx; uint8_t drop[2*MAX_HEAD+1]; } Jet;
+typedef struct { int x, y, dx, volume; uint8_t drop[2*MAX_HEAD+1]; } Jet;
 typedef struct { int16_t x, y, dx, dy; } Flow;
+enum { LOADS=64 };
+typedef struct { int16_t x, y, direction, ticks, hit; } Load;
 enum { VINES=40, FUSE_LEAVES=12, FROST=96, MILLS=5, CRACK_TICKS=36, GLOW=60 };
 enum { MILL_RADIUS=12, MILL_STEP=12, HOME_MILL=4, HOME_SPRING=(HOME_MILL-RIVERS)*MILL_STEP };
 // A vine counts down its remaining growth, then up while burning.
@@ -50,6 +52,8 @@ typedef struct {
     int riverDelta;
     Jet jets[JETS];
     int jetCount;
+    Load loads[LOADS];
+    int loadCount;
     Flow flows[MOTION_FLOWS]; // Visible spans first, then local overflow.
     int flowCount, motionCount;
     Site vines[VINES], frost[FROST];

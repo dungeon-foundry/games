@@ -33,20 +33,20 @@ static int flushDirectory(void) {
 }
 #endif
 
-// Little-endian SWCB or SWCC. Keep the two slots independent, including their
+// Little-endian SWCB, SWCC or SWCD. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
 enum { LEGACY_LAKES=ROWS*COLS };
-enum { SWCB=0x42435753, SWCC=0x43435753 };
+enum { SWCB=0x42435753, SWCC=0x43435753, SWCD=0x44435753 };
 enum { BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS+4*LEGACY_LAKES+5*RIVERS };
 _Static_assert(RUBBLE<16,"cell materials must fit the save nibble");
 enum { BURN_ROW=4+W/8 };
 _Static_assert(W%8==0,"whole bytes per burn row");
-static uint8_t bytes[W*H+4*(FIELDS+1)+H*BURN_ROW];
+static uint8_t bytes[W*H+4*(FIELDS+1)+2*H*BURN_ROW];
 static uint32_t sequence;
 static int slot, locked, damaged;
 
 static int knownFormat(uint32_t magic) {
-    return magic==SWCB || magic==SWCC;
+    return magic==SWCB || magic==SWCC || magic==SWCD;
 }
 
 static int path(char *out,int index) {
@@ -142,6 +142,7 @@ int saveGame(const Game *g) {
         int len=x-start;
         // Rim exists only on the border. Reuse its code inside the
         // cave for gas that must burst even if its heat source is gone.
+        if (m==EARTH) m=ROCK;
         if (m==PRIMED) m=RIM;
         if (m==HOT_OIL) m=CRACK;
         bytes[n++]=m*16+(len<16 ? len-1 : 15);
@@ -158,6 +159,16 @@ int saveGame(const Game *g) {
     // Older readers lock writes on an unknown SWC header, even when
     // they can still load the other slot.
     if (n>gridEnd) put(0,SWCC);
+    // Earth shares the rock nibble. A second range of optional row
+    // numbers marks only sprayed cells. Never infer them in old worlds.
+    for (int y=2;y<H-2;y++) if (memchr(g->cell[y],EARTH,W)) {
+        put(0,SWCD);
+        put(n,H+y);
+        memset(bytes+n+4,0,W/8);
+        for (int x=2;x<W-2;x++) if (g->cell[y][x]==EARTH)
+            bytes[n+4+x/8]|=1u<<(x%8);
+        n+=BURN_ROW;
+    }
     put(n,checksum(n));
     n+=4;
     if (remove(tmp) && errno!=ENOENT) return 0;
@@ -263,10 +274,14 @@ static int decode(Game *g,int n) {
     }
     int last=-1;
     while (pos<n-4) {
-        if (n-4-pos<BURN_ROW || get(pos)>=H) return 0;
+        if (n-4-pos<BURN_ROW || get(pos)>=(v[0]==SWCD ? 2*H : H)) return 0;
         int y=get(pos);
         if (y<=last) return 0;
-        memcpy(g->burned[y],bytes+pos+4,sizeof g->burned[y]);
+        if (y<H) memcpy(g->burned[y],bytes+pos+4,sizeof g->burned[y]);
+        else for (int x=0;x<W;x++) if (bytes[pos+4+x/8]&(1u<<(x%8))) {
+            if (g->cell[y-H][x]!=ROCK) return 0;
+            g->cell[y-H][x]=EARTH;
+        }
         last=y;
         pos+=BURN_ROW;
     }

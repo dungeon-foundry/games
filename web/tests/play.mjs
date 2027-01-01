@@ -380,11 +380,11 @@ const newestSiltwakeSlot = slots => Object.entries(slots).map(([name, data]) => 
 }).sort((a, b) => b.seq - a.seq)[0]
 
 // Dripping changes water and spring stock even with no input. Compare
-// positions and lengths of one material at a time in the SWCB or SWCC grid.
+// positions and lengths of one material at a time in the v11 grid.
 const runsOf = ({ buffer }, material) => {
   const runs = []
   let pos = 0
-  // Optional burned-site rows follow the last grid cell.
+  // Optional burned-site and Earth rows follow the last grid cell.
   for (let i = siltwakeHeader; i < buffer.length - 4 && pos < 2016 * 1440;) {
     const run = buffer[i++]
     let n = 1 + (run & 15)
@@ -479,7 +479,7 @@ async function play(page, game) {
     const cut = newestSiltwakeSlot(slots)
     assert.notDeepEqual(rocks(cut), rocks(intact), 'fresh swing must break the shelf')
     assert.deepEqual(Object.keys(slots).sort(), game.slots)
-    assert.ok(Object.values(slots).every(data => Buffer.from(data, 'base64').toString('ascii', 0, 4) === 'SWCB'))
+    assert.ok(Object.values(slots).every(data => Buffer.from(data, 'base64').toString('ascii', 0, 4) === 'SWCD'))
     assert.ok(cut.depth > launchDepth, 'one swing must let the diver fall below the shelf')
     // Pause checkpoints the first cut. Deepen the shaft with
     // no pause and leave before the next periodic save.

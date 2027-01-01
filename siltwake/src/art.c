@@ -188,6 +188,10 @@ static void terrain(const Game *g,Point cam) {
                 int h=above==AIR ? 2+wave(i*3+t,m==HOT_OIL ? 8 : 4) : 0;
                 box(x,y-h,2,h+2,0xff5523);
                 box(x,y-h/2,1,h/2+2,0xffeb68);
+            } else if (m==EARTH) {
+                box(x,y,2,2,noise%3 ? 0x96543d : 0xb46a44);
+                if (above!=EARTH) box(x,y,2,1,0xf5b66e);
+                if (noise%5==0) dot(x+1,y+1,0x603446);
             } else if (m==FRAGILE || m==RUBBLE) {
                 int crack=(i+j%2)%5==0;
                 box(x,y,2,2,crack ? 0x563339 : noise%2 ? 0xb66049 : 0xd98057);
@@ -371,7 +375,8 @@ static void currents(const Game *g,Point cam) {
             int a=j.x+d*k;
             int x=2*a+cam.x,y=2*(j.y+j.drop[k-1])+cam.y;
             int h=2+2*(j.drop[k]-j.drop[k-1]);
-            int phase=(k+j.y-g->tick*2)%13;
+            if (j.volume>1 && g->cell[j.y+j.drop[k]+1][a]==AIR) h+=j.volume-1;
+            int phase=(k+j.y-g->tick*j.volume)%13;
             box(x,y,2,h,phase<6 ? 0x1999ed : 0x2184cb);
             box(x,y,2,1,phase<3 ? 0xe7ffff : 0x58eaff);
             if (phase==7) dot(x,y-2,MINT);
@@ -957,7 +962,7 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         if (!p->life) continue;
         int x=p->x/128+cam.x,y=p->y/128+cam.y;
         static const Color colors[]={CREAM,MINT,0xd8cbb1,0xb08cac,INK,0xff6329,INK,0xffff76,
-            0x555962,0xcfffff,MINT,0xff89c5,0xd4ff79,GOLD,0xffb67d,0xffb67d,0xd4ff79,0xff89c5,0xffeee0};
+            0x555962,0xcfffff,MINT,0xff89c5,0xd4ff79,GOLD,0xffb67d,0xffb67d,0xd4ff79,0xff89c5,0xe9a05a,0xffeee0};
         _Static_assert(sizeof colors/sizeof *colors==PUFF+1,"missing particle color");
         Color c=colors[p->kind];
         if (p->kind==PUFF) puff(g,cam,x,y,2,c);

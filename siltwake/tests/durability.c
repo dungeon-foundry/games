@@ -128,7 +128,7 @@ int main(void) {
     // invalid state and over-capacity records even with a matching checksum.
     assert(restorePiece(&game,(Piece){.x=300,.y=300,.kind=LAMP}));
     assert(restorePiece(&game,(Piece){.x=320,.y=300,.kind=GATE,.state=1}));
-    assert(save(16) && get(0)==SWCE);
+    assert(save(16) && get(0)==SWCF);
     assert(path(latest,slot^1));
     f=fopen(latest,"rb");
     assert(f);
@@ -147,9 +147,9 @@ int main(void) {
     put(n-8,PIECES+1);
     put(n-4,checksum(n-4));
     assert(!decode(&old,n));
-    puts("PASS SWCE with Earth and burns, overlapping devices, bad gate state and capacity");
+    puts("PASS SWCF with Earth and burns, overlapping devices, bad gate state and capacity");
     f=fopen(latest,"r+b");
-    assert(f && fwrite("SWCF",1,4,f)==4 && !fclose(f));
+    assert(f && fwrite("SWCG",1,4,f)==4 && !fclose(f));
     assert(loadGame(&game) && game.tick==15 && game.saveError && !save(17));
     puts("PASS dormant v11 root, full burn map, malformed row and newer slot lock");
 }

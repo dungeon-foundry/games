@@ -33,10 +33,10 @@ static int flushDirectory(void) {
 }
 #endif
 
-// Little-endian SWCB, SWCC, SWCD or SWCE. Keep the two slots independent, including their
+// Little-endian SWCB, SWCC, SWCD or SWCF. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
 enum { LEGACY_LAKES=ROWS*COLS };
-enum { SWCB=0x42435753, SWCC=0x43435753, SWCD=0x44435753, SWCE=0x45435753 };
+enum { SWCB=0x42435753, SWCC=0x43435753, SWCD=0x44435753, SWCF=0x46435753 };
 enum { BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS+4*LEGACY_LAKES+5*RIVERS };
 _Static_assert(RUBBLE<16,"cell materials must fit the save nibble");
 enum { BURN_ROW=4+W/8 };
@@ -46,7 +46,7 @@ static uint32_t sequence;
 static int slot, locked, damaged;
 
 static int knownFormat(uint32_t magic) {
-    return magic==SWCB || magic==SWCC || magic==SWCD || magic==SWCE;
+    return magic==SWCB || magic==SWCC || magic==SWCD || magic==SWCF;
 }
 
 static int path(char *out,int index) {
@@ -56,7 +56,7 @@ static int path(char *out,int index) {
     const char *dir=getenv("XDG_DATA_HOME");
     if (!dir || !*dir) return 0;
 #endif
-    return snprintf(out,1024,"%s/siltwake-v11-%s",dir,
+    return snprintf(out,1024,"%s/siltwake-v12-%s",dir,
                     index==0 ? "0.sav" : index==1 ? "1.sav" : "write.tmp")<1024;
 }
 
@@ -171,7 +171,7 @@ int saveGame(const Game *g) {
         n+=BURN_ROW;
     }
     if (g->count) {
-        put(0,SWCE);
+        put(0,SWCF);
         for (int i=0;i<g->count;i++) {
             Piece p=g->pieces[i];
             put(n,p.x | ((uint32_t)p.y<<16));
@@ -286,7 +286,7 @@ static int decode(Game *g,int n) {
         }
     }
     int end=n-4,count=0;
-    if (v[0]==SWCE) {
+    if (v[0]==SWCF) {
         if (end-pos<4 || !get(end-4) || get(end-4)>PIECES) return 0;
         count=get(end-4);
         end-=4+8*count;

@@ -18,13 +18,17 @@ static int amount(int x,int y,int w,int h,int m) {
     return n;
 }
 
-// The only exit is a horizontal cut at the foot of the wall.
-static void tank(int depth,int width,int material,int open) {
+static void rockWorld(void) {
     dive(&g,42);
     memset(g.springs,0,sizeof g.springs);
     memset(g.rivers,0,sizeof g.rivers);
     memset(g.logs,0,sizeof g.logs);
     rect(2,2,W-4,H-4,ROCK);
+}
+
+// The only exit is a horizontal cut at the foot of the wall.
+static void tank(int depth,int width,int material,int open) {
+    rockWorld();
     rect(90,40,110,61,AIR);
     rect(90,101-depth,110,depth,WATER);
     rect(200,40,width,61,material);
@@ -180,6 +184,125 @@ static void remoteFalls(void) {
     }
 }
 
+static void longChain(void) {
+    // Three screens from inlet to drain. The diver can stand at either
+    // end or in a separate dry chamber, without touching the column.
+    Point top={289,100},bottom={289,430},away={1700,1100};
+    rockWorld();
+    int gate=100+2*GRID,drain=447+HALF;
+    rect(300-HALF,95,GRID,363,AIR);
+    rect(284,97,16-HALF,7,AIR);
+    rect(284,427,16-HALF,7,AIR);
+    rect(1695,1097,11,7,AIR);
+    assert(restorePiece(&g,(Piece){300,100,SOURCE,0,0,0}));
+    assert(restorePiece(&g,(Piece){300,gate,GATE,1,0,0}));
+    assert(restorePiece(&g,(Piece){300,drain-2*GRID,ROTOR,0,0,0}));
+    assert(restorePiece(&g,(Piece){300,drain,DRAIN,0,0,0}));
+    assert(relocate(&g,top));
+    saved=g;
+    assert(relocate(&g,away));
+    for (int t=1;t<=500;t++) {
+        step(&g,0,0);
+        step(&saved,0,0);
+        int drops=t<347 ? t : 347;
+        assert(amount(295,95,11,363,WATER)==drops && g.sprayDelta==drops);
+        assert(saved.sprayDelta==drops && saved.pieces[2].turn==g.pieces[2].turn);
+        assert(saved.pieces[2].light==g.pieces[2].light);
+        if (t>350) assert(g.cell[447][303]==WATER && g.pieces[2].light==GLOW);
+    }
+    assert(!memcmp(saved.cell,g.cell,sizeof g.cell));
+    int turn=g.pieces[2].turn;
+    assert(saveGame(&g) && loadGame(&g) && px(&g)==away.x);
+    assert(g.pieces[2].turn==turn && g.pieces[2].light==GLOW);
+    for (int t=0;t<80;t++) {
+        if (t==40) assert(relocate(&g,bottom));
+        step(&g,0,0);
+        assert(g.pieces[2].turn==(turn+63)%64 && g.pieces[2].light==GLOW);
+        assert(!g.sprayDelta && g.cell[447][303]==WATER);
+        turn=g.pieces[2].turn;
+    }
+    // Shut the gate at the top, then leave while the tail drains.
+    assert(relocate(&g,top));
+    step(&g,BUILD_KEY,BUILD_KEY);
+    g.cursor=(Point){300,gate};
+    step(&g,FIRE,FIRE);
+    assert(!g.pieces[1].state);
+    step(&g,BUILD_KEY,BUILD_KEY);
+    assert(relocate(&g,away));
+    for (int i=0;i<420;i++) step(&g,0,0);
+    assert(!g.pieces[2].light && !amount(295,128,11,330,WATER));
+    assert(amount(284,95,22,363,WATER)==347+g.sprayDelta);
+    assert(relocate(&g,top));
+    step(&g,RIGHT|FIRE,RIGHT|FIRE);
+    int remaining[KINDS]={0};
+    for (int i=0;i<g.count;i++) remaining[g.pieces[i].kind]++;
+    assert(g.count==3 && !remaining[SOURCE] && remaining[GATE]==1 &&
+           remaining[ROTOR]==1 && remaining[DRAIN]==1);
+    int balance=g.sprayDelta;
+    assert(relocate(&g,away));
+    for (int i=0;i<60;i++) step(&g,0,0);
+    assert(g.sprayDelta==balance);
+    printf("PASS %d-cell grid, 347-drop chain near and far, wheel, drain, reload, return, gate and pickaxe\n",GRID);
+}
+
+static void seams(void) {
+    rockWorld();
+    rect(300-HALF,70,2*GRID,50,AIR);
+    rect(300-HALF,70,2*GRID,30-HALF,WATER);
+    rect(279,97,11,7,AIR);
+    assert(relocate(&g,(Point){284,100}));
+    g.mode=BUILD;
+    for (int i=0;i<2;i++) {
+        g.cursor=(Point){300+i*GRID,100};
+        step(&g,FIRE,FIRE);
+        assert(g.count==i+1);
+    }
+    step(&g,BUILD_KEY,BUILD_KEY);
+    assert(saveGame(&g) && loadGame(&g));
+    assert(amount(300-HALF,100-HALF,2*GRID,GRID,BUILT)==2*GRID*GRID);
+    for (int i=0;i<100;i++) step(&g,0,0);
+    assert(amount(300-HALF,70,2*GRID,30-HALF,WATER)==2*GRID*(30-HALF));
+    step(&g,BUILD_KEY,BUILD_KEY);
+    g.cursor=(Point){300+HALF,100};
+    step(&g,JET,JET);
+    assert(g.count==1 && g.pieces[0].x==300+GRID);
+    assert(amount(300-HALF,100-HALF,GRID,GRID,AIR)==GRID*GRID);
+    assert(amount(301+HALF,100-HALF,GRID,GRID,BUILT)==GRID*GRID);
+    g.cursor.x++;
+    step(&g,JET,JET);
+    assert(!g.count && !amount(300-HALF,100-HALF,2*GRID,GRID,BUILT));
+    printf("PASS %d-cell dam seam, reload, both inclusive edges\n",GRID);
+}
+
+static void remoteWheels(void) {
+    tank(6,4,ROCK,0);
+    // Fill both flow lists before this offscreen fall and horizontal spill.
+    g.tick=11;
+    for (int j=0;j<3;j++) {
+        rect(600,600+20*j,1000,10,WATER);
+        rect(600,610+20*j,1000,1,AIR);
+    }
+    rect(700,150,100,100,AIR);
+    rect(753,155,1,30,WATER);
+    rect(720,201,34,1,WATER);
+    rect(720,202,34,1,ROCK);
+    g.cell[201][719]=ROCK;
+    g.cell[200][720]=WATER;
+    rect(754,201,1,10,WATER);
+    assert(restorePiece(&g,(Piece){750,170,ROTOR,0,0,0}));
+    assert(restorePiece(&g,(Piece){739,201-HALF,ROTOR,0,0,0}));
+    assert(restorePiece(&g,(Piece){780,160,SOURCE,0,0,0}));
+    g.cell[160][783]=ROCK;
+    step(&g,0,0);
+    assert(g.motionCount==MOTION_FLOWS && g.flowCount==FLOWS);
+    assert(g.pieces[0].turn==63 && g.pieces[1].turn==1);
+    assert(!g.sprayDelta && g.cell[160][783]==ROCK);
+    g.cell[160][783]=AIR;
+    step(&g,0,0);
+    assert(g.sprayDelta==1 && g.cell[161][783]==WATER);
+    puts("PASS remote vertical and horizontal wheels beyond both flow limits, blocked and reopened outlet");
+}
+
 static void impacts(void) {
     const char *names[]={"Earth","sand","rock"};
     for (int i=0;i<3;i++) {
@@ -237,6 +360,9 @@ int main(void) {
     impacts();
     sleepingDams();
     remoteFalls();
+    longChain();
+    seams();
+    remoteWheels();
     seal();
     puts("PASS discharge, taper, closed and pilot dams, safety and exact mass");
     return 0;

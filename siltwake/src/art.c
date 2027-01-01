@@ -946,6 +946,17 @@ static void selection(const Game *g) {
 // The strip, ghost and world use the same silhouettes at native resolution.
 static void picture(int x,int y,Piece p) {
     switch (p.kind) {
+    case DIRT:
+        // A sprout and the same sunlit brown soil as the filled square.
+        box(x-11,y-3,22,14,INK);
+        box(x-9,y-1,18,10,0x96543d);
+        box(x-9,y-1,18,2,0xf5b66e);
+        box(x-7,y+3,4,3,0x603446); box(x+3,y+2,3,2,0xd5844d);
+        box(x,y+6,3,2,0x603446); box(x-6,y+2,3,1,0xd5844d);
+        box(x-1,y-6,2,6,0x84cd45);
+        box(x-7,y-8,5,3,0xb7f347); box(x-5,y-6,4,2,0x84cd45);
+        box(x+2,y-10,6,3,0xb7f347); box(x+1,y-8,5,3,0x84cd45);
+        break;
     case STONE: case WOOD:
         box(x-11,y-11,22,22,INK);
         for (int j=-1;j<=1;j++) {
@@ -1020,6 +1031,26 @@ static void picture(int x,int y,Piece p) {
     }
 }
 
+// Keep the outlines, brick seams and highlights when fitting the original
+// 22-pixel icons to 18 pixels. Preview and world use the same samples.
+static void tilePicture(int x,int y,Piece p,int preview) {
+    static const int compact[]={0,1,2,3,5,6,7,8,10,11,13,14,15,16,18,19,20,21};
+    _Static_assert(sizeof compact/sizeof compact[0]==2*GRID,"icon samples must match the Build grid");
+    enum { ICON=22 };
+    static Color tile[ICON][320];
+    Color (*frame)[320]=screen;
+    screen=tile;
+    for (int j=0;j<ICON;j++) memset(tile[j],0,ICON*sizeof(Color));
+    picture(ICON/2,ICON/2,p);
+    screen=frame;
+    for (int j=0;j<2*GRID;j++) for (int i=0;i<2*GRID;i++) {
+        Color c=tile[compact[j]][compact[i]];
+        int a=x-GRID+i,b=y-GRID+j;
+        if (c && (unsigned)a<320 && (unsigned)b<240)
+            dot(a,b,preview ? mix(frame[b][a],c,165) : c);
+    }
+}
+
 static void structures(const Game *g,Point cam) {
     for (int i=0;i<g->count;i++) {
         Piece p=g->pieces[i];
@@ -1033,7 +1064,7 @@ static void structures(const Game *g,Point cam) {
         Piece p=g->pieces[i];
         int x=cam.x+2*p.x+1,y=cam.y+2*p.y+1;
         if (x<-12 || x>331 || y<-12 || y>251) continue;
-        picture(x,y,p);
+        tilePicture(x,y,p,0);
         if (p.state && (p.kind==BOMB || p.kind==WOOD)) {
             for (int j=-1;j<=1;j++) {
                 int h=wave(g->tick/3+j*3,8);
@@ -1057,18 +1088,12 @@ static void building(const Game *g,Point cam,const char *buttons) {
     int x=cam.x+2*g->cursor.x+1,y=cam.y+2*g->cursor.y+1;
     int k,ok=canBuild(g,&k);
     for (int j=40;j<219;j++) for (int i=0;i<320;i++) {
-        int a=(i-x+HALF*2+1+440)%(2*GRID),b=(j-y+HALF*2+1+440)%(2*GRID);
+        int a=(i-x+41*GRID)%(2*GRID),b=(j-y+41*GRID)%(2*GRID);
         if (a<2 || b<2) dot(i,j,mix(screen[j][i],a==0 || b==0 ? CREAM : INK,100));
     }
-    if (k<0) {
-        Color old[22][22];
-        for (int j=0;j<22;j++) memcpy(old[j],&screen[y-11+j][x-11],sizeof old[j]);
-        picture(x,y,(Piece){.kind=g->tool});
-        for (int j=0;j<22;j++) for (int i=0;i<22;i++)
-            dot(x-11+i,y-11+j,mix(old[j][i],screen[y-11+j][x-11+i],165));
-    }
+    if (k<0) tilePicture(x,y,(Piece){.kind=g->tool},1);
     for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2) {
-        int a=x+11*i,b=y+11*j;
+        int a=x+GRID*i,b=y+GRID*j;
         box(a-1-(i>0 ? 6 : 0),b-1,9,3,CREAM);
         box(a-1,b-1-(j>0 ? 6 : 0),3,9,CREAM);
     }
@@ -1082,10 +1107,10 @@ static void building(const Game *g,Point cam,const char *buttons) {
     }
     box(0,0,320,40,INK);
     int keyboard=buttons[0]=='Z',xbox=buttons[0]=='A';
-    for (int i=0;i<KINDS;i++) {
-        int a=41+i*34,chosen=i==g->tool;
-        box(a-16,2,32,32,chosen ? CREAM : 0x415879);
-        box(a-13,5,26,26,chosen ? 0x825134 : 0x17203d);
+    for (int i=0;i<BUILD_TOOLS;i++) {
+        int a=40+i*30,chosen=i==g->tool;
+        box(a-14,3,28,30,chosen ? CREAM : 0x415879);
+        box(a-12,5,24,26,chosen ? 0x825134 : 0x17203d);
         picture(a,18,(Piece){.kind=i});
         if (chosen) for (int j=0;j<6;j++) box(a-j,39-j,2*j+1,1,GOLD);
     }
@@ -1094,7 +1119,7 @@ static void building(const Game *g,Point cam,const char *buttons) {
     arrow(12,25,-1,GOLD); arrow(308,25,1,GOLD);
     box(0,219,320,21,INK);
     switchHint(10,222,keyboard,1);
-    if (g->count==PIECES) {
+    if (g->count==PIECES && g->tool!=DIRT) {
         for (int i=0;i<9;i++) box(90+i%3*6,222+i/3*6,5,5,PINK);
         stopped(118,230);
     }

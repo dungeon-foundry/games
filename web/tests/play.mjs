@@ -1984,13 +1984,15 @@ async function siltwakeMaterials(page) {
     await touch(8)
     assert.deepEqual(await page.locator('#controls dd').allTextContents(),
       ['Move cursor', 'Place / toggle gate', 'Remove', 'Previous piece', 'Next piece', 'Play'])
-    if (kind === 7) await key(page, 'l')
-    else for (let i = 0; i < kind; i++) await touch(5)
+    await key(page, 'l') // Dirt wraps left from Stone.
+    await touch(1)
+    if (kind === 7) await touch(4)
+    else for (let i = 0; i <= kind; i++) await touch(5)
     await touch(1)
     if (kind === 2) await touch(1)
     await touch(8)
     const b = await latest()
-    assert.equal(b.toString('ascii', 0, 4), 'SWCE')
+    assert.equal(b.toString('ascii', 0, 4), 'SWCF')
     assert.equal(b.readUInt32LE(b.length - 8), 1)
     assert.equal(b.at(-12), kind)
     assert.equal(b.at(-11), Number(kind === 2))
@@ -1998,8 +2000,23 @@ async function siltwakeMaterials(page) {
     await ready(page)
     await key(page, 'Space', 0)
     assert.equal(await checkpoint(), water)
-    assert.notEqual((await latest()).toString('ascii', 0, 4), 'SWCE')
+    assert.notEqual((await latest()).toString('ascii', 0, 4), 'SWCF')
   }
+  // The starting rock shelf begins directly below the diver's feet.
+  await touch(8)
+  await touch(14)
+  await touch(13)
+  await touch(4)
+  await touch(1)
+  await touch(8)
+  const dirt = await latest()
+  assert.equal(dirt.toString('ascii', 0, 4), 'SWCD')
+  await page.reload()
+  await ready(page)
+  await key(page, 'ArrowDown')
+  await key(page, 'Space', 0)
+  await checkpoint()
+  assert.ok((await latest()).readUInt32LE(20) > dirt.readUInt32LE(20), 'normal downward swing cuts Dirt')
 }
 
 async function siltwakeArrows(page) {
@@ -2207,6 +2224,7 @@ for (const name of engines) {
       localStorage.setItem('pixel-arcade/7/siltwake', 'dormant')
       localStorage.setItem('pixel-arcade/9/siltwake', 'dormant')
       localStorage.setItem('pixel-arcade/10/siltwake', 'dormant')
+      localStorage.setItem('pixel-arcade/11/siltwake', 'dormant')
     })
     const checkpoints = new Map()
     for (const game of games) {

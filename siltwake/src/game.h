@@ -31,7 +31,8 @@ enum { GROWTH=10, EMBER=GROWTH+1, BURNED=EMBER+6 };
 typedef struct { int x, y, age; } Site;
 typedef struct { int turn, light; } Mill;
 enum { STONE, WOOD, GATE, ROTOR, SOURCE, DRAIN, LAMP, BOMB, KINDS };
-enum { BUILT=PUFF+1, PIECES=COLS*ROWS*16, HALF=5, GRID=2*HALF+1, BURN=120, FUSE=45 };
+enum { DIRT=KINDS, BUILD_TOOLS }; // Dirt is terrain, never a saved Piece.
+enum { BUILT=PUFF+1, PIECES=COLS*ROWS*16, HALF=4, GRID=2*HALF+1, BURN=120, FUSE=45 };
 typedef struct {
     uint16_t x,y;
     uint8_t kind,state,turn,light; // open gate, or remaining burn/fuse ticks

@@ -3823,7 +3823,7 @@ static void saves(void) {
     char paths[2][1024];
     unsigned seq[2];
     for (int i=0;i<2;i++) {
-        snprintf(paths[i],sizeof paths[i],"%s/siltwake-v11-%d.sav",getenv("XDG_DATA_HOME"),i);
+        snprintf(paths[i],sizeof paths[i],"%s/siltwake-v12-%d.sav",getenv("XDG_DATA_HOME"),i);
         FILE *f=fopen(paths[i],"rb");
         assert(f && !fseek(f,4,SEEK_SET) && fread(&seq[i],4,1,f)==1);
         assert(!fseek(f,0,SEEK_END) && ftell(f)<135000);
@@ -3844,7 +3844,7 @@ static void saves(void) {
     memset(&game.cell[py(&game)][px(&game)-2],SAND,5);
     assert(saveGame(&game) && loadGame(&game) && clear(&game,px(&game),py(&game)));
     char tmp[1024];
-    snprintf(tmp,sizeof tmp,"%s/siltwake-v11-write.tmp",getenv("XDG_DATA_HOME"));
+    snprintf(tmp,sizeof tmp,"%s/siltwake-v12-write.tmp",getenv("XDG_DATA_HOME"));
     assert(!mkdir(tmp,0700));
     char blocker[1100];
     snprintf(blocker,sizeof blocker,"%s/keep",tmp);
@@ -4073,14 +4073,17 @@ static void mineBuilt(int reload) {
 static void machinery(void) {
     // Open a workspace with a dry ledge, beside an enclosed vertical chute.
     dive(&game,42);
-    int x=px(&game)+GRID,y=py(&game)-2;
+    int x=px(&game)+GRID,y=py(&game)-1;
     memset(game.springs,0,sizeof game.springs);
     memset(game.vines,0,sizeof game.vines);
     for (int j=-33;j<=18;j++) for (int i=-17;i<=7;i++)
-        game.cell[y+j][x+i]=abs(i)<=HALF ? AIR : (i<-HALF && (j<6 || i>=-8)) ? AIR : ROCK;
+        game.cell[y+j][x+i]=abs(i)<=HALF ? AIR : (i<-HALF && (j<5 || i>=-6)) ? AIR : ROCK;
     tapKey(SDL_SCANCODE_G); tick();
     tapKey(SDL_SCANCODE_L); tick();
+    assert(game.mode==BUILD && game.tool==DIRT);
+    tapKey(SDL_SCANCODE_L); tick();
     assert(game.mode==BUILD && game.tool==BOMB);
+    tapKey(SDL_SCANCODE_R); tick();
     tapKey(SDL_SCANCODE_R); tick();
     assert(!game.tool);
     tapBuild(UP);
@@ -4098,7 +4101,7 @@ static void machinery(void) {
     assert(game.count==4 && !game.tick);
     tapBuild(BUILD_KEY);
     drive(35,0);
-    assert(game.cell[y-17][x]==WATER && !game.pieces[2].light);
+    assert(game.cell[y-GRID-HALF-1][x]==WATER && !game.pieces[2].light);
     tapBuild(BUILD_KEY);
     tapBuild(UP);
     tapBuild(JET);
@@ -4157,9 +4160,14 @@ static void buildLimits(void) {
     tapBuild(BUILD_KEY);
     Point site=game.cursor;
     int x=site.x,y=site.y;
-    game.cell[y][x]=ROCK;
-    tapBuild(FIRE);
-    assert(!game.count && game.cell[y][x]==ROCK);
+    int protected[]={METAL,RIM,CRACK,FRAGILE,BUILT};
+    for (unsigned i=0;i<sizeof protected/sizeof *protected;i++) {
+        game.cell[y+HALF][x+HALF]=protected[i];
+        assert(!canBuild(&game,NULL));
+        tapBuild(FIRE);
+        assert(!game.count && game.cell[y+HALF][x+HALF]==protected[i]);
+    }
+    game.cell[y+HALF][x+HALF]=AIR;
     game.cell[y][x]=AIR;
     game.springs[0]=(Spring){x,y,FALL};
     assert(!canBuild(&game,NULL));
@@ -4169,9 +4177,11 @@ static void buildLimits(void) {
     game.cell[y][x-4]=AIR;
     game.cell[py(&game)][px(&game)+4]=FRAGILE;
     assert(!canBuild(&game,NULL)); // intact wall between the diver and the cursor
-    game.cell[py(&game)][px(&game)+4]=AIR;
+    game.cell[py(&game)][px(&game)+4]=ROCK;
     assert(canBuild(&game,NULL));
     tapBuild(FIRE);
+    assert(game.cell[py(&game)][px(&game)+4]==ROCK);
+    game.cell[py(&game)][px(&game)+4]=AIR;
     tapBuild(UP|LEFT);
     for (int i=1;i<PIECES;i++) {
         int a=30+(i%96)*GRID,b=30+(i/96)*GRID;
@@ -4183,13 +4193,32 @@ static void buildLimits(void) {
     Piece last=game.pieces[PIECES-1];
     tapBuild(FIRE);
     assert(game.count==PIECES && !memcmp(&last,&game.pieces[PIECES-1],sizeof last));
+    tapBuild(PREV);
+    assert(game.tool==DIRT && canBuild(&game,NULL));
+    tapBuild(FIRE);
+    assert(game.count==PIECES && game.cell[game.cursor.y][game.cursor.x]==EARTH);
     assert(saveGame(&game) && loadGame(&game) && game.count==PIECES);
     tapBuild(BUILD_KEY);
     tapBuild(JET);
     assert(game.count==PIECES-1 && canBuild(&game,NULL));
     tapBuild(FIRE);
     assert(game.count==PIECES);
-    puts("PASS occupied gate, rock, spring, shell, full build refusal, reload and slot reuse");
+    dive(&game,42);
+    y=H-62;
+    x=(game.cell[y][DX]==FRAGILE ? DX : (COLS-3)*DX)+61+2*107;
+    assert(relocate(&game,(Point){x,y-4}));
+    tapBuild(BUILD_KEY);
+    for (int kind=0;kind<BUILD_TOOLS;kind++) {
+        game.cursor=(Point){x,y+HALF};
+        assert(!canBuild(&game,NULL));
+        tapBuild(FIRE);
+        game.cursor=(Point){x,y+35}; // Open chamber behind the roof.
+        assert(game.cell[y+35][x]==AIR && !canBuild(&game,NULL));
+        tapBuild(FIRE);
+        assert(!game.count && game.cell[y+35][x]==AIR && game.cell[y][x]==FRAGILE);
+        tapBuild(BRACE);
+    }
+    puts("PASS occupied gate, rim, pad, spring, shell, full devices, Dirt at capacity, reload and slot reuse");
 }
 
 // The last partial tile owns the outer block, even with another block
@@ -4198,19 +4227,19 @@ static void rimWood(void) {
     for (int d=0;d<4;d++) {
         int dx=(int[]){-1,1,0,0}[d],dy=(int[]){0,0,-1,1}[d];
         int dir=(int[]){LEFT,RIGHT,UP,DOWN}[d];
-        int x=dx<0 ? 7 : dx>0 ? W-8 : 1000;
-        int y=dy<0 ? 7 : dy>0 ? H-8 : 762;
+        int x=dx<0 ? 6 : dx>0 ? W-7 : 1000;
+        int y=dy<0 ? 6 : dy>0 ? H-7 : 762;
         dive(&game,42);
-        game.home=(Point){dx<0 ? 975 : dx>0 ? 984 : 983,dy<0 ? 763 : 764};
+        game.home=(Point){dx<0 ? 978 : dx>0 ? 985 : 983,dy<0 ? 762 : dy>0 ? 769 : 763};
         for (int j=y-30;j<=y+30;j++) for (int i=x-30;i<=x+30;i++)
             if (i>=2 && i<W-2 && j>=2 && j<H-2) game.cell[j][i]=AIR;
         if (dir==DOWN) {
-            assert(relocate(&game,(Point){x-GRID,1422}));
+            assert(relocate(&game,(Point){x-GRID,1425}));
             tapBuild(BUILD_KEY); tapBuild(BRACE); tapBuild(FIRE);
-            assert(game.count==1 && game.pieces[0].y==1422);
+            assert(game.count==1 && game.pieces[0].y==1425);
             tapBuild(BUILD_KEY);
             drive(12,0);
-            assert(game.pieces[0].y==1432);
+            assert(game.pieces[0].y==1433);
         } else assert(restorePiece(&game,(Piece){.x=x,.y=y,.kind=WOOD}));
         int a=x-dx*GRID,b=y-dy*GRID;
         assert(restorePiece(&game,(Piece){.x=a,.y=b,.kind=WOOD}));
@@ -4237,10 +4266,114 @@ static void rimWood(void) {
         assert(game.pieces[0].x==a && abs(game.pieces[0].y-b)<=1);
         drive(1,0);
     }
-    puts("PASS all four rims, moved wood at 1432, adjacent targets, B, reload, normal A and blocked placement");
+    puts("PASS all four rims, moved wood at 1433, adjacent targets, B, reload, normal A and blocked placement");
+}
+
+static void replaceBank(void) {
+    static Game before;
+    const int mix[]={WATER,ROCK,ICE,EARTH,SAND,LAVA,ORE,OBSIDIAN,RUBBLE,
+                     OIL,HOT_OIL,GAS,PRIMED,FLAME,AIR};
+    for (int kind=0;kind<BUILD_TOOLS;kind++) for (int trial=0;trial<4;trial++) {
+        dive(&game,42);
+        tapBuild(BUILD_KEY);
+        tapBuild(LEFT|DOWN);
+        int x=game.cursor.x,y=game.cursor.y;
+        assert(x==px(&game) && y-HALF==py(&game)+4);
+        for (int i=0;i<kind;i++) tapBuild(BRACE);
+        assert(game.tool==kind);
+        // Five full mixes plus the first six cells. The partial mix
+        // has equal counts of water/ice and grains/lava.
+        const int delta[]={0,0,-GRID*GRID,5};
+        for (int j=0;j<GRID;j++) for (int i=0;i<GRID;i++) {
+            int m=trial==0 ? ROCK : trial==1 ? EARTH : trial==2 ? WATER :
+                mix[(j*GRID+i)%(sizeof mix/sizeof *mix)];
+            game.cell[y-HALF+j][x-HALF+i]=m;
+        }
+        // An ordinary slope already begins before the top of the tile.
+        if (trial==3) game.cell[y-HALF-1][x+3]=ROCK;
+        before=game;
+        assert(canBuild(&game,NULL));
+        tapBuild(FIRE|JET);
+        assert(!game.count && !memcmp(game.cell,before.cell,sizeof game.cell));
+        tapBuild(FIRE);
+        int material=kind==DIRT ? EARTH :
+            kind==STONE || kind==WOOD || kind==GATE || kind==BOMB ? BUILT : AIR;
+        for (int j=-HALF;j<=HALF;j++) memset(before.cell[y+j]+x-HALF,material,GRID);
+        assert(!memcmp(game.cell,before.cell,sizeof game.cell));
+        assert(game.sprayDelta==delta[trial] && !game.minedIce && !game.minedSand && !game.tick);
+        assert(game.count==(kind!=DIRT));
+        if (kind!=DIRT) assert(game.pieces[0].kind==kind && game.pieces[0].x==x && game.pieces[0].y==y);
+        if (trial!=3) continue;
+        drive(1,BUILD_KEY);
+        assert(!game.saveError && loadGame(&game));
+        assert(!memcmp(game.cell,before.cell,sizeof game.cell));
+        drive(1,0);
+        if (kind!=DIRT) {
+            drive(1,DOWN|FIRE);
+            assert(!game.count && game.hit.x && game.cooldown==SWING);
+            drive(1,0);
+        } else {
+            // Same start, same swing, comparing the entire cut to natural rock.
+            before=game;
+            for (int j=-HALF;j<=HALF;j++) memset(before.cell[y+j]+x-HALF,ROCK,GRID);
+            step(&before,DOWN|FIRE,DOWN|FIRE);
+            drive(1,DOWN|FIRE);
+            assert(game.hit.x && game.cooldown==before.cooldown);
+            int left=nearby(EARTH,x-HALF,y-HALF,GRID,GRID);
+            assert(left && left<GRID*GRID);
+            for (int j=-HALF;j<=HALF;j++) for (int i=-HALF;i<=HALF;i++)
+                assert((game.cell[y+j][x+i]==EARTH)==(before.cell[y+j][x+i]==ROCK));
+            drive(1,0);
+        }
+    }
+
+    dive(&game,42);
+    tapBuild(BUILD_KEY);
+    drive(1,LEFT|DOWN|FIRE);
+    drive(2,FIRE);
+    drive(1,0);
+    assert(!game.count); // Never place on the same tick as a cursor move.
+    int x=game.cursor.x,y=game.cursor.y;
+    for (int j=0;j<12;j++) for (int i=-8;i<=21;i++)
+        game.cell[y-HALF+j][x+i]=i<3+j ? EARTH : WATER;
+    assert(canBuild(&game,NULL));
+    capture("bank-stone");
+    tapBuild(FIRE);
+    assert(game.count==1 && !canBuild(&game,NULL));
+    capture("bank-placed");
+    tapBuild(RIGHT);
+    tapBuild(LEFT|JET);
+    assert(game.count==1);
+    tapBuild(JET);
+    tapBuild(PREV);
+    assert(canBuild(&game,NULL));
+    capture("bank-dirt");
+    game.frost[0]=(Site){x,y,5};
+    game.cell[y][x]=ICE;
+    game.vents[0]=(Vent){x,y,STEAM};
+    game.motes[0]=(Mote){.x=x*SCALE,.y=y*SCALE,.life=10};
+    game.shots[0]=(Shot){.x=x,.y=y,.material=WATER};
+    game.shots[1]=(Shot){.x=x+GRID,.y=y,.material=WATER};
+    game.shotCount=2;
+    game.loads[0]=(Load){x,y,0,35,1};
+    game.loadCount=1;
+    game.jets[0]=(Jet){.x=x-GRID,.y=y,.dx=GRID*2};
+    game.jetCount=1;
+    game.flows[0]=(Flow){x,y-GRID,0,GRID*2};
+    game.motionCount=game.flowCount=1;
+    tapBuild(FIRE);
+    assert(!game.frost[0].x && !game.vents[0].life && !game.motes[0].life);
+    assert(game.shotCount==1 && game.shots[0].x==x+GRID);
+    assert(!game.loadCount && !game.jetCount && !game.motionCount && !game.flowCount);
+    assert(!restorePiece(&game,(Piece){.x=x,.y=y,.kind=DIRT}));
+    tapBuild(JET);
+    assert(nearby(EARTH,x-HALF,y-HALF,GRID,GRID)==GRID*GRID);
+    capture("bank-filled");
+    puts("PASS all nine below feet on rock, Earth, water and mixed terrain, exact bounds, balance, effects, reload and mining");
 }
 
 static void construction(void) {
+    replaceBank();
     rimWood();
     buildLimits();
     machinery();
@@ -4303,6 +4436,8 @@ static void construction(void) {
     assert(!game.count && !canBuild(&game,NULL));
     capture("blocked-build");
     tapBuild(RIGHT);
+    tapBuild(PREV);
+    assert(game.tool==DIRT);
     tapBuild(PREV);
     assert(game.tool==BOMB);
     capture("grid");

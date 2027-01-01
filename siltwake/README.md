@@ -28,6 +28,16 @@ Walk left across the brass home pad to the ice. Boost over the wall on the right
 
 Beyond the opening, each world has its own paths and deposits. Look for high chimneys in the Crystal Caverns, stepped tunnels in the Sunken Mines, round chambers in the Buried Ruins, hot fissures in the Magma Depths and deep pools in the dark Abyss. In new worlds, search the lowest rooms on the side opposite the bottom drain. Dig down through the long cracked orange floor to find a frozen pool, a gold shelf and a lava chamber. Gas blasts leave the shell intact.
 
+## Build a water toy
+
+Tap **Select** (**G** on the keyboard) to freeze the cave. Move the white corners with the D-pad. Use **L1 / R1** (**L / R**) to choose a picture. The plus shows where **A** can place it. A barred circle means the space is blocked. **B** takes a piece away. Tap **Select** to save and watch. In play, point at any built piece and swing the regular **A** pickaxe to remove it safely. One swing takes one piece, even if the gate is open, the wheel is spinning or the fuse is lit.
+
+Dig a tall space. Put the **spout** above the **waterwheel** and the **drain** below it. Fit a **gate** in between. In Build, press **A** on the gate to raise it or lower it again. Keep the diver and debris clear when closing it. The wheel turns and lights up in a current. The drain takes water from its square. Try a **lamp** for steady light.
+
+Stack **stone** to hold water back. Drop **wood** onto a pool to see it float. Spray Fire onto wood to burn it away, or onto the **explosive** to start a short fuse. The blast uses the same rock and ice rules as Gas. The buried gallery still needs a pickaxe.
+
+Each square spans 11 cells. Build in air or water. Solid pieces replace the water in their square. Sources, wheel motion and floating wood stay active within 168 cells horizontally and 120 vertically of the diver. Drains, burning, fuses and existing water continue farther away. A world holds 2,304 pieces shared across all rooms. A filled grid and a barred circle show when the world is full. Remove one to make space. There are no costs or supplies to collect.
+
 ## Controls
 
 | RG40XX H | Keyboard | Touch | Action |
@@ -38,6 +48,9 @@ Beyond the opening, each world has its own paths and deposits. Look for high chi
 | Y (west) | Y or V | Y | Hold to spray the selected material continuously. |
 | X (north) | X | X | Tap to cycle clockwise. Hold X to open the wheel. Release X to pick the last highlighted material. Hold without aiming to cancel. |
 | R1 | R | R1 | Hold to aim without walking. Gravity and buoyancy still apply. |
+| Select | G | Select | Enter Build or return to play. |
+| L1 / R1 in Build | L / R | L1 / R1 | Choose the previous or next picture. |
+| A / B in Build | Space or C / Z | A / B | Place or toggle a gate / remove a piece. |
 | Start | Esc or Enter | Pause | Pause or resume. |
 | Hold M and tap Start | Esc → ↑ → Space | Pause → ↑ → A | Save and exit from play. |
 
@@ -74,7 +87,9 @@ Existing v11 saves keep their position, return point and original home pad. Thei
 
 Burned sites stay bare, including both the dry and flooded positions of a bank flower. Older saves can recover only the burns they still record. **Back up both slots before upgrading.** Checkpoints with burn history or a burning shallow flower use the SWCC header in the same v11 slots. A checkpoint with sprayed Earth uses SWCD so the game can distinguish it from rock. Older builds block saving on an unfamiliar header, even if they can load the other slot. Earth placed by earlier builds stays hard because those saves recorded it as rock. Reloading clears partial wear and preserves any holes already opened.
 
-The game saves when creating a world, on pause, on voluntary travel, every 15 seconds of play and on normal exit. The browser also tries to save when leaving the page. Wait for Ports or the gallery after **Save and Exit**. Use one tab or copy at a time.
+A v11 checkpoint with built pieces uses the **SWCE** header. It records each position, gate state, moving wheel, light, burn and fuse. Earlier versions cannot resume that checkpoint and block writes when they see it. Keep both backups together if you need to go back. After the last piece is gone, new checkpoints use the earlier headers again.
+
+The game saves when leaving Build, when creating a world, on pause, on voluntary travel, every 15 seconds of play and on normal exit. The browser also tries to save when leaving the page. Wait for Ports or the gallery after **Save and Exit**. Use one tab or copy at a time.
 
 - **Handheld** — Back up both `siltwake/conf/siltwake-v11-0.sav` and `siltwake/conf/siltwake-v11-1.sav` together with the game closed.
 - **Browser** — The arcade stores both slots under `pixel-arcade/11/siltwake` in local storage for this origin. Confirming **Reset save** clears only the current version’s slots. There is no cloud sync.

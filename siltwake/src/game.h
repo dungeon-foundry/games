@@ -7,8 +7,8 @@ enum { SCALE = 256, REACH = 11, SWING = 9, MOTES = 144, RANGE=32, SHOTS=48, LOGS
 enum { AIR, WATER, SAND, ROCK, METAL, LAVA, RIM, ORE, OBSIDIAN, ICE, CRACK, OIL, GAS, FLAME, FRAGILE, RUBBLE, PRIMED, HOT_OIL, EARTH, PUFF };
 enum { SPRINGS=ROWS*3, FALL=7200, HEAD=4, SEALED=FALL+1, DRIPS=12, JETS=32 };
 enum { RIVERS=2, STOCK=9600, FLOWS=96 };
-enum { LEFT=1, RIGHT=2, UP=4, DOWN=8, FIRE=16, JET=32, START=64, BRACE=128, CYCLE=256, SHOOT=512 };
-enum { PLAY, PAUSED, NEW_WORLD, FAILED, DISCARD, EXIT };
+enum { LEFT=1, RIGHT=2, UP=4, DOWN=8, FIRE=16, JET=32, START=64, BRACE=128, CYCLE=256, SHOOT=512, BUILD_KEY=1024, PREV=2048 };
+enum { PLAY, PAUSED, NEW_WORLD, FAILED, DISCARD, EXIT, BUILD };
 enum { CHECKPOINT=1, NEW_GAME };
 
 typedef struct { int x, y; } Point;
@@ -30,6 +30,12 @@ enum { MILL_RADIUS=12, MILL_STEP=12, HOME_MILL=4, HOME_SPRING=(HOME_MILL-RIVERS)
 enum { GROWTH=10, EMBER=GROWTH+1, BURNED=EMBER+6 };
 typedef struct { int x, y, age; } Site;
 typedef struct { int turn, light; } Mill;
+enum { STONE, WOOD, GATE, ROTOR, SOURCE, DRAIN, LAMP, BOMB, KINDS };
+enum { BUILT=PUFF+1, PIECES=COLS*ROWS*16, HALF=5, GRID=2*HALF+1, BURN=120, FUSE=45 };
+typedef struct {
+    uint16_t x,y;
+    uint8_t kind,state,turn,light; // open gate, or remaining burn/fuse ticks
+} Piece;
 // A Frost cell samples four rows. A hull can meet four spills per row
 // and three falls per column, including one step of lateral motion.
 enum { MOTION_FLOWS=FLOWS+4*FROST+(LOGS+1)*(7*4+(2*HALF_LOG+3)*3) };
@@ -68,9 +74,14 @@ typedef struct {
     uint8_t burned[H][W/8], shallow[VINES];
     int growthTicks;
     int exitFrom, exitChoice, saveNow, saveError;
+    Piece pieces[PIECES];
+    int count, tool, repeat;
+    Point cursor;
     Blast blasts[BLASTS];
 } Game;
 
+int restorePiece(Game *g,Piece p);
+int canBuild(const Game *g,int *target);
 void restorePlants(Game *g);
 
 static inline int px(const Game *g) { return g->x / SCALE; }

@@ -113,7 +113,7 @@ function faceButton(position, swapped) {
   return swapped && position < 2 ? 1 - position : position
 }
 
-function controls(game, letters, swapped, touch, space) {
+function controls(game, letters, swapped, touch, space, state) {
   const list = byId('controls')
   const padTitle = game.id === 'siltwake' ? 'On-screen controls' : 'Touch controls'
   byId('controls-title').textContent = touch ? padTitle : letters ? 'Controller' : 'Keyboard + mouse'
@@ -130,12 +130,16 @@ function controls(game, letters, swapped, touch, space) {
     kbd.textContent = label
     return kbd
   }
-  if (letters) row(game.move, touch ? 'D-pad' : 'D-pad / left stick')
-  else row(game.move, key('←↑↓→'), key('WASD'))
-  for (const [label, position, action, extra] of game.actions) {
+  const building = game.id === 'siltwake' && state === 6
+  const move = building ? 'Move cursor' : game.move
+  if (letters) row(move, touch ? 'D-pad' : 'D-pad / left stick')
+  else row(move, key('←↑↓→'), key('WASD'))
+  const actions = building ? game.build : game.actions
+  for (const [label, position, action, extra] of actions) {
     const face = faceButton(position, swapped)
-    if (letters && face === 5) {
-      row(action, key(letters[0] === 'A' ? 'RB' : 'R1'))
+    if (letters && game.id === 'siltwake' && face >= 4) {
+      const side = face === 4 ? 'L' : 'R'
+      row(action, key(face === 8 ? 'Select' : side + (letters[0] === 'A' ? 'B' : '1')))
       continue
     }
     const buttons = letters ? diagram(face, letters) : [key(label)]
@@ -185,14 +189,16 @@ function player(game) {
   const shoulder = game.id === 'siltwake'
   if (shoulder) {
     byId('player').classList.add('siltwake')
-    const aim = document.createElement('button')
-    aim.dataset.pad = '5'
-    byId('face').append(aim)
+    for (const index of [5, 4, 8]) {
+      const extra = document.createElement('button')
+      extra.dataset.pad = index
+      byId('face').append(extra)
+    }
   }
   const touchLetters = shoulder || game.engine === 'godot' ? 'BAYX' : 'ABXY'
   for (const button of byId('face').children) {
     const index = Number(button.dataset.pad)
-    button.textContent = index === 5 ? 'R1' : touchLetters[index]
+    button.textContent = ({ 4: 'L1', 5: 'R1', 8: 'Select' })[index] ?? touchLetters[index]
     if (!game.slots || game.id === 'bellforge' || game.id === 'duck-and-cover') {
       button.hidden = !game.actions.some(([, position]) => position === index)
     }
@@ -203,7 +209,7 @@ function player(game) {
     letters = layout
     touch = tapping
     if (runtime) runtime.letters = letters
-    controls(game, letters, swapped, touch, bindings.Space)
+    controls(game, letters, swapped, touch, bindings.Space, state)
   }
   function warn(message) {
     byId('warning').textContent = message
@@ -259,7 +265,7 @@ function player(game) {
       pause.classList.toggle('play-icon', label === 'Resume')
       pause.classList.toggle('no-icon', state < 0 || state > 1)
       swapped = swap
-      controls(game, letters, swapped, touch, bindings.Space)
+      controls(game, letters, swapped, touch, bindings.Space, state)
     }
   }
   const focus = () => canvas.focus({ preventScroll: true })

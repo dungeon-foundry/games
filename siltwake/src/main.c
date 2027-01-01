@@ -23,6 +23,8 @@ static int face(int id) {
     case SDL_GAMEPAD_BUTTON_SOUTH: return JET;
     case SDL_GAMEPAD_BUTTON_WEST: return SHOOT;
     case SDL_GAMEPAD_BUTTON_NORTH: return CYCLE;
+    case SDL_GAMEPAD_BUTTON_BACK: return BUILD_KEY;
+    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return PREV;
     case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return BRACE;
     case SDL_GAMEPAD_BUTTON_START: return START;
     default: return 0;
@@ -44,6 +46,8 @@ static int key(int code) {
     case SDL_SCANCODE_Z: return JET;
     case SDL_SCANCODE_Y: return SHOOT;
     case SDL_SCANCODE_X: return CYCLE;
+    case SDL_SCANCODE_G: return BUILD_KEY;
+    case SDL_SCANCODE_L: return PREV;
     case SDL_SCANCODE_R: return BRACE;
     case SDL_SCANCODE_ESCAPE: case SDL_SCANCODE_RETURN: return START;
     default: return 0;
@@ -86,7 +90,7 @@ static void input(void) {
             // fall through
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             keys=alias=buttons=axis[0]=axis[1]=strong[0]=strong[1]=pressed=game.wheel=0;
-            if (game.mode==PLAY) pressed=START;
+            if (game.mode==PLAY || game.mode==BUILD) pressed=START;
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP:
             if (pad && e.gbutton.which!=SDL_GetGamepadID(pad)) break;
@@ -125,8 +129,8 @@ static void input(void) {
         int down=held()&~before;
         // A later selection in this batch must not recolor a completed tap.
         if (down&SHOOT) game.tapMaterial=game.material;
-        if (down&START) game.wheel=0;
-        if ((down&CYCLE) && game.mode==PLAY && !((pressed|down)&START)) {
+        if (down&(START|BUILD_KEY)) game.wheel=0;
+        if ((down&CYCLE) && game.mode==PLAY && !((pressed|down)&(START|BUILD_KEY))) {
             game.wheel=1;
             game.direction=singleTicks=0;
         }
@@ -214,7 +218,7 @@ static void frame(void) {
 #endif
     if (game.mode!=EXIT) {
         const char *labels=NULL;
-        if (game.mode==PAUSED) {
+        if (game.mode==PAUSED || game.mode==BUILD || game.mode==PLAY) {
 #ifdef __EMSCRIPTEN__
             static char layout[5];
             for (int i=0;i<4;i++) layout[i]=*webLabel(i);

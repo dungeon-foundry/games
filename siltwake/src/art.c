@@ -153,7 +153,7 @@ static void terrain(const Game *g,Point cam) {
                 continue;
             }
             int m=g->cell[j][i];
-            if (m==AIR) continue;
+            if (m==AIR || m==BUILT) continue;
             unsigned noise=hash(i,j);
             int above=g->cell[j-1][i],below=g->cell[j+1][i];
             if (m==METAL) {
@@ -384,27 +384,36 @@ static void currents(const Game *g,Point cam) {
     }
 }
 
-static void wheelLight(Point p,Mill m,Point cam) {
-    int x=2*p.x+cam.x+1,y=2*p.y+cam.y+1;
-    if (!p.x || !m.light || x<-80 || x>400 || y<-80 || y>320) return;
-    // Light the rock and the negative space behind the spray.
-    for (int j=-76;j<76;j+=2) for (int i=-76;i<76;i+=2) {
-        int fade=76*76-i*i-j*j;
+// One falloff sample per material cell, even with a wall of lamps.
+static void glow(int x,int y,int radius,int power) {
+    int r2=radius*radius;
+    for (int j=-radius;j<radius;j+=2) for (int i=-radius;i<radius;i+=2) {
+        int fade=r2-i*i-j*j;
         if (fade<=0 || (unsigned)(x+i)>=319 || (unsigned)(y+j)>=239) continue;
-        int light=fade*m.light/(GLOW*64);
+        int light=fade*power*90/(GLOW*r2);
         for (int b=y+j;b<y+j+2;b++) for (int a=x+i;a<x+i+2;a++)
             dot(a,b,mix(screen[b][a],0xffb94a,light));
     }
+}
+
+static void wheelLight(Point p,Mill m,Point cam) {
+    int x=2*p.x+cam.x+1,y=2*p.y+cam.y+1;
+    if (!p.x || !m.light || x<-80 || x>400 || y<-80 || y>320) return;
+    glow(x,y,76,m.light);
     halo(x,y,10,GOLD);
     for (int i=-1;i<=1;i++) star(x+31*i,y-32+abs(i)*9,2,CREAM);
+}
+
+static int spoke(int a) {
+    static const int arc[]={0,6,12,18,24,30,36,41,45,49,53,56,59,61,63,64,
+                            64,64,63,61,59,56,53,49,45,41,36,30,24,18,12,6};
+    return arc[a&31]*(a&32 ? -1 : 1);
 }
 
 static void waterwheel(Point p,Mill m,Point cam) {
     enum { R=2*MILL_RADIUS };
     int x=2*p.x+cam.x+1,y=2*p.y+cam.y+1;
     if (!p.x || x<-R-3 || x>320+R+3 || y<-R-3 || y>240+R+3) return;
-    static const int arc[]={0,6,12,18,24,30,36,41,45,49,53,56,59,61,63,64,
-                            64,64,63,61,59,56,53,49,45,41,36,30,24,18,12,6};
     for (int j=2-R;j<=R-2;j++) for (int i=2-R;i<=R-2;i++) {
         int r=i*i+j*j;
         if (r>=256 && r<484)
@@ -412,7 +421,7 @@ static void waterwheel(Point p,Mill m,Point cam) {
     }
     for (int layer=0;layer<=1;layer++) for (int k=0;k<8;k++) {
         int a=(m.turn+8*k)&63,b=(a+16)&63;
-        int u=arc[a&31]*(a<32 ? 1 : -1),v=arc[b&31]*(b<32 ? 1 : -1);
+        int u=spoke(a),v=spoke(b);
         for (int r=7;r<R;r++) {
             int i=x+u*r/64,j=y+v*r/64;
             if (!layer) box(i-1,j-1,4,4,INK);
@@ -670,6 +679,7 @@ static void diver(const Game *g,Point cam) {
         if (p) dot(x+(i-7)*d,y+j-11,colors[p-map]);
     }
 
+    if (g->mode==BUILD) return;
     if (g->shooting && !g->cooldown) {
         int u=g->dx,v=g->dy;
         if (g->obstructed) stopped(x+u*14,y+v*14);
@@ -933,6 +943,176 @@ static void selection(const Game *g) {
     }
 }
 
+// The strip, ghost and world use the same silhouettes at native resolution.
+static void picture(int x,int y,Piece p) {
+    switch (p.kind) {
+    case STONE: case WOOD:
+        box(x-11,y-11,22,22,INK);
+        for (int j=-1;j<=1;j++) {
+            int b=y+6*j-3;
+            if (p.kind==STONE) {
+                box(x-9,b,18,5,0x7487ae);
+                box(x-9,b,18,1,0xd3e5ff);
+                box(x+(j ? -3 : 3),b,1,5,INK);
+            } else {
+                box(x-9,b,18,5,0xb05a33);
+                box(x-9,b,18,2,0xf6a653);
+                box(x+j*4-2,b+2,5,1,0x642e32);
+                dot(x-8,b+2,CREAM); dot(x+7,b+2,CREAM);
+            }
+        }
+        if (p.kind==WOOD) for (int i=-8;i<=8;i++) {
+            box(x+i-1,y-i-1,4,3,0x71322c); box(x+i,y-i-1,2,2,GOLD);
+        }
+        break;
+    case GATE:
+        for (int i=-1;i<=1;i+=2) {
+            box(x+i*8-2,y-10,5,21,INK);
+            box(x+i*8-1,y-9,3,19,GOLD);
+        }
+        box(x-10,y-10,21,5,INK); box(x-9,y-9,19,3,CREAM);
+        for (int i=-1;i<=1;i++) {
+            box(x+4*i-2,y-6,4,p.state ? 4 : 16,INK);
+            box(x+4*i-1,y-6,2,p.state ? 3 : 15,0x92d8ee);
+        }
+        box(x-7,y+(p.state ? -5 : 2),15,3,GOLD);
+        if (p.state) arrow(x,y+4,1,MINT);
+        break;
+    case ROTOR:
+        disk(x,y,9,INK); disk(x,y,8,0xb96532); disk(x,y,6,INK);
+        for (int k=0;k<8;k++) {
+            int a=p.turn+8*k;
+            for (int r=3;r<=9;r++) {
+                int u=x+spoke(a)*r/64,v=y+spoke(a+16)*r/64;
+                if (r==9) box(u-1,v-1,3,3,p.light ? CREAM : GOLD);
+                else box(u,v,2,2,0xe68c47);
+            }
+        }
+        disk(x,y,3,INK);disk(x,y,2,p.light ? CREAM : MINT);
+        break;
+    case SOURCE:
+        box(x-10,y-10,17,8,INK); box(x-9,y-9,15,5,0x6da6cc);
+        box(x-9,y-9,14,2,CREAM);
+        box(x+1,y-6,10,5,INK); box(x+2,y-5,8,3,GOLD);
+        for (int i=0;i<5;i++) box(x+6-i,y+i,1+2*i,2,0x44eeff);
+        disk(x+6,y+6,4,0x36baff); disk(x+5,y+5,1,CREAM);
+        break;
+    case DRAIN:
+        disk(x,y,10,INK); disk(x,y,9,0x69c7e4); disk(x,y,7,INK);
+        for (int i=-2;i<=2;i++) box(x+i*3-1,y-6+abs(i),2,13-2*abs(i),0x466794);
+        box(x-1,y-9,3,10,CREAM);
+        for (int i=0;i<6;i++) box(x-i,y+5-i,1+2*i,1,CREAM);
+        break;
+    case LAMP:
+        disk(x,y-2,8,INK);disk(x,y-2,7,GOLD);disk(x,y-2,4,CREAM);
+        box(x-5,y+4,11,7,INK);box(x-4,y+5,9,2,0x9caec2);box(x-3,y+8,7,2,CREAM);
+        for (int d=-1;d<=1;d+=2) star(x+d*9,y-7,1,CREAM);
+        break;
+    case BOMB:
+        box(x-11,y-7,22,18,INK);
+        for (int i=-1;i<=1;i++) {
+            box(x+6*i-2,y-5,5,14,0xe33956);box(x+6*i-2,y-5,2,14,0xff8252);
+        }
+        box(x-9,y,18,5,0x51203a);
+        box(x-1,y-9,2,4,GOLD);box(x,y-9,6,2,GOLD);star(x+6,y-8,2,CREAM);
+        disk(x,y+2,5,INK);star(x,y+2,3,CREAM);
+        break;
+    }
+}
+
+static void structures(const Game *g,Point cam) {
+    for (int i=0;i<g->count;i++) {
+        Piece p=g->pieces[i];
+        int x=cam.x+2*p.x+1,y=cam.y+2*p.y+1;
+        if (p.kind==LAMP || (p.kind==ROTOR && p.light)) {
+            if (x>=-38 && x<358 && y>=-38 && y<278)
+                glow(x,y,p.kind==LAMP ? 38 : 32,p.kind==LAMP ? GLOW : p.light);
+        }
+    }
+    for (int i=0;i<g->count;i++) {
+        Piece p=g->pieces[i];
+        int x=cam.x+2*p.x+1,y=cam.y+2*p.y+1;
+        if (x<-12 || x>331 || y<-12 || y>251) continue;
+        picture(x,y,p);
+        if (p.state && (p.kind==BOMB || p.kind==WOOD)) {
+            for (int j=-1;j<=1;j++) {
+                int h=wave(g->tick/3+j*3,8);
+                disk(x+j*5,y-6,5,0xff4720);
+                box(x+j*5-1,y-7-h,3,6+h,GOLD);
+                star(x+j*5,y-6,2,CREAM);
+            }
+        }
+    }
+}
+
+static void switchHint(int x,int y,int keyboard,int play) {
+    box(x,y,48,15,INK); box(x+2,y+2,keyboard ? 14 : 42,11,CREAM);
+    text(x+4,y+4,keyboard ? "G" : "SELECT",INK);
+    x+=keyboard ? 25 : 55;
+    if (play) for (int i=0;i<7;i++) box(x+i,y+1+i,1,13-2*i,MINT);
+    else for (int i=0;i<4;i++) box(x+(i%2)*6,y+2+(i/2)*6,5,5,GOLD);
+}
+
+static void building(const Game *g,Point cam,const char *buttons) {
+    int x=cam.x+2*g->cursor.x+1,y=cam.y+2*g->cursor.y+1;
+    int k,ok=canBuild(g,&k);
+    for (int j=40;j<219;j++) for (int i=0;i<320;i++) {
+        int a=(i-x+HALF*2+1+440)%(2*GRID),b=(j-y+HALF*2+1+440)%(2*GRID);
+        if (a<2 || b<2) dot(i,j,mix(screen[j][i],a==0 || b==0 ? CREAM : INK,100));
+    }
+    if (k<0) {
+        Color old[22][22];
+        for (int j=0;j<22;j++) memcpy(old[j],&screen[y-11+j][x-11],sizeof old[j]);
+        picture(x,y,(Piece){.kind=g->tool});
+        for (int j=0;j<22;j++) for (int i=0;i<22;i++)
+            dot(x-11+i,y-11+j,mix(old[j][i],screen[y-11+j][x-11+i],165));
+    }
+    for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2) {
+        int a=x+11*i,b=y+11*j;
+        box(a-1-(i>0 ? 6 : 0),b-1,9,3,CREAM);
+        box(a-1,b-1-(j>0 ? 6 : 0),3,9,CREAM);
+    }
+    if (!ok && (k<0 || g->pieces[k].kind==GATE)) stopped(x,y);
+    else if (k>=0 && !ok) {
+        disk(x+10,y-10,6,INK); box(x+6,y-11,9,3,PINK);
+    } else {
+        disk(x+10,y-10,7,INK);
+        if (k>=0) arrow(x+10,y-10,g->pieces[k].state ? -1 : 1,MINT);
+        else { box(x+6,y-11,9,3,MINT); box(x+9,y-14,3,9,MINT); }
+    }
+    box(0,0,320,40,INK);
+    int keyboard=buttons[0]=='Z',xbox=buttons[0]=='A';
+    for (int i=0;i<KINDS;i++) {
+        int a=41+i*34,chosen=i==g->tool;
+        box(a-16,2,32,32,chosen ? CREAM : 0x415879);
+        box(a-13,5,26,26,chosen ? 0x825134 : 0x17203d);
+        picture(a,18,(Piece){.kind=i});
+        if (chosen) for (int j=0;j<6;j++) box(a-j,39-j,2*j+1,1,GOLD);
+    }
+    center(12,9,keyboard ? "L" : xbox ? "LB" : "L1",CREAM);
+    center(308,9,keyboard ? "R" : xbox ? "RB" : "R1",CREAM);
+    arrow(12,25,-1,GOLD); arrow(308,25,1,GOLD);
+    box(0,219,320,21,INK);
+    switchHint(10,222,keyboard,1);
+    if (g->count==PIECES) {
+        for (int i=0;i<9;i++) box(90+i%3*6,222+i/3*6,5,5,PINK);
+        stopped(118,230);
+    }
+    for (int i=0;i<2;i++) {
+        int a=173+78*i;
+        if (!keyboard) {
+            disk(a-18,225,2,CREAM); disk(a-23,230,2,CREAM);
+            disk(a-18,235,i ? 4 : 2,i ? GOLD : CREAM);
+            disk(a-13,230,i ? 2 : 4,i ? CREAM : GOLD);
+        }
+        disk(a,229,8,CREAM);
+        text(a-2,226,(char[]){buttons[1-i],0},INK);
+        if (i) box(a+14,228,13,3,PINK);
+        else if (k>=0 && g->pieces[k].kind==GATE) picture(a+23,229,(Piece){.kind=GATE,.state=!g->pieces[k].state});
+        else { box(a+15,228,13,3,MINT); box(a+20,223,3,13,MINT); }
+    }
+}
+
 void draw(const Game *g,Color pixels[240][320],const char *buttons) {
     static int ready;
     if (!ready) {
@@ -957,6 +1137,7 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
     growth(g,cam);
     currents(g,cam);
     floats(g,cam);
+    structures(g,cam);
     for (int i=0;i<MOTES;i++) {
         const Mote *p=&g->motes[i];
         if (!p->life) continue;
@@ -982,6 +1163,13 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
     }
     for (int i=0;i<BLASTS;i++) if (blastDistance(g->blasts[i],cam)!=INT_MAX) explosion(&g->blasts[i],cam);
     droplets(g,cam); diver(g,cam);
+    if (!buttons) buttons="BAYX";
+    if (g->mode==BUILD) {
+        building(g,cam,buttons);
+        return;
+    }
     if (g->mode!=PLAY) panel(g,buttons);
+    if ((g->mode==PLAY && !g->wheel && g->tick<480) || g->mode==PAUSED)
+        switchHint(54,3,buttons[0]=='Z',0);
     selection(g);
 }

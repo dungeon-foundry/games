@@ -33,20 +33,20 @@ static int flushDirectory(void) {
 }
 #endif
 
-// Little-endian SWCB, SWCC or SWCD. Keep the two slots independent, including their
+// Little-endian SWCB, SWCC, SWCD or SWCE. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
 enum { LEGACY_LAKES=ROWS*COLS };
-enum { SWCB=0x42435753, SWCC=0x43435753, SWCD=0x44435753 };
+enum { SWCB=0x42435753, SWCC=0x43435753, SWCD=0x44435753, SWCE=0x45435753 };
 enum { BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS+4*LEGACY_LAKES+5*RIVERS };
 _Static_assert(RUBBLE<16,"cell materials must fit the save nibble");
 enum { BURN_ROW=4+W/8 };
 _Static_assert(W%8==0,"whole bytes per burn row");
-static uint8_t bytes[W*H+4*(FIELDS+1)+2*H*BURN_ROW];
+static uint8_t bytes[W*H+4*(FIELDS+1)+2*H*BURN_ROW+8*PIECES+4];
 static uint32_t sequence;
 static int slot, locked, damaged;
 
 static int knownFormat(uint32_t magic) {
-    return magic==SWCB || magic==SWCC || magic==SWCD;
+    return magic==SWCB || magic==SWCC || magic==SWCD || magic==SWCE;
 }
 
 static int path(char *out,int index) {
@@ -142,6 +142,7 @@ int saveGame(const Game *g) {
         int len=x-start;
         // Rim exists only on the border. Reuse its code inside the
         // cave for gas that must burst even if its heat source is gone.
+        if (m==BUILT) m=AIR;
         if (m==EARTH) m=ROCK;
         if (m==PRIMED) m=RIM;
         if (m==HOT_OIL) m=CRACK;
@@ -168,6 +169,18 @@ int saveGame(const Game *g) {
         for (int x=2;x<W-2;x++) if (g->cell[y][x]==EARTH)
             bytes[n+4+x/8]|=1u<<(x%8);
         n+=BURN_ROW;
+    }
+    if (g->count) {
+        put(0,SWCE);
+        for (int i=0;i<g->count;i++) {
+            Piece p=g->pieces[i];
+            put(n,p.x | ((uint32_t)p.y<<16));
+            bytes[n+4]=p.kind; bytes[n+5]=p.state;
+            bytes[n+6]=p.turn; bytes[n+7]=p.light;
+            n+=8;
+        }
+        put(n,g->count);
+        n+=4;
     }
     put(n,checksum(n));
     n+=4;
@@ -272,9 +285,16 @@ static int decode(Game *g,int n) {
             g->cell[y][x]=!border && m==RIM ? PRIMED : m;
         }
     }
+    int end=n-4,count=0;
+    if (v[0]==SWCE) {
+        if (end-pos<4 || !get(end-4) || get(end-4)>PIECES) return 0;
+        count=get(end-4);
+        end-=4+8*count;
+        if (end<pos) return 0;
+    }
     int last=-1;
-    while (pos<n-4) {
-        if (n-4-pos<BURN_ROW || get(pos)>=(v[0]==SWCD ? 2*H : H)) return 0;
+    while (pos<end) {
+        if (end-pos<BURN_ROW || get(pos)>=(v[0]>=SWCD ? 2*H : H)) return 0;
         int y=get(pos);
         if (y<=last) return 0;
         if (y<H) memcpy(g->burned[y],bytes+pos+4,sizeof g->burned[y]);
@@ -284,6 +304,11 @@ static int decode(Game *g,int n) {
         }
         last=y;
         pos+=BURN_ROW;
+    }
+    for (int i=0;i<count;i++,pos+=8) {
+        uint32_t xy=get(pos);
+        Piece p={xy&65535,xy>>16,bytes[pos+4],bytes[pos+5],bytes[pos+6],bytes[pos+7]};
+        if (!restorePiece(g,p)) return 0;
     }
     restorePlants(g);
     for (int i=0;i<SPRINGS;i++) {

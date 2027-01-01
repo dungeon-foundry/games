@@ -402,7 +402,7 @@ async function siltwakeLayout(page) {
     await page.setViewportSize(size)
     const screen = await page.locator('canvas').boundingBox()
     assert.ok(screen.width >= 180 && screen.y + screen.height <= size.height)
-    assert.equal(await page.locator('#touch button:visible').count(), 9)
+    assert.equal(await page.locator('#touch button:visible').count(), 11)
     const pad = await page.locator('#touch').boundingBox()
     assert.ok(pad.y + pad.height <= size.height)
   }
@@ -418,7 +418,7 @@ async function play(page, game) {
   if (game.id === 'siltwake') {
     assert.ok(await page.locator('#reset').isVisible())
     assert.deepEqual(await page.locator('#controls kbd').allTextContents(),
-      ['←↑↓→', 'WASD', 'C', 'Space', 'Z', 'Y', 'V', 'X', 'R', 'Esc / Enter'])
+      ['←↑↓→', 'WASD', 'C', 'Space', 'Z', 'Y', 'V', 'X', 'R', 'G', 'Esc / Enter'])
     await siltwakeLayout(page)
     const checkpoint = async () => newestSiltwakeSlot(JSON.parse(await read()))
     const cycle = page.locator('#face [data-pad="3"]')
@@ -1803,11 +1803,11 @@ async function siltwakeMaterials(page) {
   assert.ok(await page.locator('#controls').isVisible())
   assert.deepEqual(await page.locator('#controls .lit').allTextContents(), ['A', 'B', 'Y', 'X'])
   assert.deepEqual(await page.locator('#controls dd').allTextContents(),
-    ['Move / aim', 'Mine / confirm', 'Boost / back', 'Spray', 'Tap to cycle. Hold, aim, release.', 'Aim in place'])
-  assert.equal(await page.locator('#controls kbd').textContent(), 'R1')
+    ['Move / aim', 'Mine / confirm', 'Boost / back', 'Spray', 'Tap to cycle. Hold, aim, release.', 'Aim in place', 'Build'])
+  assert.deepEqual(await page.locator('#controls kbd').allTextContents(), ['R1', 'Select'])
   assert.ok(await page.locator('#tip').isHidden())
   let touchGuide
-  const startX = (await latest()).readUInt32LE(16)
+  let startX = (await latest()).readUInt32LE(16)
   const checkpoint = async () => {
     await page.locator('#pause').tap()
     await paused(page, true)
@@ -1976,6 +1976,30 @@ async function siltwakeMaterials(page) {
   await Promise.all([page.waitForEvent('load'), page.locator('#reset').tap()])
   await ready(page)
   assert.equal((await latest()).readUInt32LE(28), water)
+
+  startX = (await latest()).readUInt32LE(16) // Reset generates a new landing.
+  // Check the saved records across page reloads. A fresh pickaxe
+  // press must remove the entire piece, including the open gate.
+  for (let kind = 0; kind < 8; kind++) {
+    await touch(8)
+    assert.deepEqual(await page.locator('#controls dd').allTextContents(),
+      ['Move cursor', 'Place / toggle gate', 'Remove', 'Previous piece', 'Next piece', 'Play'])
+    if (kind === 7) await key(page, 'l')
+    else for (let i = 0; i < kind; i++) await touch(5)
+    await touch(1)
+    if (kind === 2) await touch(1)
+    await touch(8)
+    const b = await latest()
+    assert.equal(b.toString('ascii', 0, 4), 'SWCE')
+    assert.equal(b.readUInt32LE(b.length - 8), 1)
+    assert.equal(b.at(-12), kind)
+    assert.equal(b.at(-11), Number(kind === 2))
+    await page.reload()
+    await ready(page)
+    await key(page, 'Space', 0)
+    assert.equal(await checkpoint(), water)
+    assert.notEqual((await latest()).toString('ascii', 0, 4), 'SWCE')
+  }
 }
 
 async function siltwakeArrows(page) {
@@ -2036,7 +2060,7 @@ async function touchChecks(browser) {
   await page.setViewportSize({ width: 393, height: 565 })
   await siltwakeArrows(page)
   await page.setViewportSize({ width: 393, height: 680 })
-  assert.deepEqual(await page.locator('#face button:visible').allTextContents(), ['X', 'Y', 'A', 'B', 'R1'])
+  assert.deepEqual(await page.locator('#face button:visible').allTextContents(), ['X', 'Y', 'A', 'B', 'R1', 'L1', 'Select'])
   await page.locator('#face [data-pad="1"]').tap()
   await frames(page)
   await page.locator('#pause').tap()

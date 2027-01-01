@@ -26,7 +26,7 @@ export function diagram(position, letters) {
 // Navigation can carry a held button into a fresh page. Also wait for a
 // neutral sample on connection and after focus returns or a pad is replaced.
 export function watchPad(active, change, connected, shoulder = false) {
-  const inputs = shoulder ? [...controls, 5] : controls
+  const inputs = shoulder ? [...controls, 4, 5] : controls
   let index, id, letters, ready = false
   const last = []
   function disconnect() {

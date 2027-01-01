@@ -48,6 +48,8 @@ static void drive(int n,int command) {
     assert(!SDL_JoystickSetVirtualButton(js,4,!!(command&JET)));
     assert(!SDL_JoystickSetVirtualButton(js,5,!!(command&SHOOT)));
     assert(!SDL_JoystickSetVirtualButton(js,6,!!(command&CYCLE)));
+    assert(!SDL_JoystickSetVirtualButton(js,7,!!(command&PREV)));
+    assert(!SDL_JoystickSetVirtualButton(js,9,!!(command&BUILD_KEY)));
     assert(!SDL_JoystickSetVirtualButton(js,8,!!(command&BRACE)));
     assert(!SDL_JoystickSetVirtualButton(js,10,!!(command&START)));
     SDL_JoystickUpdate();
@@ -4040,6 +4042,282 @@ static void paced(int scenario) {
     drive(1,0);
 }
 
+static void tapBuild(int key) {
+    drive(1,key);
+    drive(1,0);
+}
+
+static void buildAtHome(int kind) {
+    dive(&game,42);
+    tapBuild(BUILD_KEY);
+    assert(game.mode==BUILD && !game.tick && canBuild(&game,NULL));
+    for (int i=0;i<kind;i++) tapBuild(BRACE);
+    assert(game.tool==kind);
+    tapBuild(FIRE);
+    assert(game.count==1 && game.pieces[0].kind==kind);
+}
+
+static void mineBuilt(int reload) {
+    if (reload) {
+        assert(saveGame(&game) && loadGame(&game));
+        assert(game.count==1);
+    }
+    assert(game.mode==PLAY);
+    drive(1,FIRE|RIGHT|BRACE);
+    assert(game.cooldown==SWING && game.hit.x && !game.count);
+    drive(1,0);
+    for (int y=0;y<H;y++) assert(!memchr(game.cell[y],BUILT,W));
+    assert(saveGame(&game) && loadGame(&game) && !game.count);
+}
+
+static void machinery(void) {
+    // Open a workspace with a dry ledge, beside an enclosed vertical chute.
+    dive(&game,42);
+    int x=px(&game)+GRID,y=py(&game)-2;
+    memset(game.springs,0,sizeof game.springs);
+    memset(game.vines,0,sizeof game.vines);
+    for (int j=-33;j<=18;j++) for (int i=-17;i<=7;i++)
+        game.cell[y+j][x+i]=abs(i)<=HALF ? AIR : (i<-HALF && (j<6 || i>=-8)) ? AIR : ROCK;
+    tapKey(SDL_SCANCODE_G); tick();
+    tapKey(SDL_SCANCODE_L); tick();
+    assert(game.mode==BUILD && game.tool==BOMB);
+    tapKey(SDL_SCANCODE_R); tick();
+    assert(!game.tool);
+    tapBuild(UP);
+    tapBuild(FIRE); // stone plug
+    tapBuild(UP);
+    for (int i=0;i<SOURCE;i++) tapBuild(BRACE);
+    tapBuild(FIRE);
+    tapBuild(DOWN);
+    tapBuild(DOWN);
+    tapBuild(PREV);
+    tapBuild(FIRE); // wheel
+    tapBuild(DOWN);
+    tapBuild(BRACE); tapBuild(BRACE);
+    tapBuild(FIRE); // drain
+    assert(game.count==4 && !game.tick);
+    tapBuild(BUILD_KEY);
+    drive(35,0);
+    assert(game.cell[y-17][x]==WATER && !game.pieces[2].light);
+    tapBuild(BUILD_KEY);
+    tapBuild(UP);
+    tapBuild(JET);
+    for (int i=0;i<DRAIN-GATE;i++) tapBuild(PREV);
+    tapBuild(FIRE);
+    assert(game.count==4 && game.pieces[3].kind==GATE);
+    tapBuild(BUILD_KEY);
+    drive(24,0);
+    assert(!game.pieces[2].light && game.cell[y][x+3]==AIR);
+    tapBuild(BUILD_KEY);
+    tapBuild(UP);
+    tapBuild(FIRE);
+    assert(game.pieces[3].state);
+    capture("open-gate");
+    tapBuild(BUILD_KEY);
+    drive(80,0);
+    assert(game.pieces[2].light && game.cell[y][x+3]==WATER);
+    assert(game.cell[y+GRID+HALF][x+3]==AIR);
+    capture("powered");
+    assert(saveGame(&game) && loadGame(&game) && game.pieces[2].light);
+    drive(1,FIRE);
+    assert(game.count==3 && game.pieces[2].kind==GATE && game.pieces[2].state);
+    drive(1,0);
+    tapBuild(BUILD_KEY);
+    tapBuild(UP);
+    tapBuild(FIRE);
+    assert(!game.pieces[2].state);
+    tapBuild(BUILD_KEY);
+    drive(40,0);
+    assert(game.cell[y][x+3]==AIR);
+
+    buildAtHome(LAMP);
+    tapBuild(BUILD_KEY);
+    draw(&game,pixels,"BAYX");
+    capture("lamp");
+    int n=game.count;
+    game.count=0;
+    draw(&game,comparison,"BAYX");
+    assert(pixels[116][207]!=comparison[116][207]);
+    game.count=n;
+    mineBuilt(1);
+    puts("PASS stone seal, floodgate, current, drain, powered wheel mining after reload, lamp light and keyboard");
+}
+
+static void buildLimits(void) {
+    buildAtHome(GATE);
+    tapBuild(FIRE);
+    Point pos=game.cursor;
+    assert(relocate(&game,pos));
+    tapBuild(FIRE);
+    assert(game.pieces[0].state && clear(&game,pos.x,pos.y));
+    tapBuild(JET);
+    assert(!game.count);
+
+    dive(&game,42);
+    tapBuild(BUILD_KEY);
+    Point site=game.cursor;
+    int x=site.x,y=site.y;
+    game.cell[y][x]=ROCK;
+    tapBuild(FIRE);
+    assert(!game.count && game.cell[y][x]==ROCK);
+    game.cell[y][x]=AIR;
+    game.springs[0]=(Spring){x,y,FALL};
+    assert(!canBuild(&game,NULL));
+    game.springs[0]=(Spring){0};
+    game.cell[y][x-4]=FRAGILE;
+    assert(!canBuild(&game,NULL));
+    game.cell[y][x-4]=AIR;
+    game.cell[py(&game)][px(&game)+4]=FRAGILE;
+    assert(!canBuild(&game,NULL)); // intact wall between the diver and the cursor
+    game.cell[py(&game)][px(&game)+4]=AIR;
+    assert(canBuild(&game,NULL));
+    tapBuild(FIRE);
+    tapBuild(UP|LEFT);
+    for (int i=1;i<PIECES;i++) {
+        int a=30+(i%96)*GRID,b=30+(i/96)*GRID;
+        for (int j=-HALF;j<=HALF;j++) memset(game.cell[b+j]+a-HALF,AIR,GRID);
+        assert(restorePiece(&game,(Piece){.x=a,.y=b,.kind=STONE}));
+    }
+    assert(!canBuild(&game,NULL));
+    capture("full-build");
+    Piece last=game.pieces[PIECES-1];
+    tapBuild(FIRE);
+    assert(game.count==PIECES && !memcmp(&last,&game.pieces[PIECES-1],sizeof last));
+    assert(saveGame(&game) && loadGame(&game) && game.count==PIECES);
+    tapBuild(BUILD_KEY);
+    tapBuild(JET);
+    assert(game.count==PIECES-1 && canBuild(&game,NULL));
+    tapBuild(FIRE);
+    assert(game.count==PIECES);
+    puts("PASS occupied gate, rock, spring, shell, full build refusal, reload and slot reuse");
+}
+
+// The last partial tile owns the outer block, even with another block
+// touching its inner edge. The two centers must never share a B target.
+static void rimWood(void) {
+    for (int d=0;d<4;d++) {
+        int dx=(int[]){-1,1,0,0}[d],dy=(int[]){0,0,-1,1}[d];
+        int dir=(int[]){LEFT,RIGHT,UP,DOWN}[d];
+        int x=dx<0 ? 7 : dx>0 ? W-8 : 1000;
+        int y=dy<0 ? 7 : dy>0 ? H-8 : 762;
+        dive(&game,42);
+        game.home=(Point){dx<0 ? 975 : dx>0 ? 984 : 983,dy<0 ? 763 : 764};
+        for (int j=y-30;j<=y+30;j++) for (int i=x-30;i<=x+30;i++)
+            if (i>=2 && i<W-2 && j>=2 && j<H-2) game.cell[j][i]=AIR;
+        if (dir==DOWN) {
+            assert(relocate(&game,(Point){x-GRID,1422}));
+            tapBuild(BUILD_KEY); tapBuild(BRACE); tapBuild(FIRE);
+            assert(game.count==1 && game.pieces[0].y==1422);
+            tapBuild(BUILD_KEY);
+            drive(12,0);
+            assert(game.pieces[0].y==1432);
+        } else assert(restorePiece(&game,(Piece){.x=x,.y=y,.kind=WOOD}));
+        int a=x-dx*GRID,b=y-dy*GRID;
+        assert(restorePiece(&game,(Piece){.x=a,.y=b,.kind=WOOD}));
+        assert(relocate(&game,(Point){x-(dy ? GRID : 0),y-(dx ? GRID : 0)}));
+        game.facing=dx ? dx : 1;
+        assert(saveGame(&game) && loadGame(&game));
+        tapBuild(BUILD_KEY);
+        if (dx) tapBuild(DOWN);
+        int target;
+        assert(!canBuild(&game,&target) && target==1);
+        tapBuild(dir);
+        assert(!canBuild(&game,&target) && target==0);
+        if (dir==DOWN) capture("rim-wood");
+        tapBuild(FIRE|JET);
+        assert(game.count==2);
+        tapBuild(JET);
+        assert(game.count==1 && game.pieces[0].x==a && game.pieces[0].y==b);
+        assert(!canBuild(&game,&target) && target==-1);
+        tapBuild(FIRE); tapBuild(JET);
+        assert(game.count==1 && game.cell[y][x]==AIR && game.cell[b][a]==BUILT);
+        assert(loadGame(&game) && game.count==2);
+        drive(1,FIRE|BRACE|(dx ? DOWN : RIGHT));
+        assert(game.cooldown==SWING && game.count==1 && game.cell[y][x]==AIR);
+        assert(game.pieces[0].x==a && abs(game.pieces[0].y-b)<=1);
+        drive(1,0);
+    }
+    puts("PASS all four rims, moved wood at 1432, adjacent targets, B, reload, normal A and blocked placement");
+}
+
+static void construction(void) {
+    rimWood();
+    buildLimits();
+    machinery();
+    for (int reload=0;reload<=1;reload++) {
+        for (int k=0;k<KINDS;k++) {
+            buildAtHome(k);
+            tapBuild(BUILD_KEY);
+            mineBuilt(reload);
+        }
+        buildAtHome(GATE);
+        tapBuild(FIRE);
+        assert(game.pieces[0].state);
+        tapBuild(BUILD_KEY);
+        mineBuilt(reload);
+
+        // A falling block meets a pool, then burns in its new position.
+        buildAtHome(WOOD);
+        Piece p=game.pieces[0];
+        for (int j=0;j<=GRID;j++) for (int i=-HALF-1;i<=HALF+1;i++)
+            game.cell[p.y+HALF+1+j][p.x+i]=ROCK;
+        for (int j=0;j<GRID;j++) for (int i=-HALF;i<=HALF;i++)
+            game.cell[p.y+HALF+1+j][p.x+i]=j<2 ? AIR : WATER;
+        tapBuild(BUILD_KEY);
+        drive(12,0);
+        assert(game.pieces[0].y==p.y+2);
+        pickMaterial(UP);
+        drive(6,SHOOT);
+        drive(3,0);
+        assert(game.pieces[0].state);
+        capture("burning-wood");
+        mineBuilt(reload);
+    }
+    for (int k=0;k<3;k++) {
+        buildAtHome(k ? BOMB : WOOD);
+        tapBuild(BUILD_KEY);
+        pickMaterial(UP);
+        drive(6,SHOOT);
+        drive(3,0);
+        assert(game.pieces[0].state);
+        if (k==2) { mineBuilt(1); continue; }
+        drive(game.pieces[0].state,0);
+        assert(!game.count);
+        assert(!!game.blasts[BLASTS-1].life==k);
+        if (k) capture("built-blast");
+    }
+    buildAtHome(STONE);
+    tapBuild(UP|LEFT);
+    tapBuild(FIRE);
+    assert(game.count==2);
+    tapBuild(BUILD_KEY);
+    drive(1,FIRE);
+    assert(game.count==1 && game.pieces[0].y<py(&game)-GRID);
+    drive(1,0);
+    tapBuild(BUILD_KEY);
+    tapBuild(UP|LEFT);
+    tapBuild(JET);
+    assert(!game.count);
+    tapBuild(DOWN);
+    tapBuild(FIRE);
+    assert(!game.count && !canBuild(&game,NULL));
+    capture("blocked-build");
+    tapBuild(RIGHT);
+    tapBuild(PREV);
+    assert(game.tool==BOMB);
+    capture("grid");
+    int remaining=game.cooldown;
+    drive(1,FIRE|BUILD_KEY|JET|SHOOT);
+    drive(5,FIRE|JET|SHOOT);
+    assert(game.mode==PLAY && !game.count && game.cooldown<=remaining && !game.shotCount && game.grounded);
+    drive(1,0);
+    buildAtHome(LAMP);
+    tapBuild(START);
+    assert(game.mode==PAUSED && !game.tick && loadGame(&game) && game.count==1);
+    mineBuilt(0);
+    puts("PASS Select, L/R, placement, protection, pause, removal, A on all eight before/after reload, open gate, floating burning wood and lit fuse");
+}
+
 int main(void) {
     const char *dir=getenv("XDG_DATA_HOME");
     if (!dir || !strstr(dir,"/build/siltwake/saves.") || !getenv("SDL_VIDEODRIVER") ||
@@ -4149,6 +4427,7 @@ int main(void) {
     for (int i=-1;i<=3;i++) spans(i);
     puts("PASS active spans match five full-width scans over 400 ticks each");
     for (int i=-1;i<=1;i++) paced(i);
+    construction();
     SDL_CloseGamepad(pad);
     SDL_JoystickClose(js);
     SDL_DestroyTexture(texture);

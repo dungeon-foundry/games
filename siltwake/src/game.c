@@ -2506,12 +2506,23 @@ static int nearby(const Game *g,Piece p) {
     return abs(px(g)-p.x)<=DX && abs(py(g)-p.y)<=DY;
 }
 
+// A wide mouth fits a three-cell spring. Only fan out after the center
+// discharged this tick, so a plugged or flooded port still stops flow.
+static int splitterOutlet(const uint8_t *out,int port,const int used[2]) {
+    if (out[port]==AIR) return port;
+    if (abs(port)==HALF || !used[port>0]) return 0;
+    int d=port>0 ? 1 : -1;
+    if (out[port-d]==AIR) return port-d;
+    return out[port+d]==AIR ? port+d : 0;
+}
+
 // Blocked drops stay on the grid for overflow and reactions. Stored
 // drops rejoin the simulation only when poured or dismantled.
 static void routeLiquid(Game *g,int k) {
     Piece *p=&g->pieces[k];
     Cue *cue=&g->fx.cue[k];
     int x=p->x,y=p->y,w=halfWidth(*p),changed=0;
+    int used[2]={0};
     uint8_t *in=g->cell[y-2]+x,*out=g->cell[y+2]+x;
     uint8_t *drops=g->contents[k].cell;
     if (p->kind==BUCKET && p->turn) {
@@ -2538,10 +2549,12 @@ static void routeLiquid(Game *g,int k) {
             if (p->state==CAPACITY) p->turn=1;
         } else {
             int outlet=wideTray(*p) ? GRID : HALF;
-            int side=p->state==TO_RIGHT || (p->state==BOTH && p->turn) ? outlet : -outlet;
-            if (out[side]!=AIR && p->state==BOTH) side=-side;
-            if (out[side]!=AIR) break;
+            int port=p->state==TO_RIGHT || (p->state==BOTH && p->turn) ? outlet : -outlet;
+            int side=splitterOutlet(out,port,used);
+            if (!side && p->state==BOTH) side=splitterOutlet(out,-port,used);
+            if (!side) break;
             out[side]=m;
+            used[side>0]=1;
             if (side<0) { cue->motion=8; cue->leftMaterial=m; }
             else { cue->right=8; cue->rightMaterial=m; }
             follow(&g->fx.glint,x+i,y-2,x+side,y+2);

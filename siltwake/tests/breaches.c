@@ -723,6 +723,32 @@ static void wideSplitters(void) {
     puts("PASS wide intake, both outlets, mirrored rim chains, back pressure, three targets, held pickaxe, tight v13 neighbors");
 }
 
+// Leave space for overflow on both sides. Count only water below the
+// mouths as routed, and include every other drop in the mass balance.
+static void springSplitter(void) {
+    enum { TRAVEL=(118-102)+(150-123) }; // Spring to intake, then discharge to meter.
+    for (int mode=BOTH;mode<=TO_RIGHT;mode++) {
+        tank(6,4,ROCK,0);
+        rect(760,90,81,120,AIR);
+        assert(restorePiece(&g,(Piece){800,120,SPLITTER,mode,0,WIDE_TRAY}));
+        g.springs[0]=(Spring){800,102,FALL};
+        int left=0,right=0;
+        for (int t=-TRAVEL;t<FALL/3;t++) {
+            step(&g,0,0);
+            int l=amount(790,150,3,1,WATER),r=amount(808,150,3,1,WATER);
+            assert(l+r==(t<0 ? 0 : 3));
+            left+=l;
+            right+=r;
+            rect(790,150,3,1,AIR);
+            rect(808,150,3,1,AIR);
+            assert(left+right+amount(760,90,81,120,WATER)==(int)g.released);
+        }
+        assert(left==(mode==BOTH ? FALL/2 : mode==TO_LEFT ? FALL : 0));
+        assert(left+right==FALL);
+    }
+    puts("PASS full offscreen spring through Both, Left and Right without overflow");
+}
+
 // Meter the discharge far below the buckets to keep the test channel open.
 static void sustainedSource(void) {
     tank(6,4,ROCK,0);
@@ -772,23 +798,24 @@ static void removeDevice(int x,int y) {
 static void liquidDevices(void) {
     const int liquids[]={WATER,LAVA,OIL,HOT_OIL};
     for (int wide=0;wide<=1;wide++) for (int mode=BOTH;mode<=TO_RIGHT;mode++)
-        for (int k=0;k<4;k++) {
+        for (int radius=0;radius<=wide;radius++) for (int k=0;k<4;k++) {
             tank(6,4,ROCK,0);
             int m=liquids[k],port=wide ? GRID : HALF;
             rect(781,100,39,60,AIR);
             assert(restorePiece(&g,(Piece){800,120,SPLITTER,mode,0,wide}));
             int side=mode==TO_RIGHT ? port : -port;
-            g.cell[118][800]=m;
+            int width=2*radius+1;
+            rect(800-radius,118,width,1,m);
             g.cell[122][800+side]=ROCK;
             step(&g,0,0);
-            if (mode==BOTH) assert(g.cell[123][800-side]==m);
+            if (mode==BOTH) assert(amount(800-side-radius,123,width,1,m)==width);
             else {
-                assert(g.cell[118][800]==m);
+                assert(amount(800-radius,118,width,1,m)==width);
                 g.cell[122][800+side]=AIR;
                 step(&g,0,0);
-                assert(g.cell[123][800+side]==m);
+                assert(amount(800+side-radius,123,width,1,m)==width);
             }
-            assert(amount(781,100,39,60,m)==1 && !g.sprayDelta);
+            assert(amount(781,100,39,60,m)==width && !g.sprayDelta);
         }
 
     tank(6,4,ROCK,0);
@@ -922,6 +949,7 @@ int main(void) {
     valves();
     surfaceRiver();
     wideSplitters();
+    springSplitter();
     sustainedSource();
     volcano();
     plumbing();

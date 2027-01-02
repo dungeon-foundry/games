@@ -1178,6 +1178,21 @@ static void rise(Game *g,int x,int y) {
     }
 }
 
+// Read the live row, including changes made earlier in this pass. The
+// comparisons below work in either byte order and at unaligned positions.
+static uint64_t eightCells(const uint8_t *p) {
+    uint64_t word;
+    memcpy(&word,p,sizeof word);
+    return word;
+}
+
+static int skipReaction(const uint8_t *row,int x,int right) {
+    // None of the first four materials initiates melting, ignition or cooling.
+    // Lava still inspects adjacent sand and water, even across a batch edge.
+    _Static_assert(AIR==0 && WATER==1 && SAND==2 && ROCK==3,"low two bits");
+    return x+7<=right && !(eightCells(row+x) & UINT64_C(0xfcfcfcfcfcfcfcfc));
+}
+
 // Only lava present at the start of the tick melts sand and gold. Mark new liquid
 // until the pass ends so scan direction and reload spans cannot extend a seam.
 static void react(Game *g,uint8_t melted[H]) {
@@ -1198,6 +1213,7 @@ static void react(Game *g,uint8_t melted[H]) {
         uint8_t *row=&g->cell[y][left];
         if (!memchr(row,LAVA,length) && !memchr(row,OIL,length) && !memchr(row,GAS,length) && !memchr(row,PRIMED,length)) continue;
         for (int x=left;x<=right;x++) {
+            if (skipReaction(g->cell[y],x,right)) { x+=7; continue; }
             int m=g->cell[y][x];
             if (m==PRIMED || ((m==OIL || m==GAS) && heat(g,x,y))) {
                 if (m==OIL) g->cell[y][x]=LIGHTING_OIL;
@@ -1229,6 +1245,7 @@ static void react(Game *g,uint8_t melted[H]) {
         int length=right-left+1;
         if (!memchr(row,LAVA,length) && !memchr(row,FLAME,length) && !memchr(row,HOT_OIL,length)) continue;
         for (int x=left;x<=right;x++) {
+            if (skipReaction(g->cell[y],x,right)) { x+=7; continue; }
             int m=g->cell[y][x];
             if (m==LAVA || m==FLAME || m==HOT_OIL) cool(g,x,y);
         }
@@ -1651,7 +1668,14 @@ void settle(Game *g) {
                 continue;
             }
             int m=g->cell[y][x];
-            if (m==AIR || m==ROCK) continue;
+            if (m==AIR || m==ROCK) {
+                // Skip an inert run without repeating the active mask test.
+                // Both here and in spread, stop at the current block edge.
+                _Static_assert(W%32==0,"complete blocks");
+                int end=dir>0 ? (x|31) : (x&~31);
+                while (x!=end && g->cell[y][x+dir]==m) x+=dir;
+                continue;
+            }
             if (m==EARTH) {
                 checkDam(g,x,y,-1);
                 checkDam(g,x,y,1);
@@ -1720,7 +1744,8 @@ void settle(Game *g) {
                     if (!rest) break;
                     x=32*__builtin_ctzll(rest);
                     while (x<=right+1 && liquid(g->cell[y][x-1])) x--;
-                } else x++;
+                } else if (x%32<=24 && eightCells(&g->cell[y][x])==UINT64_C(0x0101010101010101)*m) x+=8;
+                else x++;
                 continue;
             }
             int a=x,west=-1,feed=-1;

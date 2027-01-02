@@ -129,6 +129,9 @@ int main(void) {
     puts("PASS full Earth and burn maps, malformed Earth mask");
     // Append two devices to a full Earth and burn map. Reject duplicates,
     // invalid state and over-capacity records even with a matching checksum.
+    // The SWCF fixture below turns this lamp into a bucket. Its three
+    // tray rows must be clear regardless of the generated terrain.
+    for (int y=299;y<=301;y++) memset(&game.cell[y][300-HALF],AIR,GRID);
     assert(restorePiece(&game,(Piece){.x=300,.y=300,.kind=LAMP}));
     assert(restorePiece(&game,(Piece){.x=320,.y=300,.kind=GATE,.state=1}));
     assert(save(16) && get(0)==SWCH);
@@ -180,7 +183,8 @@ int main(void) {
     bytes[n-27]=15;
     bytes[n-26]=1;
     put(n-4,checksum(n-4));
-    assert(decode(&old,n) && old.pieces[0].turn && !wideTray(old.pieces[2]));
+    assert(decode(&old,n) && old.count==3 && !wideTray(old.pieces[2]));
+    assert(old.pieces[0].kind==BUCKET && old.pieces[0].state==15 && old.pieces[0].turn);
     for (int j=0;j<15;j++) assert(old.contents[0].cell[j]==WATER);
 
     // All slots can hold flooded gates, even alongside both full maps.

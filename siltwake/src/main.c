@@ -1,5 +1,6 @@
 #include "game.h"
 #include <SDL3/SDL.h>
+#include <stdlib.h>
 #ifdef __EMSCRIPTEN__
 #include "browser.h"
 #endif

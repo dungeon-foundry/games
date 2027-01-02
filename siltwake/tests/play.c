@@ -13,6 +13,11 @@
 static SDL_Joystick *js;
 static int stick, swam;
 
+static int canBuild(const Game *g,int *target) {
+    Piece p;
+    return resolveBuild(g,&p,target);
+}
+
 static int count(int material) {
     int n=0;
     for (int j=0;j<H;j++) for (int i=0;i<W;i++) {
@@ -92,10 +97,16 @@ static int firstGoldX(void) {
     return x;
 }
 
+// Exercise the original cave routes from the shelf beside the brass pad.
+static void caveShelf(unsigned seed) {
+    dive(&game,seed);
+    assert(relocate(&game,(Point){game.home.x+17,game.home.y}));
+}
+
 // Synthetic Build layouts start with all device slots free and no
 // background surface emissions affecting their material accounting.
 static void workshop(unsigned seed) {
-    dive(&game,seed);
+    caveShelf(seed);
     // Keep the synthetic reservoirs closed when dropping the device list.
     for (int y=0;y<H;y++) for (int x=0;x<W;x++)
         if (game.cell[y][x]==BUILT) game.cell[y][x]=ROCK;
@@ -146,7 +157,7 @@ static void sealed(int x,int y,int w,int h) {
 
 static void surveyWorks(void) {
     int buried=0;
-    assert(game.count==42);
+    assert(game.count==51);
     for (int y=97;y<H-34;y++) {
         assert(clear(&game,W/2,y));
         for (int i=-2;i<=2;i++) assert(game.cell[y][W/2+i]==AIR);
@@ -159,10 +170,12 @@ static void surveyWorks(void) {
             assert(abs(p.x-q.x)>w+halfWidth(q) || abs(p.y-q.y)>h+extent(q.kind));
         }
         for (int j=-h;j<=h;j++) for (int a=-w;a<=w;a++) {
-            int solid=p.kind==GATE || ((p.kind==BUCKET || p.kind==SPLITTER) && abs(j)<=1);
-            assert(game.cell[p.y+j][p.x+a]==(solid ? BUILT : AIR));
+            int solid=p.kind==WOOD || p.kind==GATE || ((p.kind==BUCKET || p.kind==SPLITTER) && abs(j)<=1);
+            int stream=(p.kind==SOURCE && !p.state && a==HALF && j>=2) ||
+                (p.kind==DRAIN && p.y==101 && a==-HALF && j<=-3);
+            assert(game.cell[p.y+j][p.x+a]==(solid ? BUILT : stream ? WATER : AIR));
         }
-        if (p.kind==SOURCE || p.kind==LAVA_SOURCE) assert(p.state);
+        if (p.kind==SOURCE || p.kind==LAVA_SOURCE) assert(p.state==(i!=49));
         if (p.kind==ROTOR) assert(!p.light && !p.turn);
         if (p.kind!=LAMP || abs(p.x-W/2)<DX/4) continue;
         int oil=p.y/DY==8,x=p.x-(oil ? 24 : 1),y=p.y/DY*DY+51;
@@ -181,7 +194,9 @@ static void survey(void) {
     for (unsigned seed=0;seed<128;seed++) {
         dive(&game,seed);
         Point home=game.home;
-        int sx=px(&game),sy=py(&game);
+        int sx=home.x+17,sy=home.y;
+        assert(game.grounded && !game.wet && game.cell[py(&game)+4][px(&game)]==BUILT);
+        assert(relocate(&game,(Point){sx,sy}));
         assert(abs(sx-W/2)<DX/2 && abs(sy-H/2)<DY/2 && atHome(&game));
         assert(game.grounded && !game.wet && clear(&game,sx,sy) && !clear(&game,sx,sy+1));
         assert(clear(&game,home.x,home.y) && game.cell[home.y+4][home.x]==METAL);
@@ -210,7 +225,7 @@ static void survey(void) {
         layouts[seed]=layout;
         if (seed) assert(different>W*H/6);
         previous=game;
-        dive(&game,seed);
+        caveShelf(seed);
         assert(!memcmp(&game,&previous,sizeof game));
         for (int i=0;i<ROWS;i++) lava[i]+=hot[i];
         settle(&game);
@@ -295,7 +310,7 @@ static void chord(void) {
 }
 
 static void heldActions(void) {
-    dive(&game,42);
+    caveShelf(42);
     drive(1,START);
     drive(45,FIRE); // Resume with A, then keep holding.
     assert(game.mode==PLAY && !game.cooldown);
@@ -317,7 +332,7 @@ static void heldActions(void) {
     drive(1,FIRE); drive(1,FIRE|JET);
     assert(game.vy<0);
 
-    dive(&game,42);
+    caveShelf(42);
     drive(1,START);
     drive(45,JET); // B backs out of Pause without boosting.
     assert(game.mode==PLAY && game.vy>=0 && py(&game)==game.home.y);
@@ -394,7 +409,7 @@ static void controls(void) {
 static void mining(void) {
     for (int dy=-1;dy<=1;dy++) for (int dx=-1;dx<=1;dx++) {
         if (!dx && !dy) continue;
-        dive(&game,42);
+        caveShelf(42);
         int x=px(&game),y=py(&game);
         for (int j=-16;j<=16;j++) for (int i=-16;i<=16;i++)
             if (abs(i)>2 || abs(j)>3) game.cell[y+j][x+i]=ROCK;
@@ -471,7 +486,7 @@ static void physics(void) {
 static void returnTrip(void) {
     // The starting point is inside the return radius. A later dive on foot
     // should replace a shallow destination, even at equal depth.
-    dive(&game,42);
+    caveShelf(42);
     Point home=game.home;
     drive(1,FIRE); travel();
     assert(px(&game)==home.x && !game.trip.x);
@@ -508,7 +523,7 @@ static void returnTrip(void) {
     }
 
     // A shallow errand must keep the deeper destination.
-    dive(&game,42);
+    caveShelf(42);
     drive(105,RIGHT|JET|FIRE); drive(640,DOWN|FIRE); drive(90,0);
     Point deep={px(&game),py(&game)};
     assert(deep.y>home.y+100);
@@ -2233,7 +2248,7 @@ static void blastIce(void) {
 static void centerStart(void) {
     for (unsigned i=0;i<16;i++) {
         unsigned seed=i*2654435761u;
-        dive(&game,seed);
+        caveShelf(seed);
         Point home=game.home;
         int x=px(&game),y=py(&game);
         drive(125,0);
@@ -2492,7 +2507,7 @@ static void crowdedBanks(void) {
     // 726 shallow pools, or tips just outside the active climb range.
     enum { WALLS, POOLS, CEILING, FUSE };
     for (int scene=WALLS;scene<=FUSE;scene++) {
-        dive(&game,42);
+        caveShelf(42);
         int x=px(&game),y=py(&game);
         Site fuse[FUSE_LEAVES];
         memcpy(fuse,game.vines,sizeof fuse);
@@ -2768,7 +2783,7 @@ static void banks(void) {
     // Play the starting shelf using only the pad. Both new and resumed
     // terrain must take a short level spray without needing a seed plant.
     for (int resume=0;resume<=1;resume++) {
-        dive(&game,42);
+        caveShelf(42);
         int x=px(&game)+16,y=py(&game)+2;
         if (resume) {
             memset(game.vines,0,sizeof game.vines);
@@ -2862,7 +2877,7 @@ static void caveLife(void) {
     // Follow the lit fuse around the lip. A missing leaf breaks the chain.
     for (int gap=0;gap<=1;gap++) {
         // Seed 38 used to put a second spring in the vine's ceiling.
-        dive(&game,38);
+        caveShelf(38);
         drive(240,0);
         int x=px(&game),y=py(&game);
         // Fill every spare slot with nearby mature leaves before watering.
@@ -2938,7 +2953,7 @@ static void caveLife(void) {
     }
 
     // From spawn, pick open the spring, then freeze it above the paddles.
-    dive(&game,42);
+    caveShelf(42);
     int x0=px(&game),y0=py(&game);
     drive(23,RIGHT); drive(21,JET); drive(1,UP|FIRE); drive(60,0);
     Mill *wheel=&game.mills[HOME_MILL];
@@ -2956,14 +2971,14 @@ static void caveLife(void) {
     capture("mill-stopped");
 
     // A submerged wheel in standing water gets no free power.
-    dive(&game,42);
+    caveShelf(42);
     box(x0+8,y0-24,19,21,ROCK);
     box(x0+9,y0-23,17,19,WATER);
     drive(90,0);
     assert(!wheel->light && !wheel->turn);
 
     // Cut the frozen bank loose with Fire. No drift in the still lake.
-    dive(&game,42);
+    caveShelf(42);
     int bank=game.frost[0].x,surface=game.frost[0].y;
     drive(50,LEFT); drive(4,0);
     pickMaterial(UP);
@@ -4004,7 +4019,7 @@ static void depths(void) {
 }
 
 static void paced(int scenario) {
-    dive(&game,42);
+    caveShelf(42);
     Uint64 next=SDL_GetTicksNS(),start=0;
     int n=scenario<0 ? 88 : scenario ? 400 : 180;
     for (int i=0;i<n;i++) {
@@ -4029,6 +4044,54 @@ static void tapBuild(int key) {
     drive(1,0);
 }
 
+static void ship(void) {
+    dive(&game,42);
+    int x=px(&game),y=py(&game);
+    capture("launch");
+    drive(1,FIRE);
+    drive(120,0);
+    assert(game.pieces[42].state && game.grounded && px(&game)<x-25);
+    capture("underway");
+    drive(12,JET);
+    assert(py(&game)<y-8 && !game.grounded);
+    drive(1,0);
+
+    dive(&game,42);
+    drive(16,RIGHT);
+    assert(px(&game)>x+5 && py(&game)>y && !game.grounded);
+    drive(1,0);
+    dive(&game,42);
+    drive(1,FIRE);
+    drive(75,0);
+    travel();
+    assert(atHome(&game) && game.grounded && game.trip.x);
+    Point trip=game.trip;
+    drive(1300,0);
+    assert(game.pieces[43].y>y+40);
+    assert(saveGame(&game) && loadGame(&game));
+    travel();
+    assert(!game.trip.x && px(&game)==trip.x && clear(&game,px(&game),py(&game)));
+    drive(60,0);
+    assert(game.wet || game.grounded || py(&game)>trip.y);
+
+    dive(&game,42);
+    travel();
+    assert(atHome(&game) && game.trip.x==x);
+    tapBuild(BUILD_KEY);
+    for (int i=48;i>=43;i--) {
+        Piece p=game.pieces[i];
+        assert(p.kind==WOOD);
+        game.cursor=(Point){p.x,p.y};
+        tapBuild(JET);
+    }
+    assert(game.count==45);
+    tapBuild(BUILD_KEY);
+    assert(loadGame(&game) && game.trip.x==x);
+    travel();
+    assert(!game.trip.x && px(&game)==x && clear(&game,x,py(&game)));
+    puts("PASS pad launch, walk off, boost and recall after departure and dismantling");
+}
+
 static void cursorTo(int x,int y) {
     for (int i=0;i<400 && (game.cursor.x!=x || game.cursor.y!=y);i++) {
         int dx=x-game.cursor.x,dy=y-game.cursor.y;
@@ -4045,9 +4108,47 @@ static void place(int kind,int dx,int y) {
     tapBuild(FIRE);
 }
 
+// Use only the virtual pad to rebuild the six planks, launch, leave
+// the moving deck and land with one boot on either side of a seam.
+static void boarding(void) {
+    dive(&game,42);
+    int x=game.pieces[42].x;
+    tapBuild(BUILD_KEY);
+    tapBuild(BRACE);
+    assert(game.tool==WOOD);
+    for (int i=0;i<6;i++) {
+        cursorTo(x-(i==5 ? 6 : 2+i)*GRID,41-(i==5 ? GRID : 0));
+        tapBuild(JET);
+        assert(game.count==50);
+        tapBuild(FIRE);
+        assert(game.count==51);
+    }
+    tapBuild(BUILD_KEY);
+    drive(1,FIRE);
+    drive(28,0);
+    Piece *stern=&game.pieces[44];
+    assert(stern->kind==WOOD && stern->x<x-2*GRID && game.grounded);
+    int start=stern->x;
+    drive(9,LEFT|JET);
+    assert(!game.grounded && py(&game)<stern->y-12);
+    drive(27,LEFT);
+    assert(!game.grounded);
+    for (int i=0;i<12 && !game.grounded;i++) drive(1,0);
+    int offset=px(&game)-stern->x;
+    assert(game.grounded && (offset==-4 || offset==-5) && stern->x<start-10);
+    assert(game.pieces[45].kind==WOOD && game.pieces[45].x==stern->x-GRID);
+    start=stern->x;
+    for (int i=0;i<100;i++) {
+        drive(1,0);
+        assert(game.grounded && px(&game)==stern->x+offset && py(&game)==stern->y-8);
+    }
+    assert(stern->x<=start-33);
+    puts("PASS pad-built moving deck, airborne boarding across seam and 100 ticks riding");
+}
+
 // Gameplay card, from the starting shelf with only the virtual pad.
 static void surfaceCard(void) {
-    dive(&game,42);
+    caveShelf(42);
     int x=px(&game);
     while (py(&game)>60 && game.tick<1100) drive(1,UP|JET|FIRE);
     assert(py(&game)<=60);
@@ -4126,7 +4227,7 @@ static void levelFall(void) {
 static void uplandRoutes(void) {
     for (int seed=0;seed<12;seed++) {
         stick=seed%2;
-        dive(&game,seed);
+        caveShelf(seed);
         int x=px(&game),y=py(&game);
         for (int i=0;i<1150 && py(&game)>60;i++) drive(1,UP|JET|FIRE);
         assert(py(&game)<=60 && abs(px(&game)-x)<=3);
@@ -4639,7 +4740,9 @@ static void replaceBank(void) {
         }
         // An ordinary slope already begins before the top of the tile.
         if (trial==3) game.cell[y-HALF-1][x+3]=ROCK;
-        int w=halfWidth(buildPiece(&game)),h=extent(kind);
+        Piece preview;
+        resolveBuild(&game,&preview,NULL);
+        int w=halfWidth(preview),h=extent(kind);
         if (kind==ROTOR || kind==SPLITTER) {
             for (int j=-h;j<=h;j++) for (int i=-w;i<=w;i++)
                 if (abs(i)>HALF || abs(j)>HALF) game.cell[y+j][x+i]=ROCK;
@@ -5280,6 +5383,8 @@ int main(void) {
     assert(!strcmp(padLabels(SDL_GAMEPAD_TYPE_XBOXONE),"ABXY"));
     SDL_FlushEvents(SDL_FIRSTEVENT,SDL_LASTEVENT);
     assert(!loadGame(&game) && !game.saveError);
+    ship();
+    boarding();
     surfaceCard();
     coveredHome();
     shaftRecall();

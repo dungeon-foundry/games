@@ -411,7 +411,38 @@ function devices(buffer) {
   const first = buffer.length - 8 - 8 * count
   assert.deepEqual([buffer[first + 4], buffer[first + 12]], [5, 5], 'two default drains')
   assert.equal(buffer[first + 20], 3, 'wheel below the home shelf')
-  return count - 42 // Surface drains, mill, shaft lamps and generated works.
+  assert.deepEqual(Array.from({ length: 9 }, (_, i) => buffer[first + 8 * (42 + i) + 4]),
+    [2, 1, 1, 1, 1, 1, 1, 4, 5], 'dam, six planks, source and drain')
+  return count - 51 // Surface drains, mill, shaft lamps, works and shipyard.
+}
+
+// Keep the cave and Build routes at their original coordinates. Go Home
+// lands 17 cells west of the shelf. Walk there in 29 simulation ticks.
+async function caveShelf(page) {
+  await key(page, 'Escape')
+  await key(page, 'ArrowDown')
+  await key(page, 'Space')
+  await paused(page, false)
+  await page.evaluate(async () => {
+    let now = performance.now()
+    performance.now = () => now
+    try {
+      await new Promise(requestAnimationFrame)
+      const right = type => document.activeElement.dispatchEvent(new KeyboardEvent(type,
+        { key: 'ArrowRight', code: 'ArrowRight', bubbles: true, cancelable: true }))
+      right('keydown')
+      for (let i = 0; i < 29; i++) {
+        now += 1000 / 60
+        await new Promise(requestAnimationFrame)
+      }
+      right('keyup')
+    } finally {
+      delete performance.now
+    }
+  })
+  await frames(page, 10)
+  await key(page, 'Escape')
+  await key(page, 'Escape')
 }
 
 async function siltwakeDesktop(page) {
@@ -429,6 +460,16 @@ async function siltwakeDesktop(page) {
   }
   await page.goto(url + '?play=siltwake')
   await ready(page)
+  const deck = await latest()
+  assert.equal(deck.depth, 33)
+  await point(188, 130, 'left')
+  await frames(page, 90)
+  await key(page, 'Escape')
+  const underway = await latest()
+  assert.equal(underway.buffer.at(-75), 1, 'one click opens the launch gate')
+  assert.ok(underway.buffer.readUInt32LE(16) < deck.buffer.readUInt32LE(16))
+  await key(page, 'Escape')
+  await caveShelf(page)
   const start = await latest()
   const x = start.buffer.readUInt32LE(16)
   await key(page, 'b')
@@ -611,6 +652,7 @@ async function play(page, game) {
     assert.deepEqual(await page.locator('#controls kbd').allTextContents(),
       ['WASD', '←↑↓→', 'Space', 'C', 'V', 'Y', 'Shift', 'Z', 'F', 'X', 'R', 'B', 'G', 'Esc / Enter'])
     await siltwakeLayout(page)
+    await caveShelf(page)
     const checkpoint = async () => newestSiltwakeSlot(JSON.parse(await read()))
     const cycle = page.locator('#face [data-pad="3"]')
     const button = await cycle.boundingBox()
@@ -718,8 +760,14 @@ async function play(page, game) {
     await ready(page)
     await key(page, 'Escape')
     await paused(page, true)
+    const deck = await checkpoint()
+    assert.ok(deck.seq > saved.seq, 'reopened game wrote a fresh checkpoint')
+    assert.equal(deck.depth, 33)
+    assert.equal(devices(deck.buffer), 0)
+    await key(page, 'Escape')
+    await caveShelf(page)
+    await key(page, 'Escape')
     const reopened = await checkpoint()
-    assert.ok(reopened.seq > saved.seq, 'reopened game wrote a fresh checkpoint')
     assert.deepEqual(rocks(reopened), rocks(fresh), 'new world persists')
     assert.equal(reopened.world, fresh.world)
     await key(page, 'Escape')
@@ -2001,6 +2049,15 @@ async function siltwakeMaterials(page) {
   assert.deepEqual(await page.locator('#controls kbd').allTextContents(), ['R1', 'Select'])
   assert.ok(await page.locator('#tip').isHidden())
   let touchGuide
+  const deck = await latest()
+  await page.locator('#face [data-pad="1"]').tap()
+  await frames(page, 90)
+  await page.locator('#pause').tap()
+  await paused(page, true)
+  assert.ok((await latest()).readUInt32LE(16) < deck.readUInt32LE(16), 'A launches the ship')
+  await page.locator('#pause').tap()
+  await paused(page, false)
+  await caveShelf(page)
   let startX = (await latest()).readUInt32LE(16)
   const checkpoint = async () => {
     await page.locator('#pause').tap()
@@ -2171,6 +2228,7 @@ async function siltwakeMaterials(page) {
   await ready(page)
   assert.equal((await latest()).readUInt32LE(28), water)
 
+  await caveShelf(page)
   startX = (await latest()).readUInt32LE(16) // Reset generates a new landing.
   // Each test starts with Stone after reload. The wheel and splitter need another
   // square of clearance. Build confirms never operate an existing device.
@@ -2258,6 +2316,7 @@ async function siltwakeMaterials(page) {
   page.once('dialog', dialog => dialog.accept())
   await Promise.all([page.waitForEvent('load'), page.locator('#reset').tap()])
   await ready(page)
+  await caveShelf(page)
   startX = (await latest()).readUInt32LE(16)
   // The down-left square overlaps the end of the brass pad.
   await key(page, 'g')

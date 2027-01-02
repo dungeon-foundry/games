@@ -44,7 +44,7 @@ static int save(unsigned tick) {
 int main(void) {
     const char *root=getenv("XDG_DATA_HOME");
     if (!root || !strstr(root,"/build/siltwake/saves.")) return 1;
-    assert(!loadGame(&game) && game.count==42);
+    assert(!loadGame(&game) && game.count==51);
     for (int y=0;y<H;y++) for (int x=0;x<W;x++)
         if (game.cell[y][x]==BUILT) game.cell[y][x]=AIR;
     game.count=0; // Exercise the earlier device-free headers.

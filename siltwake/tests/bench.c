@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/resource.h>
 #include <time.h>
 #include "volume.h"
@@ -39,15 +40,17 @@ int main(int argc,char **argv) {
     double used=0;
     assert(argc==2);
     int scenario=atoi(argv[1]);
-    assert(scenario>=0 && scenario<=13);
+    assert(scenario>=0 && scenario<=17);
     const char *label[]={"route","flood","turbulence","quiet","breach","thaw","chain","gas stress","river","wet shelves",
-                         "upland","2304 rotors","576 working stacks","four active feeds"};
-    const int ticks[]={400,400,8,400,N,40,120,40,N,N,N,N,N,N};
+                         "upland","2304 rotors","576 working stacks","four active feeds",
+                         "launch","2304 joined planks","2304 loose planks","2304 blocked planks"};
+    const int ticks[]={400,400,8,400,N,40,120,40,N,N,N,N,N,N,N,400,400,400};
     int active=0;
     dive(&game,42);
     draw(&game,pixels,"BAYX");
     for (int k=0;k<N;) {
         dive(&game,42);
+        if (scenario<14) assert(relocate(&game,(Point){game.home.x+17,game.home.y}));
         if (scenario==11 || scenario==12) {
             // Replace the generated works, including solid gate and tray cells.
             for (int y=0;y<H;y++) for (int x=0;x<W;x++)
@@ -68,11 +71,26 @@ int main(int argc,char **argv) {
         if (scenario==4 || scenario==6) assert(relocate(&game,(Point){102,60}));
         // Measure the live encounters separately from generation and the first scan.
         if (scenario>=3) step(&game,0,0);
-        if (scenario==13) {
+        if (scenario>=15) {
+            // Exercise the full world budget, including the former sleep zone.
+            int pitch=scenario==15 ? GRID : GRID+3;
+            memset(&game,0,sizeof game);
+            game.material=WATER;
+            memset(game.off,1,sizeof game.off);
+            memset(game.cell,RIM,sizeof game.cell);
+            for (int y=0;y<H;y++) game.left[y]=W;
+            for (int y=2;y<H-2;y++) memset(&game.cell[y][2],AIR,W-4);
+            for (int i=0;i<PIECES;i++) {
+                int x=50+i%72*pitch,y=50+i/72*pitch;
+                assert(restorePiece(&game,(Piece){.x=x,.y=y,.kind=WOOD}));
+                if (scenario==17) game.cell[y+HALF+1][x]=ROCK;
+            }
+            assert(relocate(&game,(Point){410,42}));
+        } else if (scenario==13) {
             int feeds=0;
             for (int j=0;j<game.count;j++) {
                 Piece *p=&game.pieces[j];
-                if (p->kind==SOURCE || p->kind==LAVA_SOURCE) {
+                if ((p->kind==SOURCE || p->kind==LAVA_SOURCE) && p->state) {
                     p->state=0;
                     feeds++;
                 }
@@ -142,7 +160,7 @@ int main(int argc,char **argv) {
             else if (scenario==3) keys=0;
             else if (scenario==4) keys=i ? 0 : LEFT|FIRE|BRACE;
             else if (scenario==5) keys=BRACE|UP|SHOOT;
-            else keys=scenario==6 && !i ? FIRE : 0;
+            else keys=(scenario==6 || scenario==14) && !i ? FIRE : 0;
             uint64_t start=clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
             step(&game,keys,0);
             uint64_t mid=clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
@@ -156,6 +174,11 @@ int main(int argc,char **argv) {
         }
         used+=cpu()-startCPU;
         assert(balance()==initial);
+        if (scenario==14) assert(px(&game)>game.pieces[42].x && py(&game)>70 && game.grounded);
+        if (scenario>=15) {
+            assert(game.pieces[0].y==(scenario==17 ? 50 : 450));
+            assert(count(BUILT)==PIECES*GRID*GRID);
+        }
         if (scenario==13) assert(count(OBSIDIAN)>300 && active);
         if (scenario==9) for (int j=0;j<VINES;j++) assert(game.vines[j].x);
         if (scenario==8) assert(game.rivers[1].drained-drained==N);

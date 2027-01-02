@@ -127,9 +127,7 @@ typedef struct {
     Effects fx;
 } Game;
 
-static inline Piece buildPiece(const Game *g) {
-    return (Piece){.x=g->cursor.x,.y=g->cursor.y,.kind=g->tool,.light=g->tool==SPLITTER ? WIDE_TRAY : 0};
-}
+int resolveBuild(const Game *g,Piece *out,int *target);
 
 #ifdef __EMSCRIPTEN__
 enum { CLIMB=4096 };
@@ -138,7 +136,6 @@ int pointBuild(Game *g,int x,int y,int click);
 int restorePiece(Game *g,Piece p);
 Piece swingPiece(const Game *g,int i);
 int swingTarget(const Game *g,Point *hit);
-int canBuild(const Game *g,int *target);
 void restorePlants(Game *g);
 
 static inline int px(const Game *g) { return g->x / SCALE; }

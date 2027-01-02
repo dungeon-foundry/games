@@ -100,7 +100,7 @@ export const games = [
   },
   {
     id: 'siltwake', title: 'Siltwake', color: '#61e8ed',
-    goal: 'Dig to the sky and build by the volcano',
+    goal: 'Open the gate and ride the falls',
     move: 'Move / aim', pause: 'Esc / Enter', keys: 'ZCYX',
     saveVersion: 13, slots: ['siltwake-v13-0.sav', 'siltwake-v13-1.sav'],
     start: ['Pause', 'Resume', 'Back', 'Back', 'Back', null, 'Pause'],

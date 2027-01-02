@@ -1197,24 +1197,28 @@ static void picture(int x,int y,Piece p) {
         box(x-7,y-8,5,3,0xb7f347); box(x-5,y-6,4,2,0x84cd45);
         box(x+2,y-10,6,3,0xb7f347); box(x+1,y-8,5,3,0x84cd45);
         break;
-    case STONE: case WOOD:
+    case STONE:
         box(x-11,y-11,22,22,INK);
         for (int j=-1;j<=1;j++) {
             int b=y+6*j-3;
-            if (p.kind==STONE) {
-                box(x-9,b,18,5,0x7487ae);
-                box(x-9,b,18,1,0xd3e5ff);
-                box(x+(j ? -3 : 3),b,1,5,INK);
-            } else {
-                box(x-9,b,18,5,0xb05a33);
-                box(x-9,b,18,2,0xf6a653);
-                box(x+j*4-2,b+2,5,1,0x642e32);
-                dot(x-8,b+2,CREAM); dot(x+7,b+2,CREAM);
-            }
+            box(x-9,b,18,5,0x7487ae);
+            box(x-9,b,18,1,0xd3e5ff);
+            box(x+(j ? -3 : 3),b,1,5,INK);
         }
-        if (p.kind==WOOD) for (int i=-8;i<=8;i++) {
-            box(x+i-1,y-i-1,4,3,0x71322c); box(x+i,y-i-1,2,2,GOLD);
+        break;
+    case WOOD:
+        box(x-9,y-9,18,18,INK);
+        box(x-9,y-8,18,2,GOLD);
+        box(x-8,y-8,12,1,CREAM);
+        box(x-8,y-5,16,11,0x793634);
+        box(x-8,y-5,16,4,0xce6536);
+        box(x-8,y,16,3,0xa84a2a);
+        box(x-9,y+6,18,2,0x226281);
+        for (int i=-1;i<=1;i+=2) {
+            dot(x+6*i,y-4,CREAM);
+            dot(x+6*i,y+1,GOLD);
         }
+        disk(x,y,4,INK); disk(x,y,3,GOLD); disk(x,y,2,0x14487a); dot(x-1,y-1,MINT);
         break;
     case ROTOR:
         disk(x,y,9,INK); disk(x,y,8,0xb96532); disk(x,y,6,INK);
@@ -1319,11 +1323,12 @@ static void tilePicture(int x,int y,Piece p,int preview,Cue cue,const uint8_t *d
     Color (*frame)[320]=screen;
     screen=tile;
     int wide=wideTray(p),radius=wide ? 3*GRID : GRID;
-    int direct=p.kind==SPLITTER || p.kind==GATE || p.kind==BUCKET;
+    int direct=p.kind==WOOD || p.kind==SPLITTER || p.kind==GATE || p.kind==BUCKET;
     for (int j=0;j<ICON;j++) memset(tile[j],0,(wide ? 2*radius : ICON)*sizeof(Color));
     if (p.kind==SPLITTER) splitter(radius,GRID,p,cue);
     else if (p.kind==GATE) gate(radius,GRID,p.state,cue.motion);
     else if (p.kind==BUCKET) bucket(radius,GRID,p,cue,drops);
+    else if (p.kind==WOOD) picture(GRID,GRID,p);
     else picture(ICON/2,ICON/2,p);
     screen=frame;
     for (int j=0;j<2*GRID;j++) for (int i=0;i<2*radius;i++) {
@@ -1337,6 +1342,21 @@ static void tilePicture(int x,int y,Piece p,int preview,Cue cue,const uint8_t *d
 static void pauseBars(int x,int y) {
     disk(x,y,7,INK);
     for (int i=-1;i<=1;i+=2) box(x+i*3-1,y-4,3,9,CREAM);
+}
+
+// A raised end gets a pennant only where there is room above it.
+static void pennant(const Game *g,Piece p,int x,int y) {
+    if (p.state || p.y<17 || g->cell[p.y+HALF+1][p.x]!=BUILT) return;
+    for (int j=5;j<=16;j++) for (int i=-1;i<=7;i++)
+        if (p.x+i>=W || g->cell[p.y-j][p.x+i]!=AIR) return;
+    box(x-1,y-30,3,21,INK); box(x,y-30,1,20,GOLD);
+    for (int i=0;i<14;i++) {
+        int b=y-28+i/3+wave(i+g->tick/6,4)/2;
+        box(x+1+i,b-1,1,12-i*2/3,INK);
+        box(x+1+i,b,1,10-i*2/3,0xf33351);
+        if (i<9) box(x+1+i,b+1,1,2,CREAM);
+    }
+    disk(x,y-31,2,INK); disk(x,y-31,1,GOLD);
 }
 
 static void structures(const Game *g,Point cam) {
@@ -1376,10 +1396,14 @@ static void structures(const Game *g,Point cam) {
             waterwheel((Point){p.x,p.y},(Mill){p.turn,p.light},cam);
             continue;
         }
-        int margin=wideTray(p) ? 3*GRID : 12;
-        if (x< -margin || x>=320+margin || y<-12 || y>251) continue;
+        int margin=wideTray(p) ? 3*GRID : p.kind==WOOD ? 16 : 12;
+        if (x< -margin || x>=320+margin || y<-12 || y>(p.kind==WOOD ? 272 : 251)) continue;
         Cue cue=g->fx.cue[i];
-        tilePicture(x,y,p,0,cue,g->contents[i].cell);
+        if (p.kind==WOOD && g->mode!=BUILD) {
+            picture(x,y,p);
+            pennant(g,p,x,y);
+        }
+        else tilePicture(x,y,p,0,cue,g->contents[i].cell);
         if (p.kind==BUCKET && cue.motion) {
             int t=POUR_TICKS-cue.motion;
             for (int d=-1;d<=1;d++) {
@@ -1419,14 +1443,15 @@ static void switchHint(int x,int y,int keyboard,int play) {
 
 static void building(const Game *g,Point cam,const char *buttons) {
     int x=cam.x+2*g->cursor.x+1,y=cam.y+2*g->cursor.y+1;
-    int k,ok=canBuild(g,&k);
+    Piece preview;
+    int k,ok=resolveBuild(g,&preview,&k);
     // Keep the grid anchored when the cursor visits a partial rim square.
     int gx=cam.x+2*(g->home.x+17-HALF),gy=cam.y+2*(g->home.y-1-HALF);
     for (int j=40;j<219;j++) for (int i=0;i<320;i++) {
         int a=(i-gx+2*W)%(2*GRID),b=(j-gy+2*H)%(2*GRID);
         if (a<2 || b<2) dot(i,j,mix(screen[j][i],a==0 || b==0 ? CREAM : INK,100));
     }
-    Piece preview=k>=0 ? swingPiece(g,k) : buildPiece(g);
+    if (k>=0) preview=swingPiece(g,k);
     if (k<0) {
         // Minus clears only the central square of a multi-square preview.
         for (int j=-HALF;j<=HALF;j++) for (int i=-HALF;i<=HALF;i++) {
@@ -1437,11 +1462,10 @@ static void building(const Game *g,Point cam,const char *buttons) {
     int stamp=g->fx.stamp;
     int snap=ok && !stamp ? g->fx.snap : 0;
     int lift=snap*snap/16;
-    if (k>=0) {
-        x=cam.x+2*preview.x+1;
-        y=cam.y+2*preview.y+1;
-    } else if (preview.kind==ROTOR) waterwheel(g->cursor,(Mill){snap,0},(Point){cam.x,cam.y-lift});
-    else if (!stamp) tilePicture(x,y-lift,preview,1,(Cue){0},NULL);
+    x=cam.x+2*preview.x+1;
+    y=cam.y+2*preview.y+1;
+    if (k<0 && preview.kind==ROTOR) waterwheel(g->cursor,(Mill){snap,0},(Point){cam.x,cam.y-lift});
+    else if (k<0 && !stamp) tilePicture(x,y-lift,preview,1,(Cue){0},NULL);
     int w=2*halfWidth(preview)+1,h=2*extent(preview.kind)+1;
     if (k>=g->count) w=h=17; // Rim pit spans the full opening.
     for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2) {

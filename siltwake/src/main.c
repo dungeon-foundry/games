@@ -69,7 +69,9 @@ EMSCRIPTEN_KEEPALIVE int webPoint(int x,int y,int click) {
     if (x<0) { game.mouseAim=0; return 0; }
     if (game.mode==BUILD) return pointBuild(&game,x,y,click);
     if (game.mode!=PLAY) return 1;
-    x-=160; y-=120;
+    Point cam=camera(&game);
+    x-=game.wheel ? 160 : cam.x+game.x/128+1;
+    y-=game.wheel ? 120 : cam.y+game.y/128+1;
     int d=0;
     if (abs(x)*100>abs(y)*41) d|=x<0 ? LEFT : RIGHT;
     if (abs(y)*100>abs(x)*41) d|=y<0 ? UP : DOWN;

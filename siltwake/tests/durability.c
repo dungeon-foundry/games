@@ -45,6 +45,22 @@ int main(void) {
     const char *root=getenv("XDG_DATA_HOME");
     if (!root || !strstr(root,"/build/siltwake/saves.")) return 1;
     assert(!loadGame(&game) && game.count==51);
+    // A valid checksum must not let an invalid motion record replace
+    // the older, stationary deck. Keep the two real slot readers in use.
+    assert(save(0) && get(0)==SWCH);
+    game.pieces[43].motion.drift=12;
+    assert(save(1) && get(0)==SWCI);
+    char moving[1024];
+    struct stat st;
+    assert(path(moving,slot^1) && !stat(moving,&st));
+    int record=st.st_size-12-8*game.count-12;
+    assert(get(record)==2*H+43 && bytes[record+10]==12);
+    bytes[record+8]=MAX_PITCH+1;
+    put(st.st_size-4,checksum(st.st_size-4));
+    FILE *bad=fopen(moving,"wb");
+    assert(bad && fwrite(bytes,1,st.st_size,bad)==(size_t)st.st_size && !fclose(bad));
+    assert(loadGame(&game) && !game.tick && !game.pieces[43].motion.drift);
+    puts("PASS invalid SWCI pitch with valid checksum falls back to SWCH");
     for (int y=0;y<H;y++) for (int x=0;x<W;x++)
         if (game.cell[y][x]==BUILT) game.cell[y][x]=AIR;
     game.count=0; // Exercise the earlier device-free headers.
@@ -216,7 +232,7 @@ int main(void) {
     puts("PASS 2304 flooded gates, invalid contents and valve mask, legacy water bucket");
     assert(path(latest,slot^1));
     f=fopen(latest,"r+b");
-    assert(f && fwrite("SWCI",1,4,f)==4 && !fclose(f));
+    assert(f && fwrite("SWCJ",1,4,f)==4 && !fclose(f));
     assert(loadGame(&game) && game.tick==17 && game.saveError && !save(19));
     puts("PASS dormant v11 root, full burn map, malformed row and newer slot lock");
 }

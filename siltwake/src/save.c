@@ -33,10 +33,10 @@ static int flushDirectory(void) {
 }
 #endif
 
-// Little-endian SWCB, SWCC, SWCD, SWCF, SWCG or SWCH. Keep the two slots independent, including their
+// Little-endian SWCB, SWCC, SWCD, SWCF, SWCG, SWCH or SWCI. Keep the two slots independent, including their
 // checksums and sequence numbers. No layout or padding from Game on disk.
 enum { LEGACY_LAKES=ROWS*COLS, LEGACY_STOCK=9600 };
-enum { SWCB=0x42435753, SWCC=0x43435753, SWCD=0x44435753, SWCF=0x46435753, SWCG=0x47435753, SWCH=0x48435753 };
+enum { SWCB=0x42435753, SWCC=0x43435753, SWCD=0x44435753, SWCF=0x46435753, SWCG=0x47435753, SWCH=0x48435753, SWCI=0x49435753 };
 enum { BASE=12, FIELDS=BASE+2*LOGS+3*VENTS+3*SPRINGS+4*LEGACY_LAKES+5*RIVERS };
 _Static_assert(RUBBLE<16,"cell materials must fit the save nibble");
 enum { BURN_ROW=4+W/8 };
@@ -46,7 +46,7 @@ static uint32_t sequence;
 static int slot, locked, damaged;
 
 static int knownFormat(uint32_t magic) {
-    return magic==SWCB || magic==SWCC || magic==SWCD || magic==SWCF || magic==SWCG || magic==SWCH;
+    return magic==SWCB || magic==SWCC || magic==SWCD || magic==SWCF || magic==SWCG || magic==SWCH || magic==SWCI;
 }
 
 static int path(char *out,int index) {
@@ -171,10 +171,22 @@ int saveGame(const Game *g) {
             bytes[n+4+x/8]|=1u<<(x%8);
         n+=BURN_ROW;
     }
-    // SWCH always records the valves, even after the last device is
+    // SWCH and later always record the valves, even after the last device is
     // removed. Older readers lock writes on the unfamiliar header.
     for (int i=0;i<g->count;i++) {
         Piece p=g->pieces[i];
+        Motion m=p.motion;
+        if (p.kind==WOOD && (m.pitch || m.spin || m.drift || m.fall)) {
+            // Share the bounded contents section. A moving plank cannot
+            // also hold gate or bucket contents. Old readers lock writes.
+            put(0,SWCI);
+            put(n,2*H+i);
+            put(n+4,(uint16_t)m.u | ((uint32_t)(uint16_t)m.v<<16));
+            bytes[n+8]=m.pitch; bytes[n+9]=m.spin;
+            bytes[n+10]=m.drift; bytes[n+11]=m.fall;
+            n+=12;
+            continue;
+        }
         int size=storedSize(p);
         const uint8_t *drops=g->contents[i].cell;
         int j=0;
@@ -283,7 +295,7 @@ static int decode(Game *g,int n) {
     for (int i=0;i<RIVERS;i++,k+=5) {
         if (!v[k]) continue;
         if (v[k]<3 || v[k]>=W-3 || v[k+1]<2 || v[k+1]>=H-2 || v[k+2]>LEGACY_STOCK) return 0;
-        int removed=v[0]==SWCH && !v[k+3] && !v[k+4];
+        int removed=v[0]>=SWCH && !v[k+3] && !v[k+4];
         if (!removed && (i ? v[k+3]!=2 || v[k+4]<10 || v[k+4]>=H-10 :
                 v[k+4]!=H-3 || v[k+3]<10 || v[k+3]>=W-10)) return 0;
         g->rivers[i]=(River){{v[k],v[k+1]},{v[k+3],v[k+4]},0};
@@ -310,10 +322,10 @@ static int decode(Game *g,int n) {
         if (end-pos<4 || get(end-4)>PIECES) return 0;
         count=get(end-4);
         end-=4+8*count;
-        if (end<pos || (!count && v[0]!=SWCH)) return 0;
+        if (end<pos || (!count && v[0]<SWCH)) return 0;
     }
     int pieces=end;
-    if (v[0]==SWCH) {
+    if (v[0]>=SWCH) {
         if (end-pos<4 || get(end-4)>=(1u<<VALVES)) return 0;
         end-=4;
         for (int i=0;i<VALVES;i++) g->off[i]=(get(end)>>i)&1;
@@ -325,7 +337,7 @@ static int decode(Game *g,int n) {
     int last=-1;
     while (pos<end) {
         if (end-pos<4) return 0;
-        if (v[0]==SWCH && get(pos)>=2*H) break;
+        if (v[0]>=SWCH && get(pos)>=2*H) break;
         if (end-pos<BURN_ROW || get(pos)>=(v[0]>=SWCD ? 2*H : H)) return 0;
         int y=get(pos);
         if (y<=last) return 0;
@@ -339,9 +351,22 @@ static int decode(Game *g,int n) {
     }
     for (int i=0;i<count;i++,pieces+=8) {
         uint32_t xy=get(pieces);
-        Piece p={xy&65535,xy>>16,bytes[pieces+4],bytes[pieces+5],bytes[pieces+6],bytes[pieces+7]};
+        Piece p={xy&65535,xy>>16,bytes[pieces+4],bytes[pieces+5],bytes[pieces+6],.light=bytes[pieces+7]};
+        int payload=end-pos>=4 && get(pos)==(unsigned)(2*H+i);
+        if (payload && p.kind==WOOD) {
+            if (v[0]!=SWCI || end-pos<12) return 0;
+            uint32_t uv=get(pos+4);
+            Motion m={(int16_t)uv,(int16_t)(uv>>16),(int8_t)bytes[pos+8],(int8_t)bytes[pos+9],
+                      (int8_t)bytes[pos+10],(int8_t)bytes[pos+11]};
+            if (abs(m.pitch)>MAX_PITCH || abs(m.spin)>60 || abs(m.drift)>96 ||
+                m.fall< -96 || m.fall>96 || abs(m.u)>W+H || abs(m.v)>W+H ||
+                (!m.pitch && (m.u || m.v))) return 0;
+            p.motion=m;
+            pos+=12;
+            payload=0;
+        }
         if (!restorePiece(g,p)) return 0;
-        if (end-pos<4 || get(pos)!=(unsigned)(2*H+i)) continue;
+        if (!payload) continue;
         int size=storedSize(p);
         if (!size || end-pos<4+size) return 0;
         for (int j=0;j<size;j++) {

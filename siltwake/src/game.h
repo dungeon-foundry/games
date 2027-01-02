@@ -40,11 +40,38 @@ static inline int interactive(int kind) {
     return kind==GATE || kind==SOURCE || kind==LAVA_SOURCE || kind==DRAIN || kind==LAMP || kind==SPLITTER;
 }
 static inline int extent(int kind) { return kind==ROTOR ? ROTOR_SIZE/2 : HALF; }
+// Local coordinates survive splitting. Pitch is in 1/32 radian steps.
+enum { MAX_PITCH=16, TIMBER_RADIUS=7 };
+typedef struct {
+    int16_t u,v;
+    int8_t pitch,spin,drift;
+    int8_t fall; // unsupported descent, negative while water absorbs the impact
+} Motion;
 typedef struct {
     uint16_t x,y;
     uint8_t kind,state,turn,light; // state also holds splitter direction or stored drops
     // turn is wheel angle, next splitter side, or bucket tipping flag
+    Motion motion;
 } Piece;
+
+// Three reversible integer shears rotate a lattice without duplicating
+// or losing cells. Shared edges and enclosed holds use the same origin.
+static inline int rounded(int n) { return (n+(n<0 ? -512 : 512))/1024; }
+static inline Point rotateCell(int x,int y,int angle) {
+    int half=angle*(3072+angle*angle/4)/192;
+    int sine=angle*(6144-angle*angle)/192;
+    x-=rounded(half*y);
+    y+=rounded(sine*x);
+    x-=rounded(half*y);
+    return (Point){x,y};
+}
+
+static inline Point plankCell(Piece p,int i,int j) {
+    Motion m=p.motion;
+    if (!m.pitch) return (Point){p.x+i,p.y+j};
+    Point a=rotateCell(m.u,m.v,m.pitch),b=rotateCell(m.u+i,m.v+j,m.pitch);
+    return (Point){p.x+b.x-a.x,p.y+b.y-a.y};
+}
 
 static inline int oil(int m) { return m==OIL || m==HOT_OIL; }
 static inline int liquid(int m) { return m==WATER || m==LAVA || oil(m); }
@@ -125,6 +152,7 @@ typedef struct {
 #endif
     Blast blasts[BLASTS];
     Effects fx;
+    Point follow; // filtered diver position in subcells
 } Game;
 
 int resolveBuild(const Game *g,Piece *out,int *target);
@@ -143,6 +171,8 @@ static inline int py(const Game *g) { return g->y / SCALE; }
 // World to scene translation in whole 320x240 pixels, including at the rim.
 static inline Point camera(const Game *g) {
     Point cam={160-g->x/128-1,120-g->y/128-1};
+    if (g->mode!=BUILD && g->follow.x)
+        cam=(Point){159-g->follow.x/128,119-g->follow.y/128};
     if (g->mode==BUILD) {
 #ifdef __EMSCRIPTEN__
         if (g->pinned) return g->view;

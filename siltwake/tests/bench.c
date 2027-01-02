@@ -40,11 +40,12 @@ int main(int argc,char **argv) {
     double used=0;
     assert(argc==2);
     int scenario=atoi(argv[1]);
-    assert(scenario>=0 && scenario<=17);
+    assert(scenario>=0 && scenario<=19);
     const char *label[]={"route","flood","turbulence","quiet","breach","thaw","chain","gas stress","river","wet shelves",
                          "upland","2304 rotors","576 working stacks","four active feeds",
-                         "launch","2304 joined planks","2304 loose planks","2304 blocked planks"};
-    const int ticks[]={400,400,8,400,N,40,120,40,N,N,N,N,N,N,N,400,400,400};
+                         "launch","2304 joined planks","2304 loose planks","2304 blocked planks","2304 tilted planks",
+                         "2304 submerged, blocked turn and retry"};
+    const int ticks[]={400,400,8,400,N,40,120,40,N,N,N,N,N,N,N,400,400,400,400,40};
     int active=0;
     dive(&game,42);
     draw(&game,pixels,"BAYX");
@@ -82,10 +83,23 @@ int main(int argc,char **argv) {
             for (int y=2;y<H-2;y++) memset(&game.cell[y][2],AIR,W-4);
             for (int i=0;i<PIECES;i++) {
                 int x=50+i%72*pitch,y=50+i/72*pitch;
-                assert(restorePiece(&game,(Piece){.x=x,.y=y,.kind=WOOD}));
+                Piece p={.x=x,.y=y,.kind=WOOD};
+                if (scenario>=18) {
+                    int angle=scenario==19 ? MAX_PITCH : 7;
+                    int u=(i%72-36)*GRID,v=(i/72-16)*GRID;
+                    Point q=rotateCell(u,v,angle);
+                    p=(Piece){.x=q.x+720,.y=q.y+365,.kind=WOOD,.motion={.u=u,.v=v,.pitch=angle}};
+                }
+                assert(restorePiece(&game,p));
                 if (scenario==17) game.cell[y+HALF+1][x]=ROCK;
             }
-            assert(relocate(&game,(Point){410,42}));
+            if (scenario==19) {
+                // Saturate the faces. A long swing cannot vent its inner
+                // drops, but straight ascent can use the trailing face.
+                for (int y=2;y<800;y++) for (int x=300;x<1200;x++)
+                    if (game.cell[y][x]==AIR) game.cell[y][x]=WATER;
+            }
+            assert(relocate(&game,(Point){scenario==19 ? 200 : 410,42}));
         } else if (scenario==13) {
             int feeds=0;
             for (int j=0;j<game.count;j++) {
@@ -102,7 +116,7 @@ int main(int argc,char **argv) {
         } else if (scenario==11) {
             for (int i=0;i<PIECES;i++) {
                 int x=16+i%72*ROTOR_SIZE,y=16+i/72*ROTOR_SIZE;
-                assert(restorePiece(&game,(Piece){x,y,ROTOR,0,0,0}));
+                assert(restorePiece(&game,(Piece){x,y,ROTOR,0,0,.light=0}));
             }
         } else if (scenario==12) {
             // Three-square stacks with a bucket under the left port. Keep the diver and natural sources outside.
@@ -149,6 +163,7 @@ int main(int argc,char **argv) {
             assert(x<3*DX && relocate(&game,(Point){x+11,66}));
             selectMaterial(&game,UP|RIGHT);
         }
+        int startY=game.pieces[0].y;
         int initial=balance(),gas=scenario==7 ? count(GAS) : 0;
         unsigned drained=game.rivers[1].drained;
         double startCPU=cpu();
@@ -161,6 +176,7 @@ int main(int argc,char **argv) {
             else if (scenario==4) keys=i ? 0 : LEFT|FIRE|BRACE;
             else if (scenario==5) keys=BRACE|UP|SHOOT;
             else keys=(scenario==6 || scenario==14) && !i ? FIRE : 0;
+            if (scenario==19) game.tick|=1; // Sample only ticks with a turn attempt.
             uint64_t start=clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
             step(&game,keys,0);
             uint64_t mid=clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
@@ -174,9 +190,11 @@ int main(int argc,char **argv) {
         }
         used+=cpu()-startCPU;
         assert(balance()==initial);
-        if (scenario==14) assert(px(&game)>game.pieces[42].x && py(&game)>70 && game.grounded);
+        if (scenario==14) assert(px(&game)<game.pieces[42].x-100 && py(&game)>120 && !game.wet && game.grounded);
         if (scenario>=15) {
-            assert(game.pieces[0].y==(scenario==17 ? 50 : 450));
+            int dy=scenario==17 ? 0 : scenario==19 ? -1 : 1;
+            assert(game.pieces[0].y==startY+dy*ticks[scenario]);
+            if (scenario==19) assert(game.pieces[0].motion.pitch==MAX_PITCH);
             assert(count(BUILT)==PIECES*GRID*GRID);
         }
         if (scenario==13) assert(count(OBSIDIAN)>300 && active);

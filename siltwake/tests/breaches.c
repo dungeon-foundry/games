@@ -196,10 +196,10 @@ static void longChain(void) {
     rect(284,97,16-HALF,7,AIR);
     rect(284,427,16-HALF,7,AIR);
     rect(1695,1097,11,7,AIR);
-    assert(restorePiece(&g,(Piece){300,100,SOURCE,0,0,0}));
-    assert(restorePiece(&g,(Piece){300,gate,GATE,1,0,0}));
-    assert(restorePiece(&g,(Piece){300,drain-2*GRID,ROTOR,0,0,0}));
-    assert(restorePiece(&g,(Piece){300,drain,DRAIN,0,0,0}));
+    assert(restorePiece(&g,(Piece){300,100,SOURCE,0,0,.light=0}));
+    assert(restorePiece(&g,(Piece){300,gate,GATE,1,0,.light=0}));
+    assert(restorePiece(&g,(Piece){300,drain-2*GRID,ROTOR,0,0,.light=0}));
+    assert(restorePiece(&g,(Piece){300,drain,DRAIN,0,0,.light=0}));
     assert(relocate(&g,top));
     saved=g;
     assert(relocate(&g,away));
@@ -299,7 +299,7 @@ static void wheelBalance(void) {
             rect(746,166,1,8,WATER);
         }
         g.springs[0]=(Spring){745,154,0};
-        assert(restorePiece(&g,(Piece){750,170,ROTOR,0,0,0}));
+        assert(restorePiece(&g,(Piece){750,170,ROTOR,0,0,.light=0}));
         step(&g,0,0);
         assert(g.cell[166][754]==OIL && g.cell[174][754]==WATER);
         assert(g.motionCount==(split ? 3 : 1));
@@ -313,7 +313,7 @@ static void wheelBalance(void) {
     rect(754,155,1,30,LAVA);
     g.cell[154][754]=OIL;
     g.springs[0]=(Spring){745,154,0};
-    assert(restorePiece(&g,(Piece){750,170,ROTOR,0,0,0}));
+    assert(restorePiece(&g,(Piece){750,170,ROTOR,0,0,.light=0}));
     step(&g,0,0);
     assert(g.cell[155][754]==HOT_OIL && g.cell[185][754]==LAVA);
     assert(!g.pieces[0].turn && !g.pieces[0].light);
@@ -329,7 +329,7 @@ static void wheelBalance(void) {
         g.cell[200][25]=WATER;
         g.rivers[1].drain=(Point){2,201};
         g.off[RIM_DRAIN+1]=off;
-        assert(restorePiece(&g,(Piece){16,197,ROTOR,0,0,0}));
+        assert(restorePiece(&g,(Piece){16,197,ROTOR,0,0,.light=0}));
         step(&g,0,0);
         assert(g.cell[201][2]==WATER && !g.jetCount);
         assert(g.motionCount==!off && !!g.pieces[0].turn==!off);
@@ -354,9 +354,9 @@ static void remoteWheels(int m) {
     rect(754,201,1,10,m);
     // A natural wheel on the same fall must see the same uncapped torque.
     g.springs[0]=(Spring){745,154,0};
-    assert(restorePiece(&g,(Piece){750,170,ROTOR,0,0,0}));
-    assert(restorePiece(&g,(Piece){739,201-HALF,ROTOR,0,0,0}));
-    assert(restorePiece(&g,(Piece){780,160,SOURCE,0,0,0}));
+    assert(restorePiece(&g,(Piece){750,170,ROTOR,0,0,.light=0}));
+    assert(restorePiece(&g,(Piece){739,201-HALF,ROTOR,0,0,.light=0}));
+    assert(restorePiece(&g,(Piece){780,160,SOURCE,0,0,.light=0}));
     g.cell[160][784]=ROCK;
     step(&g,0,0);
     assert(g.motionCount==MOTION_FLOWS && g.flowCount==FLOWS);
@@ -447,8 +447,8 @@ static void plumbing(void) {
     for (int mode=BOTH;mode<=TO_RIGHT;mode++) {
         tank(6,4,ROCK,0);
         rect(796,100,GRID,250,AIR);
-        assert(restorePiece(&g,(Piece){800,100,SOURCE,0,0,0}));
-        assert(restorePiece(&g,(Piece){800,120,SPLITTER,mode,0,0}));
+        assert(restorePiece(&g,(Piece){800,100,SOURCE,0,0,.light=0}));
+        assert(restorePiece(&g,(Piece){800,120,SPLITTER,mode,0,.light=0}));
         for (int t=0;t<120;t++) step(&g,0,0);
         int l=amount(796,122,4,228,WATER),r=amount(801,122,4,228,WATER);
         printf("splitter %d after 120 ticks %d/%d\n",mode,l,r);
@@ -465,9 +465,9 @@ static void plumbing(void) {
     // plug, save on the tip, then remove the full bucket into the flood.
     tank(6,4,ROCK,0);
     rect(796,100,GRID,250,AIR);
-    assert(restorePiece(&g,(Piece){800,100,SOURCE,0,0,0}));
-    assert(restorePiece(&g,(Piece){800,120,BUCKET,0,0,0}));
-    assert(restorePiece(&g,(Piece){800,147,BUCKET,0,0,0}));
+    assert(restorePiece(&g,(Piece){800,100,SOURCE,0,0,.light=0}));
+    assert(restorePiece(&g,(Piece){800,120,BUCKET,0,0,.light=0}));
+    assert(restorePiece(&g,(Piece){800,147,BUCKET,0,0,.light=0}));
     int pulses=0,previous=0;
     for (int t=1;t<=300;t++) {
         step(&g,0,0);
@@ -505,7 +505,7 @@ static void plumbing(void) {
     int x=W-7,y=H-7;
     rect(x-HALF,y-1,GRID,3,AIR);
     rect(x,y+2,2,1,AIR);
-    assert(restorePiece(&g,(Piece){x,y,BUCKET,CAPACITY,1,0}));
+    assert(restorePiece(&g,(Piece){x,y,BUCKET,CAPACITY,1,.light=0}));
     step(&g,0,0);
     assert(g.pieces[0].state==CAPACITY-2 && g.pieces[0].turn);
     assert(saveGame(&g) && loadGame(&g));
@@ -526,7 +526,7 @@ static void plumbing(void) {
 
     tank(6,4,ROCK,0);
     rect(796,100,GRID,250,AIR);
-    assert(restorePiece(&g,(Piece){800,100,LAVA_SOURCE,1,0,0}));
+    assert(restorePiece(&g,(Piece){800,100,LAVA_SOURCE,1,0,.light=0}));
     rect(796,195,GRID,5,WATER);
     for (int i=0;i<60;i++) step(&g,0,0);
     assert(!g.sprayDelta);
@@ -554,6 +554,8 @@ static void volcano(void) {
         int x=g.home.x+17;
         g.off[WATER_HEAD]=1;
         g.pieces[0].state=1;
+        // Isolate the volcano from the independent lake's steady supply.
+        g.pieces[49].state=g.pieces[50].state=1;
         int volume=amount(x,2,94,92,LAVA);
         for (int near=0;near<2;near++) {
             if (near) {
@@ -709,9 +711,9 @@ static void wideSplitters(void) {
     // A compact v13 splitter touching a device on each side stays compact.
     tank(6,4,ROCK,0);
     rect(787,100,27,160,AIR);
-    assert(restorePiece(&g,(Piece){791,120,STONE,0,0,0}));
-    assert(restorePiece(&g,(Piece){800,120,SPLITTER,TO_RIGHT,0,0}));
-    assert(restorePiece(&g,(Piece){809,120,STONE,0,0,0}));
+    assert(restorePiece(&g,(Piece){791,120,STONE,0,0,.light=0}));
+    assert(restorePiece(&g,(Piece){800,120,SPLITTER,TO_RIGHT,0,.light=0}));
+    assert(restorePiece(&g,(Piece){809,120,STONE,0,0,.light=0}));
     assert(saveGame(&g) && loadGame(&g) && g.count==3 && !wideTray(g.pieces[1]));
     g.cell[118][800]=WATER;
     step(&g,0,0);
@@ -732,7 +734,7 @@ static void springSplitter(void) {
     for (int mode=BOTH;mode<=TO_RIGHT;mode++) {
         tank(6,4,ROCK,0);
         rect(760,90,81,120,AIR);
-        assert(restorePiece(&g,(Piece){800,120,SPLITTER,mode,0,WIDE_TRAY}));
+        assert(restorePiece(&g,(Piece){800,120,SPLITTER,mode,0,.light=WIDE_TRAY}));
         g.springs[0]=(Spring){800,102,FALL};
         int left=0,right=0;
         for (int t=-TRAVEL;t<FALL/3;t++) {
@@ -755,10 +757,10 @@ static void springSplitter(void) {
 static void sustainedSource(void) {
     tank(6,4,ROCK,0);
     rect(787,96,27,200,AIR);
-    assert(restorePiece(&g,(Piece){800,100,SOURCE,0,0,0}));
-    assert(restorePiece(&g,(Piece){800,118,SPLITTER,BOTH,0,WIDE_TRAY}));
-    assert(restorePiece(&g,(Piece){791,136,BUCKET,0,0,0}));
-    assert(restorePiece(&g,(Piece){809,136,BUCKET,0,0,0}));
+    assert(restorePiece(&g,(Piece){800,100,SOURCE,0,0,.light=0}));
+    assert(restorePiece(&g,(Piece){800,118,SPLITTER,BOTH,0,.light=WIDE_TRAY}));
+    assert(restorePiece(&g,(Piece){791,136,BUCKET,0,0,.light=0}));
+    assert(restorePiece(&g,(Piece){809,136,BUCKET,0,0,.light=0}));
     int left=0,right=0;
     for (int t=0;t<24000;t++) {
         if (t==12000) assert(saveGame(&g) && loadGame(&g));
@@ -804,7 +806,7 @@ static void liquidDevices(void) {
             tank(6,4,ROCK,0);
             int m=liquids[k],port=wide ? GRID : HALF;
             rect(781,100,39,60,AIR);
-            assert(restorePiece(&g,(Piece){800,120,SPLITTER,mode,0,wide}));
+            assert(restorePiece(&g,(Piece){800,120,SPLITTER,mode,0,.light=wide}));
             int side=mode==TO_RIGHT ? port : -port;
             int width=2*radius+1;
             rect(800-radius,118,width,1,m);
@@ -822,8 +824,8 @@ static void liquidDevices(void) {
 
     tank(6,4,ROCK,0);
     rect(780,100,40,60,AIR);
-    assert(restorePiece(&g,(Piece){785,120,LAMP,0,0,0}));
-    assert(restorePiece(&g,(Piece){800,120,BUCKET,0,0,0}));
+    assert(restorePiece(&g,(Piece){785,120,LAMP,0,0,.light=0}));
+    assert(restorePiece(&g,(Piece){800,120,BUCKET,0,0,.light=0}));
     uint8_t input[CAPACITY];
     for (int j=0;j<CAPACITY;j++) input[j]=liquids[j%4];
     for (int j=0;j<CAPACITY;j+=GRID) {
@@ -851,7 +853,7 @@ static void liquidDevices(void) {
     tank(6,4,ROCK,0);
     rect(796,116,GRID,GRID,AIR);
     rect(797,109,7,7,AIR);
-    assert(restorePiece(&g,(Piece){800,120,GATE,1,0,0}));
+    assert(restorePiece(&g,(Piece){800,120,GATE,1,0,.light=0}));
     assert(relocate(&g,(Point){800,112}));
     uint8_t full[GRID*GRID];
     for (int j=0;j<GRID*GRID;j++) g.cell[116+j/GRID][796+j%GRID]=full[j]=liquids[j%4];
@@ -874,7 +876,7 @@ static void sinks(void) {
     tank(6,4,ROCK,0);
     g.rivers[0]=(River){{310,180},{500,H-3},0};
     g.off[RIVER_HEAD]=1;
-    assert(restorePiece(&g,(Piece){800,120,DRAIN,0,0,0}));
+    assert(restorePiece(&g,(Piece){800,120,DRAIN,0,0,.light=0}));
     for (int k=0;k<4;k++) {
         int m=(int[]){WATER,LAVA,OIL,HOT_OIL}[k];
         g.cell[120][800]=g.cell[H-3][500]=m;
@@ -1064,53 +1066,122 @@ static void waterworks(void) {
 
 enum { STERN_INDEX=43 };
 
+static void deckContact(void) {
+    assert(g.grounded && clear(&g,px(&g),py(&g)));
+    int contact=0;
+    for (int i=-2;i<=2;i++) contact|=g.cell[py(&g)+4][px(&g)+i]==BUILT;
+    assert(contact && abs(px(&g)-g.pieces[STERN_INDEX].x)<=HALF+2);
+}
+
 static void launch(void) {
-    for (unsigned i=0;i<12;i++) {
+    const int wait[]={0,1,2,46,95,201,450,901,1802,3600,7201,10802};
+    enum { RUNS=sizeof wait/sizeof wait[0] };
+    _Static_assert(RUNS>=12,"retain at least twelve launch delays");
+    for (int live=0;live<=1;live++) for (unsigned i=0;i<RUNS;i++) {
         dive(&g,i*2654435761u);
-        int x=px(&g),y=py(&g),left=x-200;
-        int water=amount(left,26,290,80,WATER);
-        assert(water==2907 && !atHome(&g) && g.count==51);
-        // Isolate exact source/drain accounting from the two natural heads.
-        g.off[WATER_HEAD]=g.off[VOLCANO]=1;
-        g.pieces[0].state=g.pieces[1].state=1;
-        idle(i ? 21*i : 3600);
-        assert(!g.sprayDelta && amount(left,26,290,80,WATER)==water);
+        int x=px(&g),y=py(&g),left=g.pieces[42].x-216;
+        int water=amount(left,2,292,184,WATER);
+        assert(water==9837 && !atHome(&g) && g.count==51);
+        if (live) idle(wait[i]);
+        else {
+            // Isolate exact source/drain accounting for checkpoint runs.
+            g.off[WATER_HEAD]=g.off[VOLCANO]=1;
+            g.pieces[0].state=g.pieces[1].state=1;
+            idle(i ? 21*i : 3600);
+            assert(amount(left,2,292,184,WATER)==water+g.sprayDelta);
+        }
         assert(px(&g)==x && py(&g)==y && g.grounded && !g.wet);
-        assert(saveGame(&g) && loadGame(&g));
+        water+=g.sprayDelta;
+        if (!live) assert(saveGame(&g) && loadGame(&g));
         step(&g,FIRE,FIRE);
         assert(g.pieces[42].state);
-        int drops=0,west=x,last=0;
+        int tipped=0,wet=0,deepest=0,impact=0,reloaded=0;
+        Point last=camera(&g);
         for (int t=0;t<1350;t++) {
-            if (t==350 || t==700) {
+            Piece stern=g.pieces[STERN_INDEX],bow=g.pieces[STERN_INDEX+4];
+            if (!live && (t==350 || t==700 || (!reloaded && stern.motion.fall<0))) {
+                if (stern.motion.fall<0) reloaded=1;
                 water+=g.sprayDelta;
+                saved=g;
                 assert(saveGame(&g) && loadGame(&g));
+                assert(!memcmp(saved.pieces,g.pieces,sizeof g.pieces));
+                assert(!memcmp(saved.cell,g.cell,sizeof g.cell));
+                assert(px(&g)==px(&saved) && py(&g)==py(&saved));
+                last=camera(&g);
             }
-            int old=px(&g);
             step(&g,0,0);
-            if (!drops && py(&g)>=y+10) {
-                assert(px(&g)<x-65 && px(&g)>x-105);
-                drops++;
-            }
-            if (drops==1 && py(&g)>=y+35) {
-                assert(px(&g)<x-125);
-                drops++;
-            }
-            if (px(&g)<west) west=px(&g);
-            if (old!=px(&g)) last=t+1;
-            assert(g.grounded && clear(&g,px(&g),py(&g)));
-            int stern=g.pieces[STERN_INDEX].x;
-            assert(abs(px(&g)-stern)<=HALF+2);
+            deckContact();
+            Point cam=camera(&g);
+            assert(abs(cam.x-last.x)<=4 && abs(cam.y-last.y)<=5);
+            last=cam;
+            tipped|=bow.y>=stern.y+6 && px(&g)<x-95;
+            if (py(&g)>deepest) deepest=py(&g);
+            wet+=g.wet && py(&g)>120;
+            if (!impact && stern.motion.fall<0) impact=t;
             for (int k=0;k<6;k++) {
                 Piece p=g.pieces[STERN_INDEX+k];
-                assert(p.kind==WOOD && p.x==stern-(k==5 ? 4 : k)*GRID);
-                assert(p.y==py(&g)+8-(k==5 ? GRID : 0));
-                assert(amount(p.x-HALF,p.y-HALF,GRID,GRID,BUILT)==GRID*GRID);
+                Point center=plankCell(g.pieces[STERN_INDEX],-(k==5 ? 4 : k)*GRID,k==5 ? -GRID : 0);
+                assert(p.kind==WOOD && p.x==center.x && p.y==center.y);
+                for (int u=-HALF;u<=HALF;u++) for (int v=-HALF;v<=HALF;v++) {
+                    Point q=plankCell(p,u,v);
+                    assert(g.cell[q.y][q.x]==BUILT);
+                }
             }
-            assert(amount(left,26,290,80,WATER)==water+g.sprayDelta);
+            if (!live) assert(amount(left,2,292,184,WATER)==water+g.sprayDelta);
         }
-        assert(drops==2 && west<x-130 && px(&g)>x+25 && py(&g)>y+40);
-        printf("launch %u, %d west, %d east, %d drops in %d ticks\n",i,x-west,px(&g)-west,drops,last);
+        printf("launch %u, wait %d, impact %d, depth %d, wet %d, dry %d, pitch %d\n",
+               i,live ? wait[i] : -1,impact,deepest,wet,!g.wet,g.pieces[STERN_INDEX].motion.pitch);
+        assert(tipped && (live || reloaded) && impact && deepest>=150 && wet>5 && wet<240);
+        assert(px(&g)<x-100 && py(&g)>120 && py(&g)<150 && !g.wet);
+        assert(abs(g.pieces[STERN_INDEX].motion.pitch)<=2);
     }
+}
+
+// With the same controls and no head of water there is no launch.
+// Mirror a custom five-piece raft over a dry drop, then repair it at pitch.
+static void changedFlow(void) {
+    dive(&g,42);
+    int x=g.pieces[42].x;
+    rect(x+5,34,65,9,AIR);
+    g.pieces[49].state=1;
+    step(&g,FIRE,FIRE);
+    idle(1000);
+    assert(g.pieces[42].state && px(&g)==x-14 && py(&g)==33);
+    assert(!g.pieces[43].motion.pitch && !g.pieces[43].motion.drift);
+    for (int d=-1;d<=1;d+=2) {
+        rockWorld();
+        memset(g.vines,0,sizeof g.vines);
+        rect(180,120,161,140,AIR);
+        rect(d>0 ? 180 : 255,185,86,75,WATER);
+        assert(relocate(&g,(Point){210,145}));
+        for (int k=-2;k<=2;k++)
+            assert(restorePiece(&g,(Piece){.x=260+k*GRID,.y=180,.kind=WOOD}));
+        int water=amount(180,120,161,140,WATER);
+        for (int t=0;t<60 && abs(g.pieces[2].motion.pitch)<4;t++) idle(1);
+        Piece mid=g.pieces[2];
+        assert(d*mid.motion.pitch>=4 && amount(180,120,161,140,WATER)==water);
+        step(&g,BUILD_KEY,BUILD_KEY);
+        step(&g,BRACE,BRACE);
+        assert(g.tool==WOOD);
+        for (int t=0;t<40;t++) {
+            int dx=mid.x-g.cursor.x,dy=mid.y-g.cursor.y;
+            if (abs(dx)<=1 && abs(dy)<=1) break;
+            int key=(dx>1 ? RIGHT : dx< -1 ? LEFT : 0)|(dy>1 ? DOWN : dy< -1 ? UP : 0);
+            step(&g,key,key);
+        }
+        Piece p;
+        int slot;
+        assert(!resolveBuild(&g,&p,&slot) && slot==2);
+        step(&g,JET,JET);
+        assert(g.count==4 && amount(180,120,161,140,BUILT)==4*GRID*GRID);
+        assert(resolveBuild(&g,&p,&slot) && p.motion.pitch==mid.motion.pitch);
+        assert(p.x==mid.x && p.y==mid.y);
+        step(&g,FIRE,FIRE);
+        assert(g.count==5 && amount(180,120,161,140,BUILT)==5*GRID*GRID);
+        step(&g,BUILD_KEY,BUILD_KEY);
+        assert(saveGame(&g) && loadGame(&g) && g.pieces[4].motion.pitch==mid.motion.pitch);
+    }
+    puts("PASS empty dam, opposite torque from mirrored pools, tilted split and repair");
 }
 
 static void partition(void) {
@@ -1224,12 +1295,99 @@ static void wetRider(void) {
     dive(&g,4*2654435761u);
     for (int i=0;i<500;i++) {
         step(&g,i ? 0 : FIRE,i ? 0 : FIRE);
-        assert(g.grounded && py(&g)+8==g.pieces[STERN_INDEX].y);
+        deckContact();
     }
     puts("PASS wet deck contact, swim and boost off, free swim and launch splash");
 }
 
+static void wetTurns(void) {
+    // The attempted rotation sweeps into a trapped strip of water.
+    // Translating one cell without turning is legal and must still run.
+    rockWorld();
+    rect(190,120,125,120,AIR);
+    assert(relocate(&g,(Point){210,150}));
+    for (int i=-2;i<=2;i++)
+        assert(restorePiece(&g,(Piece){.x=250+i*GRID,.y=180,.kind=WOOD,.motion={.spin=60,.drift=96}}));
+    rect(266,185,8,1,WATER);
+    rect(266,186,8,1,ROCK);
+    g.cell[185][265]=g.cell[185][274]=ROCK;
+    g.tick=5;
+    idle(1);
+    assert(g.pieces[2].x==251 && !g.pieces[2].motion.pitch);
+    assert(amount(266,185,8,1,WATER)==8 && amount(229,176,45,9,BUILT)==405);
+
+    // A wet top and bottom alone do not form a continuous pool.
+    for (int pool=0;pool<=1;pool++) {
+        rockWorld();
+        rect(190,120,125,120,AIR);
+        assert(relocate(&g,(Point){210,150}));
+        Piece p={.x=250,.y=180,.kind=WOOD,.motion={.pitch=8}};
+        assert(restorePiece(&g,p));
+        for (int x=240;x<=260;x++) {
+            int y=170;
+            while (y<190 && g.cell[y][x]!=BUILT) y++;
+            if (y==190) continue;
+            if (x>=248 && x<=252) g.cell[y-1][x]=WATER;
+            while (g.cell[y][x]==BUILT) y++;
+            rect(x,y,1,205-y,WATER);
+        }
+        if (pool) for (int y=150;y<220;y++) for (int x=210;x<290;x++)
+            if (g.cell[y][x]==AIR) g.cell[y][x]=WATER;
+        int water=amount(190,120,125,120,WATER);
+        // Sample this exact contact pattern before the upper drops spread.
+        for (int y=120;y<240;y++) g.left[y]=W;
+        idle(1);
+        assert(g.pieces[0].y==180-pool && amount(190,120,125,120,WATER)==water);
+    }
+    puts("PASS failed wet turn retries translation, isolated drips and connected tilted lift");
+}
+
+// Two isolated rows in a hold must not consume the search budget
+// before the submerged end gets a turn, in either direction.
+static void trappedLayer(int n,int wall,int dir,int lake) {
+    rockWorld();
+    rect(50,150,W-100,200,AIR);
+    assert(relocate(&g,(Point){90,160}));
+    Piece root={.x=dir>0 ? 90 : W-90,.y=220,.kind=WOOD,.motion={.pitch=dir}};
+    for (int i=0;i<n;i++) for (int j=0;j<=(i==0 || i==wall);j++) {
+        Piece p=root;
+        p.motion.u=dir*i*GRID;
+        p.motion.v=-j*GRID;
+        Point q=plankCell(root,p.motion.u,p.motion.v);
+        p.x=q.x; p.y=q.y;
+        assert(restorePiece(&g,p));
+    }
+    for (int u=-HALF;u<n*GRID+25;u++) {
+        int exposed=lake && u>wall*GRID+HALF;
+        int hold=u>HALF && u<wall*GRID-HALF;
+        for (int v=-HALF-3;v<=20;v++) {
+            if (v<=HALF && !exposed && !(hold && v>=-HALF-2 && v< -HALF)) continue;
+            Point q=plankCell(root,dir*u,v);
+            if (g.cell[q.y][q.x]==AIR) g.cell[q.y][q.x]=WATER;
+        }
+    }
+    // Start asleep so the only wake in this room is an actual move.
+    for (int y=150;y<350;y++) {
+        g.left[y]=W;
+        g.right[y]=g.active[y]=0;
+    }
+    int water=amount(50,150,W-100,200,WATER);
+    saved=g;
+    idle(1);
+    assert(g.pieces[0].y==root.y-lake);
+    assert(amount(50,150,W-100,200,WATER)==water);
+    assert(amount(50,150,W-100,200,BUILT)==(n+2)*GRID*GRID);
+    assert(!!g.active[root.y]==lake);
+    if (!lake) assert(!memcmp(g.cell,saved.cell,sizeof g.cell));
+}
+
 static void immersion(void) {
+    for (int d=-1;d<=1;d+=2) for (int lake=0;lake<=1;lake++) {
+        trappedLayer(7,4,d,lake);
+        trappedLayer(7,5,d,lake);
+        trappedLayer(200,198,d,lake);
+    }
+    puts("PASS mirrored short and long tilted holds, connected lift, mass and idle wake");
     // At 200 planks the two wet layers exceed the entire search queue.
     for (int trial=0;trial<6;trial++) {
         int n=trial==5 ? 200 : 2,x=n==2 ? 246 : 108;
@@ -1336,7 +1494,49 @@ static void compartments(void) {
     puts("PASS dry and falling wells, submerged rise, trapped water and air");
 }
 
+// The stern drops a cell, but the high edge under one boot keeps the
+// rider at row 292. The proposed cabin roof would enter the head at 289.
+static void cabin(void) {
+    const Point wood[]={{473,300},{482,300},{491,300},{500,300},{509,300},{518,300},
+                        {482,291},{527,292},{518,284}};
+    for (int d=-1;d<=1;d+=2) for (int i=0;i<4;i++) {
+        rockWorld();
+        rect(400,250,201,101,AIR);
+        for (unsigned k=0;k<sizeof wood/sizeof wood[0];k++)
+            assert(restorePiece(&g,(Piece){.x=500+d*(wood[k].x-500),.y=wood[k].y,.kind=WOOD}));
+        // Same hull with the rider under the roof, one square over, or
+        // rising at the other end with and without a low rock ceiling.
+        int x=500+d*(i==0 ? 18 : i==1 ? 9 : -27);
+        if (i==2) g.cell[288][x]=ROCK;
+        assert(relocate(&g,(Point){x,292}) && px(&g)==x && py(&g)==292);
+        for (int j=0;j<32;j++) g.cell[305][500-d*j]=WATER;
+        // Sample this waterline before it spreads into the open room.
+        for (int y=250;y<=350;y++) g.left[y]=W;
+        g.tick=1;
+        saved=g;
+        idle(1);
+        assert(g.grounded && px(&g)==x && py(&g)==292-(i==3) && clear(&g,x,py(&g)));
+        assert(amount(400,250,201,101,WATER)==32 && amount(400,250,201,101,BUILT)==9*GRID*GRID);
+        assert(g.pieces[0].motion.pitch==(i%2 ? d : 0));
+        if (!(i%2)) assert(!memcmp(saved.cell,g.cell,sizeof g.cell));
+    }
+    puts("PASS mirrored cabin and rock clearance, legal turns and unchanged mass");
+}
+
 static void hulls(void) {
+    rockWorld();
+    // A one-step turn sweeps the tip of this deck 14 cells.
+    rect(300,120,1000,130,AIR);
+    assert(relocate(&g,(Point){310,145}));
+    for (int k=-50;k<=50;k++)
+        assert(restorePiece(&g,(Piece){.x=800+k*GRID,.y=180,.kind=WOOD,.motion={.spin=60}}));
+    g.cell[187][1250]=ROCK;
+    idle(2);
+    assert(!g.pieces[100].motion.pitch && g.pieces[100].y==182 && g.cell[187][1250]==ROCK);
+    g.cell[187][1250]=AIR;
+    idle(2);
+    assert(g.pieces[100].motion.pitch && g.pieces[100].y>190);
+
     rockWorld();
     rect(190,100,200,150,AIR);
     rect(190,170,200,80,WATER);
@@ -1406,7 +1606,7 @@ static void hulls(void) {
         rect(200,100,100,150,m);
         rect(1400,800,11,7,AIR);
         assert(relocate(&g,(Point){1405,803}));
-        Piece parts[]={{250,175,WOOD,0,0,0},{259,183,WOOD,0,0,0},{257,166,WOOD,0,0,0},{257,157,LAMP,0,0,0}};
+        Piece parts[]={{250,175,WOOD,0,0,.light=0},{259,183,WOOD,0,0,.light=0},{257,166,WOOD,0,0,.light=0},{257,157,LAMP,0,0,.light=0}};
         for (int k=0;k<4;k++) {
             Piece p=parts[k];
             if (k<3) rect(p.x-HALF,p.y-HALF,GRID,GRID,AIR);
@@ -1439,11 +1639,14 @@ int main(void) {
 #endif
     partition();
     repair();
+    wetTurns();
     immersion();
     wetRider();
     reservoirs();
     compartments();
+    cabin();
     hulls();
+    changedFlow();
     launch();
     waterworks();
     wheelBalance();

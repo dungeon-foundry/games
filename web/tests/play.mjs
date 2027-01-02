@@ -406,7 +406,7 @@ const runsOf = ({ buffer }, material, masks = false) => {
 }
 
 function devices(buffer) {
-  assert.equal(buffer.toString('ascii', 0, 4), 'SWCH')
+  assert.match(buffer.toString('ascii', 0, 4), /^SWC[HI]$/)
   const count = buffer.readUInt32LE(buffer.length - 8)
   const first = buffer.length - 8 - 8 * count
   assert.deepEqual([buffer[first + 4], buffer[first + 12]], [5, 5], 'two default drains')

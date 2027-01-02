@@ -37,7 +37,7 @@ static int materialBalance(void) {
 static void tick(void) {
     webTick();
     Point cam=camera(&game);
-    assert(game.mode==BUILD || (cam.x+game.x/128+1==160 && cam.y+game.y/128+1==120));
+    assert(game.mode==BUILD || (abs(cam.x+game.x/128+1-160)<=14 && abs(cam.y+game.y/128+1-120)<=20));
     assert(clear(&game,px(&game),py(&game)));
     swam+=game.wet;
 }
@@ -172,7 +172,7 @@ static void surveyWorks(void) {
         for (int j=-h;j<=h;j++) for (int a=-w;a<=w;a++) {
             int solid=p.kind==WOOD || p.kind==GATE || ((p.kind==BUCKET || p.kind==SPLITTER) && abs(j)<=1);
             int stream=(p.kind==SOURCE && !p.state && a==HALF && j>=2) ||
-                (p.kind==DRAIN && p.y==101 && a==-HALF && j<=-3);
+                (p.kind==DRAIN && p.y==162 && a==-HALF && j<=-3);
             assert(game.cell[p.y+j][p.x+a]==(solid ? BUILT : stream ? WATER : AIR));
         }
         if (p.kind==SOURCE || p.kind==LAVA_SOURCE) assert(p.state==(i!=49));
@@ -4044,14 +4044,55 @@ static void tapBuild(int key) {
     drive(1,0);
 }
 
+static void embark(void) {
+    int x=px(&game);
+    drive(1,FIRE);
+    drive(120,0);
+    assert(game.pieces[42].state && game.grounded && px(&game)<x-25);
+}
+
 static void ship(void) {
     dive(&game,42);
     int x=px(&game),y=py(&game);
     capture("launch");
-    drive(1,FIRE);
-    drive(120,0);
-    assert(game.pieces[42].state && game.grounded && px(&game)<x-25);
+    embark();
     capture("underway");
+    int fall=0,descent=0,splash=0;
+    for (int t=0;t<850;t++) {
+        drive(1,0);
+        Piece p=game.pieces[43];
+        if (!fall && p.motion.pitch<=-6 && px(&game)<x-100) {
+            capture("bow");
+            fall=1;
+        }
+        if (!descent && p.y>=104) {
+            assert(fall && p.motion.fall>0);
+            capture("descent");
+            descent=1;
+        }
+        if (!splash && p.motion.fall<0) {
+            drive(12,0);
+            int foam=0;
+            for (int i=0;i<MOTES;i++) foam+=game.motes[i].kind==WATER && game.motes[i].life>25;
+            assert(foam>=50);
+            capture("impact");
+            splash=1;
+        }
+    }
+    assert(descent && splash && game.grounded && !game.wet);
+    capture("resurfaced");
+    // Fly over the lake, climb the diagonal passage and follow the
+    // high tunnel to the east. No digging or relocation.
+    int gate=game.pieces[42].x;
+    for (int t=0;t<350;t++) {
+        int a=px(&game)-gate;
+        int height=a< -115 ? 121 : a< -62 ? 100+(-62-a)*21/53 : 102;
+        drive(1,RIGHT|(py(&game)>height+3 ? JET : 0));
+        if (t==135) capture("crystal-tunnel");
+    }
+    assert(px(&game)>gate+24 && py(&game)>=96 && py(&game)<110);
+    dive(&game,42);
+    embark();
     drive(12,JET);
     assert(py(&game)<y-8 && !game.grounded);
     drive(1,0);
@@ -4098,6 +4139,85 @@ static void cursorTo(int x,int y) {
         tapBuild((dx<0 ? LEFT : dx>0 ? RIGHT : 0)|(dy<0 ? UP : dy>0 ? DOWN : 0));
     }
     assert(game.cursor.x==x && game.cursor.y==y);
+}
+
+// The central plank covers no home-grid point. At maximum pitch
+// a neighbor also shares its grid square. Navigate using only the hat
+// and buttons, including after leaving the empty socket.
+static void tiltedBuild(void) {
+    for (int pitch=8;pitch<=16;pitch+=8) for (int seam=0;seam<=1;seam++) {
+        workshop(42);
+        int x=game.home.x+17+4*GRID,y=game.home.y-1;
+        box(x-22,y-20,44,40,AIR);
+        tapBuild(BUILD_KEY);
+        Piece mid={.x=x+4,.y=y+4,.kind=WOOD,.motion={.pitch=pitch}};
+        for (int i=-seam;i<=seam;i++) {
+            Point q=plankCell(mid,i*GRID,0);
+            Piece p=mid;
+            p.x=q.x; p.y=q.y; p.motion.u=i*GRID;
+            assert(restorePiece(&game,p));
+        }
+        cursorTo(x,y);
+        tapBuild(BRACE);
+        assert(game.tool==WOOD);
+        if (!seam) game.cell[y-3][x-3]=EARTH;
+        if (seam) tapBuild(RIGHT|DOWN);
+        Piece preview;
+        int k;
+        assert(!resolveBuild(&game,&preview,&k) && k==seam);
+        tapBuild(JET);
+        assert(game.count==2*seam);
+        if (!seam) {
+            assert(game.cell[y-3][x-3]==EARTH);
+            continue;
+        }
+        tapBuild(LEFT|UP);
+        assert(!resolveBuild(&game,&preview,&k) && k==0);
+        tapBuild(RIGHT|DOWN);
+        assert(resolveBuild(&game,&preview,&k) && k<0);
+        assert(preview.x==mid.x && preview.y==mid.y && preview.motion.pitch==pitch);
+        tapBuild(FIRE);
+        assert(game.count==3 && !memcmp(&preview,&game.pieces[2],sizeof preview));
+        tapBuild(BUILD_KEY);
+        assert(loadGame(&game) && game.count==3);
+    }
+    puts("PASS virtual pad, tilted corners, seam selection, removal, repair and reload");
+}
+
+static void woodGrid(void) {
+    workshop(42);
+    int x=game.home.x+17+4*GRID,y=game.home.y-1;
+    box(x-22,y-24,80,54,AIR);
+    tapBuild(BUILD_KEY);
+    assert(restorePiece(&game,(Piece){.x=x,.y=y-13,.kind=WOOD,.motion={.pitch=8}}));
+    cursorTo(x,y);
+    tapBuild(BRACE);
+    tapBuild(DOWN);
+    assert(game.cursor.y==y+3);
+    tapBuild(PREV);
+    assert(game.tool==STONE && game.cursor.y==y);
+    tapBuild(RIGHT);
+    tapBuild(FIRE);
+    tapBuild(DOWN);
+    tapBuild(FIRE);
+    assert(game.count==3 && nearby(BUILT,x+GRID-HALF,y-HALF,GRID,2*GRID)==2*GRID*GRID);
+    cursorTo(x,y);
+    tapBuild(BRACE);
+    tapBuild(LEFT|UP);
+    assert(game.cursor.x==x-3 && game.cursor.y==y-3);
+    tapBuild(BRACE);
+    assert(game.tool==GATE && game.cursor.x==x && game.cursor.y==y);
+    tapBuild(PREV);
+    tapBuild(DOWN);
+    // Travel sideways out of fine steps and back without changing tools.
+    for (int i=0;i<10;i++) tapBuild(RIGHT);
+    assert(game.cursor.x>x+2*GRID && game.cursor.y==y);
+    cursorTo(x,y);
+    drive(400,LEFT|UP);
+    drive(1,0);
+    tapBuild(PREV);
+    assert(game.tool==STONE && game.cursor.x==HALF+2 && game.cursor.y==HALF+2);
+    puts("PASS Wood to Stone seam, diagonal tool switch, travel and flush rim");
 }
 
 static void place(int kind,int dx,int y) {
@@ -4322,7 +4442,7 @@ static void gateOverlap(void) {
             workshop(42);
             int x=px(&game),y=py(&game);
             box(x-14,y-14,29,29,AIR);
-            assert(restorePiece(&game,(Piece){x+dx*distance,y+dy*distance,GATE,1,0,0}));
+            assert(restorePiece(&game,(Piece){x+dx*distance,y+dy*distance,GATE,1,0,.light=0}));
             int a=x+dx*(edge+1),b=y+dy*(edge+1);
             game.cell[b][a]=EARTH;
             int aim=dx ? (dx<0 ? LEFT : RIGHT) : (dy<0 ? UP : DOWN);
@@ -4345,7 +4465,7 @@ static void switchMining(void) {
             tapBuild(BUILD_KEY);
             place(LAMP,0,y-1);
             tapBuild(BUILD_KEY);
-        } else assert(restorePiece(&game,(Piece){x,y,GATE,1,0,0}));
+        } else assert(restorePiece(&game,(Piece){x,y,GATE,1,0,.light=0}));
         drive(1,BRACE|DOWN|FIRE);
         assert(game.cell[y+6][x]==AIR && game.count==1 && game.pieces[0].state==k);
         drive(1,0);
@@ -4356,7 +4476,7 @@ static void switchMining(void) {
         box(x-8,y-10,25,14,AIR);
         box(x-8,y+4,25,6,ROCK);
         box(x+5,y+4,9,1,AIR);
-        assert(restorePiece(&game,(Piece){x+9,y,GATE,1,0,0}));
+        assert(restorePiece(&game,(Piece){x+9,y,GATE,1,0,.light=0}));
         int m=(int[]){SAND,EARTH,OBSIDIAN}[k];
         // Confine loose grains at the far edge despite random lateral drift.
         box(x+14,y-4,1,9,ROCK);
@@ -4946,7 +5066,7 @@ static void checkRim(int index,int slope) {
 static void stackedBuckets(void) {
     cueShelf(920);
     int x=px(&game)+21,y=py(&game);
-    for (int i=0;i<2;i++) assert(restorePiece(&game,(Piece){x,y+i*GRID,BUCKET,0,0,0}));
+    for (int i=0;i<2;i++) assert(restorePiece(&game,(Piece){x,y+i*GRID,BUCKET,0,0,.light=0}));
     box(x-5,y-26,1,50,ROCK);
     box(x+5,y-26,1,50,ROCK);
     box(x-4,y-26,GRID,25,WATER);
@@ -5105,9 +5225,9 @@ static void liquidCues(void) {
     }
     cueShelf(920);
     int x=px(&game)+22,y=py(&game);
-    assert(restorePiece(&game,(Piece){x,y-12,SPLITTER,BOTH,0,WIDE_TRAY}));
-    assert(restorePiece(&game,(Piece){x-GRID,y,BUCKET,0,0,0}));
-    assert(restorePiece(&game,(Piece){x+GRID,y,BUCKET,0,0,0}));
+    assert(restorePiece(&game,(Piece){x,y-12,SPLITTER,BOTH,0,.light=WIDE_TRAY}));
+    assert(restorePiece(&game,(Piece){x-GRID,y,BUCKET,0,0,.light=0}));
+    assert(restorePiece(&game,(Piece){x+GRID,y,BUCKET,0,0,.light=0}));
     for (int t=0;t<27;t++) {
         game.cell[y-14][x-1]=LAVA;
         game.cell[y-14][x+1]=OIL;
@@ -5123,7 +5243,7 @@ static void liquidCues(void) {
     // Alternate sides of one tipped bucket, then leave just the center.
     cueShelf(920);
     x=px(&game)+22; y=py(&game);
-    assert(restorePiece(&game,(Piece){x,y,BUCKET,3,1,0}));
+    assert(restorePiece(&game,(Piece){x,y,BUCKET,3,1,.light=0}));
     memcpy(game.contents[0].cell,(uint8_t[]){LAVA,OIL,WATER},3);
     for (int i=0;i<3;i++) {
         int side=(int[]){-1,1,0}[i];
@@ -5196,7 +5316,7 @@ static void visualCues(void) {
     for (int wide=0;wide<=1;wide++) {
         cueShelf(1310);
         int x=px(&game)+9+wide*GRID,y=py(&game);
-        assert(restorePiece(&game,(Piece){x,y,SPLITTER,0,0,wide}));
+        assert(restorePiece(&game,(Piece){x,y,SPLITTER,0,0,.light=wide}));
         drive(1,BRACE|RIGHT);
         for (int i=0;i<3;i++) {
             assert(swingTarget(&game,&hit)==0 && game.pieces[0].state==i);
@@ -5213,12 +5333,12 @@ static void visualCues(void) {
     // tile in front of it takes the blow instead.
     cueShelf(920);
     int ax=px(&game),ay=py(&game);
-    assert(restorePiece(&game,(Piece){ax+14,ay+4,LAMP,0,0,0}));
+    assert(restorePiece(&game,(Piece){ax+14,ay+4,LAMP,0,0,.light=0}));
     box(ax+4,ay-6,1,13,ROCK);
     drive(1,BRACE|RIGHT);
     assert(swingTarget(&game,&hit)<0);
     box(ax+4,ay-6,1,13,AIR);
-    assert(restorePiece(&game,(Piece){ax+8,ay-5,STONE,0,0,0}));
+    assert(restorePiece(&game,(Piece){ax+8,ay-5,STONE,0,0,.light=0}));
     assert(swingTarget(&game,&hit)==1);
     drive(1,FIRE);
     assert(game.count==1 && !game.pieces[0].state);
@@ -5252,8 +5372,8 @@ static void visualCues(void) {
     // outlet, then continue downstream. A steady feed must not rearm it.
     cueShelf(920);
     int x=px(&game)+10,y=py(&game);
-    assert(restorePiece(&game,(Piece){x,y,SOURCE,1,0,0}));
-    assert(restorePiece(&game,(Piece){x+4,y+12,SPLITTER,0,0,WIDE_TRAY}));
+    assert(restorePiece(&game,(Piece){x,y,SOURCE,1,0,.light=0}));
+    assert(restorePiece(&game,(Piece){x+4,y+12,SPLITTER,0,0,.light=WIDE_TRAY}));
     game.cell[y+14][x+4-GRID]=ROCK;
     drive(1,BRACE|RIGHT|FIRE);
     for (int i=1;i<=28;i++) {
@@ -5280,8 +5400,8 @@ static void visualCues(void) {
 
     cueShelf(920);
     x=px(&game)+21; y=py(&game);
-    assert(restorePiece(&game,(Piece){x-4,y-15,SOURCE,0,0,0}));
-    assert(restorePiece(&game,(Piece){x,y,BUCKET,0,0,0}));
+    assert(restorePiece(&game,(Piece){x-4,y-15,SOURCE,0,0,.light=0}));
+    assert(restorePiece(&game,(Piece){x,y,BUCKET,0,0,.light=0}));
     for (int i=0;i<70 && !game.pieces[1].turn;i++) {
         drive(1,0);
         int n=game.pieces[1].state;
@@ -5384,6 +5504,8 @@ int main(void) {
     SDL_FlushEvents(SDL_FIRSTEVENT,SDL_LASTEVENT);
     assert(!loadGame(&game) && !game.saveError);
     ship();
+    tiltedBuild();
+    woodGrid();
     boarding();
     surfaceCard();
     coveredHome();

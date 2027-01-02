@@ -380,7 +380,6 @@ static void terrain(const Game *g,Point cam) {
             }
         }
     }
-    // Crystal fans grow only on surviving, exposed ledges.
 }
 
 // Clip the whole puff, including its rim, to cells reached by steam.
@@ -787,7 +786,7 @@ static void spanner(const Game *g,Point cam,Piece p) {
 
     // Keep the jaws above the hand, clear of the nearest gate or port.
     int d=g->facing;
-    x=160+7*d; y=116;
+    x=cam.x+g->x/128+1+7*d; y=cam.y+g->y/128-3;
     for (int layer=1;layer>=0;layer--) {
         for (int i=0;i<10;i++) disk(x+d*i/4,y+4-i,1+layer,layer ? INK : GOLD);
         for (int i=0;i<5;i++) for (int j=-1;j<=1;j+=2) {
@@ -1207,18 +1206,14 @@ static void picture(int x,int y,Piece p) {
         }
         break;
     case WOOD:
-        box(x-9,y-9,18,18,INK);
-        box(x-9,y-8,18,2,GOLD);
-        box(x-8,y-8,12,1,CREAM);
-        box(x-8,y-5,16,11,0x793634);
-        box(x-8,y-5,16,4,0xce6536);
-        box(x-8,y,16,3,0xa84a2a);
-        box(x-9,y+6,18,2,0x226281);
-        for (int i=-1;i<=1;i+=2) {
-            dot(x+6*i,y-4,CREAM);
-            dot(x+6*i,y+1,GOLD);
+        box(x-9,y-9,18,18,0x552f28);
+        for (int j=0;j<3;j++) {
+            int v=y-8+6*j;
+            box(x-8,v,16,5,j==1 ? 0xb36a3c : 0xcb8249);
+            box(x-8,v,16,1,0xe29d5e);
+            box(x-7+3*j,v+2,6,1,0xa35c33);
+            box(x+1-j,v+3,5,1,0xd78c50);
         }
-        disk(x,y,4,INK); disk(x,y,3,GOLD); disk(x,y,2,0x14487a); dot(x-1,y-1,MINT);
         break;
     case ROTOR:
         disk(x,y,9,INK); disk(x,y,8,0xb96532); disk(x,y,6,INK);
@@ -1331,11 +1326,16 @@ static void tilePicture(int x,int y,Piece p,int preview,Cue cue,const uint8_t *d
     else if (p.kind==WOOD) picture(GRID,GRID,p);
     else picture(ICON/2,ICON/2,p);
     screen=frame;
-    for (int j=0;j<2*GRID;j++) for (int i=0;i<2*radius;i++) {
-        Color c=direct ? tile[j][i] : tile[compact[j]][compact[i]];
-        int a=x-radius+i,b=y-GRID+j;
-        if (c && (unsigned)a<320 && (unsigned)b<240)
-            dot(a,b,preview ? mix(frame[b][a],c,165) : c);
+    // Each material cell carries its four original pixels together.
+    for (int j=0;j<GRID;j++) for (int i=0;i<radius;i++) {
+        Point q=plankCell(p,i-radius/2,j-HALF);
+        int a=x+2*(q.x-p.x)-1,b=y+2*(q.y-p.y)-1;
+        for (int v=0;v<2;v++) for (int u=0;u<2;u++) {
+            int sx=2*i+u,sy=2*j+v;
+            Color c=direct ? tile[sy][sx] : tile[compact[sy]][compact[sx]];
+            if (c && (unsigned)(a+u)<320 && (unsigned)(b+v)<240)
+                dot(a+u,b+v,preview ? mix(frame[b+v][a+u],c,165) : c);
+        }
     }
 }
 
@@ -1344,19 +1344,35 @@ static void pauseBars(int x,int y) {
     for (int i=-1;i<=1;i+=2) box(x+i*3-1,y-4,3,9,CREAM);
 }
 
-// A raised end gets a pennant only where there is room above it.
-static void pennant(const Game *g,Piece p,int x,int y) {
-    if (p.state || p.y<17 || g->cell[p.y+HALF+1][p.x]!=BUILT) return;
-    for (int j=5;j<=16;j++) for (int i=-1;i<=7;i++)
-        if (p.x+i>=W || g->cell[p.y-j][p.x+i]!=AIR) return;
-    box(x-1,y-30,3,21,INK); box(x,y-30,1,20,GOLD);
-    for (int i=0;i<14;i++) {
-        int b=y-28+i/3+wave(i+g->tick/6,4)/2;
-        box(x+1+i,b-1,1,12-i*2/3,INK);
-        box(x+1+i,b,1,10-i*2/3,0xf33351);
-        if (i<9) box(x+1+i,b+1,1,2,CREAM);
+// Crystals grow from exposed cave walls. Removing their support
+// removes the light too. They occupy no cells or device slots.
+static void crystals(const Game *g,Point cam) {
+    int left=(0-cam.x)/2-15,top=(0-cam.y)/2-18;
+    for (int i=left<2 ? 2 : left;i<left+190 && i<W-2;i++) {
+        if (i%23!=hash(i/23,14)%17) continue;
+        for (int j=top<110 ? 110 : top;j<top+156 && j<H-3;j++) {
+            if (g->cell[j][i]!=ROCK && g->cell[j][i]!=EARTH) continue;
+            int d=g->cell[j+1][i]==AIR ? 1 : -1;
+            if (g->cell[j+d][i]!=AIR || g->cell[j+2*d][i]!=AIR) continue;
+            int x=cam.x+2*i,y=cam.y+2*j;
+            unsigned h=hash(i,j);
+            Color c=h&1 ? 0x58fff4 : 0xac8aff;
+            halo(x,y+d*9,26,c);
+            for (int k=-1;k<=1;k++) {
+                int len=6+((h>>(5+k*3))&7)+(k ? 0 : 7);
+                for (int t=0;t<len;t++) {
+                    int u=x+k*(5+t/4),v=y+d*t;
+                    int r=(len-t)/3;
+                    if (r>3) r=3;
+                    box(u-r,v,2*r+1,1,mix(0x222965,c,112+t*100/len));
+                    box(u-r,v,r+1,1,c);
+                    if (t>len/2) dot(u-r,v,0xe1ffff);
+                }
+            }
+            if (wave(g->tick/4+i,32)<4) star(x,y+17*d,2,CREAM);
+            j+=14;
+        }
     }
-    disk(x,y-31,2,INK); disk(x,y-31,1,GOLD);
 }
 
 static void structures(const Game *g,Point cam) {
@@ -1397,13 +1413,9 @@ static void structures(const Game *g,Point cam) {
             continue;
         }
         int margin=wideTray(p) ? 3*GRID : p.kind==WOOD ? 16 : 12;
-        if (x< -margin || x>=320+margin || y<-12 || y>(p.kind==WOOD ? 272 : 251)) continue;
+        if (x< -margin || x>=320+margin || y< -margin || y>=240+margin) continue;
         Cue cue=g->fx.cue[i];
-        if (p.kind==WOOD && g->mode!=BUILD) {
-            picture(x,y,p);
-            pennant(g,p,x,y);
-        }
-        else tilePicture(x,y,p,0,cue,g->contents[i].cell);
+        tilePicture(x,y,p,0,cue,g->contents[i].cell);
         if (p.kind==BUCKET && cue.motion) {
             int t=POUR_TICKS-cue.motion;
             for (int d=-1;d<=1;d++) {
@@ -1470,7 +1482,12 @@ static void building(const Game *g,Point cam,const char *buttons) {
     if (k>=g->count) w=h=17; // Rim pit spans the full opening.
     for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2) {
         int gap=(SNAP_TICKS-stamp)/2;
+        Point q=plankCell(preview,HALF*i,HALF*j);
         int a=x+(w+lift)*i,b=y+(h+lift)*j;
+        if (preview.motion.pitch) {
+            a=x+2*(q.x-preview.x)+(1+lift)*i;
+            b=y+2*(q.y-preview.y)+(1+lift)*j;
+        }
         if (stamp) star(a+i*(gap+2),b+j*(gap+2),stamp/3,GOLD);
         int u=a-1-(i>0 ? 6 : 0),v=b-1-(j>0 ? 6 : 0);
         box(u-1,b-2,11,5,INK); box(a-2,v-1,5,11,INK);
@@ -1643,6 +1660,7 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
         dot(i,j,mix(cave[zone][j][i],cave[zone+1][j][i],weight));
     sky(g,cam);
     for (int i=0;i<MILLS;i++) waterwheel(millCenter(g,i),g->mills[i],cam);
+    crystals(g,cam);
     terrain(g,cam);
     int darkness=zone==4 ? 256 : zone==3 ? weight : 0;
     if (darkness) for (int j=0;j<240;j++) for (int i=0;i<320;i++) {
@@ -1666,7 +1684,13 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
             0x555962,0xcfffff,MINT,0xff89c5,0xd4ff79,GOLD,0xffb67d,0xffb67d,0xd4ff79,0xff89c5,0x9384b5,0xffeee0};
         _Static_assert(sizeof colors/sizeof *colors==PUFF+1,"missing particle color");
         Color c=colors[p->kind];
-        if (p->chip) fragment(p,x,y,c);
+        if (p->kind==WATER && p->life>25) {
+            // The long-lived impact drops break into smaller beads.
+            int r=p->life>40 ? 3 : 2;
+            disk(x,y,r,0x47d6fb);
+            disk(x,y-1,r-1,0xeaffff);
+            dot(x+1,y+4,MINT);
+        } else if (p->chip) fragment(p,x,y,c);
         else if (p->kind==PUFF) puff(g,cam,x,y,2,c);
         else if (p->kind==FLAME) {
             unsigned h=hash(p->vx,p->vy);
@@ -1693,7 +1717,7 @@ void draw(const Game *g,Color pixels[240][320],const char *buttons) {
 #ifdef __EMSCRIPTEN__
     if (g->mode==PLAY && g->mouseAim && !g->wheel && target<0) {
         int r=g->dx && g->dy ? 18 : 25;
-        int x=160+r*g->dx,y=120+r*g->dy;
+        int x=cam.x+g->x/128+1+r*g->dx,y=cam.y+g->y/128+1+r*g->dy;
         disk(x,y,4,INK); disk(x,y,3,MINT); disk(x,y,1,INK);
     }
 #endif

@@ -1117,7 +1117,10 @@ static void launch(void) {
             tipped|=bow.y>=stern.y+6 && px(&g)<x-95;
             if (py(&g)>deepest) deepest=py(&g);
             wet+=g.wet && py(&g)>120;
-            if (!impact && stern.motion.fall<0) impact=t;
+            if (!impact && stern.motion.fall<0) {
+                assert(px(&g)<x-100);
+                impact=t;
+            }
             for (int k=0;k<6;k++) {
                 Piece p=g.pieces[STERN_INDEX+k];
                 Point center=plankCell(g.pieces[STERN_INDEX],-(k==5 ? 4 : k)*GRID,k==5 ? -GRID : 0);
@@ -1132,8 +1135,37 @@ static void launch(void) {
         printf("launch %u, wait %d, impact %d, depth %d, wet %d, dry %d, pitch %d\n",
                i,live ? wait[i] : -1,impact,deepest,wet,!g.wet,g.pieces[STERN_INDEX].motion.pitch);
         assert(tipped && (live || reloaded) && impact && deepest>=150 && wet>5 && wet<240);
-        assert(px(&g)<x-100 && py(&g)>120 && py(&g)<150 && !g.wet);
+        assert(py(&g)>120 && py(&g)<150 && !g.wet);
         assert(abs(g.pieces[STERN_INDEX].motion.pitch)<=2);
+        // A dry rider can still be parked against the shaft. Keep the
+        // controls released for a full minute after splashdown.
+        int gate=g.pieces[42].x;
+        for (int t=1350;t<impact+3600;t++) {
+            idle(1);
+            deckContact();
+            if (!live) assert(amount(left,2,292,184,WATER)==water+g.sprayDelta);
+            Piece stern=g.pieces[STERN_INDEX],bow=g.pieces[STERN_INDEX+4];
+            assert(stern.x+HALF<gate);
+            if (t>=impact+1800) {
+                assert(bow.x-HALF>gate-150 && !g.wet);
+                assert(py(&g)>120 && py(&g)<150 && abs(stern.motion.pitch)<=2);
+            }
+        }
+        // The delayed ride can stop under a low ceiling. Walk back,
+        // boost over the raised plank, then swim to the diagonal exit.
+        if (live && wait[i]==2) {
+            for (int t=0;t<180;t++) {
+                int boost=t>=45 && t<60;
+                step(&g,LEFT|(boost ? JET : 0),t==45 ? JET : 0);
+            }
+            assert(px(&g)<gate-90);
+            for (int t=0;t<310;t++) {
+                int a=px(&g)-gate;
+                int height=a< -115 ? 121 : a< -62 ? 100+(-62-a)*21/53 : 102;
+                step(&g,RIGHT|(py(&g)>height+3 ? JET : 0),0);
+            }
+            assert(px(&g)>gate+24 && py(&g)>=96 && py(&g)<110);
+        }
     }
 }
 
@@ -1182,6 +1214,70 @@ static void changedFlow(void) {
         assert(saveGame(&g) && loadGame(&g) && g.pieces[4].motion.pitch==mid.motion.pitch);
     }
     puts("PASS empty dam, opposite torque from mirrored pools, tilted split and repair");
+}
+
+// Mirror the pool and sweep every supply width that fits beneath the
+// raised outer plank. Settle takes the eastern drop in both pools.
+static void lakeCurrent(void) {
+    enum { DRAW, STILL, BLOCKED, BRANCH, OVERHANG, PAIRED, WET_EDGE, GAP, FLAT, LEVEL, LOW, CLEAR, WIDE, OUTLET };
+    for (int d=-1;d<=1;d+=2) for (int test=DRAW;test<=OUTLET;test++)
+    for (int width=1;width<=(test==WET_EDGE ? GRID : 1);width++) {
+        rockWorld();
+        rect(200,150,101,35,AIR);
+        rect(200,185,101,32,WATER);
+        int lip=250+51*d;
+        g.cell[185][lip]=g.cell[185][lip+d]=AIR;
+        rect(lip+d,186,1,17,WATER);
+        g.cell[203][lip+d]=AIR;
+        int feed=250+28*d,x=250,y=180,r=1;
+        if (test==BRANCH) { feed=250-46*d; x-=20*d; }
+        if (test==OVERHANG) feed=250-18*d;
+        int stepped=test==WET_EDGE || test==GAP;
+        int drops=width;
+        if (test==GAP) drops=3;
+        if (test==PAIRED) { feed=250-22*d; drops=2; }
+        if (stepped) feed=250-13*d;
+        int branch=test>=BRANCH && test<=GAP;
+        if (branch) { y-=GRID+stepped; r=2; }
+        if (test>=FLAT && test<=CLEAR) { feed=250-28*d; r=2; }
+        // A level low passage stays navigable. A descending bank must
+        // leave a plank of headroom at the end of the coasting reserve.
+        if (test==LEVEL) rect(200,150,101,18,ROCK);
+        if (test==LOW || test==CLEAR) rect(d>0 ? 280 : 200,150,21,test==LOW ? 18 : 17,ROCK);
+        if (test==WIDE) { feed=250-48*d; x-=12*d; r=3; }
+        if (test==OUTLET) { feed=250-28*d; x+=18*d; r=2; }
+        if (test!=STILL) for (int i=0;i<drops;i++) g.cell[184][feed+i*d]=WATER;
+        if (test==GAP) g.cell[184][feed+d]=AIR;
+        if (test==BLOCKED) g.cell[185][250+20*d]=ROCK;
+        for (int k=-r;k<=r;k++)
+            assert(restorePiece(&g,(Piece){.x=x+k*GRID,.y=y,.kind=WOOD}));
+        // Both deck ends are dry. Lift the outer two lower planks
+        // one cell to hold the supply along the wet edge.
+        if (branch) for (int k=-1;k<=1;k++) {
+            int bottom=stepped && k ? 179 : 180;
+            assert(restorePiece(&g,(Piece){.x=x+k*GRID,.y=bottom,.kind=WOOD}));
+        }
+        assert(relocate(&g,(Point){x,y-8}));
+        int water=amount(198,150,105,68,WATER);
+        g.tick=2;
+        idle(1);
+        int spill=0;
+        for (int i=0;i<g.motionCount;i++) {
+            Flow f=g.flows[i];
+            if (f.y==185 && f.dx*d>0) {
+                if (test>=BRANCH) assert(f.x==feed+(d>0 ? drops-1 : 0) && f.x+f.dx==lip-d);
+                spill++;
+            }
+        }
+        assert(!!spill==(test!=STILL));
+        int move=test!=STILL && test!=BLOCKED && test!=LOW && test!=OUTLET;
+        // A gap cannot extend the chosen drop back to the tail. The
+        // opposite spill already starts at the tail and crosses the deck.
+        if (test==GAP && d>0) move=0;
+        assert(g.pieces[r].x==x+move*d && px(&g)==g.pieces[r].x);
+        assert(g.grounded && amount(198,150,105,68,WATER)==water);
+    }
+    puts("PASS mirrored deep lake draw, stopped, screened, branched and wide hull currents and outlet clearance");
 }
 
 static void partition(void) {
@@ -1637,6 +1733,7 @@ int main(void) {
     const char *root=getenv("XDG_DATA_HOME");
     if (!root || !strstr(root,"/build/siltwake/saves.")) return 1;
 #endif
+    lakeCurrent();
     partition();
     repair();
     wetTurns();

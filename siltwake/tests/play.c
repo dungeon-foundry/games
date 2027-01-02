@@ -4044,10 +4044,39 @@ static void tapBuild(int key) {
     drive(1,0);
 }
 
+typedef struct { int immersed,dry,surfaced,sheet,rewet; } Crossing;
+
+static void rideTick(Piece *stern,Crossing *c) {
+    drive(1,0);
+    int x=px(&game),y=py(&game),contact=0;
+    for (int i=-2;i<=2;i++) contact|=game.cell[y+4][x+i]==BUILT;
+    assert(game.grounded && contact && abs(x-stern->x)<=HALF+2);
+    if (y>120 && game.wet) c->immersed=1;
+    if (!c->immersed) return;
+    if (!c->surfaced) {
+        c->dry=game.wet || stern->motion.fall ? 0 : c->dry+1;
+        if (c->dry<30) return;
+        c->surfaced=1;
+    }
+    assert(y>120 && y<150);
+    // The falling stream is intermittent. Only allow spray at a sheet
+    // seen within the last six ticks and within a plank of the rider.
+    if (c->sheet) c->sheet--;
+    for (int i=0;i<game.motionCount;i++) {
+        Flow f=game.flows[i];
+        if (f.dy>40 && abs(f.x-x)<=HALF && f.y<y && f.y+f.dy>=y-GRID) c->sheet=6;
+    }
+    if (game.wet) {
+        c->rewet++;
+        assert(c->sheet && c->rewet<=24);
+    }
+}
+
 static void embark(void) {
     int x=px(&game);
     drive(1,FIRE);
-    drive(120,0);
+    Crossing c={0};
+    for (int i=0;i<120;i++) rideTick(&game.pieces[43],&c);
     assert(game.pieces[42].state && game.grounded && px(&game)<x-25);
 }
 
@@ -4057,9 +4086,10 @@ static void ship(void) {
     capture("launch");
     embark();
     capture("underway");
+    Crossing c={0};
     int fall=0,descent=0,splash=0;
     for (int t=0;t<850;t++) {
-        drive(1,0);
+        rideTick(&game.pieces[43],&c);
         Piece p=game.pieces[43];
         if (!fall && p.motion.pitch<=-6 && px(&game)<x-100) {
             capture("bow");
@@ -4071,7 +4101,7 @@ static void ship(void) {
             descent=1;
         }
         if (!splash && p.motion.fall<0) {
-            drive(12,0);
+            for (int k=0;k<12;k++) rideTick(&game.pieces[43],&c);
             int foam=0;
             for (int i=0;i<MOTES;i++) foam+=game.motes[i].kind==WATER && game.motes[i].life>25;
             assert(foam>=50);
@@ -4079,7 +4109,9 @@ static void ship(void) {
             splash=1;
         }
     }
-    assert(descent && splash && game.grounded && !game.wet);
+    assert(descent && splash && c.surfaced);
+    for (int t=0;game.wet && t<6;t++) rideTick(&game.pieces[43],&c);
+    assert(!game.wet);
     capture("resurfaced");
     // Fly over the lake, climb the diagonal passage and follow the
     // high tunnel to the east. No digging or relocation.
@@ -4258,12 +4290,22 @@ static void boarding(void) {
     assert(game.grounded && (offset==-4 || offset==-5) && stern->x<start-10);
     assert(game.pieces[45].kind==WOOD && game.pieces[45].x==stern->x-GRID);
     start=stern->x;
+    Crossing c={0};
     for (int i=0;i<100;i++) {
-        drive(1,0);
+        rideTick(stern,&c);
         assert(game.grounded && px(&game)==stern->x+offset && py(&game)==stern->y-8);
     }
     assert(stern->x<=start-33);
-    puts("PASS pad-built moving deck, airborne boarding across seam and 100 ticks riding");
+    for (int t=0;t<4000;t++) {
+        rideTick(stern,&c);
+        if (t==849) assert(c.surfaced);
+    }
+    assert(abs(stern->motion.pitch)<=2 && py(&game)>120 && py(&game)<150);
+    assert(game.grounded && !game.wet && px(&game)>x-100 && px(&game)<x);
+    capture("open-lake");
+    drive(12,JET);
+    assert(!game.grounded && game.vy<0);
+    puts("PASS pad-built moving deck, airborne boarding across seam, lake crossing and boost");
 }
 
 // Gameplay card, from the starting shelf with only the virtual pad.

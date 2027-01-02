@@ -2845,8 +2845,8 @@ int draining(const Game *g,int i,int x,int y) {
 }
 
 // Ice and wood both need unbroken water between the hull and the spill.
-static int touchingFlow(const Game *g,Flow f,int x,int y,int radius) {
-    if (!f.dx || f.y<=y || f.y>y+4 || !overlaps(f,x,radius)) return 0;
+static int touchingFlow(const Game *g,Flow f,int x,int y,int radius,int depth) {
+    if (!f.dx || f.y<=y || f.y>y+depth || !overlaps(f,x,radius)) return 0;
     while (y<f.y && g->cell[y+1][x]==WATER) y++;
     if (y!=f.y) return 0;
     int end=f.x+f.dx;
@@ -2858,29 +2858,17 @@ static int touchingFlow(const Game *g,Flow f,int x,int y,int radius) {
     return 1;
 }
 
-// Sample the moving water across a hull or suit. The rim still handles
-// collision, and thrust always wins against both the pull and the falls.
-static Point current(const Game *g,int x,int y,int radius,int lateral) {
-    Point push={0};
-    // Water spans arrive bottom-up. Planks only need horizontal spills
-    // under the hull, even with thousands of unrelated falls elsewhere.
+static int firstFlow(const Game *g,int y) {
     int first=0,last=g->motionCount;
-    if (lateral) while (first<last) {
+    while (first<last) {
         int mid=(first+last)/2;
-        if (g->flows[mid].y>y+3) first=mid+1;
+        if (g->flows[mid].y>y) first=mid+1;
         else last=mid;
     }
-    for (int i=first;i<g->motionCount;i++) {
-        Flow f=g->flows[i];
-        if (lateral && f.y<y) break;
-        if (lateral) {
-            if (touchingFlow(g,f,x,y-1,radius)) push.x=f.dx>0 ? 1 : -1;
-            continue;
-        }
-        if (!flowReaches(f,x,y,radius,0)) continue;
-        if (f.dy) push.y=1;
-        else if (g->cell[f.y][x]==WATER) push.x=f.dx>0 ? 1 : -1;
-    }
+    return first;
+}
+
+static Point rimPull(const Game *g,int x,int y,Point push) {
     for (int i=0;i<RIVERS;i++) {
         Point p=g->rivers[i].drain;
         int a=p.x-x,b=p.y-y;
@@ -2889,6 +2877,61 @@ static Point current(const Game *g,int x,int y,int radius,int lateral) {
         push.y=b>0;
     }
     return push;
+}
+
+typedef struct { int16_t lo,hi; } HullSpan;
+
+// Reserve a plank and its coast at a nearby outlet. Avoid a descending
+// bank that cuts into the hull's room to rise, even with a dry bow.
+static int throughFlow(const Game *g,Flow f,int d,int tail,int edge,int top) {
+    if ((f.x-edge)*d>0 || (f.x+f.dx-edge)*d<2*GRID) return 0;
+    for (int y=top-1;y>=0 && y>=top-GRID;y--)
+        if (openCell(g->cell[y][edge]) && !openCell(g->cell[y][edge+2*GRID*d])) return 0;
+
+    // Settle takes one drop from the supply. Trace both water rows
+    // from the wet tail up to (but not including) the consumed drop.
+    for (int x=tail;(f.x-x)*d>0;x+=d)
+        if (g->cell[f.y-1][x]!=WATER || g->cell[f.y][x]!=WATER) return 0;
+    return g->cell[f.y][f.x]==WATER;
+}
+
+static int woodCurrent(const Game *g,int x,int y,int deep,HullSpan hull,int top,HullSpan contact,
+                       int8_t *through) {
+    int push=0;
+    for (int i=firstFlow(g,y+4);i<g->motionCount;i++) {
+        Flow f=g->flows[i];
+        if (f.y<=y) break;
+        if (!f.dx) continue;
+        int d=f.dx>0 ? 1 : -1;
+        if (deep) {
+            int edge=d>0 ? hull.hi : hull.lo;
+            int end=f.x+f.dx;
+            int ahead=(end-edge)*d;
+            // Keep short interior currents and distant spills as recorded.
+            if (ahead>=0 && ahead<=hull.hi-hull.lo) {
+                int tail=d>0 ? contact.lo : contact.hi;
+                if (!through[i]) through[i]=throughFlow(g,f,d,tail,edge,top) ? 1 : -1;
+                if (through[i]<0) continue;
+                // Sample the same span whichever supply drop was taken.
+                f.x=tail;
+                f.dx=end-tail;
+            }
+        }
+        if (!touchingFlow(g,f,x,y,HALF,4)) continue;
+        push=d;
+    }
+    return rimPull(g,x,y+1,(Point){push,0}).x;
+}
+
+static Point current(const Game *g,int x,int y,int radius) {
+    Point push={0};
+    for (int i=0;i<g->motionCount;i++) {
+        Flow f=g->flows[i];
+        if (!flowReaches(f,x,y,radius,0)) continue;
+        if (f.dy) push.y=1;
+        else if (g->cell[f.y][x]==WATER) push.x=f.dx>0 ? 1 : -1;
+    }
+    return rimPull(g,x,y,push);
 }
 
 // One index per tick. Moved wood collides through BUILT. Fixed devices
@@ -2907,8 +2950,6 @@ static int moored(const Game *g,const Bins *bins,Piece plank) {
         }
     return protectedSite(g,plank);
 }
-
-typedef struct { int16_t lo,hi; } HullSpan;
 
 static void widen(HullSpan *s,int center) {
     if (!s->hi || center-HALF<s->lo) s->lo=center-HALF;
@@ -3215,6 +3256,27 @@ static int turnHull(Game *g,const Bins *bins,Piece **hull,int n,int rider,int an
     return ok;
 }
 
+enum { CURRENT_REACH=144 };
+
+// In a deep pool the spill can draw through the water below the boat
+// even when the drop supplying it is beyond the bow. Follow only a
+// continuous row. Beyond one hull length require its supply layer too,
+// since settle can take the drop from the far end of that layer.
+static int drawAhead(const Game *g,int x,int y,int d,int edge,int width) {
+    for (int i=firstFlow(g,y+2*GRID);i<g->motionCount;i++) {
+        Flow f=g->flows[i];
+        if (f.y<=y) break;
+        if (f.dx*d<=0 || (f.x+f.dx-edge)*d<width) continue;
+        if (!touchingFlow(g,f,x,y,CURRENT_REACH,2*GRID)) continue;
+        int gap=(f.x-x)*d;
+        if (gap<=width) return d;
+        int k=0;
+        while (k<gap && g->cell[f.y-1][x+k*d]==WATER) k++;
+        if (k==gap) return d;
+    }
+    return 0;
+}
+
 static int floatWood(Game *g,const Bins *bins,Piece **hull,int n,int canRide) {
     HullSpan cols[W],rows[H];
     int left=W,right=0,top=H,bottom=0,rider=-1;
@@ -3261,6 +3323,7 @@ static int floatWood(Game *g,const Bins *bins,Piece **hull,int n,int canRide) {
     // Each occupied column has just one exposed underside, even at
     // seams and under stacked planks. Integrate its lift and moment once.
     int moment=0,deep=0,unsupported=0;
+    HullSpan contact={W,0};
     for (int x=left;x<=right;x++) {
         int y=cols[x].hi;
         if (!y) continue;
@@ -3268,6 +3331,10 @@ static int floatWood(Game *g,const Bins *bins,Piece **hull,int n,int canRide) {
         while (d<=GRID && g->cell[y+d][x]==AIR) d++;
         if (d>GRID) unsupported+=2*x-left-right;
         if (d!=1 || !liquid(g->cell[y+1][x])) continue;
+        if (g->cell[y+1][x]==WATER) {
+            if (contact.lo==W) contact.lo=x;
+            contact.hi=x;
+        }
         wet++;
         moment+=left+right-2*x;
         deep+=liquid(g->cell[cols[x].lo-1][x]);
@@ -3275,15 +3342,36 @@ static int floatWood(Game *g,const Bins *bins,Piece **hull,int n,int canRide) {
     int under=wet && (!m.pitch || deep*4>=width) &&
         immersed(g,cols,left,right,rows[bottom-GRID+1],bottom,n,m.pitch);
     if (!under && !(g->tick%3) && (wet || !m.fall)) {
-        for (int y=top;y<=bottom;y++) if (rows[y].hi)
+        // A deep column lets static side pressure escape beneath the
+        // keel. Sample local spills before trying distant draw.
+        int depth=0;
+        while (contact.hi && depth<MAX_HEAD && g->cell[bottom+depth+1][(left+right)/2]==WATER &&
+               g->cell[bottom+depth+1][(left+right+1)/2]==WATER) depth++;
+        int deepPool=depth==MAX_HEAD;
+        if (deepPool) {
+            // Let the hull coast briefly when the spill runs out.
+            m.drift=clamp(m.drift,-GRID,GRID);
+        } else for (int y=top;y<=bottom;y++) if (rows[y].hi)
             push+=(g->cell[y][rows[y].lo-1]==WATER && g->cell[y][rows[y].lo-2]==WATER)
                 -(g->cell[y][rows[y].hi+1]==WATER && g->cell[y][rows[y].hi+2]==WATER);
+        // Each candidate spill is checked at most once for this hull.
+        int8_t through[MOTION_FLOWS];
+        if (deepPool) {
+            int first=firstFlow(g,bottom+4);
+            memset(through+first,0,firstFlow(g,top)-first);
+        }
+        int driven=0;
         for (int k=0;k<n;k++) {
             Piece p=*hull[k];
             int y=cols[p.x].hi;
-            if (abs(p.y-y)<=r && g->cell[y+1][p.x]==WATER)
-                push+=current(g,p.x,y+1,HALF,1).x;
+            if (abs(p.y-y)>r || g->cell[y+1][p.x]!=WATER) continue;
+            int force=woodCurrent(g,p.x,y,deepPool,(HullSpan){left,right},top,contact,through);
+            push+=force;
+            driven|=force!=0;
         }
+        if (deepPool && !driven)
+            push=drawAhead(g,contact.lo,cols[contact.lo].hi,-1,left,width)
+                +drawAhead(g,contact.hi,cols[contact.hi].hi,1,right,width);
     }
     if (push && push*m.drift<0) m.drift+=push>0 ? 9 : -9;
     else if (push) m.drift=push>0 ? 96 : -96;
@@ -3549,7 +3637,7 @@ static int drift(const Game *g,Site **slab,int n) {
         Flow f=g->flows[i];
         if (!f.dx) continue;
         for (int k=0;k<n;k++) {
-            if (touchingFlow(g,f,slab[k]->x,slab[k]->y,0)) return f.dx>0 ? 1 : -1;
+            if (touchingFlow(g,f,slab[k]->x,slab[k]->y,0,4)) return f.dx>0 ? 1 : -1;
         }
     }
     return 0;
@@ -3676,7 +3764,7 @@ static int ride(Game *g,int canRide,int carried,int lifted) {
             if (openCell(g->cell[p->y][p->x+d*(HALF_LOG+1)])) p->x+=d;
             break;
         }
-        Point push=current(g,p->x,p->y,HALF_LOG,0);
+        Point push=current(g,p->x,p->y,HALF_LOG);
         push.x=clamp(push.x,-1,1);
         if (p->x==oldX && push.x && !(g->tick%3) && light(g->cell[p->y][p->x+push.x*(HALF_LOG+1)]))
             p->x+=push.x;
@@ -3742,7 +3830,7 @@ static void move(Game *g,int horizontal,int vertical,int boost,int digging) {
     int carried=boats(g,!boost && g->vy>=0);
     carried=floes(g,carried);
     int x=px(g),y=py(g),m=g->cell[y][x],wet=liquid(m);
-    Point push=current(g,x,y,2,0);
+    Point push=current(g,x,y,2);
     int max=wet ? 116 : 155;
     g->vx=horizontal ? clamp(g->vx+horizontal*43,-max,max) : g->vx/2;
 

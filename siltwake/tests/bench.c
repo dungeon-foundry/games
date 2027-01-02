@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <sys/resource.h>
 #include <time.h>
+#include "volume.h"
 
 static Game game;
 static uint32_t pixels[240][320];
@@ -27,16 +28,7 @@ static int count(int material) {
 }
 
 static int balance(void) {
-    int held=0;
-    for (int i=0;i<game.count;i++) {
-        Piece p=game.pieces[i];
-        int n=p.kind==BUCKET ? p.state : p.kind==GATE && !p.state ? GRID*GRID : 0;
-        for (int j=0;j<n;j++) {
-            int m=game.contents[i].cell[j];
-            held+=(m==WATER)-(m==LAVA);
-        }
-    }
-    return held+count(WATER)+count(ICE)-(int)game.released-game.riverDelta
+    return heldLiquid(&game)+count(WATER)+count(ICE)-(int)game.released-game.riverDelta
         -count(LAVA)-count(ORE)-count(SAND)-(int)game.minedSand-game.sprayDelta;
 }
 
@@ -47,18 +39,24 @@ int main(int argc,char **argv) {
     double used=0;
     assert(argc==2);
     int scenario=atoi(argv[1]);
-    assert(scenario>=0 && scenario<=12);
+    assert(scenario>=0 && scenario<=13);
     const char *label[]={"route","flood","turbulence","quiet","breach","thaw","chain","gas stress","river","wet shelves",
-                         "upland","2304 rotors","576 working stacks"};
-    const int ticks[]={400,400,8,400,N,40,120,40,N,N,N,N,N};
+                         "upland","2304 rotors","576 working stacks","four active feeds"};
+    const int ticks[]={400,400,8,400,N,40,120,40,N,N,N,N,N,N};
     int active=0;
     dive(&game,42);
     draw(&game,pixels,"BAYX");
     for (int k=0;k<N;) {
         dive(&game,42);
-        if (scenario==11 || scenario==12) game.count=0; // Use every slot in the stress layout.
+        if (scenario==11 || scenario==12) {
+            // Replace the generated works, including solid gate and tray cells.
+            for (int y=0;y<H;y++) for (int x=0;x<W;x++)
+                if (game.cell[y][x]==BUILT) game.cell[y][x]=ROCK;
+            game.count=0;
+        }
         // Keep synthetic full-grid turbulence separate from playable routes.
         if (scenario==2) {
+            game.count=0; // Replacing every cell removes the works too.
             for (int y=2;y<H-2;y++) for (int x=2;x<W-2;x++) {
                 if (abs(x-px(&game))<=2 && abs(y-py(&game))<=3) continue;
                 state=state*1664525u+1013904223u;
@@ -70,7 +68,18 @@ int main(int argc,char **argv) {
         if (scenario==4 || scenario==6) assert(relocate(&game,(Point){102,60}));
         // Measure the live encounters separately from generation and the first scan.
         if (scenario>=3) step(&game,0,0);
-        if (scenario==10) {
+        if (scenario==13) {
+            int feeds=0;
+            for (int j=0;j<game.count;j++) {
+                Piece *p=&game.pieces[j];
+                if (p->kind==SOURCE || p->kind==LAVA_SOURCE) {
+                    p->state=0;
+                    feeds++;
+                }
+                if (p->kind==SPLITTER && p->state==TO_LEFT) p->state=TO_RIGHT;
+            }
+            assert(feeds==4);
+        } else if (scenario==10) {
             assert(relocate(&game,(Point){game.home.x+17,60}));
         } else if (scenario==11) {
             for (int i=0;i<PIECES;i++) {
@@ -147,6 +156,7 @@ int main(int argc,char **argv) {
         }
         used+=cpu()-startCPU;
         assert(balance()==initial);
+        if (scenario==13) assert(count(OBSIDIAN)>300 && active);
         if (scenario==9) for (int j=0;j<VINES;j++) assert(game.vines[j].x);
         if (scenario==8) assert(game.rivers[1].drained-drained==N);
         if (scenario==6) assert(count(RUBBLE)==30);

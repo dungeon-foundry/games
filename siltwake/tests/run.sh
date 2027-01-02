@@ -23,4 +23,4 @@ clang -std=c11 -O2 -Wall -Wextra -Werror -Isiltwake/src siltwake/tests/bench.c \
 mkdir "$XDG_DATA_HOME/durability"
 clang -std=c11 -O2 -Wall -Wextra -Werror siltwake/tests/durability.c siltwake/src/game.c -o build/siltwake/durability
 XDG_DATA_HOME="$XDG_DATA_HOME/durability" build/siltwake/durability
-for scenario in 0 1 2 3 4 5 6 7 8 9 10 11 12; do build/siltwake/bench "$scenario"; done
+for scenario in {0..13}; do build/siltwake/bench "$scenario"; done

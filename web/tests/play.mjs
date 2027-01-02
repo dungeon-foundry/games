@@ -410,7 +410,8 @@ function devices(buffer) {
   const count = buffer.readUInt32LE(buffer.length - 8)
   const first = buffer.length - 8 - 8 * count
   assert.deepEqual([buffer[first + 4], buffer[first + 12]], [5, 5], 'two default drains')
-  return count - 2
+  assert.equal(buffer[first + 20], 3, 'wheel below the home shelf')
+  return count - 42 // Surface drains, mill, shaft lamps and generated works.
 }
 
 async function siltwakeDesktop(page) {
@@ -2251,6 +2252,13 @@ async function siltwakeMaterials(page) {
   assert.equal(devices((await latest())), 0)
   await page.reload()
   await ready(page)
+  assert.equal(devices((await latest())), 0)
+  // Start the two Dirt cuts on an intact shelf, away from the previous
+  // stack's runoff. Reopening Build snaps the cursor to the diver.
+  page.once('dialog', dialog => dialog.accept())
+  await Promise.all([page.waitForEvent('load'), page.locator('#reset').tap()])
+  await ready(page)
+  startX = (await latest()).readUInt32LE(16)
   // The down-left square overlaps the end of the brass pad.
   await key(page, 'g')
   await key(page, 'l')

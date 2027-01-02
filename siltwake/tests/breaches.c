@@ -21,6 +21,7 @@ static int amount(int x,int y,int w,int h,int m) {
 static void rockWorld(void) {
     dive(&g,42);
     g.count=0;
+    memset(g.pieces,0,sizeof g.pieces);
     memset(g.springs,0,sizeof g.springs);
     memset(g.rivers,0,sizeof g.rivers);
     memset(g.logs,0,sizeof g.logs);
@@ -373,6 +374,7 @@ static void impacts(void) {
     for (int i=0;i<3;i++) {
         int m=(int[]){EARTH,SAND,ROCK}[i];
         tank(32,3,ROCK,1);
+        g.seed=988003896u; // Original seed-42 drift sequence for this synthetic jet.
         rect(207,101,5,5,ROCK);
         rect(208,100,3,1,m);
         int hit=0;
@@ -917,7 +919,8 @@ static void valves(void) {
     for (int k=0;k<2;k++) {
         dive(&g,42);
         int x=g.home.x+17;
-        assert(g.count==2 && g.pieces[k].kind==DRAIN);
+        int generated=g.count;
+        assert(generated==42 && g.pieces[k].kind==DRAIN);
         for (int t=0;t<1200;t++) step(&g,0,0);
         assert(amount(x-35,110,31,6,WATER)==186 && amount(x+17,77,18,6,LAVA)==108);
         Piece p=g.pieces[k];
@@ -929,11 +932,133 @@ static void valves(void) {
         for (int t=0;t<60;t++) step(&g,0,0);
         assert(amount(x-80,2,170,116,m)>n+35);
         removeDevice(p.x,p.y);
-        assert(saveGame(&g) && loadGame(&g) && g.count==1);
+        assert(saveGame(&g) && loadGame(&g) && g.count==generated-1);
         for (int t=0;t<60;t++) step(&g,0,0);
         assert(amount(x-80,2,170,116,m)>n+80);
     }
     puts("PASS four independent heads, held swing, switched and removed rim and surface drains, sustained overflow");
+}
+
+// Use real swings from clear approaches, then leave while the works run.
+// The terrain and all device states come from dive, including the feeds.
+static Piece *deviceAt(int row,int kind,int x) {
+    for (int i=2;i<g.count;i++) {
+        Piece *p=&g.pieces[i];
+        if (p->y/DY==row && p->kind==kind && (!x || p->x==x) &&
+            (kind!=LAMP || abs(p->x-W/2)>DX/4)) return p;
+    }
+    abort();
+}
+
+static Piece *device(int row,int kind) {
+    return deviceAt(row,kind,0);
+}
+
+static void idle(int ticks) {
+    for (int t=0;t<ticks;t++) step(&g,0,0);
+}
+
+static void operate(Piece *p,int dx,int dy) {
+    int x=p->x+dx,y=p->y+dy,state=p->state;
+    assert(clear(&g,x,y) && relocate(&g,(Point){x,y}));
+    int aim=dx<0 ? RIGHT : dx>0 ? LEFT : dy<0 ? DOWN : UP;
+    step(&g,BRACE|aim|FIRE,FIRE);
+    assert(p->state!=state && g.hit.x==p->x && g.hit.y==p->y);
+    assert(relocate(&g,g.home));
+    idle(SWING);
+}
+
+static void waterworks(void) {
+    for (unsigned i=1;i<=8;i++) {
+        unsigned seed=i*2654435761u;
+        dive(&g,seed);
+        idle(180);
+        for (int k=2;k<g.count;k++) {
+            Piece p=g.pieces[k];
+            if (p.kind==ROTOR) assert(!p.light && !p.turn);
+            if (p.kind==BUCKET || p.kind==GATE) assert(!p.state);
+        }
+        int x=px(&g),y=py(&g);
+        int pond=amount(x-53,y+4,50,10,WATER);
+        saved=g;
+        for (int t=0;t<90;t++) step(&g,DOWN|FIRE,t ? 0 : FIRE);
+        Piece mill=g.pieces[2];
+        assert(py(&g)>y+50 && mill.kind==ROTOR && mill.light && mill.turn);
+        assert(relocate(&g,(Point){mill.x+16,mill.y}));
+        idle(SWING);
+        step(&g,BRACE|LEFT|FIRE,FIRE);
+        assert(g.count==saved.count-1 && g.pieces[2].kind!=ROTOR);
+        g=saved;
+        step(&g,DOWN|FIRE,FIRE);
+        idle(40);
+        assert(py(&g)>y+12 && g.pieces[2].light && g.pieces[2].turn);
+        assert(amount(x-53,y+4,50,10,WATER)<pond);
+
+        Piece *gate=device(5,GATE);
+        x=gate->x; y=gate->y;
+        assert(!amount(x-16,y+5,33,20,WATER));
+        operate(gate,0,10);
+        idle(13);
+        assert(amount(x-10,y+5,21,19,WATER)>20);
+        idle(260);
+        assert(!amount(x-22,y-20,45,15,WATER));
+
+        Piece *split=device(3,SPLITTER);
+        Piece *left=deviceAt(3,ROTOR,split->x-16),*right=deviceAt(3,ROTOR,split->x+16);
+        operate(split,0,-9);
+        operate(device(3,SOURCE),-10,0);
+        idle(75);
+        assert(left->light && !right->light);
+        operate(split,0,-9);
+        idle(110);
+        assert(!left->light && right->light);
+
+        Piece *top=device(7,BUCKET);
+        operate(deviceAt(7,SOURCE,top->x-HALF),-10,0);
+        int tips[3]={0};
+        for (int t=1;t<=155;t++) {
+            step(&g,0,0);
+            for (int b=0;b<3;b++)
+                if (!tips[b] && top[b].turn) tips[b]=t;
+            if (t==54) {
+                saved=g;
+                assert(saveGame(&g) && loadGame(&g));
+                assert(!memcmp(g.cell,saved.cell,sizeof g.cell));
+                assert(!memcmp(g.pieces,saved.pieces,g.count*sizeof(Piece)));
+            }
+        }
+        assert(tips[0] && tips[0]<tips[1] && tips[1]<tips[2]);
+
+        split=device(7,SPLITTER);
+        x=split->x; y=split->y;
+        operate(deviceAt(7,SOURCE,x-HALF),-10,0);
+        idle(65);
+        assert(device(7,ROTOR)->light && !amount(x,y+20,40,30,OBSIDIAN));
+        operate(split,0,-9);
+        idle(70);
+        assert(g.vents[0].life && amount(x,y+20,40,30,OBSIDIAN)>10);
+        operate(device(10,LAVA_SOURCE),-10,0);
+        idle(1200);
+        int crust=amount(x,y+20,40,30,OBSIDIAN);
+        assert(crust>300 && crust+amount(x,y+20,40,30,LAVA)==31*12);
+        assert(device(10,ROTOR)->light);
+        // No backing up once the lava bed is solid, even with all
+        // four generated feeds running well outside the viewport.
+        int level=amount(x-45,y-12,92,70,WATER);
+        idle(900);
+        assert(abs(amount(x-45,y-12,92,70,WATER)-level)<3);
+        assert(amount(top->x-8,top->y-12,17,60,WATER)<100);
+        for (int row=8;row<=10;row+=2) {
+            Piece *lamp=device(row,LAMP);
+            int roof=row*DY+51,a=lamp->x-(row==8 ? 24 : 1);
+            assert(relocate(&g,(Point){a,roof-4}));
+            idle(16);
+            assert(py(&g)==roof-4);
+            for (int t=0;t<70;t++) step(&g,DOWN|FIRE,0);
+            assert(py(&g)>roof+20);
+        }
+    }
+    puts("PASS eight generated mill breaches, gates, both wheel routes, bucket cascades, steam, overflow and buried lakes");
 }
 
 int main(void) {
@@ -943,6 +1068,7 @@ int main(void) {
     const char *root=getenv("XDG_DATA_HOME");
     if (!root || !strstr(root,"/build/siltwake/saves.")) return 1;
 #endif
+    waterworks();
     wheelBalance();
     sinks();
     liquidDevices();

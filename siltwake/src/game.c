@@ -94,6 +94,15 @@ static void icicles(Game *g,int x,int y,int width) {
     }
 }
 
+// A thin shelf holds loose gold above the melt.
+static void goldShelf(Game *g,int x,int y,int radius) {
+    fill(g,x-radius-3,y,2*radius+7,2,ROCK);
+    for (int i=-radius;i<=radius;i++) {
+        int h=clamp(radius+1-abs(i),1,5);
+        fill(g,x+i,y-h,1,h,ORE);
+    }
+}
+
 // Layer a sealed, mineable bowl over a hollow spillway. Keep the starter
 // lake's east wall vertical so one horizontal swing opens the spillway.
 static void basin(Game *g,int x,int y,int w,int depth,int m) {
@@ -117,15 +126,8 @@ static void basin(Game *g,int x,int y,int w,int depth,int m) {
     }
     fill(g,x-w+3,y-34,2*w-5,34,AIR);
     if (m==ICE) icicles(g,x-w+3,y/DY*DY,2*w-5);
-    if (m==LAVA) {
-        // A thin rock shelf holds loose gold above the melt.
-        int a=x+w/3;
-        fill(g,a-9,y-9,19,2,ROCK);
-        for (int i=-6;i<=6;i++) {
-            int h=clamp(7-abs(i),1,5);
-            fill(g,a+i,y-9-h,1,h,ORE);
-        }
-    } else if (m==WATER && w>=30) {
+    if (m==LAVA && depth<20) goldShelf(g,x+w/3,y-9,6);
+    if (m==WATER && w>=30) {
         for (int i=0;i<LOGS;i++) if (!g->logs[i].x) {
             g->logs[i]=(Point){x-w/3,y};
             break;
@@ -190,8 +192,12 @@ static void courses(Game *g,Course path[RIVERS]) {
     int west=g->world%7;
     if (west) west+=2;
     int east=range(g,west+1,COLS-1);
-    // Keep the hanging sand and its river west or east of the open sky.
-    if (west*DX>=WEST && west*DX<EAST) west=WEST/DX-1;
+    // Keep the hanging sand and its river west of the open sky.
+    if (west*DX>=WEST) west=WEST/DX-1;
+    // Leave the central seam dry. A western river bends away from
+    // the home column before its first long descent.
+    int eastern=east>=COLS/2;
+    if (!eastern && west==COLS/2-2) west--; // Room for both westbound steps.
     side->last=range(g,5,7);
     bottom->last=ROWS-1;
     for (int j=0;j<=ROWS;j++) {
@@ -200,7 +206,9 @@ static void courses(Game *g,Course path[RIVERS]) {
         if (j==0 || j==3 || j==4 || j==8 || j==9) continue;
         if (j>=2 && west>0) west=clamp(west-range(g,1,3),0,west);
         if (j==side->last) west=-1;
-        east=clamp(east+range(g,-1,1),j<=side->last ? side->col[j]+1 : 0,COLS-1);
+        int low=j<=side->last ? side->col[j]+1 : 0;
+        east=clamp(east+range(g,-1,1),eastern ? COLS/2 : low,
+                   eastern ? COLS-1 : (j==1 ? COLS/2-1 : COLS/2-2));
     }
 }
 
@@ -239,13 +247,15 @@ static void river(Game *g,int side,const Course *c) {
             passage(g,(Point){x,y-34},(Point){branch,j*DY+36},4);
         }
         if (y-top>2*DY) {
-            // A narrow throat opens into a grotto behind the curtain.
+            // A gold seam behind the curtain ends at a thin bank.
+            // Keep the little grotto sealed even across an older tunnel.
             int mid=(top+y)/2,dir=x%DX<DX/2 ? 1 : -1;
-            fill(g,x+16*dir-9,mid-15,19,30,ROCK);
-            hollow(g,x+33*dir,mid,19,12);
-            fill(g,x+(dir>0 ? 0 : -30),mid-4,31,9,AIR);
-            fill(g,x+33*dir-6,mid+7,13,3,ROCK);
-            fill(g,x+33*dir-4,mid+6,9,1,ORE);
+            int hub=x+36*dir;
+            fill(g,hub-24,mid-16,49,33,ROCK);
+            hollow(g,hub,mid,19,12);
+            fill(g,hub-6,mid+7,13,3,ROCK);
+            fill(g,hub-4,mid+6,9,1,ORE);
+            fill(g,x+14*dir-1,mid-3,3,1,ORE);
         }
         fill(g,a,y-22,w,22,AIR);
         fill(g,a,y,w,4,ROCK);
@@ -301,11 +311,10 @@ static Site fuseLeaf(Point home,int i) {
     return i<8 ? (Site){x,y-27-i,0} : (Site){x-1-(i-8),y-34,0};
 }
 
-// Use the inner bank of a middle gallery. The two falls entering this
-// row are on the east side of their rooms, beyond local column 100.
+// Keep the home grid and the surface building ledges aligned.
 static void landing(Game *g,Point room) {
-    int x=room.x<W/2 ? clamp(room.x+30,W/2-80,W/2-32) : clamp(room.x-20,W/2+60,W/2+68);
-    int y=H/2+42+room.y%4;
+    int x=clamp(room.x+24,W/2-72,W/2-48);
+    int y=H/2+42;
     g->home=(Point){x-17,y};
     g->x=x*SCALE; g->y=y*SCALE;
     g->dx=g->facing=g->grounded=1;
@@ -347,14 +356,6 @@ static void gallery(Game *g,int x) {
     int y=H-62;
     fill(g,x,y,2*DX,60,FRAGILE);
     fill(g,x+20,y+20,2*DX-40,40,ROCK);
-    // Keep an open approach across the original rooms, above the roof.
-    fill(g,x,y-14,2*DX,14,AIR);
-    for (int j=y-14;j<y;j++) {
-        if (g->cell[j][x-1]==ORE) g->cell[j][x-1]=ROCK;
-        if (g->cell[j][x+2*DX]==ORE) g->cell[j][x+2*DX]=ROCK;
-    }
-    for (int i=x-1;i<=x+2*DX;i++) if (g->cell[y-15][i]==ORE)
-        fill(g,i-1,y-14,3,1,ROCK);
     for (int i=0;i<3;i++) {
         int a=x+61+107*i;
         hollow(g,a,y+40,40,18);
@@ -372,7 +373,10 @@ static void gallery(Game *g,int x) {
         }
     }
     fill(g,x+88,y+39,55,12,AIR);
+    // The last hot room shows through a narrow gold-bearing partition.
     fill(g,x+194,y+29,55,12,AIR);
+    fill(g,x+220,y+29,6,12,ROCK);
+    fill(g,x+221,y+32,4,1,ORE);
 }
 
 // The upland sits over the starting shelf. Leave a cross passage below
@@ -419,6 +423,204 @@ static void upland(Game *g) {
     fill(g,x+35,59,7,2,LAVA);
 }
 
+// The return shaft occupies the gap between basin footprints. Its side
+// passages meet the existing room entrances above the waterline.
+static void shaft(Game *g,Point rooms[ROWS][COLS]) {
+    int x=W/2;
+    fill(g,x-10,94,21,H-124,AIR);
+    for (int j=1;j<ROWS;j++) {
+        int y=j*DY+36;
+        // Frequent loops near home. Elsewhere only one spur is cut,
+        // leaving the opposite bank to the natural cave or the pickaxe.
+        int side=range(g,0,1);
+        for (int i=0;i<2;i++) if (i==side || abs(j-ROWS/2)<=1)
+            passage(g,rooms[j][COLS/2-1+i],(Point){x,y},7);
+        hollow(g,x,y,range(g,21,32),range(g,14,24));
+    }
+}
+
+// These are ordinary Build pieces, including their full removal bounds.
+// Sources start stopped. No generated circuit needs a running clock.
+static void fixture(Game *g,int kind,int x,int y,int state) {
+    Piece p={x,y,kind,state,0,kind==SPLITTER ? WIDE_TRAY : 0};
+    if (!restorePiece(g,p)) abort(); // Invalid authored footprint, even in release builds.
+}
+
+static void waymarks(Game *g) {
+    int x=W/2;
+    for (int j=1;j<ROWS;j++) {
+        int y=j*DY+78,d=j%2 ? 1 : -1;
+        fixture(g,LAMP,x+6*d,y,0);
+        if (j==ROWS/2) continue; // Leave the home bank its full growth budget.
+        fill(g,x-11*d,y-3,1,7,ROCK);
+        for (int k=0;k<2;k++)
+            g->vines[FUSE_LEAVES+2*(j-1)+k]=(Site){x-10*d,y+k,0};
+    }
+}
+
+// One downward swing connects the ice pond to the paddle pit. Swim
+// back around the pad or follow the lower gallery to the lamp shaft.
+static void millrace(Game *g) {
+    int x=px(g),y=py(g);
+    hollow(g,x-9,y+39,43,23);
+    fill(g,x-6,y+10,18,23,AIR);
+    fill(g,x-28,y+6,24,10,ROCK);
+    fill(g,x-29,y+7,24,2,WATER);
+    fill(g,x-5,y+6,2,10,ROCK);
+    // The last cell supports the whole lip. Cut it to drop the stream
+    // left of the shaft, clear of repeated downward swings.
+    fill(g,x-15,y+9,10,1,FRAGILE);
+    fill(g,x-15,y+10,9,10,AIR);
+    fill(g,x+3,y+6,6,1,ORE);
+    fill(g,x+17,y+27,W/2-x-15,15,AIR);
+    fill(g,x-59,y+18,12,25,AIR);
+    fill(g,x-54,y+33,28,10,AIR);
+    // A landing under the hub, flanked by deeper sumps. The gold
+    // thread marks a thin floor above a shortcut to the bucket tower.
+    fill(g,x-23,y+51,15,7,ROCK);
+    fill(g,x-3,y+50,21,6,ROCK);
+    fill(g,x,y+52,14,1,ORE);
+    fill(g,x+1,y+56,15,58,AIR);
+    fixture(g,ROTOR,x-20,y+36,0);
+}
+
+enum { SLUICE=1, CASCADE, FORK, FOUNDRY, TAR, GLACIER, HOPPER, DUNE, GEODE, LOCKS, FURNACE };
+
+// In western rows 3 and 4 both courses run straight. By row 8 the
+// side river has ended. In the east only the bottom river can occur,
+// spanning at most two columns. Three consecutive sites always suffice.
+static int site(Game *g,const Course path[RIVERS],int row,int west) {
+    int first=west ? 0 : 7,n=5,start=range(g,0,n-1);
+    for (int k=0;k<3;k++) {
+        int col=first+(start+k)%n;
+        if (!channel(path,col,row) && !channel(path+1,col,row)) return col;
+    }
+    abort();
+}
+
+static void cistern(Game *g,int x,int y,int w,int depth,int m) {
+    fill(g,x-w-4,y,2*w+9,depth+4,ROCK);
+    fill(g,x-w,y,2*w+1,depth,m);
+}
+
+static void sluice(Game *g,int x,int y) {
+    fill(g,x-HALF,y-HALF,GRID,GRID,AIR);
+    fixture(g,GATE,x,y,0);
+}
+
+static void works(Game *g,int scene,int col,int row) {
+    int x=col*DX+range(g,78,90),y=row*DY+51;
+    // Keep the dig-and-boost line above spawn clear of gate handles.
+    if (scene==SLUICE) x-=18;
+    int w=range(g,22,32);
+    // A tall chimney gives way to a lower bell or sunken chamber.
+    hollow(g,x,y-16,46,22);
+    if (scene==TAR || scene==GEODE) {
+        fill(g,x-51,y,103,63,ROCK);
+        hollow(g,x,y+32,43,24);
+        fill(g,x-16,y+3,33,1,ORE);
+        fill(g,x-6,y+5,13,1,ORE);
+        if (scene==TAR) {
+            cistern(g,x,y+34,34,16,OIL);
+            hollow(g,x-22,y+23,14,11);
+            fixture(g,LAMP,x+24,y+22,0);
+        } else {
+            icicles(g,x-25,y+10,20);
+            icicles(g,x+8,y+10,17);
+            cistern(g,x,y+39,27,10,WATER);
+            fill(g,x-27,y+39,19,1,ICE);
+            fixture(g,LAMP,x+1,y+30,0);
+        }
+        return;
+    }
+    hollow(g,x,y+29,scene==CASCADE ? 26 : range(g,42,52),30);
+    int d=range(g,0,1) ? 1 : -1;
+    hollow(g,x+37*d,y+9,14,34);
+    fill(g,x-32,y-17,65,56,AIR);
+    if (scene==CASCADE || scene==FORK || scene==FOUNDRY || scene==FURNACE) {
+        // A broken lintel ends just over the stopped nozzle.
+        fill(g,x+(d<0 ? -44 : -9),y-19,45,4,ROCK);
+        fill(g,x+(d<0 ? -45 : 19),y-22,27,3,ROCK);
+    }
+    switch (scene) {
+    case SLUICE:
+        cistern(g,x,y-8,w,17,WATER);
+        sluice(g,x,y+13);
+        hollow(g,x-25,y+36,22,16);
+        fill(g,x-8,y+54,17,4,ROCK);
+        fixture(g,DRAIN,x,y+49,0);
+        break;
+    case CASCADE:
+        // Broken alternating landings frame the three pours.
+        for (int k=0;k<3;k++) {
+            int side=(k%2 ? -1 : 1)*d;
+            fill(g,x+(side<0 ? -37 : 8),y+9+15*k,30,4,ROCK);
+        }
+        fill(g,x-9,y+56,19,4,ROCK);
+        fixture(g,SOURCE,x-HALF,y-10,1);
+        for (int k=0;k<3;k++) fixture(g,BUCKET,x,y+5+15*k,0);
+        fixture(g,DRAIN,x,y+51,0);
+        break;
+    case FORK:
+    case FOUNDRY:
+        fixture(g,SOURCE,x-HALF,y-10,1);
+        fixture(g,SPLITTER,x,y+4,scene==FORK ? BOTH : TO_LEFT);
+        fill(g,x-17,y+52,35,5,ROCK);
+        fixture(g,ROTOR,x-16,y+25,0);
+        fixture(g,DRAIN,x-GRID,y+47,0);
+        if (scene==FORK) {
+            fixture(g,ROTOR,x+16,y+25,0);
+            fixture(g,DRAIN,x+GRID,y+47,0);
+        } else {
+            cistern(g,x+20,y+35,15,12,LAVA);
+            // The cooled bed fills with obsidian. Catch the overflow
+            // above it, on the far lip, clear of the incoming stream.
+            fill(g,x+1,y+24,4,11,ROCK);
+            fill(g,x+36,y+24,4,11,ROCK);
+            fill(g,x+26,y+26,10,9,AIR);
+            fixture(g,DRAIN,x+31,y+30,0);
+        }
+        break;
+    case GLACIER:
+        cistern(g,x,y-8,w,12,WATER);
+        fill(g,x-w,y+4,2*w+1,4,ICE);
+        icicles(g,x-w,y+5,11);
+        icicles(g,x+w-10,y+5,11);
+        fixture(g,BUCKET,x,y+25,0);
+        fixture(g,DRAIN,x,y+49,0);
+        break;
+    case HOPPER:
+        cistern(g,x,y+33,w,15,LAVA);
+        goldShelf(g,x,y+9,11);
+        break;
+    case DUNE:
+        cistern(g,x,y-8,w,15,SAND);
+        fill(g,x-w-4,y+7,2*w+9,4,AIR);
+        fill(g,x-w-4,y+7,2*w+9,2,FRAGILE);
+        fill(g,x-1,y+9,3,12,ROCK);
+        cistern(g,x,y+37,w,12,WATER);
+        break;
+    case LOCKS:
+        cistern(g,x-14,y-10,16,10,WATER);
+        sluice(g,x-6,y+4);
+        cistern(g,x+9,y+18,24,9,AIR);
+        hollow(g,x+21,y+44,13,11);
+        sluice(g,x+21,y+31);
+        fixture(g,DRAIN,x+21,y+46,0);
+        break;
+    case FURNACE:
+        for (int k=0;k<4;k++) {
+            fill(g,x-43,y+10+k*10,12+k*5,6,ROCK);
+            fill(g,x+24+4*k,y+10+k*10,20-4*k,8,ROCK);
+        }
+        fill(g,x-12,y+51,25,5,ROCK);
+        fixture(g,LAVA_SOURCE,x-HALF,y-10,1);
+        fixture(g,ROTOR,x+8,y+18,0);
+        fixture(g,DRAIN,x,y+46,0);
+        break;
+    }
+}
+
 void dive(Game *g,unsigned seed) {
     memset(g,0,sizeof *g);
     g->world=g->seed=seed;
@@ -449,24 +651,8 @@ void dive(Game *g,unsigned seed) {
     Course path[RIVERS];
     unsigned state=g->seed;
     courses(g,path);
-    // A long pool can cut across several vertical passages. Join their
-    // lower ends around the lip before adding deposits to the dry rooms.
-    for (int k=0;k<RIVERS;k++) for (int j=1;j<ROWS-1 && j<=path[k].last;j++) {
-        int a=path[k].col[j],b=path[k].col[j+1];
-        if (b<0) {
-            // The side drain meets the rim. Bypass its floor on the inland bank.
-            int x=a*DX+143;
-            passage(g,rooms[j][a],(Point){x,j*DY+40},5);
-            passage(g,(Point){x,j*DY+40},(Point){x,(j+1)*DY+35},5);
-            passage(g,(Point){x,(j+1)*DY+35},rooms[j+1][a],5);
-            b=0;
-        }
-        int d=a<b ? 1 : -1;
-        for (int i=a;i!=b;i+=d) {
-            passage(g,rooms[j][i],rooms[j][i+d],5);
-            passage(g,rooms[j+1][i],rooms[j+1][i+d],5);
-        }
-    }
+    // Let long pools interrupt older paths. Their floors make natural
+    // shortcuts and digging through one takes the water along.
     g->seed=state;
     // Place the upper lake first so it always has a floating log.
     int lakeWidth=range(g,33,48),lakeDepth=range(g,26,40);
@@ -481,14 +667,24 @@ void dive(Game *g,unsigned seed) {
     g->logs[1]=(Point){bank+12,bed-1};
     int bankX=path[1].col[0]*DX;
     g->logs[2]=(Point){bankX+60,40}; // Above the first river lip.
-    // Prefer a middle room without a river shaft. If both have one,
-    // use the west bank of the eastern room.
-    Point *middle=rooms[ROWS/2];
-    int west=COLS/2-1,east=COLS/2;
-    int a=path[0].col[ROWS/2],b=path[1].col[ROWS/2];
-    int westFall=a==west || b==west,eastFall=a==east || b==east;
-    int eastCloser=middle[east].x-W/2 < W/2-middle[west].x;
-    int start=westFall || (eastCloser && !eastFall) ? east : west;
+    int start=COLS/2-1;
+    // Fold two rows back to the shaft, one on each side of the landing.
+    // Pick the other rooms independently of the random deposit rolls.
+    unsigned deposits=g->seed;
+    shaft(g,rooms);
+    int scenes[ROWS][COLS]={0};
+    scenes[5][start]=SLUICE;
+    scenes[7][start]=CASCADE;
+    scenes[3][site(g,path,3,1)]=FORK;
+    scenes[7][site(g,path,7,0)]=FOUNDRY;
+    scenes[8][site(g,path,8,1)]=TAR;
+    scenes[2][site(g,path,2,0)]=GLACIER;
+    scenes[9][site(g,path,9,0)]=HOPPER;
+    scenes[4][site(g,path,4,1)]=DUNE;
+    scenes[10][site(g,path,10,1)]=GEODE;
+    scenes[9][site(g,path,9,1)]=LOCKS;
+    scenes[10][site(g,path,10,0)]=FURNACE;
+    g->seed=deposits;
     int vent=seed%COLS;
     int vault=path[0].col[ROWS-1]<COLS/2 ? COLS-3 : 1;
     for (int j=0;j<ROWS;j++) for (int i=0;i<COLS;i++) {
@@ -511,7 +707,8 @@ void dive(Game *g,unsigned seed) {
         // Leave the river galleries free of sealed pools and deposits.
         if ((j && channel(&path[0],i,j)) || channel(&path[1],i,j)) continue;
         if (j*DY==boundaries[2] && i==vent) roll=0;
-        int reserved=(!j && i*DX>=WEST && i*DX<EAST) || (j==ROWS/2 && i==start) || (j==ROWS-1 && i>=vault && i<vault+2);
+        int reserved=scenes[j][i] || (!j && i*DX>=WEST && i*DX<EAST) ||
+            (j==ROWS/2 && i==start) || (j==ROWS-1 && i>=vault && i<vault+2);
         if (roll==8 && !reserved) {
             int x=p.x-16,y=j*DY+62,w=12+p.x%9;
             fill(g,x-2,y-2,w+4,33,ROCK);
@@ -526,8 +723,12 @@ void dive(Game *g,unsigned seed) {
         int w=range(g,23,zone==4 ? 58 : 51);
         int x=i*DX+clamp(p.x-i*DX,24+w,DX-24-w);
         int y=j*DY+range(g,58,68);
+        // Western lakes need water above the five rows of sand. Keep
+        // the vent hot and the deep eastern bowls at their original depth.
+        if (m==LAVA && i<COLS/2 && i!=vent) m=WATER;
         int depth=m==LAVA ? (zone>=3 ? range(g,10,19) : range(g,5,9)) : range(g,13,clamp(w,14,43));
         if (m==WATER && (roll==4 || (zone==0 && roll==5))) m=ICE;
+        if (m==WATER && i>=COLS/2 && roll!=7) m=LAVA;
         if (w>=40 && roll==7) {
             basin(g,x-w/2-2,y,w/2-2,clamp(depth,13,w/2),reserved ? AIR : WATER);
             basin(g,x+w/2+2,y-6,w/2-2,depth/2+5,reserved ? AIR : SAND);
@@ -552,28 +753,34 @@ void dive(Game *g,unsigned seed) {
     fill(g,bankX+19,4,26,21,SAND);
     fill(g,bankX+17,25,30,2,FRAGILE);
     fill(g,bankX+45,27,2,4,ROCK);
-    landing(g,middle[start]);
+    landing(g,rooms[ROWS/2][start]);
+    int x=px(g);
+    fixture(g,DRAIN,x-23,105,0);
+    fixture(g,DRAIN,x+32,72,0);
+    millrace(g);
+    waymarks(g);
+    for (int j=1;j<ROWS;j++) for (int i=0;i<COLS;i++)
+        if (scenes[j][i]) works(g,scenes[j][i],i,j);
+    // Expose part of the cracked roof under the old chambers.
+    hollow(g,vault*DX+82,H-65,68,17);
+    gallery(g,vault*DX);
     spring(g,0,115,32);
     for (int k=1;k<SPRINGS;k++) {
         for (int i=0;i<8 && !g->springs[k].x;i++) {
-            Point p=rooms[k/3][k%3*4+range(g,0,3)];
-            spring(g,k,p.x+range(g,-24,24),p.y);
+            int col=k%3*4+range(g,0,3);
+            Point p=rooms[k/3][col];
+            int x=p.x+range(g,-24,24);
+            if (!scenes[k/3][col] && !(col==start && k/3==ROWS/2)) spring(g,k,x,p.y);
         }
     }
     veins(g);
     upland(g);
-    gallery(g,vault*DX);
     for (int y=0;y<H;y++) {
         g->left[y]=2;
         g->right[y]=W-3;
         for (int x=0;x<W;x++)
             if (x<2 || x>=W-2 || y<2 || y>=H-2) g->cell[y][x]=RIM;
     }
-    // Catch the last fall just above each pool. Ordinary devices can
-    // be moved or removed and are never recreated on load.
-    int x=g->home.x+17;
-    restorePiece(g,(Piece){.x=x-23,.y=105,.kind=DRAIN});
-    restorePiece(g,(Piece){.x=x+32,.y=72,.kind=DRAIN});
 }
 
 void newWorld(Game *g) {
